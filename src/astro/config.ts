@@ -24,11 +24,9 @@ export const SITE = {
 	email: 'omar@mrx.sh',
 	github: 'https://github.com/oemasync/oem-ui',
 	url: 'https://ui.mrx.sh',
-	// A consumer that copies this file must change this to its own icon path.
+	// A consumer that copies this file must change these icon paths.
 	favicon: '/favicon.svg',
-	// A consumer that copies this file must change this to its own icon path.
 	faviconPng: '/favicon-32.png',
-	// A consumer that copies this file must change this to its own icon path.
 	faviconIco: '/favicon.ico',
 	ogImage: '/og.png',
 } as const;

@@ -42,9 +42,6 @@ interface Props {
 
 const { title, description = SITE.description, stylesHref, themeKey, legacyKey, favicon = SITE.favicon, faviconPng = SITE.faviconPng, faviconIco = SITE.faviconIco, ogImage = SITE.ogImage } = Astro.props;
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://example.com');
-const faviconURL = favicon;
-const faviconPngURL = faviconPng;
-const faviconIcoURL = faviconIco;
 const ogImageURL = ogImage ? new URL(ogImage, Astro.site ?? SITE.url) : null;
 const fullTitle = title === SITE.title ? title : `${title} — ${SITE.title}`;
 
@@ -87,9 +84,9 @@ const guard =
 <meta name="theme-color" content="#0a0a0a" />
 
 <!-- canonical -->
-{faviconURL && <link rel="icon" type="image/svg+xml" href={faviconURL} />}
-{faviconPngURL && <link rel="icon" type="image/png" sizes="32x32" href={faviconPngURL} />}
-{faviconIcoURL && <link rel="shortcut icon" href={faviconIcoURL} />}
+{favicon && <link rel="icon" type="image/svg+xml" href={favicon} />}
+{faviconPng && <link rel="icon" type="image/png" sizes="32x32" href={faviconPng} />}
+{faviconIco && <link rel="shortcut icon" href={faviconIco} />}
 <link rel="canonical" href={canonicalURL} />
 <title>{fullTitle}</title>
 <meta name="description" content={description} />
