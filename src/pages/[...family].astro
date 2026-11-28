@@ -351,6 +351,8 @@ const DEPLOY_ROWS = [
 ] as const;
 
 import { SITE } from '../astro/config';
+const pageTitle = 'oem/ui — component library';
+const pageDescription = 'Zero-dependency mono design system: CSS, JS and Astro components.';
 /* The runtime, imported for its CHART BUILDER only. The runtime is
    loaded in the page as a side effect further down; importing it here
    as well is free (one module, evaluated once) and it means the
@@ -560,15 +562,15 @@ const CHART_SNIPPET = `<div class="cm-chart" data-cm-chart data-cm-chart-type="a
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
-		<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-		<link rel="shortcut icon" href="/favicon.ico" />
+		<link rel="icon" type="image/png" sizes="32x32" href={SITE.faviconPng} />
+		<link rel="shortcut icon" href={SITE.faviconIco} />
 		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? SITE.url)} />
-		<title>oem/ui — component library</title>
-		<meta name="description" content="Zero-dependency mono design system: CSS, JS and Astro components." />
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDescription} />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content={Astro.url} />
-		<meta property="og:title" content="oem/ui — component library" />
-		<meta property="og:description" content="Zero-dependency mono design system: CSS, JS and Astro components." />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={pageDescription} />
 		<meta property="og:image" content={new URL(SITE.ogImage, SITE.url)} />
 		<meta name="twitter:card" content="summary" />
 	</head>

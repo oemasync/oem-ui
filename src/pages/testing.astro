@@ -38,6 +38,9 @@ import SectionHead from '../astro/SectionHead.astro';
 
 import { SITE } from '../astro/config';
 
+const pageTitle = 'testing — decomp-sh in oem/ui';
+const pageDescription = 'decomp-sh rebuilt with the oem-ui design system. a review surface, not a live app.';
+
 /* Representative numbers. The real app computes these; a review page
    needs shapes, not truth. */
 const KPI = [
@@ -122,15 +125,15 @@ const STATE_LABEL: Record<string, string> = {
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
-		<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-		<link rel="shortcut icon" href="/favicon.ico" />
+		<link rel="icon" type="image/png" sizes="32x32" href={SITE.faviconPng} />
+		<link rel="shortcut icon" href={SITE.faviconIco} />
 		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? SITE.url)} />
-		<title>testing — decomp-sh in oem/ui</title>
-		<meta name="description" content="decomp-sh rebuilt with the oem-ui design system. a review surface, not a live app." />
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDescription} />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content={Astro.url} />
-		<meta property="og:title" content="testing — decomp-sh in oem/ui" />
-		<meta property="og:description" content="decomp-sh rebuilt with the oem-ui design system. a review surface, not a live app." />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={pageDescription} />
 		<meta property="og:image" content={new URL(SITE.ogImage, SITE.url)} />
 		<meta name="twitter:card" content="summary" />
 	</head>
