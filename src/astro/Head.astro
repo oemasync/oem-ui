@@ -32,13 +32,19 @@ interface Props {
 	legacyKey?: string;
 	/** path to your favicon, overriding SITE.favicon */
 	favicon?: string;
+	/** path to your 32px png favicon, overriding SITE.faviconPng */
+	faviconPng?: string;
+	/** path to your .ico favicon, overriding SITE.faviconIco */
+	faviconIco?: string;
 	/** path to your OG image, overriding SITE.ogImage */
 	ogImage?: string;
 }
 
-const { title, description = SITE.description, stylesHref, themeKey, legacyKey, favicon = SITE.favicon, ogImage = SITE.ogImage } = Astro.props;
+const { title, description = SITE.description, stylesHref, themeKey, legacyKey, favicon = SITE.favicon, faviconPng = SITE.faviconPng, faviconIco = SITE.faviconIco, ogImage = SITE.ogImage } = Astro.props;
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://example.com');
 const faviconURL = favicon;
+const faviconPngURL = faviconPng;
+const faviconIcoURL = faviconIco;
 const ogImageURL = ogImage ? new URL(ogImage, Astro.site ?? SITE.url) : null;
 const fullTitle = title === SITE.title ? title : `${title} — ${SITE.title}`;
 
@@ -82,6 +88,8 @@ const guard =
 
 <!-- canonical -->
 {faviconURL && <link rel="icon" type="image/svg+xml" href={faviconURL} />}
+{faviconPngURL && <link rel="icon" type="image/png" sizes="32x32" href={faviconPngURL} />}
+{faviconIcoURL && <link rel="shortcut icon" href={faviconIcoURL} />}
 <link rel="canonical" href={canonicalURL} />
 <title>{fullTitle}</title>
 <meta name="description" content={description} />
