@@ -226,6 +226,11 @@ PICK = """([sel]) => {
     // (or by a sibling inside it); a mark is photographed with its parent so
     // the place it SHOULD occupy is in the picture.
     let frame = el.matches('input') ? (el.closest('label') || el.parentElement) : el;
+    // An SVG mark (a sparkline's polyline, a chart's path) has no box of its
+    // own to photograph: a locator screenshot of an SVG child waits for a
+    // stable bounding box that never comes. Its nearest HTML ancestor is the
+    // picture the mark is drawn in.
+    if (frame.namespaceURI === 'http://www.w3.org/2000/svg') frame = el.closest('.cm-spark, .cm-chart') || el.parentElement;
     if (frame === el && el.parentElement && (el.matches('span, div') && r.width * r.height < 40000)) frame = el.parentElement;
     frame.setAttribute('data-fc-frame', '');
     frame.scrollIntoView({ block: 'center', inline: 'nearest' });
