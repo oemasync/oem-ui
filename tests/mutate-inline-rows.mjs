@@ -118,8 +118,8 @@ const MUTATIONS = [
 	{
 		name: 'the readout is never called from init()',
 		file: JS,
-		find: '		initYears();\n		initMeasureReadout();',
-		replace: '		initYears();',
+		find: '		initYears();\n		initRevert(root);\n		initMeasureReadout();',
+		replace: '		initYears();\n		initRevert(root);',
 		expectFail: 'initMeasureReadout is never called from init()',
 	},
 	{
@@ -146,19 +146,19 @@ const MUTATIONS = [
 	},
 	{
 		name: 'the inline title hardcodes a ch literal instead of the token',
-		find: 'max-width: var(--measure-title);',
+		find: 'max-width: min(var(--measure-title), 100%);',
 		replace: 'max-width: 42ch;',
 		expectFail: 'a page-shape width comes from a measure token',
 	},
 	{
 		name: 'inline title basis stops naming the token',
-		find: 'flex: 0 0 var(--measure-title);',
+		find: 'flex: 0 0 min(var(--measure-title), 100%);',
 		replace: 'flex: 0 0 42ch;',
 		expectFail: 'a page-shape width comes from a measure token',
 	},
 	{
 		name: 'inline title is allowed to shrink (clips the primary label)',
-		find: 'flex: 0 0 var(--measure-title);',
+		find: 'flex: 0 0 min(var(--measure-title), 100%);',
 		replace: 'flex: 0 1 var(--measure-title);',
 		expectFail: 'the inline title must not shrink',
 	},

@@ -420,7 +420,9 @@ for (const p of pats.flatMap(expand)) {
 				// returns null for the third, which is reported.
 				// `apply: (s) => s.replace(FROM, TO)` is the same pattern
 				// under a different key.
-				from: raw.from ?? raw.old ?? firstReplaceArg(raw.apply ?? '') ?? '',
+				// `find:` / `replace:` is the same pair under two other
+				// names (mutate-inline-rows).
+				from: raw.from ?? raw.old ?? raw.find ?? firstReplaceArg(raw.apply ?? '') ?? '',
 				all: /\ball\s*:\s*true|\bstring/.test(e.text) && /replaceAll/.test(src),
 				// (raw is the objectFields result for THIS entry; `fields`
 				// is still the previous entry here.)
@@ -480,7 +482,9 @@ for (const p of pats.flatMap(expand)) {
 		// and is resolved against the module constants below.
 		// objectFields stores raw source; a value that is not quoted is a
 		// constant name.
-		let raw0 = fields.file;
+		// `mutate({ file = CSS })` defaults to the component stylesheet, so
+		// an entry with no `file:` is judged against components.css.
+		let raw0 = fields.file || 'src/styles/components.css';
 		// `target: 'dialog'` is a key the harness maps to a path; the few
 		// that exist are resolved here so the entry can be judged.
 		if (raw0 === 'dialog') raw0 = 'src/astro/Dialog.astro';
