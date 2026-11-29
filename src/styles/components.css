@@ -300,7 +300,12 @@
    own scrollport without asking every call site for a `.cm-table-wrap`.
    The showcase's own tables use the wrap because they are panels; a table
    in a paragraph is content the author typed, so the library handles it. */
-.cm-prose table {
+/* `:not(.cm-prose-table)`: the stacking table is a component with its own
+   layout (`table-layout: fixed` + `width: 100%`, no scroll wrapper), and
+   this rule is (0,1,1) against its (0,1,0), so inside `.cm-prose` - where
+   it is meant to live - it became a block scroller. MEASURED in WebKit:
+   scrollWidth 1071 in a 780px box at 1280px. */
+.cm-prose table:not(.cm-prose-table) {
 	display: block;
 	overflow-x: auto;
 	max-width: 100%;
@@ -2070,8 +2075,13 @@ button.cm-row--on:hover {
 	text-transform: uppercase; letter-spacing: 0.18em;
 }
 
-/* ---------- terminal / shell panel ---------- */
+/* ---------- terminal / shell panel ----------
+   `position: relative` is the anchor for `.cm-term__jump-tail`. Without it
+   the absolute button resolved against the initial containing block:
+   MEASURED in WebKit, it floated at the bottom-right of the FIRST SCREEN
+   of the page, ~4,900px above the terminal it scrolls. */
 .cm-term {
+	position: relative;
 	background: var(--bg-2);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
@@ -2158,7 +2168,7 @@ button.cm-row--on:hover {
 	font-size: var(--text-xs);
 	cursor: pointer;
 	box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-	z-index: 10;
+	z-index: var(--z-raised);
 }
 .cm-term__jump-tail[aria-hidden="false"] { display: inline-flex; align-items: center; gap: var(--space-2); }
 .cm-term__body--following { overflow-y: auto; max-height: 25rem; scroll-behavior: smooth; }
@@ -2411,7 +2421,9 @@ button.cm-row--on:hover {
 	align-content: center;
 	min-height: 12rem;
 	padding: var(--space-7) var(--space-4);
-	border: 1px dashed var(--line);
+	/* The dashed frame is the whole resting affordance, so it is a control
+	   boundary and clears 3:1: `--line` MEASURED 1.31:1 dark / 1.39:1 light. */
+	border: 1px dashed var(--ink-faint);
 	border-radius: var(--radius-sm);
 	background: var(--panel);
 	color: var(--ink-dim);
@@ -3232,7 +3244,9 @@ button.cm-row--on:hover {
 	   `max-width: 100%` still caps it on a narrow screen, and only then does
 	   the text wrap. */
 	flex: 0 0 auto;}
-.cm-tag--accent { border-color: var(--accent-dim); color: var(--ink); }
+/* `--ink-faint`, not `--accent-dim`: the dark ramp's dim step MEASURED
+   2.96:1 on the tag fill, under the 3:1 an emphasis edge needs. */
+.cm-tag--accent { border-color: var(--ink-faint); color: var(--ink); }
 
 /* ---------- state chip ----------
    A tag that carries STATE, for a table cell or a row summary: "scored",
@@ -3293,7 +3307,9 @@ button.cm-row--on:hover {
    is information the value itself cannot carry - a number that happens to
    equal the default and one that was deliberately set are the same glyph
    otherwise. Dim rule + no glyph. */
-.cm-chip--set { border-style: dashed; color: var(--ink-dim); }
+/* The dashed edge is the only mark of "set", so it clears 3:1 (`--line`
+   MEASURED 1.25:1 on the toolbar). */
+.cm-chip--set { border-style: dashed; border-color: var(--ink-faint); color: var(--ink-dim); }
 
 /* The chip does NOT reach --tap, and that is a measured decision rather than
    an oversight. The suite listed `cm-chip` as interactive before this block
@@ -6627,7 +6643,10 @@ button.cm-link:focus-visible {
    inherits the field treatment so it does not change size when it appears. */
 .cm-inline {
 	cursor: text;
-	border-bottom: 1px dotted var(--line);
+	/* The dotted rule is the resting "editable" affordance, so it is held
+	   to 3:1 (`--line` measured 1.31:1 / 1.39:1); hover and focus still
+	   step it up. */
+	border-bottom: 1px dotted var(--ink-faint);
 	padding-bottom: var(--space-1);
 	max-width: 22rem;
 	overflow: hidden;
@@ -6638,7 +6657,7 @@ button.cm-link:focus-visible {
 }
 .cm-inline:hover,
 .cm-inline:focus-visible {
-	border-bottom-color: var(--ink-dim);
+	border-bottom-color: var(--ink);
 }
 /* Keyboard users get the same affordance as the mouse. */
 .cm-inline:focus-visible {
@@ -6666,6 +6685,12 @@ button.cm-link:focus-visible {
 	width: 100%;
 	max-width: inherit;
 	font: inherit;
+	/* The 16px form-text floor, restated because base.css now excludes
+	   this class from its field block (so this rule's frame and fill can
+	   apply at all) and that block was the only thing giving it the floor.
+	   iOS zooms the viewport on focus under 16px - the same coupling
+	   `.cm-search__input` documents. */
+	font-size: max(var(--min-font), 1rem);
 	color: var(--ink);
 	background: var(--bg);
 	border: 1px solid var(--ink-dim);
@@ -7075,7 +7100,9 @@ button.cm-link:focus-visible {
 	font-size: max(var(--min-font), 1rem);
 	color: var(--ink);
 	background-color: var(--bg-2);
-	border: 1px solid var(--line);
+	/* The field's edge is its boundary (1.4.11, 3:1): the same token the
+	   element default uses, for the same reason. */
+	border: 1px solid var(--ink-faint);
 	border-radius: var(--radius-sm);
 	min-height: var(--tap);
 	line-height: 1.5;
@@ -7600,12 +7627,20 @@ button.cm-link:focus-visible {
    and the others are all still on screen, which is the moment a colour-only
    distinction is most likely to be the only thing distinguishing them.
    `outline` rather than `border` so a match inside a tight row does not
-   change the row's measured height. */
+   change the row's measured height.
+   The UNDERLINE is the mark and the wash is the extra: the wash is 1.09:1
+   from the page in both themes (MEASURED), so on its own a match was
+   invisible. An `--ink-faint` underline clears 3:1 on every surface, and a
+   text decoration does not change the row's measured height. */
 .cm-findbar__hit {
 	background: var(--bg-3);
 	color: var(--ink);
 	box-shadow: 0 0 0 2px var(--bg-3);
 	border-radius: var(--radius-sm);
+	text-decoration-line: underline;
+	text-decoration-color: var(--ink-faint);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
 }
 /* The match the reader is ON. Double rule, no fill: it is distinguished by
    the WEIGHT of the mark, not by swapping its colour, so it survives
@@ -7762,9 +7797,13 @@ textarea.cm-code {
 }
 
 /* A hint that trails its label: lower contrast, and it wraps to the next
-   line instead of forcing the label to truncate. */
+   line instead of forcing the label to truncate. The step down is a TOKEN,
+   not `opacity: 0.5`: half of whatever ink the element had MEASURED
+   3.51:1 on the light page and 2.03:1 / 2.25:1 on `.cm-head__sub` (half
+   of an already-faint grey), all under AA. `--ink-faint` is the faintest
+   grey the palette holds at 4.5:1 or better on every surface. */
 .cm-hint {
-	opacity: 0.5;
+	color: var(--ink-faint);
 	white-space: normal;
 }
 
@@ -7854,7 +7893,8 @@ input.cm-slider::-webkit-slider-runnable-track {
 			var(--ink) var(--cm-slider, 0%),
 			transparent var(--cm-slider, 0%)),
 		var(--bg-3);
-	border: 1px solid var(--line);
+	/* The unfilled track is the control's extent; its edge clears 3:1. */
+	border: 1px solid var(--ink-faint);
 }
 input.cm-slider::-webkit-slider-thumb {
 	-webkit-appearance: none;
@@ -7869,7 +7909,7 @@ input.cm-slider::-webkit-slider-thumb {
 input.cm-slider::-moz-range-track {
 	height: var(--cm-slider-track-h);
 	background: var(--bg-3);
-	border: 1px solid var(--line);
+	border: 1px solid var(--ink-faint);
 }
 input.cm-slider::-moz-range-progress {
 	height: var(--cm-slider-track-h);
@@ -8000,7 +8040,10 @@ input.cm-slider:disabled {
 	display: inline-flex;
 	align-items: center;
 	padding: 0 0.75em;
-	border: 1px solid var(--line);
+	/* The addon shares the field's frame, so it shares the field's edge:
+	   a `--line` addon beside an `--ink-faint` field drew a boundary that
+	   stopped halfway along the control. */
+	border: 1px solid var(--ink-faint);
 	background: var(--bg-2);
 	color: var(--ink-dim);
 	font-family: var(--font-mono);
@@ -8359,7 +8402,9 @@ input.cm-slider:disabled {
 	width: 100%;
 	margin: 0;
 	padding: var(--space-2) var(--space-3);
-	border: 1px solid var(--line);
+	/* The field's edge is its boundary (1.4.11, 3:1) - same token as the
+	   element default; `--line` MEASURED 1.20-1.45:1. */
+	border: 1px solid var(--ink-faint);
 	border-radius: var(--radius-sm);
 	background: var(--bg-2);
 	color: var(--ink);
@@ -8392,14 +8437,19 @@ input.cm-slider:disabled {
 	margin: 0;
 	padding: var(--space-2) var(--space-3);
 	border: 0;
+	/* Reserved, transparent: the active row's edge must not push its text. */
+	border-inline-start: 2px solid transparent;
 	background: transparent;
 	color: var(--ink-dim);
 	font: inherit;
 	text-align: start;
 	cursor: pointer;
 }
+/* The fill is 1.05:1 from the list (MEASURED, dark; 1.14:1 light), and focus
+   stays in the input, so the row Enter will take has no ring either. The
+   inline-start edge in `--ink` is the mark; the fill is the extra. */
 .cm-combobox__option:hover,
-.cm-combobox__option.is-active { background: var(--bg-3); color: var(--ink); }
+.cm-combobox__option.is-active { background: var(--bg-3); color: var(--ink); border-inline-start-color: var(--ink); }
 .cm-combobox__hint { color: var(--ink-faint); font-size: var(--text-sm); }
 
 /* ---------- mention typeahead ----------
@@ -8468,6 +8518,7 @@ input.cm-slider:disabled {
 	margin: 0;
 	padding: var(--space-2) var(--space-3);
 	border: 0;
+	border-inline-start: 2px solid transparent;
 	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--ink-dim);
@@ -8479,10 +8530,13 @@ input.cm-slider:disabled {
    the listbox pattern already publishes, so the paint follows the same
    attribute the accessibility tree does rather than a private class that
    could disagree with it. */
+/* Same mark as the combobox: the fill is 1.05:1, and focus stays in the
+   textarea, so the `--ink` inline-start edge is what shows the row. */
 .cm-mention__option:hover,
 .cm-mention__option[aria-selected='true'] {
 	background: var(--bg-3);
 	color: var(--ink);
+	border-inline-start-color: var(--ink);
 }
 .cm-mention__name { font-weight: 600; }
 .cm-mention__hint { color: var(--ink-faint); font-size: var(--text-sm); }
@@ -9069,14 +9123,21 @@ input.cm-slider:disabled {
 	background: var(--ink);
 	color: var(--bg);
 }
+/* The fills are 1.02:1 / 1.09:1 from the card (MEASURED), so the range is
+   drawn: the day's reserved transparent border takes an `--ink-faint` foot,
+   solid for the committed range and dashed for the hover preview. It runs
+   along the row like a bar and never moves the day. */
 .cm-cal__day[data-in-range='true'] {
 	background: var(--panel-nested);
 	color: var(--ink);
 	border-color: var(--line);
+	border-block-end-color: var(--ink-faint);
 }
 .cm-cal__day[data-preview='true'] {
 	background: var(--bg-3);
 	color: var(--ink);
+	border-block-end-color: var(--ink-faint);
+	border-block-end-style: dashed;
 }
 /* disabled is aria-disabled, not [disabled]: a date the reader cannot
    pick is still a date they must be able to REACH with the arrows. */
@@ -9170,10 +9231,11 @@ input.cm-slider:disabled {
 
    @property --sf-p is load-bearing: custom properties do not
    interpolate without registration, so without it the keyframes would
-   flip discretely at 50% scroll instead of sliding. The @supports gate
-   keeps non-timeline engines on the STATIC rest-state fade - the
-   affordance ships; only the scroll-linkage is lost. (The fallback is
-   free: --sf-p rests at 0 and nothing animates.)
+   flip discretely at 50% scroll instead of sliding. An engine without
+   scroll timelines, a box that does not overflow, and reduced motion
+   all get the plain box: no timeline, no mask (see --sf-on below). A
+   fade that cannot follow the scroll would sit over the last column
+   for good.
 
    Sizes: --fade-size, default min(12%, 40px) - shadcn's 12% with the
    40px cap so a huge box does not fade a quarter of itself. The px
@@ -9182,36 +9244,48 @@ input.cm-slider:disabled {
    knob. MEASURED need: access-log is 806px inside a 308px scroll box
    with no visible scrollbar - a mask on the scrollport IS the hint. */
 @property --sf-p { syntax: "<number>"; inherits: true; initial-value: 0; }
+/* --sf-on is 1 only while the scroll timeline is DRIVING the element, and
+   every fade length is multiplied by it. That is the whole guard, and it
+   closes two holes with one number. A box whose content FITS has an
+   inactive timeline (no scrollable overflow), so the animation has no
+   effect: MEASURED in WebKit before this, a 765px table in a 765px wrapper
+   had its last 39px masked, the "Client" column cut for nothing. And under
+   reduced motion the animation is `none`, which froze --sf-p at 0 - the
+   end edge stayed masked AT the scroll end, so the last column could never
+   be read in full (MEASURED at 390px: 433px of text under the mask). With
+   the timeline gone the mask goes too; the scrollbar is still there. An
+   engine without scroll timelines gets the same: no mask, never a cut. */
+@property --sf-on { syntax: "<number>"; inherits: false; initial-value: 0; }
 .cm-scroll-fade,
 .cm-scroll-fade-y {
 	--fade-size: min(12%, 40px);
 	--sf-p: 0;
 	-webkit-mask-image: linear-gradient(to bottom,
-		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
-		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
-		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)),
-		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)));
+		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1) * var(--sf-on, 0)),
+		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1) * var(--sf-on, 0)),
+		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1) * var(--sf-on, 0)),
+		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1) * var(--sf-on, 0)));
 	mask-image: linear-gradient(to bottom,
-		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
-		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
-		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)),
-		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)));
+		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1) * var(--sf-on, 0)),
+		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1) * var(--sf-on, 0)),
+		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1) * var(--sf-on, 0)),
+		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1) * var(--sf-on, 0)));
 }
 .cm-scroll-fade-x {
 	--fade-size: min(12%, 40px);
 	--sf-p: 0;
 	-webkit-mask-image: linear-gradient(to right,
-		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
-		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
-		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)),
-		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)));
+		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1) * var(--sf-on, 0)),
+		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1) * var(--sf-on, 0)),
+		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1) * var(--sf-on, 0)),
+		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1) * var(--sf-on, 0)));
 	mask-image: linear-gradient(to right,
-		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
-		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
-		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)),
-		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)));
+		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1) * var(--sf-on, 0)),
+		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1) * var(--sf-on, 0)),
+		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1) * var(--sf-on, 0)),
+		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1) * var(--sf-on, 0)));
 }
-@keyframes cm-sf { from { --sf-p: 0; } to { --sf-p: 1; } }
+@keyframes cm-sf { from { --sf-p: 0; --sf-on: 1; } to { --sf-p: 1; --sf-on: 1; } }
 /* Two RULES on purpose: WebKit parses `animation-timeline` as a
    longhand but rejects it inside the `animation` shorthand, and the
    minifier folds longhands together when they share a rule - which
@@ -9241,19 +9315,30 @@ input.cm-slider:disabled {
 /* The stop sign: no mask, no timeline. Declared AFTER the @supports
    gate so equal specificity lands later and wins. */
 .cm-scroll-fade--none {
+	/* `animation: none` as well as the mask: `--none` used to leave the
+	   timeline running, so --sf-p still climbed 0 -> 1 and the element
+	   silently kept the fade the class exists to remove. */
+	animation: none;
 	-webkit-mask-image: none;
 	mask-image: none;
 	animation: none;
 }
 
 /* ---------- shimmer: a currentColor sweep clipped to the glyphs ----------
-   The gradient is built from currentColor (highlight = a color-mix
-   toward white), so the text is fully readable at EVERY frame and in
-   every state - the sweep is an addition, never the thing keeping the
-   words alive. That is also why the whole rule lives inside a
-   @supports gate: color: transparent without background-clip: text
-   would be invisible text, the classic shimmer failure. --none restores
-   plain text; reduced motion disables the sweep in the ONE RM block. */
+   The gradient is built from currentColor, and the highlight is a
+   color-mix toward --accent-bright, the theme's own strongest ink (white
+   on dark, black on light), so the band is never LESS readable than the
+   text it crosses. The glyph fill is hidden with -webkit-text-fill-color,
+   NOT `color: transparent`: `color` is what currentColor resolves to, so
+   clearing it cleared every stop of the gradient with it. MEASURED in
+   WebKit before this: light theme painted zero ink pixels at every frame
+   and dark painted only the moving band. Leaving `color` alone also means
+   a component's own colour rule (the composer marker, an uploading
+   attachment title) sets the INK of the sweep instead of switching the
+   sweep off. The rule lives inside a @supports gate because a hidden
+   fill without background-clip: text would be invisible text. --none
+   restores plain text; reduced motion disables the sweep in the ONE RM
+   block, and the resting frame is solid ink. */
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
 	.cm-shimmer {
 		--shimmer-duration: 2s;
@@ -9262,7 +9347,7 @@ input.cm-slider:disabled {
 		background-image: linear-gradient(var(--shimmer-angle, 110deg),
 			currentColor 0,
 			currentColor calc(50% - var(--shimmer-spread, calc(3ch + 40px)) / 2),
-			color-mix(in srgb, currentColor 45%, white) 50%,
+			color-mix(in srgb, currentColor 45%, var(--accent-bright)) 50%,
 			currentColor calc(50% + var(--shimmer-spread, calc(3ch + 40px)) / 2),
 			currentColor 100%);
 		background-size: 250% 100%;
@@ -9270,14 +9355,17 @@ input.cm-slider:disabled {
 		background-position: 100% 0;
 		-webkit-background-clip: text;
 		background-clip: text;
-		color: transparent;
+		-webkit-text-fill-color: transparent;
 		animation: cm-shimmer var(--shimmer-duration, 2s) linear infinite;
 	}
 }
 @keyframes cm-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* With no `background-clip: text` the @supports gate above never opens, so
+   nothing hides the fill and the element paints its own colour: a
+   `--shimmer` in such an engine is ordinary readable text, not a blank. */
 .cm-shimmer--once { animation-iteration-count: 1; }
 .cm-shimmer--reverse { animation-direction: reverse; }
-.cm-shimmer--none { animation: none; background-image: none; color: inherit; }
+.cm-shimmer--none { animation: none; background-image: none; -webkit-text-fill-color: currentColor; }
 
 /* ---------- the conversation family: bubble, message, marker ----------
    shadcn splits chat into the surface (Bubble), the row (Message) and
@@ -9909,6 +9997,11 @@ input.cm-slider:disabled {
 }
 .cm-quiz__choice:hover { background: var(--bg-3); }
 .cm-quiz__choice:has(input:checked) { border-color: var(--ink); background: var(--surface-raised); }
+/* An unanswered required item: the frames say so too, not only the error
+   line under them (MEASURED, the frames stayed `--line-soft`, 1.16:1). The
+   grey is `--ink-dim`, 3:1 or better on the choice fill; the hue rides on
+   top of the "!" error line the item already shows. */
+.cm-quiz__item[data-invalid] .cm-quiz__choice { border-color: var(--tone, var(--ink-dim)); }
 .cm-quiz__choice:has(input:focus-visible) {
 	outline: var(--focus-width) solid var(--focus);
 	outline-offset: calc(var(--focus-offset) * -1);
@@ -9921,7 +10014,8 @@ input.cm-slider:disabled {
 	font-size: var(--text-sm);
 	min-height: var(--tap);
 	max-width: 100%;
-	border: 1px solid var(--line);
+	/* 3:1 boundary, as the element default: `--line` MEASURED 1.15-1.45:1. */
+	border: 1px solid var(--ink-faint);
 	background: var(--bg);
 	color: var(--ink);
 	padding: 0 var(--space-2);
@@ -10073,6 +10167,12 @@ input.cm-slider:disabled {
 	text-transform: uppercase;
 }
 .cm-dropdown__item--danger { color: var(--tone, var(--ink)); text-decoration: underline; }
+/* The underline is the destructive item's only non-hue marker, and the
+   shared hover/focus rule above is (0,2,0) and clears it - MEASURED, the
+   danger row read "underline" at rest and "none" the moment it was pointed
+   at or focused, i.e. exactly when the user is about to choose it. */
+.cm-dropdown__item--danger:hover,
+.cm-dropdown__item--danger:focus-visible { color: var(--tone, var(--ink)); text-decoration: underline; }
 .cm-dropdown__item--danger .cm-dropdown__icon { color: var(--tone, var(--ink)); }
 /* A submenu is a menu inside a menu: it opens BESIDE its host panel, never
    under it. anchorPopover()'s submenu branch places it (fixed, viewport
@@ -10122,7 +10222,13 @@ input.cm-slider:disabled {
 	color: var(--sidebar-foreground);
 	border-inline-end: 1px solid var(--sidebar-border);
 	overflow: hidden;
-	transition: width 0.2s ease-linear, transform 0.2s ease-linear;
+	/* `ease-linear` is not a CSS easing keyword - the declaration was
+	   invalid, so WebKit dropped the whole transition and the panel
+	   snapped. The timing lives on the motion tokens, and visibility is
+	   in the list because a hide has to wait for the slide. */
+	transition: width var(--cm-t-slow) var(--cm-ease),
+		transform var(--cm-t-slow) var(--cm-ease),
+		visibility 0s;
 }
 .cm-sidebar[data-state='collapsed'] .cm-sidebar__panel {
 	width: var(--sidebar-icon-width);
@@ -10133,6 +10239,16 @@ input.cm-slider:disabled {
 	inset-block: 0;
 	inset-inline-start: 0;
 	transform: translateX(-100%);
+}
+/* The collapsed off-canvas panel is off-screen, so it must leave the tab
+   order too - the same repair the phone sheet gets, for the same reason:
+   MEASURED in WebKit at 1280px, its links were still Tab stops at x=-256. */
+@media (min-width: 768px) {
+	.cm-sidebar[data-collapsible='offcanvas'][data-state='collapsed']
+		.cm-sidebar__panel {
+		visibility: hidden;
+		transition-delay: 0s, 0s, var(--cm-t-slow);
+	}
 }
 .cm-sidebar[data-side='right'] .cm-sidebar__panel {
 	order: 2;
@@ -10150,6 +10266,7 @@ input.cm-slider:disabled {
 	width: var(--sidebar-width);
 	transform: none;
 	position: sticky;
+	visibility: visible;
 }
 
 /* variant: floating - the panel gets its own frame, off the page edge */
@@ -10233,7 +10350,7 @@ input.cm-slider:disabled {
 }
 .cm-sidebar__grouplabel::after {
 	content: '\25BE';
-	transition: transform 0.15s ease;
+	transition: transform var(--cm-t) var(--cm-ease);
 }
 .cm-sidebar__grouplabel[aria-expanded='true']::after { transform: rotate(180deg); }
 /* visibility of the group/sub panels is the `hidden` ATTRIBUTE, flipped
@@ -10337,6 +10454,20 @@ input.cm-slider:disabled {
 	}
 }
 
+/* The group label, the group action and the per-row action each set their
+   own box, so base.css's element floor never reaches them: MEASURED at 32
+   on one axis (audit 2026-11-20). The row action is revealed on
+   hover/focus-within, so a touch user reaches it by focusing the row -
+   which is also why it needs the full square rather than the 2rem it had. */
+@media (pointer: coarse) {
+	.cm-sidebar__grouplabel { min-height: var(--tap); }
+	.cm-sidebar__groupaction,
+	.cm-sidebar__action {
+		min-inline-size: var(--tap);
+		min-block-size: var(--tap);
+	}
+}
+
 /* the sub list expands IN the panel - no popover, no placer: it is
    disclosure, same as every other inline reveal in the library. */
 .cm-sidebar__sub {
@@ -10391,7 +10522,7 @@ input.cm-slider:disabled {
 	height: 2.5rem;
 	background: var(--line);
 	opacity: 0;
-	transition: opacity 0.15s ease;
+	transition: opacity var(--cm-t) var(--cm-ease);
 }
 .cm-sidebar__rail:hover::after,
 .cm-sidebar__rail[data-dragging]::after { opacity: 1; }
@@ -10413,6 +10544,15 @@ input.cm-slider:disabled {
 	}
 	.cm-sidebar[data-mobile-open='true'] .cm-sidebar__panel {
 		transform: none;
+	}
+	/* The closed sheet leaves the tab order (see the off-canvas rule
+	   above). MEASURED in WebKit at 390px before this: nine Tab stops
+	   landed on links at x=-276, inside a sheet nobody could see. A
+	   collapsible=none panel is in the flow on a phone and stays. */
+	.cm-sidebar:not([data-mobile-open='true']):not([data-collapsible='none'])
+		.cm-sidebar__panel {
+		visibility: hidden;
+		transition-delay: 0s, 0s, var(--cm-t-slow);
 	}
 	.cm-sidebar[data-side='right'] .cm-sidebar__panel {
 		inset-inline-start: auto;
@@ -11086,7 +11226,10 @@ input.cm-slider:disabled {
 	align-items: flex-end;
 	gap: var(--space-2);
 	padding: var(--space-2) var(--space-3);
-	border: 1px solid var(--line);
+	/* `--ink-faint`: the field inside has no border of its own, so this
+	   frame is the composer's only boundary (1.4.11, 3:1). `--line`
+	   MEASURED 1.31:1 dark / 1.39:1 light. */
+	border: 1px solid var(--ink-faint);
 	border-radius: var(--radius);
 	/* --panel-nested, not --panel: a composer sits ON a panel, and the
 	   two identical fills would make the frame the only edge the box
@@ -11095,7 +11238,16 @@ input.cm-slider:disabled {
 	box-shadow: var(--shadow-1);
 	transition: border-color var(--cm-t) var(--cm-ease);
 }
-.cm-composer__bar:focus-within { border-color: var(--focus); }
+.cm-composer__bar:focus-within {
+	border-color: var(--focus);
+	/* The bar rests at --ink-faint, which IS --focus: a border colour
+	   change alone shows nothing. The ring is the focus indicator. */
+	outline: 1px solid var(--focus);
+	outline-offset: 2px;
+}
+@media (pointer: coarse) {
+	.cm-composer__bar:focus-within { outline-width: var(--focus-width-coarse); }
+}
 /* THREE selectors, and the third one is load-bearing twice over.
 
    `textarea:not(.cm-search__input)` in base.css is (0,1,1) and owns the
@@ -11973,11 +12125,9 @@ input.cm-slider:disabled {
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
 	.cm-grad-text {
 		--cm-grad-angle: 120deg;
-		--cm-grad-from: currentColor;
-		--cm-grad-to: currentColor;
 		background-image: linear-gradient(var(--cm-grad-angle, 120deg),
-			var(--cm-grad-from, currentColor),
-			var(--cm-grad-to, currentColor));
+			var(--cm-grad-from, var(--ink)),
+			var(--cm-grad-to, var(--ink)));
 		-webkit-background-clip: text;
 		background-clip: text;
 		color: transparent;
@@ -12794,7 +12944,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	--tone-soft: var(--chroma-warn-soft);
 	--tone-line: var(--chroma-warn-line);
 }
-:where(.cm-tone--err, .cm-chip--err, .cm-alert--err, .cm-callout--err, .cm-toast--err, .cm-status--err, .cm-status-code--err, .cm-tile--err, .cm-term__line--error, .cm-field__error, .cm-code[aria-invalid='true'], .cm-btn--danger, .cm-dropzone--err, .cm-method--delete, .cm-dropdown__item--danger, .cm-bubble--danger, .cm-attach--error, .cm-trace__item.is-error, .cm-diff__row[data-op='delete']) {
+:where(.cm-tone--err, .cm-chip--err, .cm-alert--err, .cm-callout--err, .cm-toast--err, .cm-status--err, .cm-status-code--err, .cm-tile--err, .cm-term__line--error, .cm-field__error, .cm-code[aria-invalid='true'], .cm-btn--danger, .cm-dropzone--err, .cm-method--delete, .cm-dropdown__item--danger, .cm-bubble--danger, .cm-attach--error, .cm-trace__item.is-error, .cm-diff__row[data-op='delete'], .cm-quiz__item[data-invalid]) {
 	--tone: var(--chroma-err);
 	--tone-soft: var(--chroma-err-soft);
 	--tone-line: var(--chroma-err-line);
@@ -13605,7 +13755,13 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-guildrail__unread,
 	.cm-dot--on,
 	.cm-timeline__item--now::after,
-	.cm-carousel__page[aria-current='true']::before { background-color: CanvasText !important; }
+	.cm-carousel__page[aria-current='true']::before,
+	.cm-meter__seg,
+	.cm-navmenu__indicator::after,
+	th[aria-sort='ascending'] button.cm-table__sort::after,
+	th[aria-sort='descending'] button.cm-table__sort::after,
+	button.cm-table__sort[aria-sort='ascending']::after,
+	button.cm-table__sort[aria-sort='descending']::after { background-color: CanvasText !important; }
 
 	.cm-tabs__tab[aria-selected='true'],
 	.cm-seg__opt[aria-pressed='true'],
@@ -13618,7 +13774,14 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-step.is-current .cm-step__marker,
 	.cm-row--on,
 	.cm-table tbody tr[aria-selected='true'] td,
-	.cm-quiz__choice:has(input:checked) {
+	.cm-quiz__choice:has(input:checked),
+	.cm-toolbar__view[aria-pressed='true'],
+	.cm-combobox__option.is-active,
+	.cm-command .cm-command__item.is-active,
+	.cm-mention__option[aria-selected='true'],
+	.cm-msglist__reaction[aria-pressed='true'],
+	.cm-findbar__hit--current,
+	.cm-section--on {
 		background-color: Highlight !important;
 		color: HighlightText !important;
 	}
@@ -13641,7 +13804,15 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 		.cm-step.is-current .cm-step__marker,
 		.cm-row--on,
 		.cm-table tbody tr[aria-selected='true'] td,
-		.cm-quiz__choice:has(input:checked)
+		.cm-quiz__choice:has(input:checked),
+		.cm-toolbar__view[aria-pressed='true'],
+		.cm-combobox__option.is-active,
+		.cm-command .cm-command__item.is-active,
+		.cm-mention__option[aria-selected='true'],
+		.cm-msglist__reaction[aria-pressed='true'],
+		.cm-findbar__hit--current,
+		.cm-section--on,
+		.cm-btn[aria-pressed='true']
 	) * {
 		background-color: transparent !important;
 		color: HighlightText !important;
@@ -13653,12 +13824,65 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 		border-color: Highlight !important;
 	}
 
+	/* Marks that are not a fill, but whose meaning the mode would erase.
+	   Each comment says what is left without the rule. */
+	/* The stacked meter's segments are all CanvasText now; the 1px seam
+	   between two of them is a border, which the mode would force to the
+	   same CanvasText, so the shares would run together into one bar. */
+	.cm-meter__seg + .cm-meter__seg { border-inline-start-color: Canvas !important; }
+	/* `--faint` is the domain the reader is least likely to care about,
+	   and the variant is the meaning: with every fill forced to CanvasText
+	   it was identical to the default. An outlined hollow bar is the same
+	   length and visibly the weaker one. */
+	.cm-meter--faint .cm-meter__fill {
+		background-color: Canvas !important;
+		outline: 1px solid CanvasText;
+		outline-offset: -1px;
+	}
+	/* A calendar range is drawn by the day's foot (see .cm-cal__day
+	   [data-in-range]); named here so a later rule that clears the colour
+	   cannot leave the range as a fill the mode erases. */
+	.cm-cal__day[data-in-range='true'],
+	.cm-cal__day[data-preview='true'] { border-block-end-color: CanvasText !important; }
+	/* Every find match: the underline is the mark, the wash is dropped.
+	   `:not(--current)` because the current match is the inverted one: its
+	   mark is the box, and it is named in the Highlight rule above. */
+	.cm-findbar__hit:not(.cm-findbar__hit--current) { text-decoration-color: CanvasText !important; }
+	/* The spinner turns because ONE side differs; the mode paints all four
+	   sides one colour, which is a still ring. The moving side takes
+	   Highlight. */
+	.cm-spinner { border-top-color: Highlight !important; }
+	/* Danger's second rule is an inset box-shadow, which the mode drops, so
+	   danger rendered as outline. An inset outline survives. */
+	.cm-bubble--danger {
+		outline: 1px solid CanvasText;
+		outline-offset: -2px;
+	}
+	/* The reader's own reaction is also Highlight above; the doubled edge
+	   is an inset shadow outside this mode, so draw it the same way. */
+	.cm-msglist__reaction--mine {
+		outline: 1px solid CanvasText;
+		outline-offset: -2px;
+	}
+	/* A placeholder is a fill and a hairline; GrayText says "not content
+	   yet" where CanvasText would draw it as a real empty box. */
+	.cm-skeleton__line,
+	.cm-skeleton__block { border-color: GrayText !important; }
 	/* The track has no border, only a fill, so here it was an unframed knob
 	   floating in the row. An outline frames it without moving the knob (a
 	   border would add to the box); the focus ring is a longer selector and
 	   still replaces it while the input is focused. On and off need no
 	   colour: the knob's position is the state, here as everywhere. */
 	.cm-switch__track { outline: 1px solid CanvasText; }
+	/* A scroll-fade's mask is a background effect, and forced colors drops
+	   it: without a stop sign the "there is more" affordance is simply gone
+	   in High Contrast, with the cut text as the only clue. */
+	.cm-scroll-fade,
+	.cm-scroll-fade-x,
+	.cm-scroll-fade-y { -webkit-mask-image: none !important; mask-image: none !important; }
+	/* The switch's checked state was a fill and a transform and nothing
+	   else, so in this mode it was the same pixels as off. */
+	.cm-switch > input:checked ~ .cm-switch__track { outline-color: Highlight; }
 	.cm-codebar > pre { background-image: none; }
 	/* Texture is decorative and is dropped by forced colors anyway; make it
 	   explicit so no stray background-image survives. */

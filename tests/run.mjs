@@ -1349,7 +1349,9 @@ check('the element default and the class agree, or a full and a scoped adoption 
 		['font-size', /font-size:\s*max\(var\(--min-font\),\s*1rem\)/, /font-size:\s*max\(var\(--min-font\),\s*1rem\)/],
 		['colour', /color:\s*var\(--ink\);/, /color:\s*var\(--ink\);/],
 		['fill', /background-color:\s*var\(--bg-2\)/, /background-color:\s*var\(--bg-2\)/],
-		['border', /border:\s*1px solid var\(--line\)/, /border:\s*1px solid var\(--line\)/],
+		// `--ink-faint` in BOTH halves: the edge is the control's boundary
+		// and clears 3:1 (a20 audit: `--line` measured 1.31:1 / 1.39:1).
+		['border', /border:\s*1px solid var\(--ink-faint\)/, /border:\s*1px solid var\(--ink-faint\)/],
 		['radius', /border-radius:\s*var\(--radius-sm\)/, /border-radius:\s*var\(--radius-sm\)/],
 		['tap floor', /min-height:\s*var\(--tap\)/, /min-height:\s*var\(--tap\)/],
 		['line-height', /line-height:\s*1\.5/, /line-height:\s*1\.5/],
@@ -17300,8 +17302,11 @@ console.log('\nshadcn-parity: guildrail + composer');
 
 	check('batch 29: the composer bar is the focus affordance', () => {
 		const bar = ruleBodies(block, '.cm-composer__bar').join('\n');
-		assert(/border:\s*1px solid var\(--line\)/.test(bar),
-			'the bar is not a hairline frame, so there is nothing to light up');
+		// `--ink-faint`, not `--line`: the bar's frame is the composer's only
+		// boundary (the field inside draws none), so it clears 3:1 - a20
+		// audit measured `--line` at 1.31:1 dark / 1.39:1 light.
+		assert(/border:\s*1px solid var\(--ink-faint\)/.test(bar),
+			'the bar is not a 3:1 frame, so there is nothing to light up');
 		const focus = ruleBodies(block, '.cm-composer__bar:focus-within').join('\n');
 		assert(focus, 'no :focus-within rule on the bar');
 		assert(/border-color:\s*var\(--focus\)/.test(focus),
@@ -18231,7 +18236,7 @@ console.log('\ncontract: typeset (the markdown styling system)');
 			+ 'gate exists to prevent');
 	});
 
-	check('hero: the gradient stops fall back to currentColor, never to transparent', () => {
+	check('hero: the gradient stops fall back to an opaque ink, never to transparent', () => {
 		const body = ruleBody('.cm-grad-text') || '';
 		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
 		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');
@@ -18241,11 +18246,20 @@ console.log('\ncontract: typeset (the markdown styling system)');
 		// The ANGLE is not a colour and has its own correct default - it is
 		// not a stop, and holding it to the colour rule would push the
 		// real failure (a transparent colour) out of the test's reach.
-		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*([^)]+)\)/g)) {
-			assert(m[2].trim() === 'currentColor',
+		// A fallback is either a nested `var(...)` or one bare token, and the
+		// lazy tail has to allow both: `[^)]+` stopped at the first `)` -
+		// inside `var(--ink)` - and compared the truncated `var(--ink`, and a
+		// plain `[\s\S]*?\)\)` cannot tell `var(--ink))` from the real close.
+		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*((?:var\([^)]*\)|[^,)]*))\)/g)) {
+			// The fallback is a REAL colour, and it has to be: the clip paints
+			// the glyphs with the gradient and sets `color: transparent`, so the
+			// element's own currentColor is transparent - a20 measured both hero
+			// specimens painting two rgba(0,0,0,0) stops, i.e. no text at all.
+			// `--ink` is the theme's opaque ink, so an unset stop is flat text.
+			assert(m[2].trim() === 'var(--ink)',
 				`${m[1]} falls back to \`${m[2].trim()}\`; a colour stop must degrade to `
-				+ 'currentColor, because a missing stop must never be the difference between '
-				+ 'readable and invisible');
+				+ 'var(--ink), because currentColor is transparent under the clip and a '
+				+ 'missing stop must never be the difference between readable and invisible');
 		}
 		assert(/var\(\s*--cm-grad-angle\s*,/.test(body), 'the angle has no fallback');
 		// The library is zero-chroma, so it must not ship a stop of its own.
@@ -22013,7 +22027,34 @@ check('chroma: a reader never out-ranks a state rule', () => {
 	// STATE_HUES. Every other reader sits BESIDE a rule and must weigh one class.
 	// The exemption is named, not sniffed from the text: filtering on
 	// ':where(' let a reader rewritten with :is() fall out of the check.
+	// TWO kinds of reader may weigh more than one class, and both are named
+	// here rather than sniffed from the text:
+	//   1. a state rule (`.cm-status--ok .cm-status__value::before`) - the
+	//      reader IS the state, pinned in STATE_HUES;
+	//   2. a reader that has to BEAT a shared rule it sits under. The a20
+	//      audit's are `.cm-quiz__item[data-invalid] .cm-quiz__choice` (3),
+	//      which must outrank `.cm-quiz__choice:has(input:checked)` (0,2,1)
+	//      so an answered choice of an invalid item is still marked, and
+	//      `.cm-dropdown__item--danger:hover` / `:focus-visible` (2), which
+	//      tie the shared `.cm-dropdown__item:hover` (0,2,0) and win on source
+	//      order to keep the destructive item's underline. Each is pinned with
+	//      the rule it must beat, so the claim is checkable: drop the rival
+	//      and the entry fails.
 	const pinned = new Set(STATE_HUES.flatMap(([, , readSel]) => splitSelectors(readSel)));
+	const mustBeat = [
+		['.cm-quiz__item[data-invalid] .cm-quiz__choice', '.cm-quiz__choice:has(input:checked)'],
+		['.cm-dropdown__item--danger:hover', '.cm-dropdown__item:hover'],
+		['.cm-dropdown__item--danger:focus-visible', '.cm-dropdown__item:focus-visible'],
+	];
+	for (const [reader, rival] of mustBeat) {
+		assert(allCompRules.some((r) => splitSelectors(r.sel).includes(reader)),
+			`${reader} is gone, so this check no longer proves what it says`);
+		assert(allCompRules.some((r) => splitSelectors(r.sel).includes(rival)),
+			`${rival} is gone, so there is nothing for ${reader} to out-weigh`);
+		assert(weight(reader) >= weight(rival) && weight(reader) > 1,
+			`${reader} weighs ${weight(reader)} against ${rival}'s ${weight(rival)}`);
+		pinned.add(reader);
+	}
 	const isStateRule = (r) => splitSelectors(r.sel).some((s) => pinned.has(s));
 	const beside = toneReaders.filter((r) => !isStateRule(r));
 	assert(beside.length >= 8, `only ${beside.length} reader(s) are written beside a rule, so the scan is reading too little`);
@@ -22023,7 +22064,7 @@ check('chroma: a reader never out-ranks a state rule', () => {
 			if (weight(s) > 1) heavy.push(`"${s}" (${weight(s)})`);
 		}
 	}
-	assert(heavy.length === 0, `${heavy.length} reader(s) out-weigh one class and are not a state rule pinned in STATE_HUES, so they beat the hover and accent rules they sit beside: ${heavy.join(', ')}`);
+	assert(heavy.length === 0, `${heavy.length} reader(s) out-weigh one class and are not a state rule pinned in STATE_HUES nor a reader pinned in mustBeat, so they beat the hover and accent rules they sit beside: ${heavy.join(', ')}`);
 	for (const [sel, n] of [['.cm-chip--action:hover', 2], ['.cm-meter--accent .cm-meter__fill', 2]]) {
 		assert(allCompRules.some((r) => splitSelectors(r.sel).includes(sel)), `${sel} is gone, so this check no longer proves what it says`);
 		assert(weight(sel) === n, `${sel} was expected to weigh ${n}, got ${weight(sel)}`);
@@ -22958,3 +22999,257 @@ check('the workbench specimens are in the showcase and the README', () => {
 		assert(list.includes('verify-a20-tap'), 'tests/browser-harnesses.txt does not list verify-a20-tap');
 	});
 }
+
+/* ================= a20 audit, lane css: paint and cascade fixes =================
+   One check per fix. The WebKit half (painted pixels, tab order, masks,
+   forced-colour matching) is tests/verify-a20-css.py; these pin the rules
+   so a revert fails here without a browser. */
+{
+	const a20Tokens = (() => {
+		const raw = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
+		const block = (sel) => {
+			const at = raw.indexOf(sel);
+			assert(at > -1, `tokens.css has no ${sel} block`);
+			const body = raw.slice(raw.indexOf('{', at) + 1, raw.indexOf('}', at));
+			const out = {};
+			for (const m of body.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/gi)) out[m[1]] = m[2];
+			return out;
+		};
+		return { dark: block(":root,\n:root[data-theme='dark'] {"), light: block(":root[data-theme='light'] {") };
+	})();
+	const a20Lum = (hex) => {
+		const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+			.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+	};
+	const a20Ratio = (a, b) => {
+		const [x, y] = [a20Lum(a), a20Lum(b)];
+		return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+	};
+	// Every surface a control in this library sits on.
+	const A20_SURFACES = ['--bg', '--bg-2', '--bg-3', '--panel', '--panel-nested'];
+	const a20Body = (src, sel) => ruleBodies(src, sel).join('\n');
+
+	check('a20: shimmer hides the glyph fill, not the colour, so currentColor stays the ink', () => {
+		const at = compSrc.indexOf('.cm-shimmer {');
+		assert(at > -1, 'no .cm-shimmer rule');
+		const body = compSrc.slice(at, compSrc.indexOf('}', at));
+		assert(/-webkit-text-fill-color:\s*transparent/.test(body),
+			'shimmer does not hide the fill with -webkit-text-fill-color');
+		assert(!/(^|[;\s{])color:\s*transparent/.test(body),
+			'shimmer sets color: transparent, which makes every currentColor stop transparent - invisible text (light theme painted 0 ink pixels)');
+		assert(!/,\s*white\)/.test(body), 'the sweep mixes toward a literal white; use the theme token');
+		assert(/-webkit-text-fill-color:\s*currentColor/.test(a20Body(compSrc, '.cm-shimmer--none')),
+			'shimmer --none does not restore the glyph fill');
+	});
+
+	check('a20: every text control edge clears 3:1 on every surface, in both themes', () => {
+		const field = /(?:^|\n)input:not\(\[type='checkbox'\]\)[^{]*\{([^}]*)\}/.exec(baseSrc);
+		assert(field, 'base.css field block not found');
+		const targets = [
+			['base field block', field[1], 'border'],
+			['.cm-select', a20Body(compSrc, '.cm-select'), 'border'],
+			['.cm-combobox__input', a20Body(compSrc, '.cm-combobox__input'), 'border'],
+			['.cm-input-group__addon', a20Body(compSrc, '.cm-input-group__addon'), 'border'],
+			['.cm-quiz__input', a20Body(compSrc, '.cm-quiz__input'), 'border'],
+			['.cm-composer__bar', a20Body(compSrc, '.cm-composer__bar'), 'border'],
+			['.cm-dropzone', a20Body(compSrc, '.cm-dropzone'), 'border'],
+			['slider track (webkit)', a20Body(compSrc, 'input.cm-slider::-webkit-slider-runnable-track'), 'border'],
+			['slider track (moz)', a20Body(compSrc, 'input.cm-slider::-moz-range-track'), 'border'],
+			['.cm-chip--set', a20Body(compSrc, '.cm-chip--set'), 'border-color'],
+			['.cm-inline rest underline', a20Body(compSrc, '.cm-inline'), 'border-bottom'],
+			['.cm-tag--accent', a20Body(compSrc, '.cm-tag--accent'), 'border-color'],
+		];
+		const bad = [];
+		for (const [label, body, prop] of targets) {
+			const m = new RegExp('(?:^|[;\\s])' + prop + ':\\s*[^;]*var\\((--[a-z0-9-]+)\\)').exec(body);
+			if (!m) { bad.push(`${label}: no ${prop} token`); continue; }
+			for (const theme of ['dark', 'light']) {
+				const edge = a20Tokens[theme][m[1]];
+				if (!edge) { bad.push(`${label}: ${m[1]} is not a palette token`); continue; }
+				for (const s of A20_SURFACES) {
+					const r = a20Ratio(edge, a20Tokens[theme][s]);
+					if (r < 3) bad.push(`${label} ${m[1]} on ${s} (${theme}) ${r.toFixed(2)}:1`);
+				}
+			}
+		}
+		assert(bad.length === 0, `control boundaries under WCAG 1.4.11 3:1: ${bad.join('; ')}`);
+	});
+
+	check('a20: the base field block steps aside for .cm-inline__input, which keeps the 16px floor', () => {
+		// Every rule in the chain, not just the first: the fill/edge live in
+		// the second (the width rule), and a `:not()` added to one part only
+		// would leave the other two painting over the inline editor.
+		const sels = [/(?:^|\n)(input:not\(\[type='checkbox'\]\)[^{]*)\{[^}]*font-family/.exec(baseSrc),
+			/(?:^|\n)(input:not\(\[type='checkbox'\]\)[^{]*)\{[^}]*width:\s*100%/.exec(baseSrc)]
+			.filter(Boolean).map((m) => m[1]);
+		assert(sels.length === 2, `expected the field block and its width rule, found ${sels.length}`);
+		const sel = sels.join('\n');
+		assert(sel, 'base.css field block not found');
+		for (const part of sel.split(',')) {
+			assert(part.includes(':not(.cm-inline__input)'),
+				`the field block selector \`${part.trim()}\` does not exclude .cm-inline__input, so its border, fill and padding beat the inline editor's own (measured --line, 1.31:1)`);
+		}
+		const inp = (compSrc.match(/^\.cm-inline__input\s*\{([^}]*)\}/m) || [, ''])[1];
+		assert(/font-size:\s*max\(var\(--min-font\),\s*1rem\)/.test(inp),
+			'.cm-inline__input lost the 16px form-text floor the field block used to give it - iOS zooms on focus');
+	});
+
+	check('a20: a closed sidebar leaves the tab order, and its transition is a real easing', () => {
+		const panel = a20Body(compSrc, '.cm-sidebar__panel');
+		assert(!/ease-linear/.test(compSrc), '`ease-linear` is not a CSS easing; WebKit drops the whole transition');
+		assert(/transition:\s*width var\(--cm-t-slow\) var\(--cm-ease\)/.test(panel),
+			'the panel transition is not on the motion tokens');
+		assert(/visibility 0s/.test(panel), 'the panel does not transition visibility, so a hide cannot wait for the slide');
+		const mob = allAtRuleBodies(compSrc, '@media (max-width: 767px)');
+		const closed = /\.cm-sidebar:not\(\[data-mobile-open='true'\]\):not\(\[data-collapsible='none'\]\)\s*\.cm-sidebar__panel\s*\{([^}]*)\}/.exec(mob);
+		assert(closed && /visibility:\s*hidden/.test(closed[1]),
+			'the closed phone sheet is not visibility: hidden - its links stay in the tab order at x=-276');
+		assert(/transition-delay:\s*0s,\s*0s,\s*var\(--cm-t-slow\)/.test(closed[1]),
+			'the closed sheet hides at once instead of after the slide');
+		const desk = allAtRuleBodies(compSrc, '@media (min-width: 768px)');
+		assert(/\[data-collapsible='offcanvas'\]\[data-state='collapsed'\]\s*\.cm-sidebar__panel\s*\{[^}]*visibility:\s*hidden/.test(desk),
+			'a collapsed off-canvas panel stays in the tab order on desktop');
+		for (const sel of ['.cm-sidebar__grouplabel::after', '.cm-sidebar__rail::after']) {
+			assert(/transition:[^;]*var\(--cm-t\) var\(--cm-ease\)/.test(a20Body(compSrc, sel)),
+				`${sel} uses a timing literal`);
+		}
+	});
+
+	check('a20: the terminal anchors its jump-to-tail button', () => {
+		assert(/position:\s*relative/.test(a20Body(compSrc, '.cm-term')),
+			'.cm-term is static, so the absolute jump button floats over the first screen of the page');
+		assert(/z-index:\s*var\(--z-/.test(a20Body(compSrc, '.cm-term__jump-tail')),
+			'the jump button z-index is a literal');
+	});
+
+	check('a20: scroll-fade masks only while the scroll timeline drives it', () => {
+		assert(compSrc.includes('@property --sf-on { syntax: "<number>"; inherits: false; initial-value: 0; }'),
+			'--sf-on is not registered with initial 0');
+		const lens = (compSrc.match(/var\(--fade-size, min\(12%, 40px\)\) \* var\(--sf-[a-z]+-k, 1\)( \* var\(--sf-on, 0\))?\)/g) || []);
+		assert(lens.length === 16, `expected 16 fade lengths, found ${lens.length}`);
+		assert(lens.every((l) => l.includes('var(--sf-on, 0)')),
+			'a fade length is not gated on --sf-on: a table that fits (or one under reduced motion, at the scroll end) is masked');
+		assert(/@keyframes cm-sf \{ from \{ --sf-p: 0; --sf-on: 1; \} to \{ --sf-p: 1; --sf-on: 1; \} \}/.test(compSrc),
+			'the scroll animation does not switch --sf-on on');
+	});
+
+	check('a20: a .cm-prose-table inside .cm-prose stays a table', () => {
+		assert(ruleBodies(compSrc, '.cm-prose table').length === 0,
+			'a bare `.cm-prose table` rule (0,1,1) beats .cm-prose-table (0,1,0) and turns it into a block scroller');
+		assert(/display:\s*block/.test(a20Body(compSrc, '.cm-prose table:not(.cm-prose-table)')),
+			'a plain prose table no longer gets its own scrollport');
+	});
+
+	check('a20: a hint is a token grey that passes 4.5:1, not half-opacity ink', () => {
+		const body = a20Body(compSrc, '.cm-hint');
+		assert(!/opacity/.test(body), '.cm-hint still fades with opacity (measured 2.03-3.51:1)');
+		const m = /color:\s*var\((--[a-z-]+)\)/.exec(body);
+		assert(m, '.cm-hint has no token colour');
+		for (const theme of ['dark', 'light']) {
+			for (const s of A20_SURFACES) {
+				const r = a20Ratio(a20Tokens[theme][m[1]], a20Tokens[theme][s]);
+				assert(r >= 4.5, `.cm-hint ${m[1]} on ${s} (${theme}) is ${r.toFixed(2)}:1`);
+			}
+		}
+	});
+
+	check('a20: a find match carries a 3:1 underline, not only a 1.09:1 wash', () => {
+		// The plain rule only: the forced-colors override is
+		// `.cm-findbar__hit:not(--current)` and `!important`, and concatenating
+		// both bodies hid the real one behind a rule that cannot apply here.
+		const body = ruleBodies(compSrc, '.cm-findbar__hit').find((b) => !/!important/.test(b)) || '';
+		assert(body, 'no plain .cm-findbar__hit rule');
+		assert(/text-decoration-line:\s*underline/.test(body), 'a non-current hit has no underline');
+		assert(/text-decoration-color:\s*var\(--ink-(faint|dim)\)/.test(body),
+			'the hit underline is not a 3:1 grey');
+	});
+
+	check('a20: the danger menu item keeps its underline on hover and focus', () => {
+		for (const sel of ['.cm-dropdown__item--danger:hover', '.cm-dropdown__item--danger:focus-visible']) {
+			assert(/text-decoration:\s*underline/.test(a20Body(compSrc, sel)),
+				`${sel} does not restore the underline; the shared hover rule clears it at (0,2,0)`);
+		}
+	});
+
+	check('a20: active list rows and calendar ranges carry a mark, not a 1.05:1 fill', () => {
+		for (const sel of ['.cm-combobox__option', '.cm-mention__option']) {
+			assert(/border-inline-start:\s*2px solid transparent/.test(a20Body(compSrc, sel)),
+				`${sel} does not reserve the edge, so the active row would shift`);
+		}
+		assert(/border-inline-start-color:\s*var\(--ink\)/.test(a20Body(compSrc, '.cm-combobox__option.is-active')),
+			'the active combobox option has no edge');
+		assert(/border-inline-start-color:\s*var\(--ink\)/.test(a20Body(compSrc, ".cm-mention__option[aria-selected='true']")),
+			'the selected mention option has no edge');
+		assert(/border-block-end-color:\s*var\(--ink-faint\)/.test(a20Body(compSrc, ".cm-cal__day[data-in-range='true']")),
+			'an in-range day has no drawn mark (fill 1.01:1)');
+		const prev = a20Body(compSrc, ".cm-cal__day[data-preview='true']");
+		assert(/border-block-end-color:\s*var\(--ink-faint\)/.test(prev) && /border-block-end-style:\s*dashed/.test(prev),
+			'a preview day has no dashed mark');
+	});
+
+	check('a20: an invalid quiz item marks its choice frames', () => {
+		assert(/border-color:\s*var\(--tone,\s*var\(--ink-dim\)\)/.test(a20Body(compSrc, '.cm-quiz__item[data-invalid] .cm-quiz__choice')),
+			'an unanswered required item leaves its choices at --line-soft (1.16:1)');
+	});
+
+	check('a20: the composer frame shows focus with the ring, not a colour step', () => {
+		const f = a20Body(compSrc, '.cm-composer__bar:focus-within');
+		assert(/outline:\s*1px solid var\(--focus\)/.test(f),
+			'the bar rests at --ink-faint (= --focus), so a border colour change alone shows no focus');
+	});
+
+	check('a20: the forced-colors block covers every state the audit found erased', () => {
+		const body = forcedColorsBlocks(compSrc).map((b) => b.body).join('\n');
+		const need = [
+			".cm-toolbar__view[aria-pressed='true']", '.cm-combobox__option.is-active',
+			".cm-cal__day[data-in-range='true']", ".cm-cal__day[data-preview='true']",
+			'.cm-command .cm-command__item.is-active', '.cm-meter__seg,', '.cm-meter__seg + .cm-meter__seg',
+			".cm-mention__option[aria-selected='true']", '.cm-bubble--danger {',
+			".cm-msglist__reaction[aria-pressed='true']", '.cm-msglist__reaction--mine',
+			'.cm-navmenu__indicator::after', "th[aria-sort='ascending'] button.cm-table__sort::after",
+			'.cm-findbar__hit:not(.cm-findbar__hit--current)', '.cm-findbar__hit--current', '.cm-section--on', '.cm-spinner {',
+			'.cm-meter--faint .cm-meter__fill', '.cm-skeleton__line',
+		];
+		const missing = need.filter((n) => !body.includes(n));
+		assert(missing.length === 0, `not in the forced-colors block: ${missing.join(', ')}`);
+		// A selected state must be in BOTH halves: the Highlight rule paints
+		// it, the `:where(...) *` rule keeps its children readable on it. A
+		// name surviving in one half only reads as present to a substring scan.
+		// Strip the at-rule prelude first: `@media (...) {` is itself a
+		// `[^{}]+{` match, so the first "selector" read was the prelude and
+		// the real first entry (`.cm-tabs__tab[aria-selected='true']`) was
+		// swallowed into it - the check then failed on a state that IS covered.
+		const inner = body.slice(body.indexOf('{') + 1);
+		const hl = [...inner.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+			.filter((m) => /background-color:\s*Highlight/.test(m[2]) && !/:where\(/.test(m[1]))
+			.flatMap((m) => m[1].split(',').map((x) => x.trim()))
+			.filter((x) => x.startsWith('.'));
+		// `[\s\S]*?` not `[^)]*`: the selector list is preceded by a comment
+		// whose prose contains `)`, so a negated class stopped the match at the
+		// comment and the list read as one bogus entry - the check then failed
+		// for a reason that was not true. The rule must still END in the
+		// `:where(...) *` shape, so this is stricter, not looser.
+		const kids = (/:where\(([\s\S]*?)\)\s*\*\s*\{[^}]*HighlightText/.exec(body) || [, ''])[1]
+			.split(',').map((x) => x.trim())
+			.filter((x) => x.startsWith('.'));
+		for (const sel of [".cm-toolbar__view[aria-pressed='true']", '.cm-combobox__option.is-active',
+			'.cm-command .cm-command__item.is-active', ".cm-mention__option[aria-selected='true']",
+			".cm-msglist__reaction[aria-pressed='true']", '.cm-findbar__hit--current', '.cm-section--on']) {
+			assert(hl.includes(sel), `${sel} is not in the forced-colors Highlight rule`);
+			assert(kids.includes(sel), `${sel} is not in the forced-colors :where(...) * rule, so its children lose the selection colour`);
+		}
+		// The converse, which the list above cannot see: a selector in the
+		// Highlight rule but NOT in the children rule is a half-covered state -
+		// its own text is HighlightText on Highlight, but every child with its
+		// own colour is forced to CanvasText on it (MEASURED 1.53:1). Master
+		// left `.cm-btn[aria-pressed='true']` exactly there; the a20 pass adds
+		// it to the children rule, so no exemption list is needed.
+		const half = hl.filter((x) => !kids.includes(x));
+		assert(half.length === 0, `painted by the Highlight rule but absent from the children rule: ${half.join(', ')}`);
+		// And the whole Highlight list is covered, not just the seven named
+		// above: a new selected state added to one half fails here.
+		for (const sel of hl) assert(kids.includes(sel), `${sel} is painted but its children are not cleared`);
+	});
+}
+

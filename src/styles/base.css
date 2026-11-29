@@ -705,8 +705,13 @@ button {
    magnifier glyph by 16px. `:not()` adds specificity, it does not remove
    it, so the subject has to step aside -- no amount of doubling the
    component class helps. */
-input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input),
-textarea:not(.cm-search__input),
+/* And `.cm-inline__input` is excluded from THIS block too, not only from
+   the width rule below. The block's border, fill, padding and min-height
+   all out-ranked the inline editor's own rule, so the editor computed
+   `--line` / `--bg-2` / 44px instead of the `--ink-dim` frame on `--bg`
+   it declares. MEASURED in WebKit: border 1.31:1 dark, 1.39:1 light. */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input):not(.cm-inline__input),
+textarea:not(.cm-search__input):not(.cm-inline__input),
 select:not(.cm-search__input) {
 	font-family: var(--font-mono);
 	font-size: max(var(--min-font), 1rem);
@@ -726,7 +731,11 @@ select:not(.cm-search__input) {
 	   (0,4,1) and the arrow rule was a bare `select` at (0,0,1), so
 	   source order could never have saved it. */
 	background-color: var(--bg-2);
-	border: 1px solid var(--line);
+	/* The field's edge is its boundary (1.4.11, 3:1): `--line` MEASURED
+	   1.31:1 dark and 1.39:1 light on every text field of the showcase, so
+	   the frame steps up to the palette's 3:1 grey. It is the same token
+	   the drawn checkbox uses, for the same reason. */
+	border: 1px solid var(--ink-faint);
 	border-radius: var(--radius-sm);
 	padding: var(--space-2) var(--space-3);
 	/* `width: 100%` is declared SEPARATELY, below, so a component that

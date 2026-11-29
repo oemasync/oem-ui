@@ -34,6 +34,39 @@
 - Artwork images carry intrinsic width/height.
 - `#projects` anchor target added to cards.
 - Hero title no longer clips at 390px.
+- a20 css: text-control edges (base fields, `.cm-select`, combobox input, quiz
+  input, input-group addon, composer bar, dropzone, slider track, set chip,
+  inline underline, accent tag) move from `--line` (MEASURED 1.15-1.45:1) to
+  `--ink-faint`, which clears 3:1 on every surface in both themes; the
+  composer shows focus with the house ring rather than a colour step.
+- a20 css: `.cm-shimmer` hides the glyph fill with `-webkit-text-fill-color`
+  instead of `color: transparent`, so `currentColor` stays the ink and the text
+  reads at every frame (the light theme painted 0 ink pixels); the band mixes
+  toward `--accent-bright`, and a component's own colour inks the sweep.
+- a20 css: `.cm-grad-text` no longer declares its knobs on itself, and its
+  stops fall back to `var(--ink)` - the clip sets `color: transparent`, so the
+  old `currentColor` fallback painted two rgba(0,0,0,0) stops and no text.
+- a20 css: `.cm-hint` is `--ink-faint` instead of `opacity: 0.5` (MEASURED
+  2.03-3.51:1), `.cm-findbar__hit` carries a 3:1 underline (the wash alone is
+  1.09:1), and `.cm-dropdown__item--danger` keeps its underline on hover and
+  keyboard focus.
+- a20 css: active combobox and mention rows draw an `--ink` inline-start edge
+  and calendar range/preview days an `--ink-faint` foot (solid / dashed); an
+  invalid quiz item marks its choice frames `var(--tone, var(--ink-dim))`.
+- a20 css: `.cm-prose table` excludes `.cm-prose-table`, which stays a
+  fixed-layout table inside prose instead of becoming a block scroller.
+- a20 css: `.cm-term` is `position: relative`, so jump-to-tail sits on its own
+  terminal (MEASURED: ~4,900px above it, on the first screen) and its z-index
+  is `--z-raised`.
+- a20 css: the invalid `ease-linear` transition and the sidebar's timing
+  literals use the motion tokens.
+- a20 css: the forced-colors block covers pressed toolbar views, active
+  combobox/command/mention rows, reactions, find hits, `.cm-section--on`,
+  calendar ranges, meter segments and `--faint`, the navmenu indicator, the
+  sort triangle, the spinner, the danger bubble and skeletons - and every
+  selector in the Highlight rule is now in the `:where(...) *` half too, so a
+  selected state's children keep the selection colour (master left
+  `.cm-btn[aria-pressed='true']` painted but not cleared).
 
 ### Accessibility
 - Focus-ring geometry driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`, including coarse-pointer tap floors.

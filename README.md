@@ -2881,7 +2881,8 @@ they are not a new visual idea - so `.cm-findbar` adds no new shape:
   presses Enter and hears nothing at all. Tabular numerals, so stepping
   12 -> 13 does not shift the steppers sideways by a digit's width.
 - `.cm-findbar__hit` marks a match with a background wash plus an
-  `outline`-based ring, never a hue alone - the current match is often
+  `--ink-faint` underline (3:1 or more on every surface; the wash alone is
+  1.09:1), never a hue alone - the current match is often
   scrolled off screen while every other match is still visible, which is
   exactly when a colour-only distinction is the only thing left to read.
 - `.cm-findbar__hit--current` is the match the reader is ON. It is
@@ -3080,24 +3081,32 @@ timeline.
   `--fade-size` (default `min(12%, 40px)`, shadcn's 12% with the 40px
   cap) - a static stylesheet cannot know an arbitrary
   `scroll-fade-<n>` class, so the custom property is the real knob.
-- `@supports not`-style fallback: engines without `animation-timeline`
-  keep the static rest-state fade (the affordance ships, only the
-  scroll-linkage is lost). `.cm-table-wrap` now wears
+- The mask exists only while the timeline drives it: every fade length
+  is multiplied by a second registered number, `--sf-on`, which only the
+  running animation sets to 1. A box whose content fits (its scroll
+  timeline is inactive), an engine without `animation-timeline`, and
+  reduced motion all get no mask at all, so a fade never covers the
+  last column of a table that does not scroll. `.cm-table-wrap` now wears
   `.cm-scroll-fade-x`, replacing the hardcoded static gradient.
 - Composition is the point: the scrollarea specimen is
   `.cm-scrollarea .cm-scroll-fade` - the box from one, the edges from
   the other.
 - Under `prefers-reduced-motion` the timeline stops (`animation: none`,
-  listed in the single RM block) and the mask rests at its static
-  state: the affordance stays, the movement goes. Keep the timeline
+  listed in the single RM block) and the mask goes with it: a mask
+  frozen at its rest state would hide the end edge even at the scroll
+  end. The scrollbar is still the affordance. Keep the timeline
   and the shorthand in SEPARATE rules - the minifier folds them
   together and WebKit then rejects the whole declaration.
 
 **`.cm-shimmer`** sweeps a highlight derived from `currentColor`
-(`color-mix` toward white) across `background-clip: text` glyphs. The
-gradient is solid `currentColor` outside the sweep, so text is fully
-readable at every frame - the sweep is an addition, never the thing
-keeping the words alive. Modifiers `--once`, `--reverse`, `--none`;
+(`color-mix` toward `--accent-bright`, the theme's strongest ink) across
+`background-clip: text` glyphs. The gradient is solid `currentColor`
+outside the sweep, so text is fully readable at every frame - the sweep is
+an addition, never the thing keeping the words alive. The glyph fill is
+hidden with `-webkit-text-fill-color: transparent` and `color` is left
+alone, so `currentColor` stays the ink: put the class on an element whose
+own rule sets a colour (a marker's content, an uploading attachment title)
+and that colour becomes the ink of the sweep. Modifiers `--once`, `--reverse`, `--none`;
 knobs `--shimmer-duration` (2s), `--shimmer-spread`, `--shimmer-angle`.
 The whole rule sits behind `@supports (background-clip: text)` - an
 unsupporting engine keeps plain readable text instead of invisible
@@ -4437,10 +4446,13 @@ grey ramp), so it never ships a stop; you set the pair:
 </h2>
 ```
 
-- `--cm-grad-from`, `--cm-grad-to`, `--cm-grad-angle` are the knobs. They
-  fall back to `currentColor`, so an unset value is flat text rather than
-  nothing. Declare them on the ELEMENT and they follow `data-theme` for
-  free — one rule, both themes.
+- `--cm-grad-from`, `--cm-grad-to`, `--cm-grad-angle` are the knobs. The
+  stops fall back to `--ink`, so an unset value is flat ink rather than
+  nothing (not `currentColor`: the clip sets `color: transparent`, so the
+  element's own currentColor is transparent). The rule declares none of
+  them itself, so a pair set on the span or on its heading both reach it.
+  Declare them on an element and they follow `data-theme` for free — one
+  rule, both themes.
 - The two stops are a PAIR. A gradient whose leading stop fails contrast on
   the page is a bug with a smooth edge: the half that passes is the half that
   hides it. Check the leading step, not the trailing one.
