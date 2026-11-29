@@ -130,6 +130,36 @@ function literal(node) {
 	return null;
 }
 
+/* The first element of the first `[FROM, TO]` pair in a list of pairs:
+   `[["\\tif (x) return false;\\n", '']]` -> the `if` line. */
+function firstPairFirst(text) {
+	const t = text.trim();
+	const at = t.indexOf('[');
+	if (at < 0) return null;
+	// The pair list and the first pair may be on separate lines, so the
+	// second `[` is found past any whitespace, not at a fixed offset.
+	const after = t.slice(at + 1).replace(/^\s+/, '');
+	if (!after.startsWith('[')) return null;
+	const list = t.slice(at);
+	// The first element of the first pair, which ends at the comma that
+	// separates it from the replacement - not at the pair's own `]`, or
+	// `[["a", '']]` would yield `"a", ''` and never match anything.
+	// The pair may be written across lines, and the list may be indented:
+	// skip whitespace and the pair's own `[` before the first element.
+	let inner = list.slice(2).replace(/^\s+/, '');
+	if (inner.startsWith('[')) inner = inner.slice(1).replace(/^\s+/, '');
+	const skip = skipRegex(inner, 0);
+	if (skip > 0) return inner.slice(0, skip);
+	const q = inner[0];
+	if (q === '"' || q === "'" || q === '`') {
+		for (let i = 1; i < inner.length; i++) {
+			if (inner[i] === '\\') { i++; continue; }
+			if (inner[i] === q) return inner.slice(0, i + 1);
+		}
+	}
+	return null;
+}
+
 /* The first argument of the first `.replace(…)` in a mutator body.
    Most harnesses write the mutation as `(s) => s.replace(FROM, TO)`, so the
    pattern is an argument rather than a table column; a chained
@@ -382,7 +412,11 @@ for (const p of pats.flatMap(expand)) {
 				file: unquote(parts[1] || ''),
 				// `[name, file, (s) => s.replace(FROM, TO)]` - the pattern
 				// is the first argument, not a column of its own.
-				from: firstReplaceArg(parts[2] ?? '') ?? parts[2] ?? '',
+				// `[name, file, [[FROM, TO]], rebuild]` - a list of pairs;
+				// the first pair's first element is the pattern.
+				from: firstReplaceArg(parts[2] ?? '')
+					?? firstPairFirst(parts[2] ?? '')
+					?? parts[2] ?? '',
 				all: parts.slice(3).some((x) => /['"]all['"]/.test(x)),
 			};
 		}
