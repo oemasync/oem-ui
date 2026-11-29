@@ -82,29 +82,34 @@ const MUTATIONS = [
 	{
 		name: 'the card copy loses its mobile floor',
 		file: 'src/styles/components.css',
-		from: /(\.cm-card__text\s*\{[^}]*?)font-size:\s*max\(var\(--min-font\), 0\.85rem\);/,
-		to: '$1font-size: 0.85rem;',
+		// The floor is a token, not a literal: `max(var(--min-font),
+		// var(--text-sm))`. A pattern naming 0.85rem stopped matching when
+		// the size tokens landed.
+		from: /(\.cm-card__text\s*\{[^}]*?)font-size:\s*max\(var\(--min-font\), var\(--text-sm\)\);/,
+		to: '$1font-size: var(--text-sm);',
 		expectFail: '.cm-card__text is not floored',
 	},
 	{
 		name: 'the meter sub-line loses its mobile floor',
 		file: 'src/styles/components.css',
-		from: /(\.cm-meter__label\s*\{[^}]*?)font-size:\s*max\(var\(--min-font\), 0\.78rem\);/,
-		to: '$1font-size: 0.78rem;',
+		from: /(\.cm-meter__label\s*\{[^}]*?)font-size:\s*max\(var\(--min-font\), var\(--text-xs\)\);/,
+		to: '$1font-size: var(--text-xs);',
 		expectFail: '.cm-meter__label is not floored',
 	},
 	{
 		name: 'the meter fill is hardcoded instead of driven by the printed value',
 		file: 'src/styles/components.css',
-		from: 'width: var(--cm-meter-fill, 0%);',
-		to: 'width: 100%;',
+		// Two rules read the fill; the bar itself is the `width` one, the
+		// other is the flex-basis of the inline variant.
+		from: '	width: var(--cm-meter-fill, 0%);',
+		to: '	width: 100%;',
 		expectFail: 'the fill width is not driven by --cm-meter-fill',
 	},
 	{
 		name: 'the meter fill default becomes full, so a missing value reads as 100%',
 		file: 'src/styles/components.css',
-		from: 'var(--cm-meter-fill, 0%)',
-		to: 'var(--cm-meter-fill, 100%)',
+		from: '	width: var(--cm-meter-fill, 0%);',
+		to: '	width: var(--cm-meter-fill, 100%);',
 		expectFail: 'the fill width is not driven by --cm-meter-fill',
 	},
 	{
@@ -215,8 +220,10 @@ const MUTATIONS = [
 	{
 		name: 'the showcase drops the cards nav entry',
 		file: 'src/pages/[...family].astro',
-		from: "\t\t\t\t{ href: '#cards', label: 'cards' },\n",
-		to: '',
+		// The nav is SECTION_ORDER now, a bare name in a list, not a
+		// { href, label } row.
+		from: "	'code', 'overlays', 'records', 'trace', 'diff', 'guide', 'term', 'artwork', 'cards', 'hero',",
+		to: "	'code', 'overlays', 'records', 'trace', 'diff', 'guide', 'term', 'artwork', 'hero',",
 		expectFail: 'the cards section is not in the showcase nav',
 	},
 	{
@@ -236,8 +243,9 @@ const MUTATIONS = [
 	{
 		name: 'the card block leaks a hardcoded hex',
 		file: 'src/styles/components.css',
-		from: '.cm-meter__track {',
-		to: '.cm-meter__track {\n\tbackground: #14161a;',
+		// `.cm-meter--row .cm-meter__track {` contains this as a substring.
+		from: '\n.cm-meter__track {',
+		to: '\n.cm-meter__track {\n	background: #14161a;',
 		expectFail: 'contains a hex literal',
 	},
 	{

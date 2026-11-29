@@ -60,14 +60,21 @@ const MUTANTS = [
 		name: 'the disclosure is inert',
 		why: 'the runtime never flips aria-expanded, so the button is dead UI',
 		file: 'src/js/cli-mono.js',
-		from: "btn.setAttribute('aria-expanded', open ? 'false' : 'true');",
-		to: "btn.setAttribute('aria-expanded', open ? 'false' : 'false');",
+		// Two call sites share this line (the sidebar trigger and the
+		// disclosure); the `if (open) panel.setAttribute('hidden', '')`
+		// that follows is what makes this one the disclosure.
+		from: "btn.setAttribute('aria-expanded', open ? 'false' : 'true');\n		if (open) panel.setAttribute('hidden', '');",
+		to: "btn.setAttribute('aria-expanded', open ? 'false' : 'false');\n		if (open) panel.setAttribute('hidden', '');",
 	},
 	{
 		name: 'the disclosure opens but never reveals',
 		why: 'the panel is never un-hidden, so aria-expanded lies about the body',
 		file: 'src/js/cli-mono.js',
-		from: 'else panel.removeAttribute(\'hidden\');',
+		// Same twin as above: the disclosure's copy is the one at the
+		// outer indent (two tabs), the sidebar trigger's sits three deep.
+		// The three-tab copy CONTAINS the two-tab one as a substring, so
+		// the pattern is anchored on the newline in front of it.
+		from: "\n		else panel.removeAttribute('hidden');",
 		to: 'else panel.setAttribute(\'hidden\', \'\');',
 	},
 	{

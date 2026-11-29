@@ -56,6 +56,21 @@ function matchBracket(src, i) {
 			}
 			continue;
 		}
+		// A regex literal may hold an unbalanced brace or bracket - the
+		// fleet writes /[^}]*?/ constantly - and counting those ends the
+		// table at the first pattern instead of at its own `]`.
+		if (c === '/' && src[i + 1] !== '/' && src[i + 1] !== '*'
+			&& (i === 0 || !/[\w$]/.test(src[i - 1]))) {
+			let inClass = false;
+			let j = i + 1;
+			for (; j < src.length; j++) {
+				if (src[j] === '\\') { j++; continue; }
+				if (src[j] === '[') inClass = true;
+				else if (src[j] === ']') inClass = false;
+				else if (src[j] === '/' && !inClass) break;
+			}
+			if (j < src.length) { i = j; continue; }
+		}
 		if (c === open) depth++;
 		else if (c === close && --depth === 0) return i + 1;
 	}
@@ -392,6 +407,10 @@ for (const p of pats.flatMap(expand)) {
 			const body = e.text.slice(1, -1);
 			for (let i = 0; i < body.length; i++) {
 				const c = body[i];
+				// A comment inside an entry may hold commas, quotes and
+				// /regex/ shapes; it is not source, so step over it whole.
+				if (c === '/' && body[i + 1] === '/') { i = body.indexOf('\n', i); if (i < 0) break; continue; }
+				if (c === '/' && body[i + 1] === '*') { i = body.indexOf('*/', i); if (i < 0) break; i += 2; continue; }
 				const skip = skipRegex(body, i);
 				if (skip > 0) { i = skip - 1; continue; }
 				if (c === '"' || c === "'" || c === '`') {
@@ -422,6 +441,7 @@ for (const p of pats.flatMap(expand)) {
 		}
 		n++;
 		const { name, all } = fields;
+		if (process.env.CM_DEBUG) console.log('E', n, JSON.stringify(String(name).slice(0, 40)), '|', JSON.stringify(String(fields.from).slice(0, 45)));
 		// The object/positional branches already resolved `from` to a
 		// string or a RegExp; a bare identifier that literal() could not
 		// read is null, and is reported as unclassified.
@@ -460,15 +480,20 @@ for (const p of pats.flatMap(expand)) {
 		const needle = parsed;
 		// A pattern with /g replaces every match; without it, only the first.
 		const isGlobal = isRe && needle.global;
+		// `delete: true` removes the whole file: there is no pattern to
+		// match, so it is judged by the file's existence alone.
+		const isDelete = /\bdelete\s*:\s*true/.test(e.text);
 		// A bare filename (`README.md`) is a real target; existence is
 		// checked below, so only an empty path is unclassified here.
-		if ((!isRe && (typeof needle !== 'string' || !needle.length))
+		if (!isDelete && (!isRe && (typeof needle !== 'string' || !needle.length))
 			|| typeof file !== 'string' || !file) {
 			bad.push(['unclassified', label]);
 			continue;
 		}
 		const target = join(ROOT, file);
 		if (!existsSync(target)) { bad.push(['NO-FILE', `${label} -> ${file}`]); continue; }
+		// A whole-file deletion needs the file to be there to delete.
+		if (isDelete) continue;
 		const body = readFileSync(target, 'utf8');
 		let hits;
 		if (isRe) {
