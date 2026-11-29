@@ -38,20 +38,22 @@ const MUTANTS = [
 	[
 		"delete the list marker from the shared ul, ol rule (the word survives in the comment above it)",
 		'src/styles/base.css',
+		// `padding-left` became `padding-inline-start` (logical property).
 		/^ul, ol \{[^\n]*list-style-type: disc;[^\n]*\}$/m,
-		'ul, ol { padding-left: 1.4em; margin: 0 0 1.2em; }',
+		'ul, ol { padding-inline-start: 1.4em; margin: 0 0 1.2em; }',
 	],
 	[
 		'delete the ol decimal override, so a numbered list inherits disc from ul',
 		'src/styles/base.css',
-		/^ol \{ list-style-type: decimal; \}$/m,
+		/^ol \{ list-style-type: decimal; }$/m,
 		'',
 	],
 	[
 		'delete the th weight, leaving the header cell the weight of the data beside it',
 		'src/styles/base.css',
-		/^th \{ background: var\(--bg-3\); color: var\(--ink\); font-weight: 700; \}$/m,
-		'th { background: var(--bg-3); color: var(--ink); }',
+		// The rule gained font-variant-numeric after the weight.
+		/^th \{ background: var\(--bg-3\); color: var\(--ink\); font-weight: 700; font-variant-numeric: tabular-nums; \}$/m,
+		'th { background: var(--bg-3); color: var(--ink); font-variant-numeric: tabular-nums; }',
 	],
 	[
 		// The value-shaped survivor: `font-weight: bold` is a legal
@@ -60,8 +62,10 @@ const MUTANTS = [
 		// version. It is the same class of defect as `max-height: none`.
 		'swap the th weight for a keyword, which every presence test accepts',
 		'src/styles/base.css',
-		/font-weight: 700; \}$/m,
-		'font-weight: 500; }',
+		// Two rules end in `font-weight: 700; }`; the th one also carries
+		// font-variant-numeric, so anchor on that.
+		/font-weight: 700; font-variant-numeric: tabular-nums; \}$/m,
+		'font-weight: 500; font-variant-numeric: tabular-nums; }',
 	],
 	[
 		'scope the list marker to a class, so a markdown renderer\'s bare <ul> goes back to inheriting it',

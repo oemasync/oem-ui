@@ -145,6 +145,34 @@ function literal(node) {
 	return null;
 }
 
+/* The first literal or regex in a column, with any leading comment
+   stripped: a positional entry may carry a `// …` block above its pattern,
+   and the comment's own commas and quotes are not the pattern. */
+function firstToken(text) {
+	// Drop // and slash-star comments wherever they sit.
+	const stripped = text
+		.replace(/\/\*[\s\S]*?\*\//g, '')
+		.replace(/\/\/[^\n]*/g, '')
+		.trim();
+	const skip = skipRegex(stripped, 0);
+	// A regex literal carries its flags after the closing slash - `/ab/m` -
+	// and literal() needs them, or the `m` that anchors `^` per line is
+	// silently dropped and every multiline pattern reports zero hits.
+	if (skip > 0) {
+		let end = skip;
+		while (end < stripped.length && /[gimsuy]/.test(stripped[end])) end++;
+		return stripped.slice(0, end);
+	}
+	const q = stripped[0];
+	if (q === '"' || q === "'" || q === '`') {
+		for (let i = 1; i < stripped.length; i++) {
+			if (stripped[i] === '\\') { i++; continue; }
+			if (stripped[i] === q) return stripped.slice(0, i + 1);
+		}
+	}
+	return stripped;
+}
+
 /* The first element of the first `[FROM, TO]` pair in a list of pairs:
    `[["\\tif (x) return false;\\n", '']]` -> the `if` line. */
 function firstPairFirst(text) {
@@ -435,7 +463,7 @@ for (const p of pats.flatMap(expand)) {
 				// the first pair's first element is the pattern.
 				from: firstReplaceArg(parts[2] ?? '')
 					?? firstPairFirst(parts[2] ?? '')
-					?? parts[2] ?? '',
+					?? firstToken(parts[2] ?? ''),
 				all: parts.slice(3).some((x) => /['"]all['"]/.test(x)),
 			};
 		}
@@ -495,6 +523,7 @@ for (const p of pats.flatMap(expand)) {
 		// A whole-file deletion needs the file to be there to delete.
 		if (isDelete) continue;
 		const body = readFileSync(target, 'utf8');
+		if (process.env.CM_DEBUG) console.log('HIT', label.slice(0, 30), '|', file, '|', isRe ? 're ' + String(needle) : 'str ' + JSON.stringify(String(needle).slice(0, 40)), '| tgt=' + JSON.stringify(target));
 		let hits;
 		if (isRe) {
 			// A global regex counts every match; a non-global one answers
@@ -504,6 +533,7 @@ for (const p of pats.flatMap(expand)) {
 		} else {
 			hits = body.split(needle).length - 1;
 		}
+		if (process.env.CM_DEBUG) console.log('HITS', hits, '|', label.slice(0, 30), '| src=' + JSON.stringify(String(isRe ? needle.source : needle).slice(0, 45)), '| flags=' + (isRe ? needle.flags : '-'), '| bodylen=' + body.length);
 		if (hits === 0) bad.push(['NO-OP', label]);
 		// A non-global pattern replaces the FIRST match only, so a second
 		// match elsewhere is a trap: the mutant may edit a comment and
