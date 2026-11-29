@@ -12,3 +12,4 @@ verify-chart-inherited-dir
 verify-status-colour
 measure-builder-webkit
 verify-data-table
+verify-a20-tap

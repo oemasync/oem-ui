@@ -15,6 +15,14 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
+- Coarse-pointer tap floors for the controls that set their own box and so
+  outranked base.css's element floor: the resize handle, the data-table row
+  and header checkbox, the toolbar filter row and view button, the
+  notification bell, the sidebar group label, group action and row action,
+  the table pager buttons, the switch, the edit-in-place value, the
+  context-menu trigger, the command-palette option and the audio transport.
+  Small paint stays small where the paint is the point (the resize seam, the
+  checkbox mark) - those take a transparent `--tap` hit square instead.
 - Calendar/foundation page overflow at 402px and 320px (swatch value wrap).
 - Hovered list and table rows now carry their descendants' colour, border and background instead of leaving chips, status codes, icons and table actions at their resting paint.
 - Rows containing form controls (checkbox, switch, input, select, disclosure) use a non-inverting hover so native controls keep their own paint; inline code now follows the inverted hover.

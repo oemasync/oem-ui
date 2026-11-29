@@ -22752,3 +22752,209 @@ check('the workbench specimens are in the showcase and the README', () => {
 	assert(/### Dense workbench — `\.cm-dense`/.test(readme), 'the README does not document .cm-dense');
 	assert(/### Property list — `\.cm-props`/.test(readme), 'the README does not document .cm-props');
 });
+
+/* ================= a20 tap: coarse-pointer floors =================
+   Audit 2026-11-20 measured these controls under 44px on a touch phone
+   (WebKit, 390 and 320). Each floor is a rule inside a
+   `(pointer: coarse)` block of components.css, beside the component rule
+   it corrects; tests/verify-a20-tap.py measures the hit box they produce
+   and tests/mutate-a20-tap.mjs takes each one back out in turn.
+
+   The blocks are found by walking the at-rule BODIES, not by matching the
+   first `@media (pointer: coarse) {` in the file: there are twenty-two of
+   them, and `indexOf` would read whichever came first - the same defect
+   `allAtRuleBodies` exists to avoid. */
+{
+	// Every `pointer: coarse` block, as its own body. `allAtRuleBodies`
+	// CONCATENATES them, which is right for "somewhere in a coarse block"
+	// and wrong here: the run-together text opens a phantom rule at the
+	// seam, so a selector that starts a block (`.cm-resize__handle::before`)
+	// reads as absent. The blocks are also walked in order, because the
+	// source-order check below compares positions.
+	// compSrc with comments stripped WITHOUT touching string literals: a
+	// naive /\/\*[\s\S]*?\*\// eats from `content: ''` to the next `*/`
+	// and silently deletes the rule that follows - which is exactly how the
+	// first version of this block read `.cm-chip__x::before` as absent.
+	const compNoComments = (() => {
+		const raw = read('src/styles/components.css');
+		let out = '', i = 0;
+		while (i < raw.length) {
+			const q = raw[i];
+			if (q === '"' || q === "'") {
+				const end = raw.indexOf(q, i + 1);
+				out += raw.slice(i, end + 1);
+				i = end + 1;
+				continue;
+			}
+			if (q === '/' && raw[i + 1] === '*') {
+				const end = raw.indexOf('*/', i + 2);
+				i = end < 0 ? raw.length : end + 2;
+				continue;
+			}
+			out += q;
+			i++;
+		}
+		return out;
+	})();
+	const coarseBlocks = (() => {
+		const bare = compNoComments;
+		const out = [];
+		const needle = '@media (pointer: coarse)';
+		let at = bare.indexOf(needle);
+		while (at >= 0) {
+			const open = bare.indexOf('{', at);
+			let depth = 0;
+			for (let i = open; i < bare.length; i++) {
+				if (bare[i] === '{') depth++;
+				else if (bare[i] === '}') {
+					depth--;
+					if (depth === 0) { out.push({ at, body: bare.slice(open + 1, i) }); break; }
+				}
+			}
+			at = bare.indexOf(needle, at + 1);
+		}
+		return out;
+	})();
+	// The declarations of every coarse rule whose selector list carries
+	// `sel` as one whole entry, merged in source order.
+	const coarseDecls = (sel) => {
+		const out = {};
+		for (const { body } of coarseBlocks) {
+			for (const m of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+				if (!m[1].split(',').some((s) => s.trim() === sel)) continue;
+				for (const d of m[2].split(';')) {
+					const i = d.indexOf(':');
+					if (i > 0) out[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+				}
+			}
+		}
+		return out;
+	};
+	const TAPV = 'var(--tap)';
+	const HIT = 'calc((100% - var(--tap)) / 2)';
+	const floors = (sel, props) => {
+		const d = coarseDecls(sel);
+		for (const prop of props) {
+			assert(d[prop] === TAPV,
+				`${sel} declares ${prop}: ${d[prop] ?? '(nothing)'} on a coarse pointer, expected ${TAPV}`);
+		}
+	};
+	const extends44 = (sel) => {
+		const d = coarseDecls(sel + '::before');
+		assert(d.content === "''", `${sel}::before has no content on a coarse pointer, so there is no hit-area extension`);
+		assert(d.position === 'absolute', `${sel}::before is not absolutely positioned, so it takes layout space instead of extending the target`);
+		assert(d.inset === HIT, `${sel}::before inset is ${d.inset ?? '(nothing)'}, expected ${HIT} (a --tap square centred on the control)`);
+	};
+
+	check('tap: a chip remove button takes a 44px hit square on a coarse pointer, and the filter row makes room for it', () => {
+		// The button's own `position: relative` is on the BASE rule, not in a
+		// coarse block (master already had it there), so this reads the base
+		// rule and the coarse inset separately.
+		const base = compNoComments.match(/\.cm-chip__x \{([^}]*)\}/);
+		assert(base && /position:\s*relative/.test(base[1]),
+			'.cm-chip__x is not position: relative, so its ::before is sized against some ancestor');
+		extends44('.cm-chip__x');
+		const f = coarseDecls('.cm-toolbar__filters');
+		assert(f['min-block-size'] === TAPV, '.cm-toolbar__filters is not --tap tall, so a remove square spills onto the next row');
+		assert(f['row-gap'] === 'var(--space-5)',
+			`.cm-toolbar__filters row-gap is ${f['row-gap'] ?? '(nothing)'}, expected var(--space-5): wrapped chip lines must be --tap apart (25.6 + 20)`);
+	});
+	check('tap: the resize handle takes a 44px hit square on a coarse pointer', () => extends44('.cm-resize__handle'));
+	check('tap: a data-table checkbox takes a 44px hit square inside a cell that holds it whole', () => {
+		const sel = ".cm-table__check input[type='checkbox']";
+		extends44(sel);
+		assert(coarseDecls('.cm-table__check').height === TAPV, '.cm-table__check is not --tap tall, so the next row covers the square');
+		assert(coarseDecls('.cm-table__check')['padding-inline'] === '0', '.cm-table__check keeps its inline padding, so the column is wider than the square it holds');
+		const i = coarseDecls(sel);
+		assert(i.display === 'block', 'the table checkbox is still inline on a coarse pointer, so it rides the baseline and the scroll edge clips its square');
+		assert(i['margin-inline'] === 'calc((var(--tap) - var(--cm-box, 1.05rem)) / 2)',
+			`the table checkbox margin-inline is ${i['margin-inline'] ?? '(nothing)'}: the column must be exactly --tap wide`);
+	});
+	check('tap: a toolbar view button is 44px tall on a coarse pointer', () => floors('.cm-toolbar__view', ['min-height']));
+	check('tap: the notification bell is 44x44 on a coarse pointer', () => floors('.cm-bell', ['min-inline-size', 'min-block-size']));
+	check('tap: a toast or dialog close button is 44px wide on a coarse pointer', () => {
+		floors('.cm-toast__close', ['min-inline-size']);
+		assert(coarseDecls('.cm-toast__close')['justify-content'] === 'center',
+			'.cm-toast__close does not centre its glyph in the wider box, so the close hugs the start edge');
+	});
+	check('tap: a command palette option is 44px tall on a coarse pointer', () => floors('.cm-command .cm-command__item', ['min-block-size']));
+	check('tap: an edit-in-place value is 44px tall on a coarse pointer, with its text kept on the underline', () => {
+		floors('.cm-inline', ['min-block-size']);
+		assert(coarseDecls('.cm-inline')['align-content'] === 'end', '.cm-inline does not keep its text at the end of the taller box, so the word floats off its dotted underline');
+	});
+	check('tap: a context-menu trigger is 44px tall on a coarse pointer', () => {
+		floors('[data-cm-ctx]', ['min-block-size']);
+		assert(coarseDecls('[data-cm-ctx]')['align-content'] === 'center', '[data-cm-ctx] does not centre its text in the taller row');
+	});
+	check('tap: the sidebar group label, group action and row action are 44px on a coarse pointer', () => {
+		floors('.cm-sidebar__grouplabel', ['min-height']);
+		floors('.cm-sidebar__groupaction', ['min-inline-size', 'min-block-size']);
+		floors('.cm-sidebar__action', ['min-inline-size', 'min-block-size']);
+	});
+	check('tap: a message action and a reaction are 44px wide on a coarse pointer', () => {
+		// master floors their HEIGHT (min-height: var(--tap)); the audit
+		// measured their WIDTH (28.8 and 36.2), which is the word or the
+		// emoji. Both axes are their own declaration in the same rule.
+		floors('.cm-msg__action', ['min-inline-size']);
+		floors('.cm-msglist__reaction', ['min-inline-size']);
+		const coarseMinHeight = allAtRuleBodies(compNoComments, '@media (pointer: coarse)');
+		assert(/\.cm-msg__action[\s\S]{0,400}?min-height:\s*var\(--tap\)/.test(coarseMinHeight),
+			'a message action lost master\'s min-height floor - it would be 44 wide and 24 tall');
+		assert(/\.cm-msglist__reaction[\s\S]{0,400}?min-height:\s*var\(--tap\)/.test(coarseMinHeight),
+			'a reaction lost master\'s min-height floor - it would be 44 wide and 24 tall');
+	});
+	check('tap: a pager button is 44px wide on a coarse pointer', () => {
+		floors('.cm-table__pages .cm-btn', ['min-inline-size']);
+		assert(coarseDecls('.cm-table__pages .cm-btn')['justify-content'] === 'center',
+			'.cm-table__pages .cm-btn does not centre its label in the wider box');
+	});
+	check('tap: a switch is 44px wide on a coarse pointer', () => floors('.cm-switch', ['min-inline-size']));
+	check('tap: the audio transport is 44px tall on a coarse pointer, as a height because WebKit ignores min-height on it', () => {
+		const d = coarseDecls('.cm-audio audio');
+		assert(d.height === TAPV, `.cm-audio audio height is ${d.height ?? '(nothing)'} on a coarse pointer, expected ${TAPV}`);
+		assert(!d['min-height'], '.cm-audio audio also declares min-height, which WebKit ignores - the height is the floor');
+	});
+	// The offset in components.css of `sel`'s first declaration inside a
+	// coarse block, or -1. That is the position the floor has to beat.
+	// The offset in components.css of the coarse rule whose selector list
+	// carries `sel` as one whole entry, or -1. That is the position the
+	// component's own rule has to come before.
+	const coarseAt = (sel) => {
+		let best = -1;
+		for (const { at, body } of coarseBlocks) {
+			for (const m of body.matchAll(/([^{}]+)\{/g)) {
+				if (!m[1].split(',').some((s) => s.trim() === sel)) continue;
+				const abs = at + m.index;
+				if (best < 0 || abs < best) best = abs;
+			}
+		}
+		return best;
+	};
+	check('tap: every floor comes after the component rule it floors, so source order breaks the tie', () => {
+		// `.cm-chip__x` floors its ::before, not itself, so its floor is
+		// looked up under the pseudo-element's selector.
+		const pairs = [
+			['.cm-chip__x', '.cm-chip__x::before'],
+			['.cm-toolbar__view', null], ['.cm-bell', null], ['.cm-toast__close', null],
+			['.cm-command .cm-command__item', null], ['.cm-inline', null],
+			['.cm-sidebar__grouplabel', null], ['.cm-sidebar__groupaction', null],
+			['.cm-sidebar__action', null], ['.cm-msg__action', null],
+			['.cm-msglist__reaction', null], ['.cm-switch', null],
+			['.cm-table__check', null], ['.cm-audio audio', null],
+			['.cm-resize__handle', '.cm-resize__handle::before'],
+			['.cm-toolbar__filters', null],
+		];
+		for (const [own, floored] of pairs) {
+			// The LAST top-level rule for it: a re-declaration further down
+			// is the one that would win the tie.
+			const at = compNoComments.lastIndexOf('\n' + own + ' {');
+			assert(at >= 0, `the component rule \`${own}\` was not found`);
+			const floor = coarseAt(floored || own);
+			assert(floor > at, `\`${own}\` has no coarse-pointer floor after its own rule (floor at ${floor}, rule at ${at}), so the rule wins the tie and the control stays under 44px`);
+		}
+	});
+	check('tap: the WebKit tap harness is in the browser battery', () => {
+		const list = read('tests/browser-harnesses.txt').split('\n').map((l) => l.trim());
+		assert(list.includes('verify-a20-tap'), 'tests/browser-harnesses.txt does not list verify-a20-tap');
+	});
+}

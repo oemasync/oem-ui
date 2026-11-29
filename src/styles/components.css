@@ -3128,6 +3128,35 @@ button.cm-row--on:hover {
 	width: 1%;
 	text-align: center;
 }
+/* A 16.8px checkbox is the smallest target in the table, and the cell has
+   to hold the 44px square whole: the table's scroll box clips anything
+   outside it, and the next column's sticky header (positioned, later in
+   the DOM) paints over it. MEASURED before this, the header checkbox sat
+   20.9px from the wrap's inner edge and 20.5px below its top, so the
+   square was cut to 42.
+
+   So the cell is --tap tall (rows that far apart cannot overlap their
+   squares either), and the mark is a block whose margins fill the column
+   out to exactly --tap. A margin counts toward the column's min-content
+   width; a cell `width` does not, in a table squeezed into a phone
+   (MEASURED: `width: var(--tap)` rendered a 41.8px column). */
+@media (pointer: coarse) {
+	.cm-table__check {
+		height: var(--tap);
+		padding-inline: 0;
+	}
+	.cm-table__check input[type='checkbox'] {
+		display: block;
+		/* --cm-box is base.css's box size; a scoped adoption has no
+		   base.css, so the fallback is the same 1.05rem. */
+		margin-inline: calc((var(--tap) - var(--cm-box, 1.05rem)) / 2);
+	}
+	.cm-table__check input[type='checkbox']::before {
+		content: '';
+		position: absolute;
+		inset: calc((100% - var(--tap)) / 2);
+	}
+}
 .cm-table__foot {
 	display: flex;
 	flex-wrap: wrap;
@@ -4510,7 +4539,18 @@ dialog.cm-dialog--spec:not([open]) {
 	inset: calc(var(--space-1) * -1);
 }
 @media (pointer: coarse) {
-	.cm-toast__close::before { inset: calc(var(--space-4) * -1); }
+	.cm-toast__close::before {
+		content: '';
+		position: absolute;
+		inset: calc((100% - var(--tap)) / 2);
+	}
+	/* A word-sized button already takes base.css's 44px height; its width
+	   is the word. `justify-content` keeps the label centred in the wider
+	   box instead of hugging its start edge. MEASURED at 15.8x44. */
+	.cm-toast__close {
+		min-inline-size: var(--tap);
+		justify-content: center;
+	}
 }
 .cm-toast__close:hover { color: var(--ink); }
 .cm-toast--ok { border-inline-start-color: var(--tone, var(--ink-dim)); }
@@ -6606,6 +6646,16 @@ button.cm-link:focus-visible {
 	outline-offset: 2px;
 }
 .cm-inline--wide { max-width: 32rem; }
+/* MEASURED at 126x28.8 on a touch phone (audit 2026-11-20): the value is a
+   span with a dotted underline, so the element floor never reaches it. The
+   box grows and the text stays on the underline that says "editable" -
+   `align-content: end` is what keeps the word from floating off it. */
+@media (pointer: coarse) {
+	.cm-inline {
+		min-block-size: var(--tap);
+		align-content: end;
+	}
+}
 .cm-inline:has(> .cm-icon-btn) {
 	display: flex;
 	align-items: center;
@@ -6742,6 +6792,19 @@ button.cm-link:focus-visible {
 	cursor: pointer;
 }
 .cm-toolbar__view:hover { color: var(--ink); border-color: var(--ink-dim); }
+/* MEASURED at 57x32.1 on a touch phone (audit 2026-11-20): the view
+   button sets its own min-height, which outranks base.css's element floor.
+   The row of filter chips beside it needs the room too - a remove square
+   reaches 12px past its 25.6px chip, so the wrapped lines are --tap apart
+   (25.6 + 20) or the square covers the top of the button on the next row
+   (MEASURED: a 42.8px target). */
+@media (pointer: coarse) {
+	.cm-toolbar__filters {
+		min-block-size: var(--tap);
+		row-gap: var(--space-5);
+	}
+	.cm-toolbar__view { min-height: var(--tap); }
+}
 /* A pressed view is state, so it is a real aria-pressed toggle — the
    same contract cm-seg's options use. */
 .cm-toolbar__view[aria-pressed='true'] {
@@ -6789,9 +6852,16 @@ button.cm-link:focus-visible {
 	position: absolute;
 	inset: calc(var(--space-2) * -1);
 }
+/* The enlarged hit square has to be a --tap square on a touch pointer:
+   MEASURED in WebKit at 390 and 320 (audit 2026-11-20), the inherited
+   4px ring left the remove at 28x28, and the square is the only thing
+   that makes a 20px glyph pressable. `position: relative` is on the base
+   rule, so the pseudo-element is sized against the button itself. */
 @media (pointer: coarse) {
 	.cm-chip__x::before {
-		inset: calc(var(--space-3) * -1);
+		content: '';
+		position: absolute;
+		inset: calc((100% - var(--tap)) / 2);
 	}
 }
 .cm-chip__x:hover { color: var(--ink); }
@@ -6827,6 +6897,14 @@ button.cm-link:focus-visible {
 	cursor: pointer;
 }
 .cm-bell:hover { color: var(--ink); border-color: var(--line); }
+/* MEASURED at 32x32 on a touch phone (audit 2026-11-20): the trigger sets
+   its own two 2rem minimums, which outrank base.css's element floor. */
+@media (pointer: coarse) {
+	.cm-bell {
+		min-inline-size: var(--tap);
+		min-block-size: var(--tap);
+	}
+}
 .cm-bell--off {
 	border-style: dashed;
 	border-color: var(--line);
@@ -7109,6 +7187,16 @@ button.cm-link:focus-visible {
 .cm-switch > input:focus-visible ~ .cm-switch__track {
 	outline: 2px solid var(--ink);
 	outline-offset: 2px;
+}
+/* The 3px vertical padding above is the 24px finger floor; the audit
+   measured 36x44 on a touch phone (2026-11-20) - tall enough, too narrow,
+   because the width is the 2.25rem track. The box grows to the floor and
+   `justify-content` keeps the track where it was. */
+@media (pointer: coarse) {
+	.cm-switch {
+		min-inline-size: var(--tap);
+		justify-content: center;
+	}
 }
 
 /* ---------- page head badge: the square glyph on a title row ----------
@@ -8012,6 +8100,11 @@ input.cm-slider:disabled {
 	text-align: start;
 	cursor: pointer;
 }
+/* MEASURED at 340x39.8 on a touch phone (audit 2026-11-20): the row sets
+   its own padding, so the element floor never reaches it. */
+@media (pointer: coarse) {
+	.cm-command .cm-command__item { min-block-size: var(--tap); }
+}
 /* Hover and the script's roving row highlight the same way, so a mouse
    and a keyboard never disagree about which row Enter would take. */
 .cm-command .cm-command__item:hover,
@@ -8409,6 +8502,15 @@ input.cm-slider:disabled {
 	min-width: 11rem;
 	max-width: calc(100vw - 16px);
 }
+/* A context-menu trigger is a ROW, and long-press is how a finger opens
+   one: MEASURED at 308x20.4 (audit 2026-11-20), a 20px line of text is a
+   hard row to press. The text is centred in the taller row. */
+@media (pointer: coarse) {
+	[data-cm-ctx] {
+		min-block-size: var(--tap);
+		align-content: center;
+	}
+}
 
 /* ---------- menubar ----------
    A row of WORDS, each a hairline-divided cell, each opening its own
@@ -8793,6 +8895,19 @@ input.cm-slider:disabled {
 		border-inline-end: 0;
 		border-top: 1px solid var(--ink-faint);
 		border-bottom: 1px solid var(--ink-faint);
+	}
+}
+
+/* A 9px seam is a hard thing to press, and the ::after grip inside it is
+   smaller still. A transparent square centred on the seam is the target:
+   hit testing resolves to the handle, so the drag still starts here. Its
+   own coarse block rather than a line in the phone query above, because
+   the seam is 9px on a touch tablet at any width. */
+@media (pointer: coarse) {
+	.cm-resize__handle::before {
+		content: '';
+		position: absolute;
+		inset: calc((100% - var(--tap)) / 2);
 	}
 }
 
@@ -10208,6 +10323,19 @@ input.cm-slider:disabled {
 .cm-sidebar__item:hover .cm-sidebar__action,
 .cm-sidebar__item:focus-within .cm-sidebar__action { visibility: visible; }
 .cm-sidebar__action:hover { color: var(--ink); }
+/* The group label, the group action and the per-row action each set their
+   own box, so base.css's element floor never reaches them: MEASURED at 32
+   on one axis (audit 2026-11-20). The row action is revealed on
+   hover/focus-within, so a touch user reaches it by focusing the row -
+   which is also why it needs the full square rather than the 2rem it had. */
+@media (pointer: coarse) {
+	.cm-sidebar__grouplabel { min-height: var(--tap); }
+	.cm-sidebar__groupaction,
+	.cm-sidebar__action {
+		min-inline-size: var(--tap);
+		min-block-size: var(--tap);
+	}
+}
 
 /* the sub list expands IN the panel - no popover, no placer: it is
    disclosure, same as every other inline reveal in the library. */
@@ -12546,6 +12674,14 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	display: block;
 	width: 100%;
 }
+/* The platform's transport. WebKit draws it at 31px and does NOT honour
+   min-height on it: MEASURED, even an inline `min-height: 44px !important`
+   computes to 31px. A height is honoured, so the floor is a height.
+   Chromium's own 54px bar renders whole at 44 (play, time, scrubber,
+   volume, menu - checked in a screenshot), so one value serves both. */
+@media (pointer: coarse) {
+	.cm-audio audio { height: var(--tap); }
+}
 /* The empty state takes the frame: a generation that is still running
    (or failed) must not collapse the row, or the page jumps the moment
    the track lands. The spinner is the existing `.cm-spinner`; the
@@ -13305,10 +13441,55 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 }
 
 @media (pointer: coarse) {
+	/* master floors the HEIGHT of a message action and a reaction; the
+	   audit measured their WIDTH (28.8 and 36.2), which is the word or the
+	   emoji. `justify-content` centres the label in the wider box. */
 	.cm-msg__action,
-	.cm-msglist__reaction,
+	.cm-msglist__reaction {
+		min-inline-size: var(--tap);
+		justify-content: center;
+	}
 	.cm-navmenu__trigger { min-height: var(--tap); }
+	/* A pager button is a word: MEASURED at 33.4x44 (audit 2026-11-20),
+	   its height already comes from base.css and its width is the word. */
+	.cm-table__pages .cm-btn {
+		min-inline-size: var(--tap);
+		justify-content: center;
+	}
 }
+
+/* ---------- coarse-pointer floors: the controls that set their own size ----------
+
+   base.css gives every `a, button, label, input` a 44px min-height on a
+   coarse pointer, and a component that sets its own box beats it: a class
+   selector outranks an element one. MEASURED in WebKit at 390 and 320 with
+   a touch pointer (audit 2026-11-20), each of these was under the floor on
+   at least one axis:
+
+     .cm-resize__handle       310x9      .cm-toolbar__view     57x32.1
+     .cm-bell                  32x32     .cm-toast__close     15.8x44
+     .cm-command__item      340x39.8     .cm-inline          126x28.8
+     [data-cm-ctx]          308x20.4     pager prev/next      33.4x44
+     .cm-switch                36x44      table row checkbox  16.8x16.8
+     <audio controls>         268x31      sidebar group label, group
+                                            action and row action: 32 on one axis
+
+   They live HERE, beside the component rules they floor and in the same
+   coarse blocks the rest of the layer uses, rather than in one block at the
+   end of the file: a floor belongs next to the box it corrects, and the
+   forced-colors and reduced-motion blocks stay the last word in the layer.
+
+   Two ways to reach 44, chosen per control:
+
+   - the BOX grows (min sizes) where the control is a row or a word and a
+     bigger box changes nothing a reader sees;
+   - the HIT AREA grows (a transparent ::before, centred, `--tap` on the
+     short axis) where the paint is small on purpose: a 9px seam, a 17px
+     table checkbox. Hit testing a pseudo-element resolves to its element,
+     so a press, a pointerdown and elementFromPoint all land on the control
+     while the pixels do not move. `inset: calc((100% - var(--tap)) / 2)` is
+     negative on an axis under the floor and inside the box on one already
+     past it. */
 
 /* ---------- forced colors ----------
    Windows High Contrast, and every other `forced-colors: active` mode,
