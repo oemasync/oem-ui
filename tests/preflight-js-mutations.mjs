@@ -1,0 +1,462 @@
+#!/usr/bin/env node
+/* Does each JS mutation harness's own pattern still match the tree?
+ *
+ * The Python half of the fleet has tests/preflight-mutations.py, which reads
+ * a table of (label, path, old, new) and counts matches. The .mjs harnesses
+ * keep the same table - `const MUTANTS = [...]`, entries shaped
+ * {name, file, from, to} or [name, file, from, to] - but nothing read it, so
+ * a stale pattern was only discovered by a twenty-minute sweep.
+ *
+ * Reading it by IMPORT is the obvious way and it does not work: these files
+ * are TypeScript (a `satisfies` clause, `as const`), they start with a
+ * shebang, and importing one runs its main(). So the table is read as DATA:
+ * the array literal is sliced out of the source and evaluated on its own,
+ * with `String.raw` for the escapes the harnesses write as `\t` and `\n`.
+ * An entry whose `from` is not a literal (a concatenation, a variable) is
+ * reported as unclassified rather than guessed at.
+ *
+ * A harness that builds its table inside main() has no module-scope literal
+ * to read; it is SKIPPED with that reason, never reported clean.
+ *
+ * Usage: node tests/preflight-js-mutations.mjs [glob ...]
+ */
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const pats = process.argv.slice(2).length
+	? process.argv.slice(2)
+	: ['tests/mutate-*.mjs', 'scripts/mutate-*.mjs'];
+
+const expand = (p) => {
+	const dir = dirname(p);
+	const base = p.split('/').pop();
+	if (!base.includes('*')) return [p];
+	const re = new RegExp('^' + base.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
+	return readdirSync(join(ROOT, dir)).filter((f) => re.test(f)).map((f) => `${dir}/${f}`);
+};
+
+/* Index i points at the `[` or `{`; returns the index just past its match,
+   skipping strings, template literals and comments so a `]` inside a
+   pattern does not end the scan early. */
+function matchBracket(src, i) {
+	const open = src[i];
+	const close = open === '[' ? ']' : '}';
+	let depth = 0;
+	for (; i < src.length; i++) {
+		const c = src[i];
+		if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) return -1; continue; }
+		if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i); if (i < 0) return -1; i++; continue; }
+		if (c === '"' || c === "'" || c === '`') {
+			const q = c;
+			for (i++; i < src.length; i++) {
+				if (src[i] === '\\') { i++; continue; }
+				if (src[i] === q) break;
+			}
+			continue;
+		}
+		if (c === open) depth++;
+		else if (c === close && --depth === 0) return i + 1;
+	}
+	return -1;
+}
+
+const NAMES = ['MUTANTS', 'MUTATIONS', 'MUTANT_LIST', 'PATTERNS', 'CASES'];
+
+/* The table literal, as source. `export const MUTANTS = [...]` and
+   `const MUTANTS: Entry[] = [...]` both end at the first `[` after the
+   name. */
+function tableLiteral(src) {
+	for (const n of NAMES) {
+		const at = src.search(new RegExp(`(?:const|let|var)\\s+${n}\\b`));
+		if (at < 0) continue;
+		const open = src.indexOf('[', at);
+		if (open < 0) continue;
+		const end = matchBracket(src, open);
+		if (end < 0) continue;
+		return { name: n, text: src.slice(open, end) };
+	}
+	return null;
+}
+
+/* A string literal -> its value, or null when it is not a plain literal.
+   `String.raw` is used so `\t` stays the two characters the harness wrote:
+   the harness compares against file text that contains a REAL tab, so the
+   escape has to be interpreted, not preserved. */
+function literal(node) {
+	const s = node.trim();
+	if (/^\//.test(s)) {
+	// A regex literal: the harness applies it with .replace(re, …), so
+	// the probe tests it the same way instead of counting a substring.
+	// The closing slash is the last one on the line that is not inside a
+	// character class - `/		\{/` has no flags, `/ab+/g` does.
+	let j = 1;
+	let inClass = false;
+	for (; j < s.length; j++) {
+		if (s[j] === '\\') { j++; continue; }
+		if (s[j] === '[') inClass = true;
+		else if (s[j] === ']') inClass = false;
+		else if (s[j] === '/' && !inClass) break;
+	}
+	if (j >= s.length) return null;
+	const body = s.slice(1, j);
+	const flags = s.slice(j + 1).replace(/[^gimsuy]/g, '');
+	try { return new RegExp(body, flags); } catch { return null; }
+	}
+	if (/^'/.test(s) || /^"/.test(s)) {
+		// JSON.parse cannot read a JS string: '\n' is legal in one and the
+		// other rejects the escape, so a pattern written with \n and 	 -
+		// which is most of them - came back null and read as unclassified.
+		const body = s.slice(1, -1);
+		let out = '';
+		for (let i = 0; i < body.length; i++) {
+			const c = body[i];
+			if (c !== '\\') { out += c; continue; }
+			const n = body[++i];
+			if (n === 'n') out += '\n';
+			else if (n === 't') out += '	';
+			else if (n === 'r') out += '\r';
+			else if (n === '0') out += '\0';
+			else if (n === '\\') out += '\\';
+			else if (n === "'") out += "'";
+			else if (n === '"') out += '"';
+			else if (n === '`') out += '`';
+			else if (n === 'u') { out += String.fromCharCode(parseInt(body.slice(i + 1, i + 5), 16)); i += 4; }
+			else out += n;
+		}
+		return out;
+	}
+	return null;
+}
+
+/* The first argument of the first `.replace(…)` in a mutator body.
+   Most harnesses write the mutation as `(s) => s.replace(FROM, TO)`, so the
+   pattern is an argument rather than a table column; a chained
+   `.replace(a, b).replace(c, d)` yields its first `a`, which is the pattern
+   that has to land for the mutant to mean anything. */
+function firstReplaceArg(text) {
+	const at = text.indexOf('.replace(');
+	if (at < 0) return null;
+	let i = at + '.replace('.length;
+	let depth = 1;
+	let inClass = false;
+	for (; i < text.length; i++) {
+		const c = text[i];
+		const skip = skipRegex(text, i);
+		if (skip > 0) { i = skip - 1; continue; }
+		if (c === '"' || c === "'" || c === '`') {
+			const q = c;
+			for (i++; i < text.length; i++) {
+				if (text[i] === '\\') { i++; continue; }
+				if (text[i] === q) break;
+			}
+			continue;
+		}
+		if (c === '(') depth++;
+		else if (c === ')') { if (--depth === 0) return text.slice(at + '.replace('.length, i); }
+		else if (c === ',' && depth === 1) return text.slice(at + '.replace('.length, i);
+	}
+	return null;
+}
+
+/* Index just past the regex literal starting at i, or -1 when the slash is
+   division rather than an opener. A pattern may hold commas, braces and
+   quotes - `[31557600000, 'y']` - so every scan that walks a value has to
+   step over one whole, or it stops inside the pattern. */
+function skipRegex(src, i) {
+	if (src[i] !== '/' || src[i + 1] === '/' || src[i + 1] === '*') return -1;
+	if (i > 0 && /[\w$]/.test(src[i - 1])) return -1;
+	let inClass = false;
+	for (let j = i + 1; j < src.length; j++) {
+		if (src[j] === '\\') { j++; continue; }
+		if (src[j] === '[') inClass = true;
+		else if (src[j] === ']') inClass = false;
+		else if (src[j] === '/' && !inClass) return j + 1;
+	}
+	return -1;
+}
+
+function* entries(src) {
+	let i = 0;
+	while (i < src.length) {
+		const c = src[i];
+		if (c === '"' || c === "'" || c === '`') {
+			const q = c;
+			for (i++; i < src.length; i++) {
+				if (src[i] === '\\') { i++; continue; }
+				if (src[i] === q) break;
+			}
+			i++;
+			continue;
+		}
+		// An apostrophe inside a // comment is not a string start, or the
+		// scan would run to the next quote and swallow the entry after it.
+		if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) return; continue; }
+		if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i); if (i < 0) return; i += 2; continue; }
+		if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) return; continue; }
+		if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i); if (i < 0) return; i += 2; continue; }
+		// A regex literal can hold a brace: /		\{/ is a pattern, not a block.
+		if (c === '/' && src[i + 1] !== '/' && src[i + 1] !== '*') {
+			let j = i + 1;
+			let inClass = false;
+			for (; j < src.length; j++) {
+				if (src[j] === '\\') { j++; continue; }
+				if (src[j] === '[') inClass = true;
+				else if (src[j] === ']') inClass = false;
+				else if (src[j] === '/' && !inClass) break;
+			}
+			if (j < src.length) { i = j + 1; continue; }
+		}
+		if (c === '{' || c === '[') {
+			const end = matchBracket(src, i);
+			if (end < 0) return;
+			yield { open: c, text: src.slice(i, end) };
+			i = end;
+			continue;
+		}
+		i++;
+	}
+}
+
+/* A literal or a bare identifier, as text: `'src/a.css'` -> src/a.css,
+   `JS` -> JS (the caller resolves it against the module constants). */
+function unquote(node) {
+	const s = String(node ?? '').trim();
+	if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"'))) {
+		return literal(s) ?? s;
+	}
+	return s;
+}
+
+/* `{ name: '…', file: '…', from: '…' }` -> fields, or null. */
+function objectFields(text) {
+	// One pass at depth 0: a key is `name:` at the top level of the entry,
+	// and its value runs to the next top-level comma. Anything inside a
+	// call, a pattern or a string is skipped whole, so `from: 'a,b'` and
+	// `to: f(x, y)` both survive intact.
+	const out = {};
+	let depth = 0;
+	let i = 0;
+	while (i < text.length) {
+		const c = text[i];
+		if (c === '"' || c === "'" || c === '`') {
+			const q = c;
+			for (i++; i < text.length; i++) {
+				if (text[i] === '\\') { i++; continue; }
+				if (text[i] === q) break;
+			}
+			i++;
+			continue;
+		}
+		// A // or / * comment runs to the end of its line or its close: the
+		// second slash of `// gap read "now"` otherwise reads as a regex
+		// opener and swallows the fields below it.
+		if (c === '/' && text[i + 1] === '/') { i = text.indexOf('\n', i); if (i < 0) return out; continue; }
+		if (c === '/' && text[i + 1] === '*') { i = text.indexOf('*/', i); if (i < 0) return out; i += 2; continue; }
+		if (c === '/' && (i === 0 || !/[\w$]/.test(text[i - 1]))) {
+			let k = i + 1;
+			let inClass = false;
+			for (; k < text.length; k++) {
+				if (text[k] === '\\') { k++; continue; }
+				if (text[k] === '[') inClass = true;
+				else if (text[k] === ']') inClass = false;
+				else if (text[k] === '/' && !inClass) break;
+			}
+			if (k < text.length) { i = k + 1; continue; }
+		}
+		if (c === '{' || c === '[' || c === '(') { depth++; i++; continue; }
+		if (c === '}' || c === ']' || c === ')') { depth--; i++; continue; }
+		if (c === ',' && depth === 0) { i++; continue; }
+		// A key may be the first thing after `{`, so the entry is scanned
+		// without its opening brace.
+		if (depth === 0 && /[A-Za-z_$]/.test(c)) {
+			const m = /^(\w+)\s*:\s*/.exec(text.slice(i));
+			if (m) {
+				const start = i + m[0].length;
+				let j = start;
+				let d = 0;
+				for (; j < text.length; j++) {
+					const ch = text[j];
+					const skip = skipRegex(text, j);
+					if (skip > 0) { j = skip - 1; continue; }
+					if (ch === '"' || ch === "'" || ch === '`') {
+						const q = ch;
+						for (j++; j < text.length; j++) {
+							if (text[j] === '\\') { j++; continue; }
+							if (text[j] === q) break;
+						}
+						continue;
+					}
+					if (ch === '{' || ch === '[' || ch === '(') d++;
+					else if (ch === '}' || ch === ']' || ch === ')') d--;
+					else if (ch === ',' && d === 0) break;
+				}
+				out[m[1]] = text.slice(start, j).trim();
+				i = j;
+				continue;
+			}
+		}
+		i++;
+	}
+	return out;
+}
+let totalBad = 0;
+let ran = 0;
+for (const p of pats.flatMap(expand)) {
+	const abs = join(ROOT, p);
+	if (!existsSync(abs)) continue;
+	const src = readFileSync(abs, 'utf8');
+	const found = tableLiteral(src);
+	// `file: JS` names a module constant, not a literal. Resolve the simple
+	// `const NAME = '…'` bindings so the entry can be judged.
+	const consts = {};
+	// `const X = 'a/b'` and `const X = join(root, 'a/b')` both name a path;
+	// the last quoted run of a join()/URL() call is the path part.
+	for (const m of src.matchAll(/^\s*const\s+([A-Z][A-Z0-9_]*)\s*=\s*(.+?)\s*;\s*$/gm)) {
+		const rhs = m[2];
+		const lit = [...rhs.matchAll(/(['"])([^'"]*)\1/g)].pop();
+		if (lit) consts[m[1]] = lit[2];
+	}
+	if (!found) {
+		console.log(`skip ${p}  (no module-scope table literal - its mutants are built inside main())`);
+		continue;
+	}
+	ran++;
+	const bad = [];
+	let n = 0;
+	console.log(`     ${p}  table ${found.name}[${found.text.length}b]`);
+	// The table source without its own brackets, so the entries generator
+	// sees the `{…}` rows rather than the array that holds them.
+	const inner = found.text.slice(1, -1);
+	for (const e of entries(inner)) {
+		let fields = null;
+		if (e.open === '{') {
+			const raw = objectFields(e.text.slice(1, -1));
+			fields = {
+				name: literal(String(raw.name ?? '').trim()),
+				// A bare identifier (`file: JS`) is kept as itself and
+				// resolved against the module constants by the caller.
+				// `path:` is the file. `target:` is a check name in some
+				// harnesses (posthead) and a file alias in others (dialog),
+				// so it is only consulted after both, and only for the
+				// aliases resolved by the caller.
+				file: unquote(raw.file ?? raw.path ?? raw.target ?? ''),
+				// A value may be a regex literal, a quoted string, or a
+				// concatenation of both; literal() handles the first two and
+				// returns null for the third, which is reported.
+				// `apply: (s) => s.replace(FROM, TO)` is the same pattern
+				// under a different key.
+				from: raw.from ?? raw.old ?? firstReplaceArg(raw.apply ?? '') ?? '',
+				all: /\ball\s*:\s*true|\bstring/.test(e.text) && /replaceAll/.test(src),
+				// (raw is the objectFields result for THIS entry; `fields`
+				// is still the previous entry here.)
+			};
+		} else {
+			// A positional entry: split at the top-level commas.
+			const parts = [];
+			let depth = 0;
+			let last = 0;
+			// e.text includes the outer [ ]; drop it so the first part is
+			// the label rather than an empty string.
+			const body = e.text.slice(1, -1);
+			for (let i = 0; i < body.length; i++) {
+				const c = body[i];
+				const skip = skipRegex(body, i);
+				if (skip > 0) { i = skip - 1; continue; }
+				if (c === '"' || c === "'" || c === '`') {
+					const q = c;
+					for (i++; i < body.length; i++) {
+						if (body[i] === '\\') { i++; continue; }
+						if (body[i] === q) break;
+					}
+					continue;
+				}
+				if (c === '[' || c === '{' || c === '(') depth++;
+				else if (c === ']' || c === '}' || c === ')') depth--;
+				else if (c === ',' && depth === 0) { parts.push(body.slice(last, i)); last = i + 1; }
+			}
+			parts.push(body.slice(last));
+			fields = {
+				name: literal(parts[0] || ''),
+				file: unquote(parts[1] || ''),
+				// `[name, file, (s) => s.replace(FROM, TO)]` - the pattern
+				// is the first argument, not a column of its own.
+				from: firstReplaceArg(parts[2] ?? '') ?? parts[2] ?? '',
+				all: parts.slice(3).some((x) => /['"]all['"]/.test(x)),
+			};
+		}
+		n++;
+		const { name, all } = fields;
+		// The object/positional branches already resolved `from` to a
+		// string or a RegExp; a bare identifier that literal() could not
+		// read is null, and is reported as unclassified.
+		const from = fields.from;
+		const label = String(name ?? `(entry ${n})`);
+		// `file: JS` names a module constant; a literal path is used as is.
+		// objectFields yields raw source text; a bare identifier stays as is
+		// and is resolved against the module constants below.
+		// objectFields stores raw source; a value that is not quoted is a
+		// constant name.
+		let raw0 = fields.file;
+		// `target: 'dialog'` is a key the harness maps to a path; the few
+		// that exist are resolved here so the entry can be judged.
+		if (raw0 === 'dialog') raw0 = 'src/astro/Dialog.astro';
+		else if (raw0 === 'showcase') raw0 = 'src/pages/[...family].astro';
+		// `join(root, 'tests/run.mjs')` and `join(ASTRO, 'Footer.astro')`
+		// are paths built at runtime. The first argument is a constant
+		// naming a directory; the second is the leaf.
+		else if (/^join\(/.test(raw0)) {
+			const args = raw0.slice(5, -1).split(',').map((a) => a.trim());
+			const leaf = [...(args[1] || '').matchAll(/(['"])([^'"]*)\1/g)].pop();
+			const dir = consts[args[0]];
+			if (leaf && dir) raw0 = `${dir}/${leaf[2]}`;
+			else if (leaf) raw0 = leaf[2];
+		} else if (/^new URL\(/.test(raw0)) {
+			const lit = [...raw0.matchAll(/(['"])([^'"]*)\1/g)].pop();
+			if (lit) raw0 = lit[2];
+		}
+		const raw = (raw0 || '').trim();
+		// A bare identifier that is NOT a known constant stays unresolved,
+		// and is reported - guessing a path would be worse than saying so.
+		const file = typeof raw === 'string' && consts[raw] ? consts[raw] : raw;
+		// `from` is source text here: a /regex/ literal or a quoted string.
+		const parsed = from instanceof RegExp ? from : literal(String(from ?? ''));
+		const isRe = parsed instanceof RegExp;
+		const needle = parsed;
+		// A pattern with /g replaces every match; without it, only the first.
+		const isGlobal = isRe && needle.global;
+		// A bare filename (`README.md`) is a real target; existence is
+		// checked below, so only an empty path is unclassified here.
+		if ((!isRe && (typeof needle !== 'string' || !needle.length))
+			|| typeof file !== 'string' || !file) {
+			bad.push(['unclassified', label]);
+			continue;
+		}
+		const target = join(ROOT, file);
+		if (!existsSync(target)) { bad.push(['NO-FILE', `${label} -> ${file}`]); continue; }
+		const body = readFileSync(target, 'utf8');
+		let hits;
+		if (isRe) {
+			// A global regex counts every match; a non-global one answers
+			// only "does it match", which is all a mutant needs.
+			const g = needle.global ? needle : new RegExp(needle.source, needle.flags + 'g');
+			hits = (body.match(g) || []).length;
+		} else {
+			hits = body.split(needle).length - 1;
+		}
+		if (hits === 0) bad.push(['NO-OP', label]);
+		// A non-global pattern replaces the FIRST match only, so a second
+		// match elsewhere is a trap: the mutant may edit a comment and
+		// leave the real site alone. A global one means every match.
+		else if (hits > 1 && !all && !isGlobal) bad.push([`AMBIGUOUS(${hits})`, label]);
+	}
+	if (!bad.length) console.log(`PASS ${p.padEnd(36)} ${n} patterns  all unique`);
+	else {
+		totalBad += bad.length;
+		console.log(`WARN ${p.padEnd(36)} ${n} patterns  ${bad.length} problem(s)`);
+		for (const [why, name] of bad) console.log(`        ${why.padEnd(13)} ${name}`);
+	}
+}
+console.log(`\n${totalBad} stale pattern(s) across ${ran} harness(es) with a module-scope table`);
+process.exit(totalBad ? 1 : 0);
