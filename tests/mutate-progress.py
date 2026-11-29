@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for the reading-progress runtime (cmInitProgress).
 
 Every claim the new checks make is inverted here, one at a time, in the
@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 
 MUTANTS = [
     # (name, path, old, new, target)

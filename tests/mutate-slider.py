@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for tests/verify-slider.py.
 
 Each mutant breaks one claim the harness makes - the inversion, the
@@ -10,7 +10,7 @@ pass on broken code.
 import pathlib, subprocess, sys
 
 ROOT = pathlib.Path('/root/projects/oem-ui')
-VENV = '/root/.venvs/mau/bin/python'
+VENV = sys.executable
 FILES = ['src/styles/components.css', 'src/js/cli-mono.js']
 CSS = 'src/styles/components.css'
 JS = 'src/js/cli-mono.js'

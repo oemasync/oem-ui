@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 21: select / tabs / accordion depth.
 
 Byte-exact patterns, pre-checked with --scan, a build in every window
@@ -31,11 +31,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ['npm', 'run', 'build']
 SUITE = ['node', 'tests/run.mjs']
-HARNESS = ['/root/.venvs/mau/bin/python', 'tests/verify-select-tabs.py']
+HARNESS = [sys.executable, 'tests/verify-select-tabs.py']
 
 JS = 'src/js/cli-mono.js'
 CSS = 'src/styles/components.css'
-ASTRO = 'src/pages/index.astro'
+ASTRO = 'src/pages/[...family].astro'
 
 PATTERNS = [
     # ---- SelectValue: the mirror inside setRadio ----
@@ -174,15 +174,21 @@ PATTERNS = [
      'suite+harness'),
 
     ('the shared 2px marker edge disappears',
-     CSS, "\t   and the colour declaration still passes through a token. */\n"
-         "\tborder-left: 2px solid transparent;",
+     CSS,     # Logical property, and the marker is scoped to the vertical variant.
      "\t   and the colour declaration still passes through a token. */\n"
-         "\tborder-left: 0;",
+         "\tborder-inline-start: 2px solid transparent;",
+     "\t   and the colour declaration still passes through a token. */\n"
+         "\tborder-inline-start: 0;",
      'suite+harness'),
 
+    # The selected rule is scoped to the vertical variant now.
     ('the selected vertical row stops lighting its marker from ink',
-     CSS, "\tborder-left-color: var(--ink);",
-     "\tborder-left-color: transparent;", 'harness'),
+     CSS, "\tborder-inline-start: 2px solid transparent;\n}\n"
+         ".cm-tabs[data-orientation='vertical'] .cm-tabs__tab[aria-selected='true'] {\n"
+         "\tborder-inline-start-color: var(--ink);",
+     "\tborder-inline-start: 2px solid transparent;\n}\n"
+         ".cm-tabs[data-orientation='vertical'] .cm-tabs__tab[aria-selected='true'] {\n"
+         "\tborder-inline-start-color: transparent;", 'harness'),
 
     # ---- tabs: disabled reads as disabled ----
     ('a disabled tab invites the click under the finger',

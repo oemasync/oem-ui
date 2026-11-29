@@ -13,7 +13,7 @@ from pathlib import Path
 
 LIB = Path('/root/projects/oem-ui/src/styles')
 GUARD = Path('/root/projects/oem-ui/tests/contract-type-and-rhythm.py')
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 
 MUTATIONS = [
     ('the type scale is gone (one step declared twice)',

@@ -1,7 +1,7 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for the calendar's `multiple` mode (shadcn / rdp parity).
 
-Run: /root/.venvs/mau/bin/python tests/verify-calendar-multiple.py [url]
+Run: python3 tests/verify-calendar-multiple.py [url]
 
 The contract is a STATE invariant, not a string in a file: the selection
 lives on `data-cm-cal-selected`, and the rendered grid must agree with it

@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 17: the message scroller.
 
 Byte-exact patterns, pre-checked, build in every window, restore
@@ -9,10 +9,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+# The repo root comes from THIS file, not from a sibling checkout: a
+# harness pinned to /root/projects/oem-ui measures whatever is checked out
+# there, which is another worker's tree.
+ROOT = Path(__file__).resolve().parent.parent
+TAB = '\t'
+NL = '\n'
 
 MUTANTS = [
-    ('the frame stops opening at the live edge (attr)', 'src/pages/index.astro',
+    ('the frame stops opening at the live edge (attr)', 'src/pages/[...family].astro',
      'class="cm-scroller" data-cm-scroller data-track-visible data-start-at-end',
      'class="cm-scroller" data-cm-scroller data-track-visible', 'harness'),
     ('the frame stops opening at the live edge (impl)', 'src/js/cli-mono.js',
@@ -42,10 +47,15 @@ MUTANTS = [
     ('the status line stops reading the edges', 'src/js/cli-mono.js',
      "status.textContent = s && e ? 'both ways scrollable'",
      "status.textContent = 'static text'", 'harness'),
-    ('the content stops being a log', 'src/pages/index.astro',
-     'class="cm-scroller__content" role="log" aria-relevant="additions"',
-     'class="cm-scroller__content"', 'suite'),
-    ('the viewport loses its name', 'src/pages/index.astro',
+    # Two log specimens on the page now, so the old anchor was AMBIGUOUS -
+    # and this harness asserts count == 1, so it would have aborted the
+    # sweep. The viewport that owns the first one names it "Messages".
+    ('the content stops being a log', 'src/pages/[...family].astro',
+     'aria-label="Messages" tabindex="0" data-scrollable="">' + NL
+     + TAB * 6 + '<div class="cm-scroller__content" role="log" aria-relevant="additions">',
+     'aria-label="Messages" tabindex="0" data-scrollable="">' + NL
+     + TAB * 6 + '<div class="cm-scroller__content">', 'suite'),
+    ('the viewport loses its name', 'src/pages/[...family].astro',
      'aria-label="Messages" tabindex="0"', 'tabindex="0"', 'suite'),
     ('rows stop skipping off-screen paint', 'src/styles/components.css',
      '\tcontent-visibility: auto;\n\tcontain-intrinsic-size: auto 76px;',
@@ -57,7 +67,7 @@ MUTANTS = [
 ]
 
 SUITE_CMD = 'npm test'
-HARNESS_CMD = '/root/.venvs/mau/bin/python tests/verify-scroller.py'
+HARNESS_CMD = 'python3 tests/verify-scroller.py'
 
 
 def run_check(cmd, timeout=240):

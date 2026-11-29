@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 4: the outline button and the range slider.
 
 Driven like a reader: load, look at what the runtime painted, press a

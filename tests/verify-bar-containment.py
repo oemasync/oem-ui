@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """
 Prove the header never paints anything OUTSIDE its own box, at the widths
 where a nav row used to wrap.

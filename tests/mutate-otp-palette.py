@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for tests/verify-otp-palette.py. Byte-snapshot restore
 of both source files, rebuild each time, named failing checks only."""
 import pathlib, subprocess, sys
@@ -6,7 +6,7 @@ import pathlib, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS = ROOT / 'src/js/cli-mono.js'
 CSS = ROOT / 'src/styles/components.css'
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 
 MUTANTS = [
     (JS, 'a typed digit stops advancing focus',

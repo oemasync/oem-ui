@@ -147,13 +147,13 @@ def run_suite():
 def run_fit_probe():
     # env passed through untouched: the probes self-rescue a dead
     # PLAYWRIGHT_BROWSERS_PATH, so this runs them the way a human does.
-    r = subprocess.run(["/root/.venvs/mau/bin/python", "tests/probe-media-grid-fit.py"],
+    r = subprocess.run([sys.executable, "tests/probe-media-grid-fit.py"],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     return r.returncode, r.stdout
 
 
 def run_geom_probe():
-    r = subprocess.run(["/root/.venvs/mau/bin/python", "tests/measure-media-grid-webkit.py"],
+    r = subprocess.run([sys.executable, "tests/measure-media-grid-webkit.py"],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     return r.returncode, r.stdout
 

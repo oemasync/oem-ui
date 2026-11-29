@@ -14,7 +14,7 @@ opinion. Measuring only `.cm-prose` would report the Typeset half as fixed:
 `figure img` descendant rule, so the two systems need the rules stated
 separately and both are measured here.
 
-Run:  /root/.venvs/mau/bin/python tests/measure-prose-media-webkit.py [base-url]
+Run:  python3 tests/measure-prose-media-webkit.py [base-url]
 """
 import sys
 from playwright.sync_api import sync_playwright

@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 13: the date picker's composition glue
 (pick -> input, close-on-pick, wrapper lookup), the field-click open,
 the popover wiring, and the scrollarea's three declarations.
@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 HARNESS = [str(ROOT / 'tests/verify-datepicker.py')]
 
 MUTANTS = [
@@ -30,16 +30,16 @@ MUTANTS = [
     ('the init call dropped', 'src/js/cli-mono.js',
      '\t\tcmInitDatepickers(root);\n', '', 1),
     # --- the popover wiring (markup) ---------------------------------------
-    ('the panel loses its popover attribute', 'src/pages/index.astro',
+    ('the panel loses its popover attribute', 'src/pages/[...family].astro',
      'id="dp-panel" popover class="cm-popover cm-datepicker__panel"',
      'id="dp-panel" class="cm-popover cm-datepicker__panel"', 1),
-    ('the panel loses the popover frame (and its anchor)', 'src/pages/index.astro',
+    ('the panel loses the popover frame (and its anchor)', 'src/pages/[...family].astro',
      'class="cm-popover cm-datepicker__panel"',
      'class="cm-datepicker__panel"', 1),
-    ('the trigger stops declaring haspopup', 'src/pages/index.astro',
+    ('the trigger stops declaring haspopup', 'src/pages/[...family].astro',
      'aria-haspopup="dialog" popovertarget="dp-panel"',
      'popovertarget="dp-panel"', 1),
-    ('the caret loses its target', 'src/pages/index.astro',
+    ('the caret loses its target', 'src/pages/[...family].astro',
      'aria-label="pick a date"\n\t\t\t\t\t\t\tpopovertarget="dp-panel"',
      'aria-label="pick a date"', 1),
     # --- the scrollarea ------------------------------------------------------

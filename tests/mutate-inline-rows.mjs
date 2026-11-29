@@ -23,7 +23,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const CSS = 'src/styles/components.css';
 const TOK = 'src/styles/tokens.css';
 const JS = 'src/js/cli-mono.js';
-const SHOW = 'src/pages/index.astro';
+const SHOW = 'src/pages/[...family].astro';
 const original = {
 	css: readFileSync(CSS, 'utf8'),
 	tok: readFileSync(TOK, 'utf8'),

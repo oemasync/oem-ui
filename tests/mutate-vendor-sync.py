@@ -12,7 +12,7 @@ TEST = '/root/projects/oem-ui/tests/contract-vendor-sync.py'
 VEND = pathlib.Path(
     '/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/styles/cli-mono/components.css')
 INDEX = pathlib.Path('/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/index.css')
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 
 MUTATIONS = [
     ('the library gains a rule the vendored copy never received',

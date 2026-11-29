@@ -11,7 +11,7 @@ Every check below is a measurement:
   - the generated map's row count, labels and painted geometry
   - the dialog's computed border, so the BUILT css is proven, not the source
 
-Run: /root/.venvs/mau/bin/python tests/verify-keys-webkit.py
+Run: python3 tests/verify-keys-webkit.py
 """
 import os, sys
 from playwright.sync_api import sync_playwright

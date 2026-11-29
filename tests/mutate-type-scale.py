@@ -13,7 +13,7 @@ TEST = '/root/projects/oem-ui/tests/contract-type-scale.py'
 LIB = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
 TOK = pathlib.Path('/root/projects/oem-ui/src/styles/tokens.css')
 DASH = pathlib.Path('/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/pages/Dashboard.tsx')
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 
 MUTATIONS = [
     ('delete the section heading from the library',

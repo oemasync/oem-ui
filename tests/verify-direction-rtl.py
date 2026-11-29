@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """The Direction baseline, on the one overlay whose room is computed in
 script: the tooltip clamp.
 

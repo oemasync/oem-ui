@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 16a: the conversation family.
 
 Byte-exact patterns, pre-checked (--scan prints every miss with its
@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 TAB = '\t'
 
 MUTANTS = [
@@ -42,21 +42,22 @@ MUTANTS = [
      TAB + 'content: "";\n' + TAB + 'flex: 1;\n' + TAB + 'border-top: 1px solid var(--line-soft);\n}',
      TAB + 'content: "";\n' + TAB + 'flex: 1;\n}', 'harness'),
     ('danger loses the double rule', 'src/styles/components.css',
-     '.cm-bubble--danger { background: transparent; color: var(--ink); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }',
-     '.cm-bubble--danger { background: transparent; color: var(--ink); border-color: var(--ink); }', 'suite'),
-    ('reactions lose their label', 'src/pages/index.astro',
+     # --tone with a grey fallback, and the second rule is in the same token.
+     '.cm-bubble--danger { background: transparent; color: var(--tone, var(--ink)); border-color: var(--tone, var(--ink)); box-shadow: inset 0 0 0 1px var(--tone, var(--ink)); }',
+     '.cm-bubble--danger { background: transparent; color: var(--tone, var(--ink)); border-color: var(--tone, var(--ink)); }', 'suite'),
+    ('reactions lose their label', 'src/pages/[...family].astro',
      'role="img" aria-label="reacted with eyes and rocket, plus 2"',
      'aria-hidden="true"', 'suite'),
-    ('the icon is no longer decorative', 'src/pages/index.astro',
+    ('the icon is no longer decorative', 'src/pages/[...family].astro',
      '<span class="cm-marker__icon" aria-hidden="true">',
      '<span class="cm-marker__icon">', 'suite'),
-    ('the section leaves the nav', 'src/pages/index.astro',
-     "'scrollarea', 'utilities', 'chat', 'search',",
-     "'scrollarea', 'utilities', 'search',", 'suite'),
+    ('the section leaves the nav', 'src/pages/[...family].astro',
+     "'utilities', 'chat', 'guildrail', 'composer',",
+     "'utilities', 'guildrail', 'composer',", 'suite'),
 ]
 
 SUITE_CMD = 'npm test'
-HARNESS_CMD = '/root/.venvs/mau/bin/python tests/verify-chat.py'
+HARNESS_CMD = 'python3 tests/verify-chat.py'
 
 
 def run_check(cmd, timeout=240):

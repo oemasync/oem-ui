@@ -16,7 +16,7 @@ DASH = pathlib.Path(
     '/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/pages/Dashboard.tsx')
 MET = pathlib.Path(
     '/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/pages/Metrics.tsx')
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 
 FLEX = '\tdisplay: flex;\n\talign-items: center;\n\tgap: var(--space-3);\n\tmin-width: 0;\n'
 ONELINER = '.cm-head-row__text { min-width: 0; }\n'

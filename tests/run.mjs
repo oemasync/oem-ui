@@ -18862,7 +18862,7 @@ console.log('\ncontract: mention typeahead + image viewer (batch 31)');
 	});
 
 	check('the docs point at files that exist', () => {
-		/* The showcase was renamed in the split (`src/pages/index.astro` ->
+		/* The showcase was renamed in the split (`src/pages/[...family].astro` ->
 		   `src/pages/[...family].astro`) and two agent-facing docs kept
 		   naming the old path for a while. Nothing failed: the suite reads
 		   the file it wants by name and never asked whether the docs agree,

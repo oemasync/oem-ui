@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for the .cm-msglist timeline (batch 30).
 
 tests/run.mjs reads the SOURCE: which rule declares what, and that the

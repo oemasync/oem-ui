@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = ['node', 'tests/run.mjs']
-LIVE = ['/root/.venvs/mau/bin/python', 'tests/verify-guildrail-composer.py']
+LIVE = [sys.executable, 'tests/verify-guildrail-composer.py']
 BUILD = ['npm', 'run', 'build']
 
 NEW_SUITE = [

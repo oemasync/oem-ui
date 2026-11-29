@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 30: the message list (.cm-msglist).
 
 Each mutant breaks ONE behaviour that a msglist check in tests/run.mjs
@@ -74,7 +74,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TAB = '\t'
 CSS = 'src/styles/components.css'
-ASTRO = 'src/pages/index.astro'
+ASTRO = 'src/pages/[...family].astro'
 TOKENS = 'src/styles/tokens.css'
 
 ADD_REACTION = ('<button type="button" class="cm-icon-btn" '

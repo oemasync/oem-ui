@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for tests/verify-parity-controls.py. Each mutant is
 injected at the END of its rule so it wins the cascade (a first-position
 injection is a no-op by construction). Byte-snapshot restore, never git."""
@@ -6,7 +6,7 @@ import pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CSS = ROOT / 'src/styles/components.css'
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://192.168.1.68:4460/'
 
 MUTANTS = [

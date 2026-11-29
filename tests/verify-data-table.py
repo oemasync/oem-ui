@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 19: data table depth.
 
 Filtering, pagination, column visibility and row selection - the four

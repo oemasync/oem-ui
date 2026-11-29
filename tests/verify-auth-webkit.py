@@ -15,7 +15,7 @@ Settles five things a source check cannot:
      state,
   5. nothing overflows the viewport sideways.
 
-Run:  /root/.venvs/mau/bin/python tests/verify-auth-webkit.py <url>
+Run:  python3 tests/verify-auth-webkit.py <url>
 """
 import json
 import sys

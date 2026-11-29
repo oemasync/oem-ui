@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path';
 // names a sibling checkout measures someone else's tree (and refuses to
 // run at all when that checkout is dirty).
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const PY = '/root/.venvs/mau/bin/python';
+const PY = process.env.OEM_UI_PY || 'python3';
 const HARNESS = join(ROOT, 'tests', 'verify-codeblock-trace.py');
 
 const MUTANTS = [
