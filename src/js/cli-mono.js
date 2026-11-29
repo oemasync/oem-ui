@@ -598,8 +598,8 @@
 			function initTermFollow(root) {
 			var scope = root || document;
 			scope.querySelectorAll('[data-cm-term-body]').forEach(function (body) {
-				if (body.__cmTermArmed) return;
-				body.__cmTermArmed = true;
+				if (body.getAttribute('data-cm-term-bound')) return;
+				body.setAttribute('data-cm-term-bound', '1');
 
 				var term = body.closest('.cm-term');
 				if (!term) return;
@@ -608,6 +608,22 @@
 				var status = term.querySelector('.cm-term__status');
 				var MAX_LINES = 1000;
 				var following = true;
+				/* WHO moved the scroll. Only the READER can disengage follow,
+				   and a scroll event does not say who caused it: the runtime's
+				   own jump to the tail fires one, and so does every layout
+				   change that clamps or resets the offset (a font swap, a
+				   section rendered late). Counting those as "scrolled up" is
+				   how follow paused itself on load with no input at all, and
+				   again on every termAppend. So a scroll disengages only
+				   inside a short window after real input on the body - wheel,
+				   touch, a key, a press on its scrollbar - and the window is
+				   carried along by the scroll events of that same gesture, so
+				   a long scrollbar drag stays the reader's. */
+				var USER_MS = 600;
+				var userAt = -Infinity;
+				function now() { return Date.now(); }
+				function userInput() { userAt = now(); }
+				function byUser() { return now() - userAt < USER_MS; }
 
 				function paint() {
 					if (toggle) toggle.setAttribute('aria-pressed', following ? 'true' : 'false');
@@ -619,7 +635,7 @@
 				function engage() {
 					if (following) return;
 					following = true;
-					body.scrollTop = body.scrollHeight;
+					toTail();
 					paint();
 					term.dispatchEvent(new CustomEvent('cm-term:follow', { detail: { following: true } }));
 				}
@@ -631,15 +647,36 @@
 					term.dispatchEvent(new CustomEvent('cm-term:follow', { detail: { following: false } }));
 				}
 
+				// Instant, never smooth: an animated jump is a run of scroll
+				// events short of the tail, which is the reader's signal.
 				function toTail() {
-					body.scrollTop = body.scrollHeight;
+					if (typeof body.scrollTo === 'function') {
+						body.scrollTo({ top: body.scrollHeight, behavior: 'instant' });
+					} else {
+						body.scrollTop = body.scrollHeight;
+					}
 				}
 
+				function atTail() {
+					return body.scrollHeight - body.scrollTop - body.clientHeight < 4;
+				}
+
+				['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'].forEach(function (type) {
+					body.addEventListener(type, userInput, { passive: true });
+				});
+
 				// Scroll-up disengages; scrolling back to the bottom re-engages.
+				// The body stays a scroll box in both states (the CSS keys the
+				// box on data-cm-term-body, not on the following class), so the
+				// way back to the tail is always there.
 				body.addEventListener('scroll', function () {
-					var atTail = body.scrollHeight - body.scrollTop - body.clientHeight < 4;
-					if (atTail) engage();
-					else disengage();
+					var mine = byUser();
+					if (mine) userInput();
+					if (atTail()) engage();
+					else if (mine) disengage();
+					// Not the reader, not at the tail, and following: the
+					// layout moved the offset. Put it back where follow says.
+					else if (following) toTail();
 				}, { passive: true });
 
 				if (toggle) toggle.addEventListener('click', function () {
@@ -1808,7 +1845,13 @@
 			// unreachable in one press. The panel's own links are still a
 			// Tab away, in document order.
 			if (!(menu.classList && menu.classList.contains('cm-navmenu__panel'))) {
-				var first = menuItems(menu)[0] ||
+				// A panel that holds a calendar opens ON the day (APG date
+				// picker dialog): the grid's roving stop, which calRender
+				// puts on the selected day, else today, else the 1st. The
+				// first button in document order is "previous month", where
+				// the arrows do nothing and Enter pages instead of picking.
+				var calDay = menu.querySelector('[data-cm-cal] .cm-cal__day[tabindex="0"]');
+				var first = calDay || menuItems(menu)[0] ||
 					menu.querySelector('button, a[href], input, [tabindex]:not([tabindex="-1"])');
 				if (first && typeof first.focus === 'function') first.focus();
 			}
@@ -2300,14 +2343,17 @@
 		   scroll and resize listener per bar per call. */
 		navSpies = navSpies.filter(function (s) { return s.bar.isConnected !== false; });
 		Array.prototype.forEach.call(root.querySelectorAll('[data-cm-navmenu]'), function (bar) {
-			if (bar.__cmNavSpied) {
+			// The guard is an ATTRIBUTE (AGENTS rule 8), so a bound bar can be
+			// seen and tested from outside; a fetched-and-adopted body is a
+			// fresh parse and carries none, so it still binds.
+			if (bar.getAttribute('data-cm-navmenu-bound')) {
 				// Already bound: re-read the position, the page may have changed.
 				navSpy(bar);
 				return;
 			}
 			var spy = navSpy(bar);
 			if (!spy) return;
-			bar.__cmNavSpied = true;
+			bar.setAttribute('data-cm-navmenu-bound', '1');
 			var owner = navScrollport(bar);
 			var view = (typeof window !== 'undefined') ? window : null;
 			var target = (owner || view);
@@ -2393,6 +2439,11 @@
 	function onNavmenuKey(e) {
 		var t = e.target;
 		if (!t || typeof t.closest !== 'function') return;
+		// A word that is ALSO a row of an open panel (a nested root's word
+		// is a menuitem of the parent's menu) has already been walked by
+		// the menu's own keydown, which runs first. Walking it again here
+		// would move focus twice for one press.
+		if (e.defaultPrevented) return;
 		var trigger = t.closest('.cm-navmenu__trigger');
 		if (!trigger) return;
 		var bar = trigger.closest('[data-cm-navmenu]');
@@ -2422,6 +2473,17 @@
 		else if (e.key === 'ArrowLeft') next = triggers[(i - 1 + triggers.length) % triggers.length];
 		else if (e.key === 'Home') next = triggers[0];
 		else if (e.key === 'End') next = triggers[triggers.length - 1];
+		// INTO the content is the first door, and it is decided BEFORE the
+		// `next` test: the ArrowDown-into branch sets only `into`, so with
+		// the bail-out first this row could never run (measured in WebKit:
+		// ArrowDown on an open word left focus on the word). It needs no
+		// idle gate of its own - `into` is only ever set when THIS trigger
+		// reports its own panel open.
+		if (into) {
+			e.preventDefault();
+			into.focus();
+			return;
+		}
 		if (!next) return;
 		// `aria-expanded` is the honest test for "a panel is open": the
 		// platform does not manage it in either direction, and
@@ -2443,15 +2505,6 @@
 		// before focus moves: an idle bar must be untouched, not walked and
 		// then apologised for.
 		if (!wasOpen) return;
-		// INTO the content is the first door: the gate above already
-		// proved a panel is open, and this branch only ever set when
-		// THIS trigger is the open one - so the pin ordering holds
-		// (gate, then the key is taken) and Radix's row reads straight.
-		if (into) {
-			e.preventDefault();
-			into.focus();
-			return;
-		}
 		e.preventDefault();
 		// Focus moves to the next WORD, so a reader walking the bar while a
 		// panel is open never loses the bar.
@@ -3264,6 +3317,12 @@
 		else if (e.key === 'Home') next = calShift(iso, -calParse(iso).getUTCDay());
 		else if (e.key === 'End') next = calShift(iso, 6 - calParse(iso).getUTCDay());
 		else if (e.key === 'Escape') {
+			// Inside an open popover (the datepicker) Escape belongs to the
+			// popover: it closes the panel, as the APG date picker dialog
+			// says. Opening now focuses a DAY, so taking the key here would
+			// leave the reader no keyboard way out (audit 2026-11-20).
+			var host = cal.closest('[popover]');
+			if (host && host.matches(':popover-open')) return;
 			e.preventDefault();
 			if (calMode(cal) === 'single') cal.removeAttribute('data-cm-cal-selected');
 			else if (calMode(cal) === 'multiple') calSet(cal, []);
@@ -3753,6 +3812,20 @@
 		if (typeof input.focus === 'function') input.focus();
 	}
 
+	/* The X is there exactly when there is something to clear. The
+	   wrapper renders it on every field, `hidden` when the field starts
+	   empty; this keeps it in step with what is typed - and with the
+	   clear itself, whose own `input` event lands here too. Delegated at
+	   the document like the click, so a field rendered later is covered. */
+	function onSearchInput(e) {
+		var input = e.target;
+		if (!input || typeof input.closest !== 'function') return;
+		if (!input.classList || !input.classList.contains('cm-search__input')) return;
+		var box = input.closest('.cm-search');
+		var btn = box && box.querySelector('.cm-search__clear');
+		if (btn) btn.hidden = input.value === '';
+	}
+
 	/* ---------- table sort ----------
 	   OPT-IN via `table[data-cm-sort]`: a consumer whose framework already
 	   sorts its rows must not have the runtime re-sorting them behind its
@@ -3974,6 +4047,12 @@
 			var input = dlg.querySelector('.cm-command__input');
 			var empty = dlg.querySelector('.cm-command__empty');
 			if (!input) return;
+			// The list is a scroller, so it is a Tab stop of its own (a
+			// region the keyboard cannot reach is one it cannot read). Focus
+			// can therefore sit on the listbox as well as on the input, and
+			// the active row is published on BOTH: the input's combobox half
+			// and the listbox's own half of the same pattern.
+			var listbox = dlg.querySelector('[role="listbox"]');
 
 			function items() {
 				return Array.prototype.slice.call(dlg.querySelectorAll('.cm-command__item'));
@@ -3989,9 +4068,11 @@
 				});
 				if (el && el.id) {
 					input.setAttribute('aria-activedescendant', el.id);
+					if (listbox) listbox.setAttribute('aria-activedescendant', el.id);
 					el.scrollIntoView({ block: 'nearest' });
 				} else {
 					input.removeAttribute('aria-activedescendant');
+					if (listbox) listbox.removeAttribute('aria-activedescendant');
 				}
 			}
 			function filter() {
@@ -4941,7 +5022,8 @@
 		var frames = root.querySelectorAll('[data-cm-scroller]');
 		for (var i = 0; i < frames.length; i++) {
 			(function (frame) {
-				if (frame.__cmScrollerBound) return;
+				if (frame.getAttribute('data-cm-scroller-bound')) return;
+				frame.setAttribute('data-cm-scroller-bound', '1');
 				frame.__cmScrollerBound = true;
 				var vp = frame.querySelector('.cm-scroller__viewport');
 				if (!vp) return;
@@ -5370,13 +5452,26 @@
 		if (bound > 0) cmAgoArm();
 	}
 
+	// Is this keydown landing in something that takes text? A radio or a
+	// checkbox does not, so the shortcuts stay live on the choices.
+	function cmQuizTyping(el) {
+		if (!el || el.nodeType !== 1) return false;
+		if (el.isContentEditable) return true;
+		var tag = el.tagName;
+		if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+		if (tag !== 'INPUT') return false;
+		var type = (el.getAttribute('type') || 'text').toLowerCase();
+		return ['radio', 'checkbox', 'button', 'submit', 'reset', 'image',
+			'range', 'color', 'file'].indexOf(type) === -1;
+	}
+
 	function cmInitQuiz(root) {
 		root = root || document;
 		var forms = root.querySelectorAll('[data-cm-quiz]');
 		for (var q = 0; q < forms.length; q++) {
 			(function (form) {
-				if (form.__cmQuiz) return;
-				form.__cmQuiz = true;
+				if (form.getAttribute('data-cm-quiz-bound')) return;
+				form.setAttribute('data-cm-quiz-bound', '1');
 				var items = Array.prototype.slice.call(
 					form.querySelectorAll('.cm-quiz__item')
 				);
@@ -5496,6 +5591,11 @@
 				});
 				form.addEventListener('keydown', function (e) {
 					if (e.metaKey || e.ctrlKey || e.altKey) return;
+					if (e.isComposing) return;
+					// A letter typed INTO a field is text, not a shortcut:
+					// typing "bd" in the free answer used to tick "b" and
+					// then "d", so the form sent a radio AND the typed answer.
+					if (cmQuizTyping(e.target)) return;
 					if (!e.key || e.key.length !== 1) return;
 					var choice = items[active].querySelector(
 						'.cm-quiz__choice[data-shortcut="' + e.key.toLowerCase() + '"] input'
@@ -5845,6 +5945,10 @@
 		// renders its empty TableRow.
 		var empty = table.querySelector('[data-cm-empty]');
 		if (empty) empty.style.display = matched.length ? 'none' : '';
+		// The markup ships the row `hidden` (it is right before the first
+		// refresh), and `[hidden]` beats an empty inline display - so the
+		// attribute is the switch, and the inline style rides along.
+		if (empty) empty.hidden = matched.length > 0;
 
 		// -- page controls: disabled at both ends, honestly.
 		Array.prototype.forEach.call(
@@ -7277,6 +7381,7 @@
 		document.addEventListener('change', onNumberInput);
 		document.addEventListener('click', onRepeaterClick);
 		document.addEventListener('click', onSearchClear);
+		document.addEventListener('input', onSearchInput);
 		document.addEventListener('click', onTableSort);
 		document.addEventListener('input', onSliderInput);
 		// Data table: the flip must register BEFORE colvis reads the state -

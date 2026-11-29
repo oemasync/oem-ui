@@ -2171,7 +2171,14 @@ button.cm-row--on:hover {
 	z-index: var(--z-raised);
 }
 .cm-term__jump-tail[aria-hidden="false"] { display: inline-flex; align-items: center; gap: var(--space-2); }
-.cm-term__body--following { overflow-y: auto; max-height: 25rem; scroll-behavior: smooth; }
+/* The live body is a scroll box in BOTH follow states. Keyed on the
+   class alone, the box vanished the moment follow paused, so the body
+   grew to its full height and "scroll back to the bottom to re-engage"
+   had no scroll to do. `:where()` keeps it at (0,1,0) so the print reset
+   below still unclips it. No smooth scroll: an animated jump to the tail
+   is a run of scroll events short of the tail. */
+.cm-term__body--following,
+.cm-term__body:where([data-cm-term-body]) { overflow-y: auto; max-height: 25rem; }
 
 /* ---------- definition / key-value grid ---------- */
 .cm-kv {
@@ -7556,6 +7563,9 @@ button.cm-link:focus-visible {
 }
 .cm-search__clear > svg { flex: 0 0 auto; width: 1em; height: 1em; }
 .cm-search__clear:hover { color: var(--ink); }
+/* The rule above sets `display`, which outranks the UA's `[hidden]`: the
+   runtime hides the X on an empty field, and without this it stays. */
+.cm-search__clear[hidden] { display: none; }
 /* The clear button is 32px of chrome inside a 44px field. On a coarse
    pointer that box is under the tap floor the rest of the library
    enforces, so it grows to the floor and the field's own min-height

@@ -60,6 +60,33 @@
   is `--z-raised`.
 - a20 css: the invalid `ease-linear` transition and the sidebar's timing
   literals use the motion tokens.
+- a20 js: cm-term follow no longer pauses itself on load and on every
+  `termAppend`: only a scroll that follows the reader's own input disengages
+  it, the jump to the tail is instant, and the body is a scroll box in both
+  states so scrolling back to the bottom re-engages. Guarded on
+  `data-cm-term-bound`.
+- a20 js: Navigation menu - ArrowDown on an open word moves into its panel
+  (the `next` bail-out ran first, so the row could never run); the nested
+  sub-bar inside the role=menu panel is `role="group"` with `role="menuitem"`
+  words (was a navigation landmark, axe aria-required-children), so the panel
+  walk reaches them, and the bar no longer re-walks a key the panel took.
+  Guarded on `data-cm-navmenu-bound`.
+- a20 js: cm-quiz letter shortcuts stand down in text inputs, textareas,
+  selects, contenteditable and mid-composition, so typing an answer no
+  longer ticks a choice. Guarded on `data-cm-quiz-bound`.
+- a20 js: the data table's "no results" row clears its `hidden` attribute,
+  not only its inline display, so it shows when the filter matches nothing.
+- a20 js: the search clear button follows the value (`hidden`, plus a
+  `.cm-search__clear[hidden]` rule); `Search.astro` renders it hidden on an
+  empty field and its comment says so.
+- a20 js: the datepicker opens on the roving day (selected, else today, else
+  the 1st), not "previous month", and Escape on a day closes the panel.
+- a20 js: the scroller binder guards on `data-cm-scroller-bound` as well as
+  the expando.
+- a20 js: the command palette list is a focusable `div[role=listbox]` of
+  `div[role=group]`s named by their heading (was `ul`/`li[role=group]`, axe
+  aria-allowed-role and scrollable-region-focusable), and the active row is
+  published on the list as well as on the input.
 - a20 css: the forced-colors block covers pressed toolbar views, active
   combobox/command/mention rows, reactions, find hits, `.cm-section--on`,
   calendar ranges, meter segments and `--faint`, the navmenu indicator, the

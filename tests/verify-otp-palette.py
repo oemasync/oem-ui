@@ -151,7 +151,11 @@ with sync_playwright() as p:
         hiddenText: items.filter(i => getComputedStyle(i).display !== 'none' && i.hidden)
                          .map(i => i.id),
         shownNotHidden: shown.filter(i => i.hidden).map(i => i.id),
-        groups: groups.map(g => [g.getAttribute('aria-label'), g.hidden]),
+        // the group's name: its visible heading (aria-labelledby), or an
+        // aria-label on markup that has no heading to point at
+        groups: groups.map(g => [(g.getAttribute('aria-labelledby') &&
+                                  (document.getElementById(g.getAttribute('aria-labelledby')) || {}).textContent)
+                                 || g.getAttribute('aria-label'), g.hidden]),
         empty: empty.hidden,
       };
     }""")

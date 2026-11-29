@@ -2114,8 +2114,29 @@ anyway — the suite forbids raw spacing values, and it is right to.
 </div>
 
 <button class="cm-btn" data-cm-open="cmd-demo">command palette <kbd class="cm-kbd">&#8984;K</kbd></button>
-<dialog class="cm-dialog cm-command" id="cmd-demo"> … </dialog>
+<dialog class="cm-dialog cm-command" id="cmd-demo" aria-label="command palette">
+  <form method="dialog">
+    <div class="cm-command__bar">
+      <input class="cm-command__input" aria-label="command" aria-controls="cmd-list" />
+    </div>
+    <div class="cm-command__list" role="listbox" aria-label="commands" id="cmd-list" tabindex="0">
+      <div class="cm-command__group" role="group" aria-labelledby="cmd-g-goto">
+        <span class="cm-command__label" role="presentation" id="cmd-g-goto">go to</span>
+        <div class="cm-command__item" role="option" id="cmd-dash" aria-selected="false">…</div>
+      </div>
+    </div>
+    <p class="cm-command__empty" hidden>no matches.</p>
+  </form>
+</dialog>
 ```
+
+The list is a `div[role=listbox]` whose children are `div[role=group]`s
+of `div[role=option]`s. It used to be a `ul` holding `li[role=group]`, and
+`group` is not a role an `li` may take (axe `aria-allowed-role`). The
+heading is the group's name through `aria-labelledby`, not a second copy
+of the text. The list itself is a Tab stop (`tabindex="0"`) because it is
+a scroller, and the active row is published on the listbox as well as on
+the input, so a focused list announces what Enter would take.
 
 **`⌘K` / `Ctrl+K` is wired**, not decorative: the runtime binds one
 `keydown` for `metaKey`/`ctrlKey` + `k`, toggles the native dialog (the
@@ -3600,8 +3621,9 @@ Markup is the same three parts, with `data-cm-navmenu-sub` marking the nested on
 
 ```html
 <div class="cm-navmenu cm-navmenu--sub" data-cm-navmenu data-cm-navmenu-sub
-     data-cm-navmenu-viewport="nav-sub-viewport" data-orientation="vertical">
-  <button class="cm-navmenu__trigger" popovertarget="nav-sub-viewport"
+     data-cm-navmenu-viewport="nav-sub-viewport" data-orientation="vertical"
+     role="group" aria-label="product submenu">
+  <button class="cm-navmenu__trigger" role="menuitem" popovertarget="nav-sub-viewport"
           data-cm-navmenu-content="#nav-sub-tpl-depth" aria-haspopup="true">
     deep dive <span class="cm-navmenu__chev" aria-hidden="true"></span>
   </button>

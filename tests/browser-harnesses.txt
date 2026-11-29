@@ -13,3 +13,4 @@ verify-status-colour
 measure-builder-webkit
 verify-data-table
 verify-a20-tap
+verify-a20-js

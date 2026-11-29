@@ -15545,8 +15545,17 @@ check('shadcn-parity: the navmenu bar walks and the panel swaps', () => {
 	const walk = js.slice(js.indexOf('function onNavmenuKey'),
 		js.indexOf("document.addEventListener('keydown', onNavmenuKey)"));
 	assert(walk.length > 0, 'the walk handler body must be findable');
-	assert(walk.indexOf('if (!wasOpen) return;') < walk.indexOf('e.preventDefault();'),
+	// The walk's own preventDefault is the first one after the `next`
+	// bail-out. The ONE earlier take is the ArrowDown-into row, and that
+	// row is gated tighter than the bar gate: it is only ever armed when
+	// THIS word reports its own panel open (audit 2026-11-20: with the
+	// bail-out first it could never run at all).
+	const walkTake = walk.indexOf('e.preventDefault();', walk.indexOf('if (!next) return;'));
+	assert(walk.indexOf('if (!wasOpen) return;') < walkTake,
 		'the gate is decided BEFORE the key is taken from the page');
+	const intoArm = /if \(e\.key === 'ArrowDown' && trigger\.getAttribute\('aria-expanded'\) === 'true'\) \{[\s\S]*?into = ownItems\[0\] \|\| null;/.exec(walk);
+	assert(intoArm && (walk.match(/into = /g) || []).length === 2,
+		'the into row may only be armed by an OPEN word (into is set once besides its null default)');
 	// Scoped to its OWN bar: a page with two navmenus must not have the
 	// arrow keys jump between them.
 	assert(/trigger\.closest\('\[data-cm-navmenu\]'\)/.test(js),
@@ -23253,3 +23262,375 @@ check('the workbench specimens are in the showcase and the README', () => {
 	});
 }
 
+/* ================= audit 2026-11-20, lane js: runtime behaviour =================
+   Every check below fails with its fix reverted (tests/mutate-a20-js.mjs).
+   Where the behaviour can be executed, the check RUNS the real runtime in a
+   fake DOM rather than reading its spelling; the WebKit half of each is in
+   tests/verify-a20-js.py. */
+console.log('\naudit 2026-11-20: runtime (lane js)');
+const a20js = read('src/js/cli-mono.js');
+const a20show = read('src/pages/[...family].astro');
+const a20readme = read('README.md');
+const a20comp = read('src/styles/components.css');
+
+// A fake element just rich enough for the binders under test. `q` maps a
+// selector to what querySelector(All) answers; `up` maps a selector to what
+// closest() answers. Listeners are recorded so a check can fire them.
+function a20El(tag, o = {}) {
+	const cls = new Set(o.cls || []);
+	const el = {
+		nodeType: 1, tagName: tag.toUpperCase(), attrs: { ...(o.attrs || {}) }, listeners: {},
+		style: {}, dataset: {}, hidden: false, value: o.value || '', checked: false, textContent: '',
+		children: [], isContentEditable: false,
+		classList: {
+			add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c),
+			toggle: (c, on) => { if (on === undefined) on = !cls.has(c); if (on) cls.add(c); else cls.delete(c); return on; },
+		},
+		getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+		setAttribute(k, v) { this.attrs[k] = String(v); },
+		removeAttribute(k) { delete this.attrs[k]; },
+		hasAttribute(k) { return k in this.attrs; },
+		addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+		removeEventListener() {},
+		dispatchEvent(e) { (this.listeners[e.type] || []).forEach((f) => f(e)); return true; },
+		fire(t, extra = {}) {
+			const ev = { type: t, target: this, defaultPrevented: false, ...extra };
+			ev.preventDefault = () => { ev.defaultPrevented = true; };
+			ev.stopPropagation = () => {};
+			(this.listeners[t] || []).slice().forEach((f) => f(ev));
+			return ev;
+		},
+		q: o.q || {},
+		querySelector(s) { const v = this.q[s]; return Array.isArray(v) ? (v[0] || null) : (v || null); },
+		querySelectorAll(s) { const v = this.q[s]; return Array.isArray(v) ? v : (v ? [v] : []); },
+		up: o.up || {},
+		closest(s) { return this.up[s] || null; },
+		matches() { return false; },
+		contains() { return false; },
+		focus() { a20Focus.el = this; },
+		getClientRects() { return [{}]; },
+		getBoundingClientRect() { return { top: 0, left: 0, width: 100, height: 20, right: 100, bottom: 20 }; },
+		appendChild(c) { this.children.push(c); return c; },
+		removeChild(c) { this.children.splice(this.children.indexOf(c), 1); return c; },
+		get firstChild() { return this.children[0] || null; },
+	};
+	return el;
+}
+const a20Focus = { el: null };
+
+// Boot the real runtime over a fake document. `all` maps a selector to the
+// elements document.querySelectorAll answers; every other selector is empty.
+function a20Boot(all = {}, byId = {}) {
+	const docL = {};
+	const doc = {
+		readyState: 'complete',
+		documentElement: a20El('html'),
+		body: a20El('body'),
+		querySelector: (s) => (all[s] || [])[0] || null,
+		querySelectorAll: (s) => all[s] || [],
+		getElementById: (id) => byId[id] || null,
+		addEventListener: (t, fn, opt) => { (docL[t] = docL[t] || []).push({ fn, capture: opt === true || !!(opt && opt.capture) }); },
+		removeEventListener() {},
+		createElement: (t) => a20El(t),
+		get activeElement() { return a20Focus.el; },
+	};
+	const win = {
+		addEventListener() {}, removeEventListener() {}, scrollY: 0, innerHeight: 800, innerWidth: 1280,
+		requestAnimationFrame: () => 0, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
+		getComputedStyle: () => ({ getPropertyValue: () => '' }),
+	};
+	class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }
+	const ctx = {
+		document: doc, window: win, CustomEvent, Event: CustomEvent,
+		getComputedStyle: win.getComputedStyle,
+		localStorage: { getItem: () => null, setItem() {} },
+		navigator: {}, module: { exports: {} }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
+		Date, Math, JSON, Array, Object, String, Number, Infinity,
+	};
+	ctx.globalThis = ctx;
+	vm.createContext(ctx);
+	vm.runInContext(a20js, ctx);
+	// Dispatch like the platform: capture listeners first, then bubble, one
+	// shared event. A handler that trips over the fake DOM is skipped, the
+	// way one throwing listener does not stop the next.
+	const fireDoc = (type, extra) => {
+		const ev = { type, defaultPrevented: false, ...extra };
+		ev.preventDefault = () => { ev.defaultPrevented = true; };
+		ev.stopPropagation = () => {};
+		const ls = docL[type] || [];
+		for (const l of ls.filter((x) => x.capture).concat(ls.filter((x) => !x.capture))) {
+			try { l.fn(ev); } catch (e) { /* the fake DOM, not the product */ }
+		}
+		return ev;
+	};
+	return { api: ctx.window.cliMono, fireDoc };
+}
+
+
+function a20Term() {
+	const toggle = a20El('button', { attrs: { 'data-cm-follow-toggle': '', 'aria-pressed': 'true' } });
+	const jump = a20El('button', { attrs: { 'data-cm-jump-tail': '' } });
+	const status = a20El('span');
+	const pre = a20El('pre');
+	const term = a20El('div', { cls: ['cm-term'], q: { '[data-cm-follow-toggle]': toggle, '[data-cm-jump-tail]': jump, '.cm-term__status': status } });
+	const body = a20El('div', { attrs: { 'data-cm-term-body': '' }, cls: ['cm-term__body', 'cm-term__body--following'], q: { pre }, up: { '.cm-term': term } });
+	// A clamped scroll offset, like the platform's: 1000 tall in a 400 box.
+	let top = 0;
+	Object.defineProperty(body, 'scrollHeight', { get: () => 1000 });
+	Object.defineProperty(body, 'clientHeight', { get: () => 400 });
+	Object.defineProperty(body, 'scrollTop', { get: () => top, set: (v) => { top = Math.max(0, Math.min(600, v)); } });
+	body.scrollTo = (o) => { body.scrollTop = o.top; };
+	const events = [];
+	term.dispatchEvent = (e) => { events.push(e.detail && e.detail.following); return true; };
+	return { toggle, status, body, events };
+}
+
+check('a20 js: cm-term follow is paused only by the reader, never by its own or a layout scroll', () => {
+	const t = a20Term();
+	const { api } = a20Boot({ '[data-cm-term-body]': [t.body] });
+	assert(t.toggle.getAttribute('aria-pressed') === 'true', 'follow is not on after boot');
+	assert(t.body.scrollTop === 600, 'boot did not put the body at the tail: ' + t.body.scrollTop);
+	// No input: a script or layout moves the offset.
+	t.body.scrollTop = 0;
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'true' && t.events.indexOf(false) === -1,
+		'a scroll nobody made paused follow (this is how it paused itself on load and on every termAppend)');
+	assert(t.body.scrollTop === 600, 'follow did not put the body back at the tail after a layout scroll');
+	api.termAppend('[INFO] appended', 'info');
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'true', 'termAppend while following paused follow');
+	// The reader scrolls up.
+	t.body.fire('wheel');
+	t.body.scrollTop = 100;
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'false' && /paused/i.test(t.status.textContent),
+		'the reader scrolling up did not pause follow');
+	// ...and back down to the bottom.
+	t.body.fire('wheel');
+	t.body.scrollTop = 600;
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'true', 'scrolling back to the bottom did not re-engage follow');
+});
+
+check('a20 js: the cm-term binder guards on data-cm-term-bound', () => {
+	const t = a20Term();
+	const { api } = a20Boot({ '[data-cm-term-body]': [t.body] });
+	api.init(); api.init();
+	assert(t.body.getAttribute('data-cm-term-bound') === '1', 'the body carries no data-cm-term-bound');
+	assert((t.body.listeners.scroll || []).length === 1, 'three init() passes bound ' + (t.body.listeners.scroll || []).length + ' scroll listeners');
+	const f = a20js.slice(a20js.indexOf('function initTermFollow'), a20js.indexOf('/* ---------- measure specimen readout'));
+	assert(!/__cmTermArmed/.test(f), 'the binder still guards on the __cmTermArmed expando');
+});
+
+check('a20 js: the cm-term body is a scroll box whether or not it is following, and never scrolls smoothly', () => {
+	const rules = [...a20comp.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.filter((m) => /\.cm-term__body/.test(m[1]));
+	const box = rules.find((m) => m[1].split(',').some((s) => /\.cm-term__body/.test(s) && /\[data-cm-term-body\]/.test(s) && !/--following/.test(s))
+		&& /overflow-y:\s*auto/.test(m[2]) && /max-height:/.test(m[2]));
+	assert(box, 'no rule keys the scroll box on [data-cm-term-body] alone, so a paused body grows to its full height and there is no bottom to scroll back to');
+	assert(!rules.some((m) => /scroll-behavior:\s*smooth/.test(m[2])),
+		'a cm-term__body rule scrolls smoothly; an animated jump is a run of scroll events short of the tail');
+});
+
+check('a20 js: cm-term follow is paused only by the reader, never by its own or a layout scroll', () => {
+	const t = a20Term();
+	const { api } = a20Boot({ '[data-cm-term-body]': [t.body] });
+	assert(t.toggle.getAttribute('aria-pressed') === 'true', 'follow is not on after boot');
+	assert(t.body.scrollTop === 600, 'boot did not put the body at the tail: ' + t.body.scrollTop);
+	// No input: a script or layout moves the offset.
+	t.body.scrollTop = 0;
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'true' && t.events.indexOf(false) === -1,
+		'a scroll nobody made paused follow (this is how it paused itself on load and on every termAppend)');
+	assert(t.body.scrollTop === 600, 'follow did not put the body back at the tail after a layout scroll');
+	api.termAppend('[INFO] appended', 'info');
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'true', 'termAppend while following paused follow');
+	// The reader scrolls up.
+	t.body.fire('wheel');
+	t.body.scrollTop = 100;
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'false' && /paused/i.test(t.status.textContent),
+		'the reader scrolling up did not pause follow');
+	// ...and back down to the bottom.
+	t.body.fire('wheel');
+	t.body.scrollTop = 600;
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'true', 'scrolling back to the bottom did not re-engage follow');
+});
+
+
+check('a20 js: the cm-term binder guards on data-cm-term-bound', () => {
+	const t = a20Term();
+	const { api } = a20Boot({ '[data-cm-term-body]': [t.body] });
+	api.init(); api.init();
+	assert(t.body.getAttribute('data-cm-term-bound') === '1', 'the body carries no data-cm-term-bound');
+	assert((t.body.listeners.scroll || []).length === 1, 'three init() passes bound ' + (t.body.listeners.scroll || []).length + ' scroll listeners');
+	const f = a20js.slice(a20js.indexOf('function initTermFollow'), a20js.indexOf('/* ---------- measure specimen readout'));
+	assert(!/__cmTermArmed/.test(f), 'the binder still guards on the __cmTermArmed expando');
+});
+
+
+check('a20 js: the cm-term body is a scroll box whether or not it is following, and never scrolls smoothly', () => {
+	const rules = [...a20comp.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.filter((m) => /\.cm-term__body/.test(m[1]));
+	const box = rules.find((m) => m[1].split(',').some((s) => /\.cm-term__body/.test(s) && /\[data-cm-term-body\]/.test(s) && !/--following/.test(s))
+		&& /overflow-y:\s*auto/.test(m[2]) && /max-height:/.test(m[2]));
+	assert(box, 'no rule keys the scroll box on [data-cm-term-body] alone, so a paused body grows to its full height and there is no bottom to scroll back to');
+	assert(!rules.some((m) => /scroll-behavior:\s*smooth/.test(m[2])),
+		'a cm-term__body rule scrolls smoothly; an animated jump is a run of scroll events short of the tail');
+});
+
+// ---- navmenu
+
+check('a20 js: ArrowDown on an open navmenu word moves focus into its panel', () => {
+	const link = a20El('a', { attrs: { role: 'menuitem', href: '#x' } });
+	const panel = a20El('div', { attrs: { role: 'menu' }, q: { '[role^="menuitem"], .cm-dropdown__item': [link] } });
+	link.up['.cm-dropdown__menu[popover], .cm-popover[popover]'] = panel;
+	const bar = a20El('nav', { attrs: { 'data-cm-navmenu': '' } });
+	const word = a20El('button', { attrs: { 'aria-expanded': 'true', 'aria-haspopup': 'true', popovertarget: 'p1' } });
+	const other = a20El('button', { attrs: { 'aria-expanded': 'false', popovertarget: 'p2' } });
+	for (const w of [word, other]) w.up = { '.cm-navmenu__trigger': w, '[data-cm-navmenu]': bar };
+	bar.q = { '.cm-navmenu__trigger': [word, other], '.cm-navmenu__trigger[aria-expanded="true"]': [word] };
+	const { fireDoc } = a20Boot({}, { p1: panel });
+	a20Focus.el = word;
+	const ev = fireDoc('keydown', { key: 'ArrowDown', target: word });
+	assert(a20Focus.el === link, 'focus stayed on the word; the into branch never ran');
+	assert(ev.defaultPrevented, 'the key that moved focus into the panel was left to scroll the page');
+	// One press, one step: a key the panel already took is not walked again.
+	a20Focus.el = word;
+	fireDoc('keydown', { key: 'ArrowDown', target: word, defaultPrevented: true });
+	assert(a20Focus.el === word, 'the bar walked a key the panel had already handled (two moves for one press)');
+});
+
+
+check('a20 js: a sub-bar inside a role=menu panel is a group of menuitems, not a navigation landmark', () => {
+	for (const [where, src] of [['the showcase', a20show], ['the README', a20readme]]) {
+		const sub = /<div class="cm-navmenu cm-navmenu--sub"[^>]*>/.exec(src);
+		assert(sub, where + ' has no sub-bar');
+		assert(/role="group"/.test(sub[0]) && !/role="navigation"/.test(sub[0]),
+			where + ': the nested root inside the menu panel must be role="group" (a menu owns only items and groups; axe aria-required-children)');
+	}
+	const at = a20show.indexOf('id="nav-product"');
+	const panel = a20show.slice(at, a20show.indexOf('id="nav-sub-viewport"', at));
+	assert(!/role="navigation"/.test(panel), 'the product panel still holds a navigation landmark');
+	const words = panel.match(/<button[^>]*class="cm-navmenu__trigger"[^>]*>/g) || [];
+	assert(words.length >= 2 && words.every((w) => /role="menuitem"/.test(w)),
+		'the sub-bar words are not menuitems, so the panel arrow walk never reaches them');
+	const rmSub = a20readme.slice(a20readme.indexOf('### Navigation menu submenu'));
+	assert(/<button class="cm-navmenu__trigger" role="menuitem"/.test(rmSub), 'the README sub-bar word is not a menuitem');
+});
+
+
+check('a20 js: the navmenu binder guards on data-cm-navmenu-bound', () => {
+	const f = a20js.slice(a20js.indexOf('function cmInitNavmenu(root)'), a20js.indexOf('/* ---------- navigation menu: the submenu path'));
+	assert(/if \(bar\.getAttribute\('data-cm-navmenu-bound'\)\)/.test(f) && /bar\.setAttribute\('data-cm-navmenu-bound', '1'\)/.test(f),
+		'cmInitNavmenu does not guard on, and set, data-cm-navmenu-bound');
+	assert(!/__cmNavSpied/.test(f), 'cmInitNavmenu still guards on the __cmNavSpied expando');
+});
+
+// ---- quiz
+
+check('a20 js: cm-quiz letter shortcuts stand down while the reader types, and the binder guards on data-cm-quiz-bound', () => {
+	const radio = a20El('input', { attrs: { type: 'radio' } });
+	const text = a20El('input', { attrs: { type: 'text' }, cls: ['cm-quiz__input'] });
+	const item = a20El('fieldset', { cls: ['cm-quiz__item'], q: {
+		'.cm-quiz__choice[data-shortcut="b"] input': radio,
+		'input[type=radio], input[type=checkbox], .cm-quiz__input': [radio, text],
+		'input[type=radio], input[type=checkbox]': [radio],
+		'.cm-quiz__input': text,
+	} });
+	const form = a20El('form', { attrs: { 'data-cm-quiz': '' }, q: { '.cm-quiz__item': [item] } });
+	const { api } = a20Boot({ '[data-cm-quiz]': [form] });
+	api.init();
+	assert(form.getAttribute('data-cm-quiz-bound') === '1', 'the form carries no data-cm-quiz-bound');
+	assert((form.listeners.keydown || []).length === 1, 'two init() passes bound ' + (form.listeners.keydown || []).length + ' keydown listeners');
+	form.fire('keydown', { key: 'b', target: text });
+	assert(radio.checked === false, 'typing "b" in the free answer ticked the "b" choice');
+	const ta = a20El('textarea');
+	form.fire('keydown', { key: 'b', target: ta });
+	assert(radio.checked === false, 'typing "b" in a textarea ticked the "b" choice');
+	form.fire('keydown', { key: 'b', target: radio, isComposing: true });
+	assert(radio.checked === false, 'a keydown mid-composition ticked a choice');
+	form.fire('keydown', { key: 'b', target: radio });
+	assert(radio.checked === true, 'control: the shortcut no longer works on a choice at all');
+});
+
+// ---- data table
+
+check('a20 js: the data table empty row clears its hidden attribute when nothing matches', () => {
+	const f = a20js.slice(a20js.indexOf("var empty = table.querySelector('[data-cm-empty]');"));
+	assert(/if \(empty\) empty\.hidden = matched\.length > 0;/.test(f.slice(0, 800)),
+		'the refresh only writes style.display, and the shipped `hidden` keeps the "no results" row at display:none');
+	assert(/<tr data-cm-empty hidden>/.test(a20show), 'control: the specimen no longer ships the row hidden, so this check proves nothing');
+});
+
+// ---- search clear
+
+check('a20 js: the search clear button follows the value', () => {
+	const btn = a20El('button', { cls: ['cm-search__clear'] });
+	const box = a20El('div', { cls: ['cm-search'], q: { '.cm-search__clear': btn } });
+	const input = a20El('input', { cls: ['cm-search__input'], up: { '.cm-search': box } });
+	const { fireDoc } = a20Boot();
+	input.value = 'abc';
+	fireDoc('input', { target: input });
+	assert(btn.hidden === false, 'typing into the field did not show the clear button');
+	input.value = '';
+	fireDoc('input', { target: input });
+	assert(btn.hidden === true, 'emptying the field did not hide the clear button');
+	const s = read('src/astro/Search.astro');
+	assert(/hidden=\{!hasValue\}/.test(s), 'Search.astro does not render the button hidden on an empty field');
+	assert(!/mounted by the\s+\*?\s*runtime only when there is a value/.test(s), 'Search.astro still claims the runtime mounts the button');
+	assert(/\.cm-search__clear\[hidden\]\s*\{\s*display:\s*none;\s*\}/.test(a20comp),
+		'no .cm-search__clear[hidden] rule; the button\'s own display beats the UA [hidden]');
+});
+
+// ---- datepicker
+
+check('a20 js: a popover holding a calendar opens on the roving day, not on its first button', () => {
+	const f = a20js.slice(a20js.indexOf('function onPopoverToggle(e)'));
+	const head = f.slice(0, f.indexOf('} else {'));
+	assert(/var calDay = menu\.querySelector\('\[data-cm-cal\] \.cm-cal__day\[tabindex="0"\]'\);/.test(head),
+		'the open path never looks for the calendar\'s roving day');
+	assert(/var first = calDay \|\| menuItems\(menu\)\[0\]/.test(head),
+		'the roving day is not the first choice for focus on open, so a datepicker opens on "previous month"');
+});
+
+
+check('a20 js: Escape on a day inside an open datepicker is left to the popover', () => {
+	const f = a20js.slice(a20js.indexOf('function onCalKey(e)'));
+	const esc = f.slice(f.indexOf("else if (e.key === 'Escape') {"), f.indexOf('e.preventDefault();', f.indexOf("else if (e.key === 'Escape') {")));
+	assert(/var host = cal\.closest\('\[popover\]'\);\s*if \(host && host\.matches\(':popover-open'\)\) return;/.test(esc),
+		'the grid takes Escape before the popover sees it; with focus on a day the datepicker can no longer be closed from the keyboard');
+});
+
+// ---- scroller
+
+check('a20 js: the scroller binder guards on data-cm-scroller-bound', () => {
+	const f = a20js.slice(a20js.indexOf('function cmInitScroller(root)'));
+	const head = f.slice(0, 600);
+	assert(/if \(frame\.getAttribute\('data-cm-scroller-bound'\)\) return;/.test(head) &&
+		/frame\.setAttribute\('data-cm-scroller-bound', '1'\);/.test(head),
+		'cmInitScroller does not guard on, and set, data-cm-scroller-bound');
+});
+
+// ---- command palette
+
+check('a20 js: the palette list is a focusable div listbox of div groups named by their heading', () => {
+	const at = a20show.indexOf('id="cmd-demo"');
+	const dlg = a20show.slice(at, a20show.indexOf('</dialog>', at));
+	const list = /<(\w+) class="cm-command__list"([^>]*)>/.exec(dlg);
+	assert(list && list[1] === 'div' && /role="listbox"/.test(list[2]) && /tabindex="0"/.test(list[2]),
+		'the list is not a focusable div[role=listbox]: ' + (list && list[0]));
+	assert(!/<li\b/.test(dlg) && !/<ul\b/.test(dlg), 'the palette still uses ul/li; group is not a role an li may take (axe aria-allowed-role)');
+	const groups = dlg.match(/<div class="cm-command__group"[^>]*>/g) || [];
+	assert(groups.length >= 2 && groups.every((g) => /role="group"/.test(g)), 'the groups are not div[role=group]');
+	for (const g of groups) {
+		const id = /aria-labelledby="([^"]+)"/.exec(g);
+		assert(id && dlg.includes('id="' + id[1] + '"'), 'a group is not named by its heading: ' + g);
+	}
+	const f = a20js.slice(a20js.indexOf('function cmInitCommand(root)'));
+	assert(/if \(listbox\) listbox\.setAttribute\('aria-activedescendant', el\.id\);/.test(f.slice(0, 3000)),
+		'the active row is not published on the listbox, so a focused list announces nothing');
+	assert(/<div class="cm-command__list" role="listbox"/.test(a20readme), 'the README palette markup is not the div listbox');
+});

@@ -3627,19 +3627,19 @@ Five surfaces that sit on top of the page. Four of the five are native elements 
 							<input class="cm-command__input" type="text" placeholder="type a command or search" aria-label="command" aria-controls="cmd-list" />
 							<kbd class="cm-kbd">esc</kbd>
 						</div>
-						<ul class="cm-command__list" role="listbox" aria-label="commands" id="cmd-list">
-							<li class="cm-command__group" role="group" aria-label="go to">
-								<span class="cm-command__label">go to</span>
+						<div class="cm-command__list" role="listbox" aria-label="commands" id="cmd-list" tabindex="0">
+							<div class="cm-command__group" role="group" aria-labelledby="cmd-g-goto">
+								<span class="cm-command__label" role="presentation" id="cmd-g-goto">go to</span>
 								<div class="cm-command__item" role="option" id="cmd-dash" aria-selected="false"><span>open dashboard</span><kbd class="cm-kbd">g d</kbd></div>
 								<div class="cm-command__item" role="option" id="cmd-theme" aria-selected="false"><span>toggle theme</span><kbd class="cm-kbd">t</kbd></div>
 								<div class="cm-command__item" role="option" id="cmd-docs" aria-selected="false"><span>read the docs</span><kbd class="cm-kbd">?</kbd></div>
-							</li>
-							<li class="cm-command__group" role="group" aria-label="actions">
-								<span class="cm-command__label">actions</span>
+							</div>
+							<div class="cm-command__group" role="group" aria-labelledby="cmd-g-actions">
+								<span class="cm-command__label" role="presentation" id="cmd-g-actions">actions</span>
 								<div class="cm-command__item" role="option" id="cmd-copy" aria-selected="false"><span>copy install command</span><kbd class="cm-kbd">c i</kbd></div>
 								<div class="cm-command__item" role="option" id="cmd-submit" aria-selected="false"><span>submit a site</span><kbd class="cm-kbd">s</kbd></div>
-							</li>
-						</ul>
+							</div>
+						</div>
 						<p class="cm-command__empty" hidden>no matches.</p>
 						<div class="cm-command__foot">
 							<span><kbd class="cm-kbd">&#8593;</kbd><kbd class="cm-kbd">&#8595;</kbd> move</span>
@@ -6867,12 +6867,16 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 								<!-- NavigationMenu.Sub: the root parts used nested. A
 								     vertical list inside THIS content, one viewport of
 								     its own, the bar machinery unchanged - a sub root is
-								     a root, not a second component. -->
-								<div class="cm-navmenu cm-navmenu--sub" data-cm-navmenu data-cm-navmenu-sub data-cm-navmenu-viewport="nav-sub-viewport" data-orientation="vertical" role="navigation" aria-label="product submenu">
-									<button type="button" class="cm-navmenu__trigger" popovertarget="nav-sub-viewport" data-cm-navmenu-content="#nav-sub-tpl-depth" aria-haspopup="true" aria-expanded="false">
+								     a root, not a second component. Inside a role=menu
+								     panel it is a GROUP and its words are MENUITEMS: a
+								     menu may own only items and groups of items, so a
+								     nested navigation landmark here is a broken tree, and
+								     a word that is not an item is one the arrows skip. -->
+								<div class="cm-navmenu cm-navmenu--sub" data-cm-navmenu data-cm-navmenu-sub data-cm-navmenu-viewport="nav-sub-viewport" data-orientation="vertical" role="group" aria-label="product submenu">
+									<button type="button" class="cm-navmenu__trigger" role="menuitem" popovertarget="nav-sub-viewport" data-cm-navmenu-content="#nav-sub-tpl-depth" aria-haspopup="true" aria-expanded="false">
 										deep dive <span class="cm-navmenu__chev" aria-hidden="true"></span>
 									</button>
-									<button type="button" class="cm-navmenu__trigger" popovertarget="nav-sub-viewport" data-cm-navmenu-content="#nav-sub-tpl-guides" aria-haspopup="true" aria-expanded="false">
+									<button type="button" class="cm-navmenu__trigger" role="menuitem" popovertarget="nav-sub-viewport" data-cm-navmenu-content="#nav-sub-tpl-guides" aria-haspopup="true" aria-expanded="false">
 										guides <span class="cm-navmenu__chev" aria-hidden="true"></span>
 									</button>
 									<div class="cm-dropdown__menu cm-navmenu__panel cm-navmenu__subpanel" id="nav-sub-viewport" popover data-cm-viewport data-state="closed" role="menu" aria-label="submenu viewport"></div>
