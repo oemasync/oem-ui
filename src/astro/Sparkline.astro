@@ -82,7 +82,7 @@ const area = points.length
 const last = points[points.length - 1];
 const cls = ['cm-spark'];
 if (tone !== 'normal') cls.push(`cm-spark--${tone}`);
-if (!hasData) cls.push('cm-spark--empty');
+const emptyCls = [...cls, 'cm-spark--empty'];
 ---
 
 {
@@ -102,7 +102,7 @@ if (!hasData) cls.push('cm-spark--empty');
 			<span class="cm-sr-only">{summary}</span>
 		</span>
 	) : (
-		<span class:list={[...cls, 'cm-spark--empty']}>
+		<span class:list={emptyCls}>
 			<span class="cm-spark__label" role="img" aria-label={label}>
 				no data
 			</span>
