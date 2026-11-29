@@ -816,7 +816,7 @@ console.log('\nastro components');
 // scripts/install.sh now installs whatever is IN the directory, so the
 // list has to be derived the other way round or the two drift apart again:
 // this check fails when a component exists on disk but is not claimed here.
-const astroFiles = ['Head.astro', 'Header.astro', 'HeaderLink.astro', 'Footer.astro', 'PageHead.astro', 'PostHead.astro', 'PostRow.astro', 'StatusStrip.astro', 'Card.astro', 'CodeBlock.astro', 'Meter.astro', 'Stat.astro', 'SectionHead.astro', 'TimelineItem.astro', 'DataTable.astro', 'Alert.astro', 'Avatar.astro', 'Chip.astro', 'Kbd.astro', 'Crumbs.astro', 'Progress.astro', 'Pager.astro', 'Dialog.astro', 'Tabs.astro', 'Back.astro', 'Search.astro', 'Field.astro', 'Kv.astro', 'State.astro', 'Project.astro', 'Endpoint.astro', 'Param.astro', 'Tree.astro', 'Callout.astro', 'Diff.astro', 'Trace.astro', 'TraceStep.astro', 'config.ts', 'current.ts'];
+const astroFiles = ['Head.astro', 'Header.astro', 'HeaderLink.astro', 'Footer.astro', 'PageHead.astro', 'PostHead.astro', 'PostRow.astro', 'StatusStrip.astro', 'Card.astro', 'CodeBlock.astro', 'Meter.astro', 'Sparkline.astro', 'Stat.astro', 'SectionHead.astro', 'TimelineItem.astro', 'DataTable.astro', 'Alert.astro', 'Avatar.astro', 'Chip.astro', 'Kbd.astro', 'Crumbs.astro', 'Progress.astro', 'Pager.astro', 'Dialog.astro', 'Tabs.astro', 'Back.astro', 'Search.astro', 'Field.astro', 'Kv.astro', 'State.astro', 'Project.astro', 'Endpoint.astro', 'Param.astro', 'Tree.astro', 'Callout.astro', 'Diff.astro', 'Trace.astro', 'TraceStep.astro', 'config.ts', 'current.ts'];
 for (const f of astroFiles) {
 	check(`ships src/astro/${f}`, () => {
 		// Assert the file is ON DISK, not merely named in this list. A list
@@ -840,6 +840,68 @@ check('every component on disk is claimed by the shipped list', () => {
 			`src/astro/${f} exists and install.sh --astro will ship it, but no test ` +
 				'claims it; add it to astroFiles so it is asserted to be non-empty',
 		);
+	}
+});
+/* ---------- the sparkline ---------- */
+check('the sparkline is defined, and its marks are token-driven', () => {
+	const css = read('src/styles/components.css');
+	const block = css.match(/\.cm-spark \{[\s\S]*?\n\}/);
+	assert(block, 'components.css has no .cm-spark rule');
+	// The series colour comes from the CHART scale, so a sparkline and
+	// the chart it was cut from cannot disagree about the first series.
+	assert(/stroke:\s*var\(--chart-c1\)/.test(css), '.cm-spark__line does not stroke with --chart-c1');
+	assert(!/#[0-9a-f]{3,8}\b/i.test(block[0]), '.cm-spark hardcodes a colour');
+	for (const cls of ['.cm-spark__line', '.cm-spark__area', '.cm-spark__dot', '.cm-spark__svg']) {
+		assert(css.includes(cls), `components.css has no ${cls} rule`);
+	}
+	// The height is a token, not a literal: a sparkline that hardcodes
+	// its height ignores a consumer retuning --spark-h.
+	assert(/height:\s*var\(--spark-h\)/.test(block[0]),
+		'.cm-spark does not take its height from --spark-h');
+	assert(/--spark-h:\s*[\d.]+rem/.test(tokenSrc), '--spark-h is not declared in tokens.css');
+});
+check('the sparkline component computes its own scale', () => {
+	const src = read('src/astro/Sparkline.astro');
+	// The scale has to be computed: an SVG's coordinate system is the
+	// only thing that can place a point BETWEEN two samples.
+	assert(/Math\.min/.test(src) && /Math\.max/.test(src), 'the component does not compute the series range');
+	assert(/polyline/.test(src), 'the component renders no polyline');
+	// A flat series divides by zero, and a zero-division would draw a
+	// line off the canvas instead of through the middle of it.
+	assert(/span = max - min \|\| 1/.test(src), 'a flat series is not guarded');
+	// An empty series has no shape; drawing a flat line would claim
+	// "steady" for data that does not exist.
+	assert(/hasData/.test(src) && /no data/.test(src), 'the empty case is not handled');
+});
+check('the sparkline has a text alternative, and the label is required', () => {
+	const src = read('src/astro/Sparkline.astro');
+	// A sparkline is a shape with no text in it, so its whole meaning
+	// is the accessible name and the summary. `label` is a REQUIRED
+	// prop (no `?`): a sparkline with no name is an anonymous image.
+	assert(/label:\s*string;/.test(src), 'label is not a required prop');
+	assert(/summary:\s*string;/.test(src), 'summary is not a required prop');
+	assert(/role="img"/.test(src) && /aria-label=\{label\}/.test(src),
+		'the svg is not a named image');
+	assert(/cm-sr-only/.test(src) && /\{summary\}/.test(src),
+		'the trend in words is not rendered as a visually hidden summary');
+	// The empty state is a name too: "no data" with no accessible name
+	// is a blank cell to a reader who cannot see it.
+	assert(/cm-spark__label" role="img" aria-label=\{label\}/.test(src),
+		'the empty state has no accessible name');
+});
+check('the showcase renders the sparkline', () => {
+	const page = read('src/pages/[...family].astro');
+	assert(page.includes("import Sparkline from '../astro/Sparkline.astro'"), 'the showcase does not import Sparkline');
+	assert(/<Sparkline\s/.test(page), 'the showcase never renders a Sparkline');
+	// Every specimen is a .cm-spec row with a label, and every rendered
+	// sparkline carries the required label + summary.
+	const sec = /<h3 class="cm-kicker">sparkline<\/h3>[\s\S]*?<div class="cm-spec" data-cm-spec-label="charts">[\s\S]*?<\/div>\s*<\/div>/.exec(page);
+	assert(sec, 'the sparkline specimen is not a labelled .cm-spec in the charts section');
+	const sparks = sec[0].match(/<Sparkline\s[^>]*\/>/g) || [];
+	assert(sparks.length >= 5, `the specimen renders only ${sparks.length} sparklines`);
+	for (const s of sparks) {
+		assert(/label="/.test(s), `a specimen sparkline has no label: ${s.slice(0, 80)}`);
+		assert(/summary="/.test(s), `a specimen sparkline has no summary: ${s.slice(0, 80)}`);
 	}
 });
 check('--astro installs every file the components IMPORT, not just the .astro files', () => {

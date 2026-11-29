@@ -120,6 +120,11 @@ MARK = [
 	# above it, 36 after; a first floor of 40 failed a correctly painted dot).
 	('guild rail unread dot', '.cm-guildrail__unread', 24),
 	('spacing specimen bar', '.cm-spec__bar'),
+	# The sparkline's line is the whole of its meaning: a 2px stroke across
+	# the cell. Hidden, the cell keeps its dot (a separate mark), so the
+	# line's own paint is what must move the picture.
+	('sparkline line', '.cm-spark__line'),
+	('sparkline dot', '.cm-spark__dot'),
 ]
 # A mark's OWN paint, with its children hidden first. The switch track holds
 # the knob, so hiding the track alone always changes the picture (the knob

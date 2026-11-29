@@ -10625,6 +10625,77 @@ input.cm-slider:disabled {
 	.cm-chart__legend { gap: var(--space-1) var(--space-3); }
 }
 
+/* ---------- sparkline: one series, no axes ----------
+   A sparkline is a CHART with everything removed except the shape: no
+   axes, no grid, no labels, no tooltip. It answers one question - "is
+   this going up or down" - inside a table cell that has no room for
+   anything else.
+
+   It is NOT a small .cm-chart. The chart owns a plot, a legend, a
+   table fallback and a runtime; a sparkline in a hundred table rows
+   would carry a hundred of all of that. The whole component is one
+   inline SVG and no JS: the points arrive in the markup.
+
+   The series is drawn in the CHART series scale, not a new colour, so
+   a sparkline and the chart it came from cannot disagree about what
+   the first series looks like. The LINE is the mark that carries the
+   meaning, and --chart-c1 is the darkest step in the light theme and
+   the lightest in the dark one, so it clears 3:1 against every surface
+   it is drawn on in both themes (measured: 12.98:1 dark, 15.98:1
+   light, worst case over --bg / --panel / --panel-nested /
+   --surface-raised). The AREA is a tint, not a second series: it is
+   the same white/black at 6% the chart gradients use, and a tint is
+   not asked to clear 3:1 because the line above it already carries
+   the value. */
+.cm-spark {
+	display: block;
+	width: 100%;
+	height: var(--spark-h);
+	overflow: visible;
+}
+.cm-spark__svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+/* 2px, the same weight as the chart's own line, and non-scaling so the
+   stroke stays 2px when the viewBox is stretched to the cell. A
+   hairline that thins to 1px at a narrow cell is a mark whose weight
+   was never a decision. */
+.cm-spark__line {
+	fill: none;
+	stroke: var(--chart-c1);
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+.cm-spark__area {
+	fill: var(--accent-glow);
+	stroke: none;
+}
+/* The last value is the one a reader looks for, so it gets the same
+   ink as the line and the dot is the only mark that names it. */
+.cm-spark__dot {
+	fill: var(--chart-c1);
+	stroke: none;
+}
+.cm-spark--dim .cm-spark__line { stroke: var(--chart-c2); }
+.cm-spark--dim .cm-spark__dot { fill: var(--chart-c2); }
+/* --chart-c4 is the lightest step that still clears 3:1 on every
+   surface (4.37:1 dark, 4.58:1 light, worst case); --chart-c5 does
+   not (3.03:1 / 3.00:1), so the muted sparkline stops at c4. */
+.cm-spark--muted .cm-spark__line { stroke: var(--chart-c4); }
+.cm-spark--muted .cm-spark__dot { fill: var(--chart-c4); }
+/* An empty sparkline is a hairline, not a gap: the row keeps its
+   shape and the reader sees "no data" instead of a broken cell. */
+.cm-spark--empty .cm-spark__line { stroke: var(--line); }
+.cm-spark__label {
+	color: var(--ink-faint);
+	font-size: var(--text-micro);
+}
+
 /* ================= the page is ONE surface =================
 
    Measured live on ui.shadcn.com at 1265px, its docs shell is:
@@ -13425,6 +13496,17 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-dot--on,
 	.cm-timeline__item--now::after,
 	.cm-carousel__page[aria-current='true']::before { background-color: CanvasText !important; }
+
+	/* A sparkline's line, area and dot are the whole of its meaning, and
+	   the mode drops the stroke/fill colours with everything else. The
+	   line and the dot's fill take the system text colour; the dot has no
+	   stroke to override (the base rule draws it filled). The area is a
+	   tint under the line, not a second series, so it takes the system
+	   canvas and stops painting an invisible shape over the mark that
+	   carries the value. */
+	.cm-spark__line { stroke: CanvasText !important; }
+	.cm-spark__dot { fill: CanvasText !important; }
+	.cm-spark__area { fill: Canvas !important; }
 
 	.cm-tabs__tab[aria-selected='true'],
 	.cm-seg__opt[aria-pressed='true'],
