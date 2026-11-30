@@ -35,6 +35,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
 const CSS = join(ROOT, 'src/styles/components.css');
 const PAGE = join(ROOT, 'src/pages/[...family].astro');
+const COMP = join(ROOT, 'src/astro/Project.astro');
 
 const MUTATIONS = [
 	{
@@ -114,7 +115,7 @@ const MUTATIONS = [
 	},
 	{
 		name: 'the reserved slot becomes an <a> - a tab stop that goes nowhere',
-		file: PAGE,
+		file: COMP,
 		from: '<div class="cm-project cm-project--pending" aria-hidden="true">',
 		to: '<a class="cm-project cm-project--pending" href="#projects">',
 		expect: 'the reserved project slot is not a link',

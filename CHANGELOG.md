@@ -34,6 +34,13 @@
 - Reduced-motion guards on scanline/caret animations.
 - Screen-reader-silent caret (`content: ' _'` / `''`) and SR-silent bracket labels for `.cm-spec` and `.cm-term` titles.
 
+### Tooling
+- `tests/preflight-mutations.py` + `tests/preflight_probe.py`: census the Python mutation harnesses for patterns that no longer match the tree, without running them (the probe blocks writes and subprocesses, so a stale harness cannot corrupt `src/`).
+- `tests/preflight-js-mutations.mjs`: the same census for the JS harnesses, reading each `MUTANTS`/`MUTATIONS` table as data (bracket matching, `String.raw`, module `const` resolution, `consumer:` maps, `files:`/`createsFile:`/`indexOf()` shapes) rather than importing the harness.
+- Both derive the repo root from the script path and read `OEM_UI_URL`, so a harness measures its own tree.
+- Repointed every harness that still read the removed `src/pages/index.astro` at `src/pages/[...family].astro`, re-anchored the patterns that no longer matched (logical properties, `--tone` status hues, `min()`/`max()` token floors, moved specimens), and replaced dead `/root/.venvs/mau/bin/python` shebangs with `/usr/bin/env python3`.
+- Three presence-only checks in `tests/run.mjs` (section-order nav, the rail media query, `--rail-w`) now assert the real property instead of any mention.
+
 ## Unreleased - status colour is on by default
 
 Green is good, yellow is a warning, red is bad, blue is a notice. The four

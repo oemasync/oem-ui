@@ -87,8 +87,8 @@ const MUTATIONS = [
 	{
 		name: 'the showcase lost the opt-in attribute, so the section demos nothing',
 		file: PAGE,
-		from: 'style="margin-bottom:var(--space-7)" data-cm-table-labels>',
-		to: 'style="margin-bottom:var(--space-7)">',
+		from: 'class="cm-section cm-section--pad" data-cm-table-labels>',
+		to: 'class="cm-section cm-section--pad">',
 		expect: 'opt-in',
 	},
 ];
