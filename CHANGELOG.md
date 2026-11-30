@@ -1,6 +1,8 @@
 ## Unreleased — terminal-refined redesign
 
 ### Added
+- `data-cm-style="iris"` — a second style: the Iris dashboard look (zinc neutrals, indigo primary, 10/7/5px radii, Inter) in `src/styles/styles/iris.tokens.css`, with the Inter latin variable face in `src/styles/styles/iris.font.css` and its woff2/OFL under `src/styles/fonts/`. It is selected independently of `data-theme` and nothing loads it yet; `void` stays the default. Values are corrected from the source palette where it fails WCAG AA (light `--accent` #4f46e5, light `--ink-faint` #6f6f78, light `--chroma-ok` #166534, light `--chroma-warn` #8a6100). `scripts/measure-contrast.mjs` now measures every `src/styles/styles/*.tokens.css` under its own headings; void's output is byte-identical.
+- `tests/styles/tokens.mjs` — the style-palette contract suite (completeness against void, AA on every text surface, focus at 3:1, chroma on its own tint, print == light, a seven-mutant proof), runnable alone or via `tests/styles.mjs`.
 - New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-width`, `--focus-width-coarse`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
 - `scripts/measure-contrast.mjs` for regenerating the contrast document from `tokens.css`.
 - `tests/verify-data-table.py` browser harness (added to `tests/browser-harnesses.txt`).
