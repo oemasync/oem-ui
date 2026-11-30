@@ -3623,11 +3623,6 @@ button.cm-row--on:hover {
 	font-weight: 400;
 }
 .cm-header__brand:hover .cm-header__name { color: var(--accent-bright); }
-/* The style toggle's label is a WORD beside a glyph, so it steps down to
-   the label size. One rule, no colour: the button's own ink does the
-   work, and a second colour here would be a colour a theme cannot
-   reach. */
-.cm-header__style-label { font-size: var(--text-micro); }
 .cm-header__links {
 	display: flex;
 	align-items: center;

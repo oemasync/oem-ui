@@ -164,11 +164,10 @@ check('Header.astro hardcodes no site identity', () => {
 });
 
 check('the style label is sized by a token, not an inline literal', () => {
-	const css = read('src/styles/components.css');
-	const rule = css.match(/\.cm-header__style-label\s*\{[^}]*\}/);
-	assert(rule, 'no .cm-header__style-label rule in components.css');
-	assert(/font-size:\s*var\(--text-/.test(rule[0]), `the rule must use a type token: ${rule[0]}`);
-	assert(!/style="[^"]*font-size/.test(headerSrc), 'an inline font-size literal is a rebrand bug');
+	const m = headerSrc.match(/style="([^"]*font-size[^"]*)"/);
+	assert(m, 'no inline font-size on the style label');
+	assert(/var\(--text-/.test(m[1]), `the inline size must be a token reference: ${m[1]}`);
+	assert(!/font-size:\s*[\d.]/.test(m[1]), `a raw number in markup is a rebrand bug: ${m[1]}`);
 });
 
 /* ---------------- built fixtures ---------------- */
