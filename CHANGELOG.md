@@ -5,6 +5,7 @@
 - The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.
 - New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-width`, `--focus-width-coarse`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
 - `scripts/measure-contrast.mjs` for regenerating the contrast document from `tokens.css`.
+- `tests/verify-visual-d1.py` browser harness (added to `tests/browser-harnesses.txt`): the seven D1 defects measured in WebKit at 1440 and 390 in both themes, because each of them shipped with a green source-level suite.
 - `tests/verify-data-table.py` browser harness (added to `tests/browser-harnesses.txt`).
 - Site pages (`src/pages/[...family].astro`, `src/pages/testing.astro`) carry favicon + OG tags; `src/astro/Head.astro` reads favicon/og image from `SITE` config with prop overrides.
 - Opt-in `.cm-hero__title--caret` modifier for the blinking caret.
@@ -24,11 +25,11 @@
 - `.cm-table__action svg` had no size, so a 24-viewBox arrow rendered at the CSS default 300x150 (measured 0x0 in the resolved flex row). It is now `1em`, tracking the button's text.
 - `.cm-trace__item` inset its text by a fixed step while the marker is `--space-7` wide, so the icon covered the first 12px of every title. The inset, the rail and the marker are all derived from a new `--trace-icon` token.
 - A chat "me" bubble stayed hard left: `.cm-bubble`'s `align-self: flex-start` beats the container's `align-items`, so the bubble ignored `.cm-msg--end`. The end row now says so on the child.
-- The guildrail unread badge covered the monogram it belongs to (17.3px of "AR" at "99+"). Its offset is now derived from the badge's own size rather than a flat step.
+- The guildrail unread badge covered the monogram it belongs to (17.3px of "AR" at "99+"). Its offset is now derived from the badge's own block size and the rail gap, never a percentage (a percentage inset resolves against the 44px item, which threw the badge off the item and over the one above), and the rail keeps padding-block-start so the first item's badge is not clipped by the rail's own scroll box.
 - `.cm-hint` used `opacity: 0.5`, which composited against whatever was behind it (5.81:1 on a panel, 2.25:1 on the page). It now takes `--ink-faint`, already held to 4.5:1 on every surface in both themes.
 - `.cm-card` was `height: 100%` inside `.cm-cards`, whose `align-items: start` gives that percentage no stretched parent to resolve against, so the short-card specimen stretched to the tall card's 804px. The reset is scoped to the grid.
 - A sortable `<th>` button did not inherit `text-transform`/`letter-spacing` (`font: inherit` carries neither), so it rendered lowercase and untracked beside an uppercase, tracked header.
-- The toast close glyph painted 20px wide inside a 16px box and hung out of its own padding. It is now a `--tap` box with the glyph centred and no padding.
+- The toast close glyph painted 20px wide inside a 16px box and hung out of its own padding. It is now a `--tap` box with the glyph centred and no padding, pulled up by the toast's own padding-block so the × centres on the title line (MEASURED 11px below it before, 1.05px after, at 1440 and 390).
 - `tests/mutate-logical-props.py` holds its restore snapshot in memory and byte-verifies every restore, so an interrupted sweep can no longer leave a mutant applied; `--skip N` resumes one.
 - Calendar/foundation page overflow at 402px and 320px (swatch value wrap).
 - Hovered list and table rows now carry their descendants' colour, border and background instead of leaving chips, status codes, icons and table actions at their resting paint.

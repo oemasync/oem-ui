@@ -3099,8 +3099,9 @@ button.cm-row--on:hover {
 	flex: 0 0 auto;
 	/* The container decides an icon's size, and this container never
 	   said: the arrow is a 24-viewBox <svg> with no width, so it rendered
-	   at the CSS default 300x150 - MEASURED 0x0 in the row because the
-	   flex line had already been resolved, and untappable either way.
+	   at the CSS default replaced-element size of 300x150 - MEASURED 0x0
+	   in the resolved flex row, because the flex line had already been
+	   resolved - and untappable either way.
 	   1em tracks the button's own text, like every other icon here. */
 	width: 1em;
 	height: 1em;
@@ -4536,9 +4537,16 @@ dialog.cm-dialog--spec:not([open]) {
 	   painted 20px wide inside a 16px content box (scrollWidth 20 vs
 	   clientWidth 16) and the × hung out of its own padding. The close
 	   control is a 1em glyph in a --tap box, like every other icon
-	   button here, so the hit area is the target and the glyph fits it. */
+	   button here, so the hit area is the target and the glyph fits it.
+	   The box is pulled up by --space-3, which is exactly the toast's own
+	   padding-block, so the box's top edge is the toast's content-box top
+	   and its centre lands on the title's first line: MEASURED before the
+	   pull, the glyph centred 11px BELOW the title line at 1440 and 390
+	   alike, because align-items: flex-start aligned the 44px box's top
+	   with the text's. */
 	inline-size: var(--tap);
 	block-size: var(--tap);
+	margin-block-start: calc(0px - var(--space-3));
 	display: grid;
 	place-items: center;
 	padding: 0;
@@ -4555,11 +4563,11 @@ dialog.cm-dialog--spec:not([open]) {
 	position: absolute;
 	/* The glyph sits in a --tap box now, so the invisible hit area only
 	   has to close the hairline the grid leaves around it - not reach
-	   past the box, which is what made the × overflow its own padding. */
+	   past the box, which is what made the × overflow its own padding.
+	   There is no `(pointer: coarse)` twin: the box IS the --tap target on
+	   every pointer, so a second block that set the same `inset: 0` was
+	   dead code that read as a live rule. */
 	inset: 0;
-}
-@media (pointer: coarse) {
-	.cm-toast__close::before { inset: 0; }
 }
 .cm-toast__close:hover { color: var(--ink); }
 .cm-toast--ok { border-inline-start-color: var(--tone, var(--ink-dim)); }
@@ -5898,9 +5906,11 @@ dialog.cm-dialog--spec:not([open]) {
    so it fell back to the ROW: MEASURED in WebKit at 1440, both themes, the
    "short card" specimen - whose own copy says it must NOT match its
    neighbour - rendered 804px tall, exactly the tall card's height. (On a
-   phone the two rows are separate and it was already 204px.) A consumer
-   who wants matching bottoms says `align-items: stretch` and the base
-   `height: 100%` resolves, with no second rule. */
+   phone the two rows are separate and it was already 204px.) So `height:
+   auto` is what makes a card size to its own content here; a consumer who
+   wants matching bottoms says `align-items: stretch`, which is the grid's
+   default anyway, and the base `height: 100%` then has a stretched parent
+   to resolve against - no second rule needed. */
 .cm-cards > .cm-card { height: auto; }
 /* The accent is a border, not a gradient or a glow: the palette has
    no hue to spend on decoration, and a left rule reads as "this is
@@ -7742,14 +7752,14 @@ textarea.cm-code {
 /* A hint that trails its label: lower contrast, and it wraps to the next
    line instead of forcing the label to truncate.
 
-   The contrast is a TOKEN, not an opacity. `opacity: 0.5` composited the
-   hint against whatever was behind it, so the same class measured 5.81:1
-   on a panel and 2.25:1 on the page - and opacity makes a whole
-   subtree translucent, children included, so no child could be more
-   readable than its parent. `--ink-faint` is already held to 4.5:1 on
-   every surface in both themes by the suite's own contrast check, which
-   is the number a hint owes. MEASURED after: 8.2:1 dark / 9.7:1 light
-   on the page, 5.8:1 / 6.9:1 over a panel. */
+   The contrast is a TOKEN, not `opacity: 0.5`: an opacity is a new
+   stacking context and it multiplies whatever is behind the element, so
+   MEASURED the same class read 3.51:1 on the light page and 2.03:1 /
+   2.25:1 on `.cm-head__sub` (half of an already-faint grey) - all under
+   AA - and it made a whole subtree translucent, children included, so no
+   child could be more readable than its parent. `--ink-faint` is the
+   faintest grey the palette holds at 4.5:1 or better on every surface in
+   both themes, which is the number a hint owes. */
 .cm-hint {
 	color: var(--ink-faint);
 	white-space: normal;
@@ -10792,6 +10802,12 @@ input.cm-slider:disabled {
 	   to prevent. */
 	min-block-size: 0;
 	max-block-size: 100%;
+	/* The badge hangs half its own height above the first item, and the
+	   rail is the clip rect (`overflow-y: auto`), so without this the
+	   first badge is cut in half by the top edge. The padding is part of
+	   the scrollable area, so it costs nothing when the rail is scrolled
+	   and the badge is whole when it is not. */
+	padding-block-start: var(--space-2);
 	/* The box is WIDER than the column it sits in, on purpose, and the
 	   negative margin puts the LAYOUT back. box-sizing is border-box, so
 	   the bleed padding is subtracted from the declared width: left on
@@ -10947,14 +10963,37 @@ input.cm-slider:disabled {
    MEASURED in WebKit at 1440 and 390, both themes: the badge hung far
    enough in to sit ON the monogram - "99+" covered 17.3px of "AR" and
    "3" covered 2px of "OH" - because the offset was a flat quarter-step
-   while the badge is 16px tall and up to --tap wide. The offset is now
-   derived from the badge's OWN size (`-50%` of the badge, plus half a
-   step of air), so the badge hangs off the corner at any count width
-   and the monogram it covers is a number that cannot happen. */
+   while the badge is 16px tall and up to --tap wide.
+
+   The offset is derived from the badge's OWN block size (--space-4) and the
+   rail's gap (--space-1), and never from a percentage: a percentage inset
+   resolves against the CONTAINING BLOCK - the 44px item - so
+   `calc(-50% - …)` measured -23px, which put the badge wholly off the item,
+   over the item above and, for the first item, clipped by the rail's own
+   `overflow-y: auto`.
+
+   Three constraints pin the value, and the two obvious candidates each
+   satisfied only two of them. MEASURED in WebKit at 1440 and 390, both
+   themes, with the badge 16px tall and the item's border 1px:
+
+     * half the badge above the item (`-space-4 / 2`) cleared the monogram
+       but overlapped the item above by 11px;
+     * a full gap above the item (`-space-1 - space-4 / 2`) cleared the item
+       above but overlapped this item's 1px border by 1px;
+     * a full gap above the item's PADDING box - which is where an
+       absolutely positioned child is placed from, 1px inside the border box
+       - clears the monogram (it ends --space-1 before the content edge) and
+       starts exactly at the previous item's bottom edge, so it touches
+       neither. That is `calc(0px - var(--space-1) - var(--space-4) / 2)`.
+
+   The trailing edge is --space-2 outside the padding box, which is --space-1
+   clear of the monogram at any count width. The rail keeps --space-2 of
+   padding-block-start so the first item's badge is inside the clip rect
+   rather than cut off by it. */
 .cm-guildrail__badge {
 	position: absolute;
-	inset-block-start: calc(-50% - var(--space-1) / 2);
-	inset-inline-end: calc(-50% - var(--space-1) / 2);
+	inset-block-start: calc(0px - var(--space-1) - var(--space-4) / 2);
+	inset-inline-end: calc(0px - var(--space-2));
 	display: inline-grid;
 	place-items: center;
 	min-inline-size: var(--space-4);

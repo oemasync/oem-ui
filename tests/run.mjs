@@ -22898,12 +22898,26 @@ check('D1 M4: the "me" bubble obeys the row alignment', () => {
 check('D1 M5: the unread badge hangs off the corner, derived from its own size', () => {
 	const css = read('src/styles/components.css');
 	const badge = ruleBodies(css, '.cm-guildrail__badge').join('\n');
-	assert(/inset-block-start:\s*calc\(-50%/.test(badge),
-		'the badge offset is a flat step, so a two-digit count sits ON the monogram it belongs to');
-	assert(/inset-inline-end:\s*calc\(-50%/.test(badge),
-		'the badge inline offset is a flat step, so a wide count covers the monogram');
+	// The defect: a flat quarter-step inset while the badge is --space-4
+	// tall, so the badge sat ON the monogram (MEASURED 17.3px of "AR").
+	// The fix must not reintroduce that by a percentage: an inset
+	// percentage resolves against the CONTAINING BLOCK (the 44px item),
+	// so `-50%` is -22px and the badge leaves the item entirely - over
+	// the item above, and clipped by the rail for the first one.
+	assert(!/inset-(block|inline)-(start|end):\s*calc\(-50%/.test(badge),
+		'the badge offset is a percentage of the containing block (-50% of the 44px item), not of the badge - it leaves the item');
+	assert(/inset-block-start:\s*calc\(0px - var\(--space-1\) - var\(--space-4\) \/ 2\)/.test(badge),
+		'the badge does not sit in the corner gap (one gap plus half its height above the item)');
+	assert(/inset-inline-end:\s*calc\(0px - var\(--space-2\)\)/.test(badge),
+		'the badge does not clear the item by --space-2 on the trailing edge');
 	assert(/max-inline-size:\s*var\(--tap\)/.test(badge),
 		'a two-digit count is not width-bounded, so it can break the 44px square');
+	// The rail is the clip rect (overflow-y: auto), so the first item's
+	// badge needs the rail to keep padding above the first item.
+	const rail = ruleBodies(css, '.cm-guildrail').join('\n');
+	assert(/padding-block-start:\s*var\(--space-2\)/.test(rail),
+		'the rail clips the first badge at its top edge - it needs padding-block-start');
+	assert(/overflow-y:\s*auto/.test(rail), 'the rail is no longer the scroll clip this padding exists for');
 });
 
 check('D1 M7: a hint takes its contrast from a token, never from opacity', () => {
