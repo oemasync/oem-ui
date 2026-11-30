@@ -446,6 +446,16 @@
 	--msglist-gutter: 3.75rem;
 	--msglist-avatar: 2.5rem;
 
+	/* ---- compare view ------------------------------------------
+	   The block-size of one frame in /compare/<family>/. A family page
+	   is a whole document, so the frame has to be tall enough to show
+	   more than its head: 80vh is the viewport the reader is already
+	   looking at, and the min-block-size keeps it from collapsing to a
+	   sliver on a short window. Theme-independent, so it lives in the
+	   base :root and never varies by theme. */
+	--compare-frame-h: 80vh;
+	--compare-frame-min-h: 20rem;
+
 	/* ---- scrollbar (dark default) ------------------------------
 	   width:thin + always-visible gutter so short pages reserve the same
 	   12px a scrolling page uses. Without this the content box differs by

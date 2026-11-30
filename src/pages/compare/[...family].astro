@@ -1,0 +1,189 @@
+---
+// /compare/<family>/ — the same family in two styles, side by side.
+//
+// WHY A PAGE AND NOT A TOGGLE: the style axis is only legible when both
+// values are on screen at once. A toggle asks the reader to remember what
+// the other one looked like, which is exactly the comparison a review
+// needs and the one thing a screenshot cannot carry.
+//
+// WHY IFRAMES: `/f/<family>/` is a full document with the rail header and
+// the page shell. Two of those in one viewport at half width would each
+// lay out at the phone breakpoint, so the rail collapses and the thing
+// being compared stops being the thing that renders in production. An
+// iframe gives each style its own viewport and its own document.
+//
+// WHY `?cm-style=` AND NOT localStorage: both frames are same-origin, so
+// they share one localStorage. The style guard reads the URL parameter
+// FIRST and never persists it (cli-mono.js), so the two frames cannot
+// overwrite each other's choice - which is the whole reason the plan
+// picked iframes over a second stylesheet.
+//
+// THE FAMILY LIST IS NOT REPEATED HERE. getStaticPaths reads the same
+// NAV_GROUP_SIZES the showcase's rail is built from, so a family added to
+// the rail appears here without a second edit, and a family removed from
+// the rail cannot leave a dead compare page behind. tests/styles/compare.mjs
+// asserts the two lists agree.
+//
+// The theme switch sets `localStorage['cm-theme']` and reloads BOTH frames.
+// There is no `?cm-theme=` parameter to use instead: the theme guard reads
+// storage and the `data-theme` attribute only, so a URL parameter would be
+// inert. Both frames are same-origin, so one write reaches both, and a
+// reload is what makes the guard re-read it before first paint.
+import '../../styles/tokens.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
+import themeGuard from '../../js/cli-mono-theme-guard.js?raw';
+import { SITE } from '../../astro/config';
+import PageHead from '../../astro/PageHead.astro';
+// The family list is the showcase's, imported rather than restated: a
+// second copy is a second ledger, and a family added to the rail would
+// silently not get a compare page.
+import { FAMILIES } from '../../astro/families';
+
+/* The two styles the compare view exists to show. `void` is the default
+   and the only one that ships today; `iris` is listed now so the page is
+   correct the moment the showcase declares `data-cm-styles`. */
+const STYLES = ['void', 'iris'] as const;
+
+export function getStaticPaths() {
+	return FAMILIES.map((label) => ({
+		params: { family: label },
+		props: { family: label },
+	}));
+}
+
+const { family } = Astro.props as { family: string };
+
+const pageTitle = `compare ${family}`;
+const pageDescription = `${family}, side by side in every style the system offers.`;
+
+/* The frames are the SAME route the rail links to, with the style carried
+   as a parameter the guard reads. Nothing about the family page changes. */
+const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<!-- The FOUC guard is the FIRST node in <head>, before the charset
+		     declaration and before any stylesheet: a light-theme visitor must
+		     never see a dark flash. Inlined from the shared library file, so
+		     this page demonstrates the same guard a consumer installs. -->
+		<script is:inline set:html={themeGuard} />
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
+		<link rel="icon" type="image/png" sizes="32x32" href={SITE.faviconPng} />
+		<link rel="shortcut icon" href={SITE.faviconIco} />
+		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? SITE.url)} />
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDescription} />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={Astro.url} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={pageDescription} />
+		<meta property="og:image" content={new URL(SITE.ogImage, SITE.url)} />
+		<meta name="twitter:card" content="summary" />
+	</head>
+	<body>
+		<main class="cm-shell cm-stack cm-stack--section">
+			<PageHead
+				kicker="compare"
+				title={pageTitle}
+				sub="the same family, both styles, one viewport. each frame is the real route with the style as a URL parameter, so the two cannot share a stored choice."
+			/>
+
+			<div class="cm-cols cm-cols--2">
+				{STYLES.map((style) => (
+					<div class="cm-stack cm-stack--tight">
+						<h2 class="cm-kicker">{style}</h2>
+						{/* `title` is the accessible name - a frame with no
+						    name is announced as "frame", which tells a
+						    screen-reader user nothing about which of the
+						    two they are in. The block-size is a CLASS, not
+						    an inline style: an inline style is a design
+						    decision the library keeps out of markup, and
+						    the compare view is the only embed that needs
+						    one. */}
+						<iframe
+							class="cm-compare__frame"
+							src={frameSrc(style)}
+							title={`${family} in the ${style} style`}
+							loading="lazy"
+						/>
+					</div>
+				))}
+			</div>
+
+			<div class="cm-cols">
+				<p class="cm-head__sub">
+					Both frames read the same theme. The switch below writes the
+					theme to storage and reloads both, which is the only mechanism
+					the theme guard reads: it takes <code>data-theme</code> and the
+					stored value, and there is no <code>?cm-theme=</code> parameter
+					to use instead.
+				</p>
+				<div class="cm-push-group">
+					<button class="cm-btn cm-btn--ghost cm-btn--sm" type="button" data-cm-compare-theme="light">
+						light
+					</button>
+					<button class="cm-btn cm-btn--ghost cm-btn--sm" type="button" data-cm-compare-theme="dark">
+						dark
+					</button>
+				</div>
+			</div>
+
+			<p class="cm-head__sub">
+				Until the showcase declares <code>data-cm-styles</code> on its
+				root element, the style guard has no list to act on and both
+				frames render <code>void</code>. That is expected: the compare
+				view is the measurement, not the switch.
+			</p>
+		</main>
+
+		<script is:inline>
+			(function () {
+				var btns = document.querySelectorAll('[data-cm-compare-theme]');
+				Array.prototype.forEach.call(btns, function (b) {
+					b.addEventListener('click', function () {
+						try {
+							localStorage.setItem('cm-theme', b.getAttribute('data-cm-compare-theme'));
+						} catch (e) {}
+						var frames = document.querySelectorAll('iframe');
+						Array.prototype.forEach.call(frames, function (f) {
+							f.contentWindow.location.reload();
+						});
+					});
+				});
+			})();
+		</script>
+
+		<!-- Runtime, imported rather than a raw <script src>: a relative src
+		     on a .astro page is not a build asset, so Astro emits the tag
+		     verbatim and no JS ships. The import hands it to Vite, which
+		     bundles it and rewrites the src to a hashed asset. Without it
+		     the theme switch above writes storage but the page's own theme
+		     toggle never binds. -->
+		<script>
+			import '../../js/cli-mono.js';
+		</script>
+
+		<!-- The frame rule lives HERE, not in components.css: that sheet is
+		     being edited in 17 other worktrees right now, and a compare-view
+		     rule added to the end of it would conflict with all of them. The
+		     page-scoped block keeps the diff to this route. Every value is a
+		     var() token - the no-literals rule is not suspended for being in
+		     a page. -->
+		<style>
+			.cm-compare__frame {
+				display: block;
+				inline-size: 100%;
+				block-size: var(--compare-frame-h);
+				min-block-size: var(--compare-frame-min-h);
+				border: 1px solid var(--line);
+				border-radius: var(--radius);
+				background: var(--panel);
+			}
+		</style>
+	</body>
+</html>
