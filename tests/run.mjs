@@ -22980,17 +22980,22 @@ check('the workbench specimens are in the showcase and the README', () => {
 		floors('.cm-sidebar__groupaction', ['min-inline-size', 'min-block-size']);
 		floors('.cm-sidebar__action', ['min-inline-size', 'min-block-size']);
 	});
-	check('tap: a message action and a reaction are 44px wide on a coarse pointer', () => {
-		// master floors their HEIGHT (min-height: var(--tap)); the audit
-		// measured their WIDTH (28.8 and 36.2), which is the word or the
-		// emoji. Both axes are their own declaration in the same rule.
-		floors('.cm-msg__action', ['min-inline-size']);
-		floors('.cm-msglist__reaction', ['min-inline-size']);
-		const coarseMinHeight = allAtRuleBodies(compNoComments, '@media (pointer: coarse)');
-		assert(/\.cm-msg__action[\s\S]{0,400}?min-height:\s*var\(--tap\)/.test(coarseMinHeight),
-			'a message action lost master\'s min-height floor - it would be 44 wide and 24 tall');
-		assert(/\.cm-msglist__reaction[\s\S]{0,400}?min-height:\s*var\(--tap\)/.test(coarseMinHeight),
-			'a reaction lost master\'s min-height floor - it would be 44 wide and 24 tall');
+	check('tap: a message action and a reaction are 44px on both axes on a coarse pointer', () => {
+		// master floors their HEIGHT (min-height: var(--tap)) in a list that
+		// also carries .cm-navmenu__trigger; the audit measured their WIDTH
+		// (28.8 and 36.2), which is the word or the emoji. Both axes are
+		// their own declaration, so both are read off the selector's own
+		// coarse declarations - a regex over the concatenated coarse bodies
+		// reached the navmenu trigger's line instead and passed vacuously.
+		floors('.cm-msg__action', ['min-height', 'min-inline-size']);
+		floors('.cm-msglist__reaction', ['min-height', 'min-inline-size']);
+		assert(coarseDecls('.cm-msg__action')['justify-content'] === 'center',
+			'.cm-msg__action does not centre its label in the wider box');
+		assert(coarseDecls('.cm-msglist__reaction')['justify-content'] === 'center',
+			'.cm-msglist__reaction does not centre its label in the wider box');
+		// and the trigger master floored with them keeps its own floor, so a
+		// fix that restored the height by deleting the third selector fails.
+		floors('.cm-navmenu__trigger', ['min-height']);
 	});
 	check('tap: a pager button is 44px wide on a coarse pointer', () => {
 		floors('.cm-table__pages .cm-btn', ['min-inline-size']);

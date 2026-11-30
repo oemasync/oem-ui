@@ -10514,20 +10514,6 @@ input.cm-slider:disabled {
 	}
 }
 
-/* The group label, the group action and the per-row action each set their
-   own box, so base.css's element floor never reaches them: MEASURED at 32
-   on one axis (audit 2026-11-20). The row action is revealed on
-   hover/focus-within, so a touch user reaches it by focusing the row -
-   which is also why it needs the full square rather than the 2rem it had. */
-@media (pointer: coarse) {
-	.cm-sidebar__grouplabel { min-height: var(--tap); }
-	.cm-sidebar__groupaction,
-	.cm-sidebar__action {
-		min-inline-size: var(--tap);
-		min-block-size: var(--tap);
-	}
-}
-
 /* the sub list expands IN the panel - no popover, no placer: it is
    disclosure, same as every other inline reveal in the library. */
 .cm-sidebar__sub {
@@ -13650,15 +13636,19 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 }
 
 @media (pointer: coarse) {
-	/* master floors the HEIGHT of a message action and a reaction; the
-	   audit measured their WIDTH (28.8 and 36.2), which is the word or the
-	   emoji. `justify-content` centres the label in the wider box. */
+	/* master floors the HEIGHT of a message action and a reaction, with
+	   the navmenu trigger in the same list; the audit measured their WIDTH
+	   (28.8 and 36.2), which is the word or the emoji, so the inline floor
+	   joins it rather than replacing it. `justify-content` centres the
+	   label in the wider box. */
+	.cm-msg__action,
+	.cm-msglist__reaction,
+	.cm-navmenu__trigger { min-height: var(--tap); }
 	.cm-msg__action,
 	.cm-msglist__reaction {
 		min-inline-size: var(--tap);
 		justify-content: center;
 	}
-	.cm-navmenu__trigger { min-height: var(--tap); }
 	/* A pager button is a word: MEASURED at 33.4x44 (audit 2026-11-20),
 	   its height already comes from base.css and its width is the word. */
 	.cm-table__pages .cm-btn {
