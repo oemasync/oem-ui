@@ -15,8 +15,16 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = '/root/projects/oem-ui';
+// The worktree this file lives in, not the shared main checkout: the shared
+// checkout is routinely dirty with other lanes' work and is not the tree under
+// test. MEASURED: with ROOT pinned to /root/projects/oem-ui this runner mutated
+// a DIFFERENT lane's components.css - four mutants reported BROKEN because the
+// patterns matched nothing in the tree it was pointed at, while this worktree's
+// rule was never touched. A mutation run that edits another tree is worse than
+// no run: it reports kills that say nothing about the code being shipped.
+const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const p = (f) => `${ROOT}/${f}`;
 
 function rebuild() {
