@@ -22752,3 +22752,153 @@ check('the workbench specimens are in the showcase and the README', () => {
 	assert(/### Dense workbench — `\.cm-dense`/.test(readme), 'the README does not document .cm-dense');
 	assert(/### Property list — `\.cm-props`/.test(readme), 'the README does not document .cm-props');
 });
+
+/* ================= chart geometry: the radial stays in its card, and
+   the slices are told apart (worker D3: H6, M3) =================
+   Both claims are pure geometry and paint over `chartMarkup()` output,
+   so they need no browser: the radial's radius bug was arithmetic in
+   the runtime (a band sized 2r/n walked the rings out to 2r, twice the
+   radius the plot was sized for, and the chart drew over its card's
+   own border), and the pie's flat disc was one fill for every slice. */
+{
+	const ctx = { module: { exports: {} }, window: {} };
+	vm.runInNewContext(runtimeSrc, ctx);
+	const markup = ctx.module.exports.chartMarkup;
+
+	/* Every COORDINATE PAIR in every polar path, in the chart's own
+	   viewBox units. The arc flags are dropped by COMMAND, not by value:
+	   an earlier version filtered on `n !== 0 && n !== 1` and threw away
+	   every real coordinate that happened to be 0 or 1 - which is most of
+	   a small arc's endpoints - so the measured radius came out as the
+	   radius OPERAND (397.33 against r=112) and a band's sweep read as a
+	   flag. An `A` command is 7 numbers (rx ry rot large sweep x y), so
+	   only its last pair is a point. */
+	const polarPaths = (out) => [...out.matchAll(/<path class="cm-chart__(slice|ring)"[^>]* d="([^"]+)"/g)]
+		.map((m) => {
+			const pts = [];
+			for (const seg of m[2].matchAll(/([MLAZ])([^MLAZ]*)/g)) {
+				const nums = (seg[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(Number);
+				// M carries an implicit L for every pair after the first,
+				// and both take 2 numbers, so the whole run is points.
+				if (seg[1] === 'M' || seg[1] === 'L') {
+					for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]);
+				} else if (seg[1] === 'A') {
+					for (let i = 0; i + 6 < nums.length; i += 7) pts.push([nums[i + 5], nums[i + 6]]);
+				}
+			}
+			return { cls: m[1], pts };
+		});
+
+	// chartMarkup(cfg, width) - the second argument is the WIDTH and the
+	// height comes from cfg.h. Passing 260 there sized the plot 640x240
+	// while the check measured against 260, so every radius was read
+	// against the wrong centre.
+	const radial = markup({
+		type: 'radial', title: 'r', h: 260, series: [{ key: 'a', label: 'A' }],
+		data: [{ x: 'jan', a: 5 }, { x: 'feb', a: 9 }, { x: 'mar', a: 2 },
+			{ x: 'apr', a: 7 }, { x: 'may', a: 4 }],
+	}, 640);
+
+	const W = 640, H = 260, cx = W / 2, cy = H / 2;
+	const r = Math.max(4, Math.min(W, H) / 2 - 18);
+	let worst = 0;
+	for (const p of polarPaths(radial)) {
+		for (const [x, y] of p.pts) worst = Math.max(worst, Math.hypot(x - cx, y - cy));
+	}
+	check('a radial chart keeps every ring and band inside the radius the plot was sized for', () => {
+		// H6. `thick = (r * 2) / n` put the twelfth ring at 2r, so the
+		// marks left the plot box entirely: measured on the built page,
+		// ring vertices at 224 against r=112.
+		assert(worst <= r + 0.5, `a mark reaches ${worst.toFixed(2)} against r=${r}`);
+	});
+
+	const bands = polarPaths(radial).filter((p) => p.cls === 'slice');
+	check('a radial band encodes its value as the arc SWEEP, not as a length that leaves its slot', () => {
+		// H6, second half. A band that grew radially described a radius
+		// and left the ring it was given; every band keeps one [r0,r1]
+		// and differs only in how far round it runs.
+		const slot = (Math.PI * 2) / 5;
+		const peak = 9;
+		const want = [5, 9, 2, 7, 4].map((v) => slot * 0.76 * (v / peak));
+		assert(bands.length === 5, `expected 5 bands, got ${bands.length}`);
+		bands.forEach((b, i) => {
+			/* The band's own sweep, from its OUTER arc's chord. The arc is
+			   drawn out along the start radius and back along the end one,
+			   so the chord between the two outer endpoints subtends
+			   exactly the swept angle at the centre - and unlike an
+			   atan2 difference it cannot come out as 2pi minus the answer,
+			   which is what the inner return arc (drawn counter-clockwise)
+			   does. The radii differ by the band's inset, so the chord is
+			   measured against the MEAN of the two. */
+			// pts is [outerStart, outerEnd, innerEnd, innerStart]: the
+			// outer arc is the one that runs from a0 to a0+sweep, so its
+			// chord is pts[0]..pts[1].
+			const [p0, p1] = b.pts;
+			const chord = Math.hypot(p0[0] - p1[0], p0[1] - p1[1]);
+			const mean = (Math.hypot(p0[0] - cx, p0[1] - cy)
+				+ Math.hypot(p1[0] - cx, p1[1] - cy)) / 2;
+			const sw = 2 * Math.asin(Math.min(1, chord / (2 * mean)));
+			assert(Math.abs(sw - want[i]) < 0.01,
+				`band ${i} sweeps ${sw.toFixed(4)}rad, want ${want[i].toFixed(4)}`);
+		});
+	});
+
+	const pie = markup({
+		type: 'pie', title: 'p', h: 260, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	const tones = [...pie.matchAll(/<path class="cm-chart__slice"[^>]*data-cm-tone="(\d+)"/g)].map((m) => m[1]);
+	const fills = [...pie.matchAll(/\.cm-chart__slice\[data-cm-k="s"\]\{fill:([^}]+)\}/g)].map((m) => m[1]);
+	check('every slice of a one-series pie names its own tone, so the slices are painted apart', () => {
+		// M3. Four shares under one series all carried data-cm-k="s", so
+		// the scoped rule painted one fill and the pie read as a disc.
+		assert(tones.length === 4, `expected a tone on 4 slices, got ${tones.length}`);
+		assert(new Set(tones).size === 4, `the tones repeat: ${tones.join(',')}`);
+		// The per-series rule is still emitted (a hand-written chart may
+		// use it); what changed is that the slice no longer depends on it.
+		assert(fills.length === 1, `expected one per-series slice rule, got ${fills.length}`);
+	});
+
+	const sheet = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	// The rule that DECLARES the fill, not the first block whose selector
+	// starts with the class: `.cm-chart__slice` also opens the shared
+	// stroke/transition rule, so a first-match read measured that block
+	// and reported a missing fill.
+	const sliceRule = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.map((m) => ({ sel: m[1].trim(), body: m[2] }))
+		.find((r) => /\.cm-chart__slice\s*$/.test(r.sel) && /(^|;)\s*fill\s*:/.test(r.body));
+	check('the slice fill comes from the per-slice tone, not from the series', () => {
+		assert(sliceRule, '.cm-chart__slice has no rule that declares a fill');
+		assert(/fill:\s*var\(--cm-chart-tone,\s*var\(--ink-dim\)\)/.test(sliceRule.body),
+			`the slice fill is not the tone with a grey fallback: ${sliceRule.body.trim()}`);
+		// The five steps are declared, and only from tokens.css.
+		for (const n of [1, 2, 3, 4, 5]) {
+			assert(new RegExp(`\\.cm-chart__slice\\[data-cm-tone='${n}'\\][^{]*\\{[^}]*--cm-chart-tone:\\s*var\\(--chart-c${n}\\)`)
+				.test(sheet), `no tone ${n} rule for the slice`);
+		}
+		assert(!/#[0-9a-f]{3,6}\b/i.test(sliceRule.body), 'the slice rule hardcodes a colour');
+	});
+
+	const activePie = markup({
+		type: 'pie', title: 'p', h: 260, active: 1, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	check('the active variant marks exactly one slice, so the state is visible', () => {
+		// M3. With one fill for every slice, opacity 0.55 against 1 was
+		// not a state; with per-slice tones it is, and the count is what
+		// says the variant is wired rather than decorative.
+		const marked = [...activePie.matchAll(/class="cm-chart__slice cm-chart__slice--active"/g)].length;
+		assert(marked === 1, `the active variant marks ${marked} slices`);
+		assert(/data-cm-chart-active="1"/.test(activePie), 'the chart does not declare its active row');
+	});
+
+	check('a chart slice is painted by a rule the chroma switch and the forced-colors block both reach', () => {
+		// The tone is a --chart-cN token, and forced colors drops every
+		// fill: a slice with no rule there is one flat disc in Windows
+		// High Contrast, which is the mode that repaints backgrounds.
+		const fc = /@media \(forced-colors: active\)\s*\{[\s\S]*?\n\}/.exec(sheet);
+		assert(fc, 'the forced-colors block is gone');
+		assert(/\.cm-chart__slice[\s\S]{0,200}?fill:\s*CanvasText/.test(fc[0]),
+			'a slice is not repainted in forced colors');
+	});
+}

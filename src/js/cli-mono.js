@@ -6778,6 +6778,12 @@
 			   runs, which is the one thing a radial bar can encode
 			   without leaving the ring it was given. */
 			var sweep = (slot * 0.76) * (chNum(rows[i][sp.key]) / peak);
+			/* chArc is (cx, cy, r0, r1, a0, a1) - the radii come
+			   BEFORE the angles. Passing (r0, r1, c0, c0+sweep) put
+			   the radii in the angle slots and the angles in the radius
+			   slots, so every band was drawn at a radius of ~0.1px
+			   centred on (r0, r1): a speck near the top-left corner
+			   instead of a band in its ring. */
 			s += '<path class="cm-chart__slice" data-cm-k="' + chEsc(sp.key) + '" data-cm-slice="' + i +
 				'" data-cm-tone="' + tone + '" d="' +
 				chArc(cx, cy, r0 + thick * 0.07, r1 - thick * 0.07, c0, c0 + Math.max(sweep, 0.02)) + '"/>';

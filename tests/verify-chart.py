@@ -126,6 +126,13 @@ PROBE = """() => {
           .filter(t => t.getAttribute('text-anchor') === 'middle').length,
       legend: n('.cm-chart__legend-item'),
       stops: n('.cm-chart__stop'),
+      // A polar mark is painted from its ROW, not its series, so the
+      // tone attribute is what tells two adjacent slices apart. Read
+      // off the element, and paired with the rows the chart draws.
+      tones: [...f.querySelectorAll('.cm-chart__slice[data-cm-tone]')]
+        .map(s => s.getAttribute('data-cm-tone')),
+      activeSlices: n('.cm-chart__slice--active'),
+      activeAttr: f.dataset.cmChartActive === undefined ? null : f.dataset.cmChartActive,
       vgrid: f.dataset.cmChartGrid === 'vertical',
       srRows: sr ? sr.querySelectorAll('table tbody tr').length : 0,
       srCols: sr ? sr.querySelectorAll('thead th').length : 0,
@@ -691,6 +698,91 @@ def run(pw):
           f'spans={geo["spans"]} want={want}')
     check("the pie's arcs sum to the whole, so no slice is lost",
           359 <= geo['spansSum'] <= 361, f'sum={geo["spansSum"]}')
+
+    # ---- H6/M3: every polar mark stays inside its own card, and no
+    #      two adjacent slices share a fill ----
+    # Both claims are GEOMETRY and PAINT, read in the engine. H6 was a
+    # radius bug: `thick = 2r/n` walked the radial's rings out to 2r,
+    # twice the radius the plot was sized for, so the chart drew over
+    # the card's own border (measured on the built page: ring vertices
+    # at r=224 against a plot radius of 112). M3 was a paint bug: one
+    # series over four shares gave four slices ONE fill, so the pie
+    # read as a flat disc and a panel-coloured wedge read as a hole.
+    polar = page.evaluate("""() => {
+      const out = [];
+      document.querySelectorAll('.cm-chart').forEach(box => {
+        const type = box.dataset.cmChartType;
+        if (type !== 'pie' && type !== 'radial') return;
+        const svg = box.querySelector('svg');
+        if (!svg) return;
+        const card = box.getBoundingClientRect();
+        const vb = svg.getAttribute('viewBox').split(/\\s+/).map(Number);
+        const W = vb[2], H = vb[3];
+        const cx = W / 2, cy = H / 2;
+        const r = Math.max(4, Math.min(W, H) / 2 - 18);
+        const marks = [...box.querySelectorAll('.cm-chart__slice, .cm-chart__ring')]
+          .map(el => {
+            const d = el.getAttribute('d');
+            const nums = (d.match(/-?[\\d.]+/g) || []).map(Number);
+            let maxR = 0;
+            for (let i = 0; i + 1 < nums.length; i += 2) {
+              maxR = Math.max(maxR, Math.hypot(nums[i] - cx, nums[i + 1] - cy));
+            }
+            const cs = getComputedStyle(el);
+            return {cls: el.getAttribute('class'), tone: el.getAttribute('data-cm-tone'),
+                    maxR: Math.round(maxR * 1000) / 1000, fill: cs.fill,
+                    stroke: cs.stroke, opacity: cs.opacity};
+          });
+        out.push({id: box.id, type, W, H, r: Math.round(r * 1000) / 1000,
+                  cardW: Math.round(card.width * 100) / 100,
+                  svgW: Math.round(svg.getBoundingClientRect().width * 100) / 100,
+                  marks});
+      });
+      return out;
+    }""")
+    over = [(p['id'], m['cls'], m['maxR'], p['r'])
+            for p in polar for m in p['marks'] if m['maxR'] > p['r'] + 0.5]
+    check('every radial ring and pie slice stays inside the radius the '
+          'plot was sized for',
+          bool(polar) and not over,
+          f'charts={len(polar)} offenders={over[:4]}')
+    # The card is the box the reader sees, so the chart's own box has to
+    # fit inside it, with the card's border and padding around it. A
+    # chart that drew outside its radius but inside a card that grew to
+    # hold it would pass the radius check; this one is about the card.
+    spill = [(p['id'], p['svgW'], p['cardW']) for p in polar
+             if p['svgW'] > p['cardW']]
+    check('a polar chart is laid out inside its card, not over its border',
+          bool(polar) and not spill, f'spill={spill}')
+    # M3: adjacent slices differ. The fill is what a reader tells two
+    # shares apart by, so two equal fills next to each other is the bug
+    # itself, not a cosmetic detail.
+    same = []
+    for p in polar:
+        sl = [m for m in p['marks'] if 'cm-chart__slice' in m['cls']]
+        for a, b in zip(sl, sl[1:]):
+            if a['fill'] == b['fill']:
+                same.append((p['id'], a['tone'], b['tone'], a['fill']))
+        if len(sl) > 1 and sl[0]['fill'] == sl[-1]['fill']:
+            same.append((p['id'], sl[0]['tone'], sl[-1]['tone'], sl[0]['fill']))
+    check('adjacent slices carry different fills, so two shares are '
+          'two marks', bool(polar) and not same, f'same-fill pairs={same[:4]}')
+    # And the tone attribute is what drives it: one per row, all five
+    # steps in play on a chart with five or more rows.
+    untoned = [(f['id'], f['slices'], len(f['tones']))
+               for f in all_figs if f['type'] in ('pie', 'radial')
+               and len(f['tones']) != f['slices']]
+    check('every polar slice names the tone it is painted from',
+          not untoned, f'untoned={untoned}')
+    # The resting `active` variant has to be VISIBLE: one slice at full
+    # opacity against dimmed ones, which is the only difference the
+    # variant ever had. It was invisible while every slice shared one
+    # fill, because 0.55 and 1 of the same grey is not a state.
+    act = [f for f in all_figs if f['activeAttr'] is not None]
+    check('the active pie marks exactly one slice and leaves the rest '
+          'dimmed, so the variant is a visible state',
+          len(act) >= 1 and all(f['activeSlices'] == 1 for f in act),
+          str([(f['id'], f['activeAttr'], f['activeSlices']) for f in act]))
 
     # ---- 3. the tooltip answers a pointer ----
     tip = page.locator('#cmc-line .cm-chart__tooltip')
