@@ -200,6 +200,10 @@ function firstPairFirst(text) {
 	if (inner.startsWith('[')) inner = inner.slice(1).replace(/^\s+/, '');
 	const skip = skipRegex(inner, 0);
 	if (skip > 0) return inner.slice(0, skip);
+	// A bare identifier (`[[MEASURE_RULE, '…']]`) names a module constant;
+	// the caller resolves it. It ends at the comma, not at the pair's `]`.
+	const idm = /^[A-Za-z_$][\w$]*/.exec(inner);
+	if (idm) return idm[0];
 	const q = inner[0];
 	if (q === '"' || q === "'" || q === '`') {
 		for (let i = 1; i < inner.length; i++) {
@@ -210,15 +214,50 @@ function firstPairFirst(text) {
 	return null;
 }
 
+/* The first argument of the first `.indexOf(…)` in a mutator body: the
+   marker a truncation keeps everything before. */
+function firstIndexOfArg(text) {
+	const t = String(text ?? '');
+	const m = /\.indexOf\(\s*(['"`])/.exec(t);
+	if (!m) return null;
+	const q = m[1];
+	const at = m.index + m[0].length;
+	for (let i = at; i < t.length; i++) {
+		if (t[i] === '\\') { i++; continue; }
+		if (t[i] === q) return t.slice(at - 1, i + 1);
+	}
+	return null;
+}
+
+/* The first element of a one-element array: `files: [GUARD]` -> GUARD. */
+function firstArrayElement(text) {
+	const t = String(text ?? '').trim();
+	if (!t.startsWith('[')) return '';
+	const inner = t.slice(1).replace(/^\s+/, '');
+	const idm = /^[A-Za-z_$][\w$]*/.exec(inner);
+	if (idm) return idm[0];
+	const q = inner[0];
+	if (q === '"' || q === "'" || q === '`') {
+		for (let i = 1; i < inner.length; i++) {
+			if (inner[i] === '\\') { i++; continue; }
+			if (inner[i] === q) return inner.slice(0, i + 1);
+		}
+	}
+	return '';
+}
+
 /* The first argument of the first `.replace(…)` in a mutator body.
    Most harnesses write the mutation as `(s) => s.replace(FROM, TO)`, so the
    pattern is an argument rather than a table column; a chained
    `.replace(a, b).replace(c, d)` yields its first `a`, which is the pattern
    that has to land for the mutant to mean anything. */
 function firstReplaceArg(text) {
-	const at = text.indexOf('.replace(');
+	// `.replace(` or `.replaceAll(`; the argument ends at the comma that
+	// separates it from the replacement.
+	const at = text.search(/\.replace(?:All)?\(/);
 	if (at < 0) return null;
-	let i = at + '.replace('.length;
+	const open = text.indexOf('(', at);
+	let i = open + 1;
 	let depth = 1;
 	let inClass = false;
 	for (; i < text.length; i++) {
@@ -234,8 +273,8 @@ function firstReplaceArg(text) {
 			continue;
 		}
 		if (c === '(') depth++;
-		else if (c === ')') { if (--depth === 0) return text.slice(at + '.replace('.length, i); }
-		else if (c === ',' && depth === 1) return text.slice(at + '.replace('.length, i);
+		else if (c === ')') { if (--depth === 0) return text.slice(open + 1, i); }
+		else if (c === ',' && depth === 1) return text.slice(open + 1, i);
 	}
 	return null;
 }
@@ -406,10 +445,9 @@ for (const p of pats.flatMap(expand)) {
 	const consts = {};
 	// `const X = 'a/b'` and `const X = join(root, 'a/b')` both name a path;
 	// the last quoted run of a join()/URL() call is the path part.
-	// A const may be a one-liner or a template literal spanning lines, so
-	// the RHS runs to the first `;` at the end of a line.
-	// A template literal runs to its closing backtick, which may be many
-	// lines down and may itself contain `;` at line end.
+	// A const may be a one-liner, a value on the next line, or a template
+	// literal spanning lines. A template literal runs to its closing
+	// backtick, which may itself contain `;` at line end.
 	for (const m of src.matchAll(/^[ 	]*const\s+([A-Z][A-Z0-9_]*)\s*=\s*(`[\s\S]*?`|[\s\S]*?)\n?\s*;\s*$/gm)) {
 		const rhs = m[2];
 		// A regex constant (`const NAME = /…/g`) is kept whole: the
@@ -448,7 +486,9 @@ for (const p of pats.flatMap(expand)) {
 				// harnesses (posthead) and a file alias in others (dialog),
 				// so it is only consulted after both, and only for the
 				// aliases resolved by the caller.
-				file: unquote(raw.file ?? raw.path ?? raw.target ?? ''),
+				// `files: [GUARD]` is the same thing as `file:` with the
+				// path in a one-element array.
+				file: unquote(raw.file ?? raw.path ?? raw.target ?? firstArrayElement(raw.files ?? '') ?? ''),
 				// A value may be a regex literal, a quoted string, or a
 				// concatenation of both; literal() handles the first two and
 				// returns null for the third, which is reported.
@@ -458,8 +498,11 @@ for (const p of pats.flatMap(expand)) {
 				// names (mutate-inline-rows).
 				// `replaceScript: OLD_GUARD` swaps a whole <script> body for a
 				// named constant; the pattern is that constant's value.
+				// `s.slice(0, s.indexOf('(function'))` truncates at a marker:
+				// the pattern is that marker, and the mutation deletes
+				// everything from it on.
 				from: raw.from ?? raw.old ?? raw.find ?? raw.replaceScript
-					?? firstReplaceArg(raw.apply ?? '') ?? '',
+					?? firstReplaceArg(raw.apply ?? '') ?? firstIndexOfArg(raw.apply ?? '') ?? '',
 				// `all: true` says the mutation applies to EVERY match, so a
 				// second hit in the other theme is expected, not a trap.
 				all: /\ball\s*:\s*true/.test(e.text),
@@ -569,12 +612,22 @@ for (const p of pats.flatMap(expand)) {
 		// A bare identifier that is NOT a known constant stays unresolved,
 		// and is reported - guessing a path would be worse than saying so.
 		const file = typeof raw === 'string' && consts[raw] ? consts[raw] : raw;
+		if (process.env.CM_DEBUG3) console.log('F', label.slice(0,18), 'raw0=', JSON.stringify(raw0), 'file=', JSON.stringify(file), 'from=', JSON.stringify(String(from).slice(0,20)));
 		// `from` is source text here: a /regex/ literal or a quoted string.
 		// `apply: (s) => s.replace(NAME, …)` names a module-level constant
 		// whose value is the pattern, so resolve the identifier first.
 		let fromSrc = from;
 		if (typeof fromSrc === 'string' && /^[A-Z][A-Z0-9_]*$/.test(fromSrc.trim())
-			&& consts[fromSrc.trim()]) fromSrc = consts[fromSrc.trim()];
+			&& consts[fromSrc.trim()]) {
+			// The constant's value is stored unquoted (a path needs it
+			// bare); as a PATTERN it is source text, so it is quoted back
+			// for literal() to read.
+			const v = consts[fromSrc.trim()];
+			// A regex constant is already a literal; only a bare value is
+			// source text that needs quoting back.
+			fromSrc = /^(\/.*\/[gimsuy]*|[A-Z][A-Z0-9_]*)$/.test(v) ? v : `'${v}'`;
+		}
+		if (process.env.CM_DEBUG3) console.log('FS', label.slice(0,16), JSON.stringify(String(fromSrc).slice(0,40)));
 		const parsed = fromSrc instanceof RegExp ? fromSrc : literal(String(fromSrc ?? ''));
 		const isRe = parsed instanceof RegExp;
 		const needle = parsed;
@@ -589,8 +642,14 @@ for (const p of pats.flatMap(expand)) {
 		// would make the sweep cry wolf on a deliberate survivor.
 		const expectSurvives = /expect\s*:\s*['"][^'"]*SURVIV/.test(e.text)
 			|| /expectSurvives\s*:\s*true/.test(e.text);
+		// `createsFile:` adds a file to the tree instead of editing one, so
+		// there is no pattern to match: the mutation is the new file, and
+		// the harness judges it by the suite failing.
+		const createsFile = /\bcreatesFile\s*:/.test(e.text);
 		// A bare filename (`README.md`) is a real target; existence is
 		// checked below, so only an empty path is unclassified here.
+		if (process.env.CM_DEBUG3) console.log('U', label.slice(0,18), 'isRe=', isRe, 'needle=', JSON.stringify(String(needle).slice(0,25)), 'file=', JSON.stringify(file));
+		if (createsFile) continue;
 		if (!isDelete && (!isRe && (typeof needle !== 'string' || !needle.length))
 			|| typeof file !== 'string' || !file) {
 			bad.push(['unclassified', label]);
@@ -601,8 +660,15 @@ for (const p of pats.flatMap(expand)) {
 		// harness's own directory before calling the file missing.
 		// An absolute path (a sibling checkout the harness measures) is
 		// used as is; join(ROOT, '/abs') would mangle it.
+		// A bare filename (`run.mjs`) sits beside the harness, not at the
+		// repo root; try the harness's own directory before the root.
+		// A bare filename is the harness's own sibling (`run.mjs` in
+		// scripts/ means tests/run.mjs, the suite it drives), so try the
+		// harness directory, then tests/, then the repo root.
 		const target = isAbsolute(file) ? file
 			: existsSync(join(ROOT, file)) ? join(ROOT, file)
+			: existsSync(join(dirname(abs), file)) ? join(dirname(abs), file)
+			: existsSync(join(ROOT, 'tests', file)) ? join(ROOT, 'tests', file)
 			: join(dirname(abs), file);
 		if (!existsSync(target)) { bad.push(['NO-FILE', `${label} -> ${file}`]); continue; }
 		// A whole-file deletion needs the file to be there to delete.
