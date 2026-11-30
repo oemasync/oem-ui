@@ -30,8 +30,8 @@ PATTERNS = [
 
     ('an idle bar starts stealing the arrows from the page',
      'src/js/cli-mono.js',
-     '\t\tif (!wasOpen) return;\n\t\te.preventDefault();',
-     '\t\tif (false) return;\n\t\te.preventDefault();', 'harness'),
+     '\t\tif (!wasOpen) return;',
+     '\t\tif (false) return;', 'harness'),
 
     ('the next panel never opens in the same press',
      'src/js/cli-mono.js',
@@ -63,7 +63,7 @@ PATTERNS = [
 
     ('the scroll listener is bound to a box that never scrolls',
      'src/js/cli-mono.js',
-     "\t\t\tvar target = (owner || view);\n\t\t\tif (target) target.addEventListener('scroll', spy.fn, { passive: true });",
+     "\t\t\tvar target = (owner || view);\n\t\t\tif (target) cmWhileConnected(bar, target, 'scroll', spy.fn, { passive: true });",
      '\t\t\tvar target = (owner || view);\n\t\t\tvoid target;', 'harness'),
 
     ('the mark stops following the page (no re-measure on scroll)',
@@ -131,7 +131,7 @@ PATTERNS = [
 
     ('a nav word stops being a link',
      'src/pages/[...family].astro',
-     '<a class="cm-navmenu__trigger" href="#layout">',
+     '<a class="cm-navmenu__trigger" href="/f/layout/#layout">',
      '<button type="button" class="cm-navmenu__trigger">', 'suite'),
 
     ('the panel stops being a popover',
@@ -143,11 +143,11 @@ PATTERNS = [
     ('the indicator stops being decorative',
      'src/pages/[...family].astro',
      '<span class="cm-navmenu__indicator" aria-hidden="true"></span>',
-     '<span class="cm-navmenu__indicator"></span>', 'suite'),
+     '<span class="cm-navmenu__indicator"></span>', 'suite', 4),
 
     ('the bar stops being registered for late markup',
      'src/js/cli-mono.js',
-     "'[data-cm-navmenu], .cm-prose-table'",
+     "'[data-cm-navmenu], [data-cm-progress], .cm-readbar, .cm-prose-table'",
      "'.cm-prose-table'", 'suite'),
 ]
 
@@ -165,10 +165,12 @@ def run(cmd, timeout=600, capture=False):
 def main():
     if '--scan' in sys.argv:
         bad = 0
-        for name, rel, pat, _mut, _who in PATTERNS:
+        for row in PATTERNS:
+            name, rel, pat, _mut, _who = row[:5]
+            want = row[5] if len(row) > 5 else 1
             n = (ROOT / rel).read_text().count(pat)
-            if n != 1:
-                print(f'PATTERN AMBIGUOUS/ABSENT ({n}) - {name}')
+            if n != want:
+                print(f'PATTERN AMBIGUOUS/ABSENT ({n}, want {want}) - {name}')
                 bad += 1
         print(f'{len(PATTERNS) - bad}/{len(PATTERNS)} patterns present')
         return 1 if bad else 0
@@ -182,11 +184,13 @@ def main():
     print('baseline suite green | baseline harness green')
 
     killed = survived = 0
-    for name, rel, pat, mut, who in PATTERNS:
+    for row in PATTERNS:
+        name, rel, pat, mut, who = row[:5]
+        want = row[5] if len(row) > 5 else 1
         target = ROOT / rel
         original = target.read_text()
-        assert original.count(pat) == 1, f'PATTERN ABSENT for {name}'
-        target.write_text(original.replace(pat, mut, 1))
+        assert original.count(pat) == want, f'PATTERN ABSENT for {name}'
+        target.write_text(original.replace(pat, mut))
         try:
             rc, out = run(BUILD)
             assert rc == 0, 'mutant build broke'

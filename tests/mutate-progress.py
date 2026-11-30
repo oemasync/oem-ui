@@ -30,17 +30,17 @@ MUTANTS = [
      "bar.setAttribute('aria-valuenow', String(pct));",
      "", 'suite'),
     ('the bar never paints at bind time', 'src/js/cli-mono.js',
-     "window.addEventListener('resize', paint, { passive: true });\n\t\t\t\tpaint();",
-     "window.addEventListener('resize', paint, { passive: true });", 'suite'),
+     "cmWhileConnected(bar, window, 'resize', paint, { passive: true });\n\t\t\t\tpaint();",
+     "cmWhileConnected(bar, window, 'resize', paint, { passive: true });", 'suite', 2),
     ('no scroll listener is bound', 'src/js/cli-mono.js',
-     "(src || window).addEventListener('scroll', paint, { passive: true });",
+     "cmWhileConnected(bar, src || window, 'scroll', paint, { passive: true });",
      "", 'suite'),
     ('no resize listener is bound', 'src/js/cli-mono.js',
-     "\t\t\t\twindow.addEventListener('resize', paint, { passive: true });",
-     "", 'suite'),
+     "\t\t\t\tcmWhileConnected(bar, window, 'resize', paint, { passive: true });",
+     "", 'suite', 2),
     ('the rubber-band clamps are gone', 'src/js/cli-mono.js',
      'return pct < 0 ? 0 : pct > 100 ? 100 : pct;',
-     'return pct;', 'suite'),
+     'return pct;', 'suite', 2),
     ('the no-scroll page writes NaN', 'src/js/cli-mono.js',
      'if (max <= 0) return 100;', '', 'suite'),
     ('an orphan bar is written to', 'src/js/cli-mono.js',
@@ -55,8 +55,8 @@ MUTANTS = [
     ('initProgress leaves the handle', 'src/js/cli-mono.js',
      'initProgress: cmInitProgress', 'initProgress: null', 'suite'),
     ('the late-markup observer forgets the bar', 'src/js/cli-mono.js',
-     "'[data-cm-navmenu], [data-cm-progress], .cm-prose-table'",
-     "'[data-cm-navmenu], .cm-prose-table'", 'suite'),
+     "'[data-cm-navmenu], [data-cm-progress], .cm-readbar, .cm-prose-table'",
+     "'[data-cm-navmenu], .cm-readbar, .cm-prose-table'", 'suite'),
     ('the showcase stops shipping a live bar', 'src/pages/[...family].astro',
      '<div class="cm-progress" data-cm-progress style="--cm-progress:0%"',
      '<div class="cm-progress" style="--cm-progress:0%"', 'suite'),
@@ -92,10 +92,12 @@ def build():
 
 if '--scan' in sys.argv:
     bad = 0
-    for name, path, old, _new, _t in MUTANTS:
+    for row in MUTANTS:
+        name, path, old, _new, _t = row[:5]
+        want = row[5] if len(row) > 5 else 1
         n = (ROOT / path).read_text().count(old)
-        if n != 1:
-            print(f'  PATTERN ABSENT - {name}: {path} matches {n}')
+        if n != want:
+            print(f'  PATTERN ABSENT - {name}: {path} matches {n}, want {want}')
             bad += 1
     print(f'{len(MUTANTS) - bad}/{len(MUTANTS)} patterns present')
     sys.exit(2 if bad else 0)
@@ -106,7 +108,8 @@ originals = {p: (ROOT / p).read_text() for p in {m[1] for m in MUTANTS}}
 # A sweep killed from outside leaves its mutant in the tree. Detect it
 # BEFORE mutating: a working tree that already contains a mutant's `new`
 # without its `old` is an interrupted run, not a design decision.
-for name, path, old, new, _t in MUTANTS:
+for row in MUTANTS:
+    name, path, old, new, _t = row[:5]
     src = (ROOT / path).read_text()
     if new and new not in old and old not in src and new in src:
         print(f'POISONED TREE: {path} already carries mutant "{name}"')
@@ -134,12 +137,15 @@ assert build(), 'baseline build broke'
 rc, out = run_check(SUITE_CMD)
 assert rc == 0, f'baseline suite not green:\n{out[-2000:]}'
 print('baseline suite green')
-for name, path, old, _new, _t in MUTANTS:
-    assert originals[path].count(old) == 1, f'PATTERN ABSENT: {name}'
+for row in MUTANTS:
+    name, path, old, _new, _t = row[:5]
+    want = row[5] if len(row) > 5 else 1
+    assert originals[path].count(old) == want, f'PATTERN ABSENT: {name}'
 
 killed, survived = [], []
-for name, path, old, new, target in MUTANTS:
-    mutated = originals[path].replace(old, new, 1)
+for row in MUTANTS:
+    name, path, old, new, target = row[:5]
+    mutated = originals[path].replace(old, new)
     assert mutated != originals[path], f'mutant "{name}" was a no-op on write'
     (ROOT / path).write_text(mutated)
     # byte-verify the mutation landed before measuring anything
