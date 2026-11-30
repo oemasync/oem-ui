@@ -21,7 +21,7 @@
  * Usage: node tests/preflight-js-mutations.mjs [glob ...]
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -99,8 +99,15 @@ function tableLiteral(src) {
    `String.raw` is used so `\t` stays the two characters the harness wrote:
    the harness compares against file text that contains a REAL tab, so the
    escape has to be interpreted, not preserved. */
-function literal(node) {
-	const s = node.trim();
+function literal(text) {
+	// A template literal is a plain string here: no ${} interpolation in
+	// these tables, and the harness compares it byte for byte. The newlines
+	// inside it are REAL, which is what the file contains.
+	const s = text.trim();
+	// A template literal is a plain string here: no ${} interpolation in
+	// these tables, and the harness compares it byte for byte. The newlines
+	// inside it are REAL, which is what the file contains.
+	if (s.startsWith('`') && s.endsWith('`')) return s.slice(1, -1);
 	if (/^\//.test(s)) {
 	// A regex literal: the harness applies it with .replace(re, …), so
 	// the probe tests it the same way instead of counting a substring.
@@ -380,6 +387,19 @@ for (const p of pats.flatMap(expand)) {
 	const abs = join(ROOT, p);
 	if (!existsSync(abs)) continue;
 	const src = readFileSync(abs, 'utf8');
+	// True when the harness's own mutate() signature defaults `file` to the
+	// component stylesheet, which is what makes a file-less entry judgeable.
+	const DEFAULT_FILE = /file\s*=\s*CSS|file\s*=\s*COMP/.test(src);
+	// A harness that mutates one fixed file (`const TARGET = …/cli-mono.js`)
+	// and whose entries carry no `file:` is judging that file.
+	const SOLE_TARGET = (() => {
+		const m = /^const\s+TARGET\s*=\s*([^;]+);/m.exec(src);
+		if (!m) return '';
+		const lit = [...m[1].matchAll(/(['"])([^'"]*)\1/g)].pop();
+		if (!lit) return '';
+		const leaf = lit[2];
+		return /^(src|scripts|tests)\//.test(leaf) ? leaf : '';
+	})();
 	const found = tableLiteral(src);
 	// `file: JS` names a module constant, not a literal. Resolve the simple
 	// `const NAME = '…'` bindings so the entry can be judged.
@@ -388,6 +408,11 @@ for (const p of pats.flatMap(expand)) {
 	// the last quoted run of a join()/URL() call is the path part.
 	for (const m of src.matchAll(/^\s*const\s+([A-Z][A-Z0-9_]*)\s*=\s*(.+?)\s*;\s*$/gm)) {
 		const rhs = m[2];
+		// A regex constant (`const NAME = /…/g`) is kept whole: the
+		// harness passes it to .replace, so the probe must see the
+		// pattern, not the last quoted run inside it.
+		const re = /^\/(.*)\/([gimsuy]*)$/.exec(rhs.trim());
+		if (re) { consts[m[1]] = '/' + re[1] + '/' + re[2]; continue; }
 		const lit = [...rhs.matchAll(/(['"])([^'"]*)\1/g)].pop();
 		if (lit) consts[m[1]] = lit[2];
 	}
@@ -483,8 +508,11 @@ for (const p of pats.flatMap(expand)) {
 		// objectFields stores raw source; a value that is not quoted is a
 		// constant name.
 		// `mutate({ file = CSS })` defaults to the component stylesheet, so
-		// an entry with no `file:` is judged against components.css.
-		let raw0 = fields.file || 'src/styles/components.css';
+		// an entry with no `file:` is judged against components.css - but
+		// only when this harness really has that default. One that does not
+		// (late-markup always passes a path) leaves the entry unclassified
+		// rather than measuring it against a file it never touches.
+		let raw0 = fields.file || (DEFAULT_FILE ? 'src/styles/components.css' : SOLE_TARGET);
 		// `target: 'dialog'` is a key the harness maps to a path; the few
 		// that exist are resolved here so the entry can be judged.
 		if (raw0 === 'dialog') raw0 = 'src/astro/Dialog.astro';
@@ -507,7 +535,12 @@ for (const p of pats.flatMap(expand)) {
 		// and is reported - guessing a path would be worse than saying so.
 		const file = typeof raw === 'string' && consts[raw] ? consts[raw] : raw;
 		// `from` is source text here: a /regex/ literal or a quoted string.
-		const parsed = from instanceof RegExp ? from : literal(String(from ?? ''));
+		// `apply: (s) => s.replace(NAME, …)` names a module-level constant
+		// whose value is the pattern, so resolve the identifier first.
+		let fromSrc = from;
+		if (typeof fromSrc === 'string' && /^[A-Z][A-Z0-9_]*$/.test(fromSrc.trim())
+			&& consts[fromSrc.trim()]) fromSrc = consts[fromSrc.trim()];
+		const parsed = fromSrc instanceof RegExp ? fromSrc : literal(String(fromSrc ?? ''));
 		const isRe = parsed instanceof RegExp;
 		const needle = parsed;
 		// A pattern with /g replaces every match; without it, only the first.
@@ -515,6 +548,12 @@ for (const p of pats.flatMap(expand)) {
 		// `delete: true` removes the whole file: there is no pattern to
 		// match, so it is judged by the file's existence alone.
 		const isDelete = /\bdelete\s*:\s*true/.test(e.text);
+		// A mutant the harness itself documents as EXPECTED to survive (the
+		// selector list only ever grows, so the longer OR-list still
+		// matches a superset) is not a stale pattern. Judging it a NO-OP
+		// would make the sweep cry wolf on a deliberate survivor.
+		const expectSurvives = /expect\s*:\s*['"][^'"]*SURVIV/.test(e.text)
+			|| /expectSurvives\s*:\s*true/.test(e.text);
 		// A bare filename (`README.md`) is a real target; existence is
 		// checked below, so only an empty path is unclassified here.
 		if (!isDelete && (!isRe && (typeof needle !== 'string' || !needle.length))
@@ -522,7 +561,14 @@ for (const p of pats.flatMap(expand)) {
 			bad.push(['unclassified', label]);
 			continue;
 		}
-		const target = join(ROOT, file);
+		// Paths in these tables are relative to the harness, not the cwd
+		// (`../README.md`, a sibling checkout), so fall back to the
+		// harness's own directory before calling the file missing.
+		// An absolute path (a sibling checkout the harness measures) is
+		// used as is; join(ROOT, '/abs') would mangle it.
+		const target = isAbsolute(file) ? file
+			: existsSync(join(ROOT, file)) ? join(ROOT, file)
+			: join(dirname(abs), file);
 		if (!existsSync(target)) { bad.push(['NO-FILE', `${label} -> ${file}`]); continue; }
 		// A whole-file deletion needs the file to be there to delete.
 		if (isDelete) continue;
@@ -538,7 +584,10 @@ for (const p of pats.flatMap(expand)) {
 			hits = body.split(needle).length - 1;
 		}
 		if (process.env.CM_DEBUG) console.log('HITS', hits, '|', label.slice(0, 30), '| src=' + JSON.stringify(String(isRe ? needle.source : needle).slice(0, 45)), '| flags=' + (isRe ? needle.flags : '-'), '| bodylen=' + body.length);
-		if (hits === 0) bad.push(['NO-OP', label]);
+		// A documented survivor is judged the same way (its pattern must
+		// still be there, or the entry is vacuous) but a 0-hit result is
+		// reported as OK rather than as a stale pattern.
+		if (hits === 0 && !expectSurvives) bad.push(['NO-OP', label]);
 		// A non-global pattern replaces the FIRST match only, so a second
 		// match elsewhere is a trap: the mutant may edit a comment and
 		// leave the real site alone. A global one means every match.

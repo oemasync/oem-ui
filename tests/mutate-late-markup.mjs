@@ -92,8 +92,8 @@ const MUTATIONS = [
 		// be indistinguishable from one that cannot count them.
 		apply: (s) =>
 			s.replace(
-				"'[data-cm-header], [data-cm-nav-toggle], [data-cm-copy], ' +\n\t\t\t'[data-cm-tabs], [data-cm-toast], .cm-prose-table'",
-				"'[data-cm-header], [data-cm-nav-toggle], [data-cm-copy], ' +\n\t\t\t'[data-cm-tabs], [data-cm-toast], .cm-prose-table, ' +\n\t\t\t'[data-cm-never-rendered-by-anything]'",
+				"'[data-cm-header], [data-cm-nav-toggle], [data-cm-copy], ' +\n\t\t'[data-cm-tabs], [data-cm-toast], .cm-prose-table'",
+				"'[data-cm-header], [data-cm-nav-toggle], [data-cm-copy], ' +\n\t\t'[data-cm-tabs], [data-cm-toast], .cm-prose-table, ' +\n\t\t'[data-cm-nothing]",
 			),
 		expect: 'SURVIVED-OK',
 	},

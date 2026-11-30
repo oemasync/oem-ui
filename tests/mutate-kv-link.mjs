@@ -122,7 +122,7 @@ const MUTATIONS = [
 		// its job.
 		name: 'the term loses its own colour in a whole-row kv',
 		file: COMP,
-		from: '.cm-kv--link dt { color: var(--ink-faint); }',
+		from: '.cm-kv--link dt { color: var(--ink-faint); min-width: 0; }',
 		to: '.cm-kv--link dt { }',
 		expectFail: 'the term in a whole-row kv keeps its own colour',
 		skipBuild: true,

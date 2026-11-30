@@ -61,7 +61,7 @@ const MUTATIONS = [
 		// reads as prose and the row loses its docs voice.
 		name: 'the name leaves the mono token',
 		file: CSS,
-		from: 'font-family: var(--font-mono);\n\tfont-weight: 600;\n\tcolor: var(--ink);',
+		from: '.cm-param__name {\n\tfont-family: var(--font-mono);\n\tfont-weight: 600;\n\tcolor: var(--ink);',
 		to: "font-family: 'Helvetica Neue', Arial, sans-serif;\n\tfont-weight: 600;\n\tcolor: var(--ink);",
 		expectFail: 'the parameter name must take the --font-mono token',
 		skipBuild: true,
@@ -71,7 +71,7 @@ const MUTATIONS = [
 		// ink-dim it reads as the same context as the type beside it.
 		name: 'the name drops to ink-dim',
 		file: CSS,
-		from: 'font-family: var(--font-mono);\n\tfont-weight: 600;\n\tcolor: var(--ink);',
+		from: '.cm-param__name {\n\tfont-family: var(--font-mono);\n\tfont-weight: 600;\n\tcolor: var(--ink);',
 		to: 'font-family: var(--font-mono);\n\tfont-weight: 600;\n\tcolor: var(--ink-dim);',
 		expectFail: 'the parameter name must read at full ink',
 		skipBuild: true,
@@ -113,7 +113,7 @@ const MUTATIONS = [
 		// the demonstration would disagree.
 		name: 'the in badge stops being uppercase',
 		file: CSS,
-		from: 'letter-spacing: 0.04em;\n\ttext-transform: uppercase;\n\tcolor: var(--ink-dim);\n}',
+		from: '.cm-param__in {\n\tdisplay: inline-block;\n\tpadding: 0.1em 0.45em;\n\tborder: 1px solid var(--line);\n\tfont-family: var(--font-mono);\n\tfont-size: max(var(--min-font), 0.72em);\n\tfont-weight: 600;\n\tline-height: 1.4;\n\tletter-spacing: 0.04em;\n\ttext-transform: uppercase;',
 		to: 'letter-spacing: 0.04em;\n\ttext-transform: none;\n\tcolor: var(--ink-dim);\n}',
 		expectFail: 'the in badge must be uppercase',
 		skipBuild: true,

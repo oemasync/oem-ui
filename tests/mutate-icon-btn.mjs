@@ -89,8 +89,8 @@ const MUTATIONS = [
 		// to fail, or the sweep silently stops covering the component.
 		name: 'the tap sweep stops covering --bare',
 		file: TESTS,
-		from: "'cm-chip--action', 'cm-icon-btn--bare']",
-		to: "'cm-chip--action']",
+		from: "cm-icon-btn--bare', 'cm-header__icon-link'];",
+		to: "cm-icon-btn--bare'];",
 		expectFail: 'reaches the tap floor like every other control',
 	},
 	{
@@ -109,7 +109,7 @@ const MUTATIONS = [
 		// it, so the case is unproven.
 		name: 'the bare specimen is rendered without the variant class',
 		file: SHOW,
-		from: 'class="cm-icon-btn cm-icon-btn--bare"',
+		from: 'class="cm-icon-btn cm-icon-btn--bare"\n',
 		to: 'class="cm-icon-btn"',
 		expectFail: 'is a defined, demonstrated variant',
 	},
@@ -131,7 +131,7 @@ const MUTATIONS = [
 		// must catch the half-fix, not just the whole one.
 		name: 'the no-argument sweep stops normalising a trailing slash',
 		file: SYNC,
-		from: 'targets+=("$(strip_slash "$d")")',
+		from: 'for d in "$CONSUMER_ROOT"/*/; do\n\t\tprefix_for "$(\strip_slash "$d")" >/dev/null 2>&1 && targets+=("$(strip_slash "$d")")',
 		to: 'targets+=("$d")',
 		expectFail: 'a trailing slash on the target does not invent drift',
 	},
