@@ -3098,10 +3098,10 @@ button.cm-row--on:hover {
 	color: var(--ink-faint);
 	flex: 0 0 auto;
 	/* The container decides an icon's size, and this container never
-	   said: the arrow is a 24-viewBox <svg> with no width, so it rendered
-	   at the CSS default replaced-element size of 300x150 - MEASURED 0x0
-	   in the resolved flex row, because the flex line had already been
-	   resolved - and untappable either way.
+	   said: the arrow is a 24-viewBox <svg> with no width, so it MEASURED
+	   0x0 in the resolved flex row - the flex line had already been
+	   resolved, and an auto-sized replaced element in it collapses - and
+	   it was untappable either way.
 	   1em tracks the button's own text, like every other icon here. */
 	width: 1em;
 	height: 1em;
@@ -5907,10 +5907,11 @@ dialog.cm-dialog--spec:not([open]) {
    "short card" specimen - whose own copy says it must NOT match its
    neighbour - rendered 804px tall, exactly the tall card's height. (On a
    phone the two rows are separate and it was already 204px.) So `height:
-   auto` is what makes a card size to its own content here; a consumer who
-   wants matching bottoms says `align-items: stretch`, which is the grid's
-   default anyway, and the base `height: 100%` then has a stretched parent
-   to resolve against - no second rule needed. */
+   auto` is what makes a card size to its own content here. A consumer who
+   wants matching bottoms asks for them: `align-items: stretch` is the
+   grid's default anyway, and stretch is what works - it is the refusal to
+   stretch that strands the percentage, so the override is `auto` and the
+   opt-in is `stretch`, not the other way round. */
 .cm-cards > .cm-card { height: auto; }
 /* The accent is a border, not a gradient or a glow: the palette has
    no hue to spend on decoration, and a left rule reads as "this is
@@ -7759,7 +7760,10 @@ textarea.cm-code {
    AA - and it made a whole subtree translucent, children included, so no
    child could be more readable than its parent. `--ink-faint` is the
    faintest grey the palette holds at 4.5:1 or better on every surface in
-   both themes, which is the number a hint owes. */
+   both themes, which is the number a hint owes. MEASURED after, computed
+   from the shipped hex values: 5.81:1 dark (#8b8b8b on #0a0a0a) and
+   5.18:1 light (#6a6a6a on #fafafa) on the page, 4.67:1 / 4.75:1 over the
+   raised surface. */
 .cm-hint {
 	color: var(--ink-faint);
 	white-space: normal;
