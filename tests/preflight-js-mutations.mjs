@@ -406,13 +406,22 @@ for (const p of pats.flatMap(expand)) {
 	const consts = {};
 	// `const X = 'a/b'` and `const X = join(root, 'a/b')` both name a path;
 	// the last quoted run of a join()/URL() call is the path part.
-	for (const m of src.matchAll(/^\s*const\s+([A-Z][A-Z0-9_]*)\s*=\s*(.+?)\s*;\s*$/gm)) {
+	// A const may be a one-liner or a template literal spanning lines, so
+	// the RHS runs to the first `;` at the end of a line.
+	// A template literal runs to its closing backtick, which may be many
+	// lines down and may itself contain `;` at line end.
+	for (const m of src.matchAll(/^[ 	]*const\s+([A-Z][A-Z0-9_]*)\s*=\s*(`[\s\S]*?`|[\s\S]*?)\n?\s*;\s*$/gm)) {
 		const rhs = m[2];
 		// A regex constant (`const NAME = /…/g`) is kept whole: the
 		// harness passes it to .replace, so the probe must see the
 		// pattern, not the last quoted run inside it.
 		const re = /^\/(.*)\/([gimsuy]*)$/.exec(rhs.trim());
 		if (re) { consts[m[1]] = '/' + re[1] + '/' + re[2]; continue; }
+		// An object or array literal is kept whole: a CONSUMERS map ends in
+		// a quoted string, and taking the last quoted run would keep that
+		// instead of the map.
+		const t = rhs.trim();
+		if (t.startsWith('{') || t.startsWith('[')) { consts[m[1]] = t; continue; }
 		const lit = [...rhs.matchAll(/(['"])([^'"]*)\1/g)].pop();
 		if (lit) consts[m[1]] = lit[2];
 	}
@@ -447,7 +456,10 @@ for (const p of pats.flatMap(expand)) {
 				// under a different key.
 				// `find:` / `replace:` is the same pair under two other
 				// names (mutate-inline-rows).
-				from: raw.from ?? raw.old ?? raw.find ?? firstReplaceArg(raw.apply ?? '') ?? '',
+				// `replaceScript: OLD_GUARD` swaps a whole <script> body for a
+				// named constant; the pattern is that constant's value.
+				from: raw.from ?? raw.old ?? raw.find ?? raw.replaceScript
+					?? firstReplaceArg(raw.apply ?? '') ?? '',
 				// `all: true` says the mutation applies to EVERY match, so a
 				// second hit in the other theme is expected, not a trap.
 				all: /\ball\s*:\s*true/.test(e.text),
@@ -532,6 +544,27 @@ for (const p of pats.flatMap(expand)) {
 			const lit = [...raw0.matchAll(/(['"])([^'"]*)\1/g)].pop();
 			if (lit) raw0 = lit[2];
 		}
+		// `consumer: 'dev-blog'` names an entry in the harness's own
+		// CONSUMERS map, whose `dir` + `guard`/`body` give the real path.
+		// It wins over the default: the entry names its own target.
+		// Read straight off the entry text: `consumer:` is a bare word
+		// whose value is a quoted name, and objectFields has no reason to
+		// know the key.
+		const cm0 = /\bconsumer\s*:\s*['"]([\w-]+)['"]/.exec(e.text);
+		const consumer = cm0 ? cm0[1] : '';
+		if (consumer && consts.CONSUMERS) {
+			// The map's entry holds nested braces, so slice from the key to
+			// the next key rather than matching to the first `}`.
+			const at = consts.CONSUMERS.indexOf("'" + consumer + "':");
+			const cm = at < 0 ? null : [consts.CONSUMERS.slice(at, at + 200)];
+			if (cm) {
+				const dir = /dir\s*:\s*['"]([^'"]*)['"]/.exec(cm[0]);
+				const which = /\bbody\b/.test(e.text) ? 'body' : 'guard';
+				const leaf = new RegExp(which + '\\s*:\\s*[\'"]([^\'"]*)[\'"]').exec(cm[0]);
+				if (dir && leaf) raw0 = dir[1] + '/' + leaf[1];
+			}
+		}
+
 		const raw = (raw0 || '').trim();
 		// A bare identifier that is NOT a known constant stays unresolved,
 		// and is reported - guessing a path would be worse than saying so.
@@ -543,7 +576,6 @@ for (const p of pats.flatMap(expand)) {
 		if (typeof fromSrc === 'string' && /^[A-Z][A-Z0-9_]*$/.test(fromSrc.trim())
 			&& consts[fromSrc.trim()]) fromSrc = consts[fromSrc.trim()];
 		const parsed = fromSrc instanceof RegExp ? fromSrc : literal(String(fromSrc ?? ''));
-		if (process.env.CM_DEBUG2) console.log('RAW', label.slice(0,20), JSON.stringify(String(fromSrc).slice(0,40)), 'backslashes=', (String(fromSrc).match(/\\/g)||[]).length, 'parsed=', parsed);
 		const isRe = parsed instanceof RegExp;
 		const needle = parsed;
 		// A pattern with /g replaces every match; without it, only the first.
