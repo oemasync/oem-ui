@@ -19,14 +19,17 @@ Three things have to hold, and each is a different way to be wrong:
      so is the gap beside it".
 """
 import json
+import os
 import sys
 from playwright.sync_api import sync_playwright
 
-URL = "http://192.168.1.68:4321/"
+URL = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get("OEM_UI_URL", "http://192.168.1.68:4321/")).rstrip("/") + "/f/layout/"
 
 JS = """
 () => {
-  const rows = [...document.querySelectorAll('.cm-kv--link a')];
+  // The ROW is the pair wrapper <div>: the <a> sits in the <dt> and is
+  // stretched over the row (an <a> around dt/dd is an invalid <dl>).
+  const rows = [...document.querySelectorAll('.cm-kv--link > div')];
   if (!rows.length) return { error: 'no .cm-kv--link row on the page' };
 
   // elementFromPoint resolves against the VIEWPORT, so a row at y=12908
@@ -69,7 +72,10 @@ JS = """
     const gapY = (r.top + r.bottom) / 2;
     const inView = gapY >= 0 && gapY <= window.innerHeight;
     const hit = inView ? document.elementFromPoint(gapX, gapY) : null;
-    const hitIsRow = !!hit && (hit === a || a.contains(hit));
+    // the stretched ::after belongs to the row's link, so the hit must be
+    // that link (or inside it): a hit on the bare <div> or <dd> is a hole.
+    const link = a.querySelector('dt > a');
+    const hitIsRow = !!hit && !!link && (hit === link || link.contains(hit));
 
     return {
       w: +r.width.toFixed(2),

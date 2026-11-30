@@ -23181,6 +23181,13 @@ check('the workbench specimens are in the showcase and the README', () => {
 			['.cm-chip--set', a20Body(compSrc, '.cm-chip--set'), 'border-color'],
 			['.cm-inline rest underline', a20Body(compSrc, '.cm-inline'), 'border-bottom'],
 			['.cm-tag--accent', a20Body(compSrc, '.cm-tag--accent'), 'border-color'],
+			// The wrapper's own rule is (0,2,1) and outranks both the base
+			// field block and `.cm-select`, so a 3:1 token on those two
+			// never reaches a control that sits in a `.cm-field`. That is
+			// what the CSS lane harness MEASURED: every `.cm-field`
+			// control at 1.31:1 dark / 1.39:1 light while the bare
+			// controls beside them were correct.
+			['.cm-field control', a20Body(compSrc, '.cm-field select'), 'border'],
 		];
 		const bad = [];
 		for (const [label, body, prop] of targets) {

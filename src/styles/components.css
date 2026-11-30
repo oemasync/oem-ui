@@ -4156,7 +4156,12 @@ button.cm-row--on:hover {
 .cm-field textarea,
 .cm-field select {
 	background: var(--panel);
-	border: 1px solid var(--line);
+	/* The field's edge is its boundary (1.4.11, 3:1). This rule is
+	   (0,2,1) and so outranks BOTH the base field block and `.cm-select`,
+	   which is why the 3:1 token had to be repeated here: with `--line`
+	   every `.cm-field` control in the showcase MEASURED 1.31:1 dark and
+	   1.39:1 light while the bare controls beside them were correct. */
+	border: 1px solid var(--ink-faint);
 	padding: var(--space-1) var(--space-2);
 	color: var(--ink);
 	min-width: 0;
