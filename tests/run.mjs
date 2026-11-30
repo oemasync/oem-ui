@@ -23774,6 +23774,14 @@ check('a20 js: the palette list is a focusable div listbox of div groups named b
 		}
 		assert(/<span class="cm-trace__title"><span class="cm-sr-only">done: <\/span>/.test(rmSec('### Trace — `.cm-trace`')),
 			'the README trace pattern must carry the state word');
+		/* The built page proves the specimen; the MAP proves the component.
+		   A step's word comes from TraceStep.astro's STATE_WORD, so a map
+		   that loses a state (or maps it to an empty string) is the same
+		   defect one level up, and the built page would still pass. */
+		const ts = read('src/astro/TraceStep.astro');
+		for (const [state, want] of [['running', 'running'], ['done', 'done'], ['error', 'failed'], ['idle', 'not started']])
+			assert(new RegExp(`${state}: '[^']*${want}[^']*'`).test(ts),
+				`TraceStep.astro's STATE_WORD has no "${want}" for the ${state} state`);
 	});
 
 	check('a20 markup: <Kv link> renders a valid list: the link is inside the dt [definition-list, dlitem]', () => {
