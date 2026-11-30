@@ -22249,11 +22249,12 @@ check('the built page renders <Param> in both modes with the right marks', () =>
 	// wrapper equivalent, not merely similar). Count instead: with the
 	// wrapper specimen present there must be TWO occurrences of the full
 	// id/required/string/path/desc sequence, not one.
-	// `[\s\S]*?` across the source's newlines: compressHTML:false (M6) ships
-	// the .astro indentation the wrapper's template contains, so the spans
-	// are no longer byte-adjacent. The substance is unchanged - the same five
-	// spans in the same order, once hand-built and once through <Param>.
-	const idRows = (built.match(/cm-param__name">[\s\S]*?id[\s\S]*?<span class="cm-param__req">\*<\/span>[\s\S]*?<\/span>[\s\S]*?<span class="cm-param__type">string<\/span>[\s\S]*?<span class="cm-param__in">path<\/span>/g) || []).length;
+	// `\s*` across the source's newlines, never a wildcard: compressHTML:false
+	// (M6) ships the .astro indentation the wrapper's template contains, so
+	// the spans are no longer byte-adjacent - but only whitespace may sit
+	// between them. A gap that could match arbitrary markup would let one row
+	// be counted as two, or a row be matched across its neighbours.
+	const idRows = (built.match(/cm-param__name">\s*id\s*<span class="cm-param__req">\*<\/span>\s*<\/span>\s*<span class="cm-param__type">string<\/span>\s*<span class="cm-param__in">path<\/span>/g) || []).length;
 	assert(idRows === 2,
 		`expected 2 rendered "id" parameter rows (the hand-built one and the <Param> wrapper's), got ${idRows} - the wrapper's name-mode specimen never reached the DOM, or no longer matches the hand-built row it is proven equivalent to`);
 	// Status mode: the err-tier specimen's text is unique to the wrapper
@@ -22368,9 +22369,11 @@ check('the built page renders <Tree> with root attrs on only the outer ul, and t
 		'the wrapper\'s closed "tests/" branch carries an open attribute - a branch given no open prop must default to closed, matching the platform default');
 	// The href-less "LICENSE" leaf must fall back to href="#", not render
 	// without an href (which would be a dead, unfocusable row).
-	// `[\s\S]*?` for the source's newline+indent: compressHTML:false (M6) ships
-	// the whitespace the .astro file contains between the anchor and its label.
-	assert(/<a class="cm-tree__row" href="#">[\s\S]*?LICENSE[\s\S]*?<\/a>/.test(rendered),
+	// `\s*` for the source's newline+indent: compressHTML:false (M6) ships the
+	// whitespace the .astro file contains between the anchor and its label.
+	// Whitespace only - a wildcard here could match past this leaf into a
+	// later one and report a fallback that never happened.
+	assert(/<a class="cm-tree__row" href="#">\s*LICENSE\s*<\/a>/.test(rendered),
 		'the wrapper\'s href-less "LICENSE" leaf did not fall back to href="#" - it rendered either with no href at all, or with the wrong one');
 });
 
@@ -22904,14 +22907,16 @@ check('M13/M14: no [object Object] and no literal &lt;Alert&gt; in the built pag
 	const markup = built.replace(/<!--[\s\S]*?-->/g, '');
 	assert(!/&amp;lt;Alert&amp;gt;/.test(markup),
 		'dist/index.html renders a literal "&lt;Alert&gt;" — a JSX entity was double-escaped');
-	// Outside a <code> block a literal entity would be visible to the reader.
-	// This one is deliberate: the callout's own text says the component was
-	// rendered "via <Alert>", which is the point of the specimen. What must
-	// not come back is the ACCIDENTAL form - an attribute that escaped twice,
-	// which is what the audit saw.
+	// Outside a <code> block a literal entity is visible to the reader, and
+	// that is exactly what the audit flagged: the component's name belongs in
+	// <code>, not in prose.
 	const prose = markup.replace(/<code>[\s\S]*?<\/code>/g, '');
+	assert(!/&lt;Alert&gt;/.test(prose),
+		'a literal "&lt;Alert&gt;" is visible outside a <code> block');
 	assert(!/&amp;lt;/.test(prose),
 		'a double-escaped entity is visible outside a <code> block');
-	assert(!/&lt;Alert&gt;[^<]{0,40}title=/.test(prose),
-		'a literal "&lt;Alert&gt;" attribute survived into the rendered text');
+	// And the name IS shown, once, inside a <code> block - the specimen is
+	// the proof that the wrapper renders, so the fix must not delete it.
+	assert(/<code>&lt;Alert&gt;<\/code>/.test(markup),
+		'the callout no longer names the component in a <code> block');
 });
