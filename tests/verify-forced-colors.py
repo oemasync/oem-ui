@@ -158,21 +158,25 @@ MARK = [
 	('guild rail unread dot', '.cm-guildrail__unread', 24),
 	('spacing specimen bar', '.cm-spec__bar'),
 ]
-# The base layer's own background images, which the forced-colors block takes
-# away. They are not in MARK: the control sweep runs with forced colors OFF,
-# where these images paint, and hiding a 90,000 px `body` or a full-width
-# `.cm-surface` does not change the picture (the canvas behind them is the
-# same colour) — so they cannot be measured there. They are measured in the
-# forced sweep alone, where the image is the only paint of its box: a mutant
-# that drops `background-image: none` puts the image back and the case sees
-# the box change. `body` is photographed as the viewport, because an element
-# screenshot of the page never finishes.
+# The base layer's own background images, which the forced-colors block sets
+# to `none`. These are assertions, not pixel cases, and they run in the
+# forced sweep only: with forced colors OFF the images paint, so there is
+# nothing to assert. A pixel case cannot carry them either - Chromium drops
+# `background-image` itself in forced colors (measured: forcing the three
+# tokens to bright gradients changes the picture by 0 px), so removing one
+# of these rules moves no pixel. What the rule promises is the computed
+# value, and that is what is asserted: `none` with the rule, `none, none`
+# without it, which is the mutant failing by name.
 FORCED_ONLY = [
 	('page background image', 'body'),
 	('pre background image', 'pre'),
 	('surface background image', '.cm-surface'),
 ]
 FORCED_ONLY_NAMES = frozenset(n for n, _ in FORCED_ONLY)
+IMAGE_JS = """([sel]) => {
+  const el = document.querySelector(sel);
+  return el ? getComputedStyle(el).backgroundImage : null;
+}"""
 # A mark's OWN paint, with its children hidden first. The switch track holds
 # the knob, so hiding the track alone always changes the picture (the knob
 # goes with it) and says nothing about whether the track itself was drawn.
@@ -315,9 +319,6 @@ def diff_pixels(a, b):
 def stable_shot(page, frame):
 	"""Photograph until two consecutive pictures agree. Returns (png, noise).
 
-	frames the specimen; None photographs the page, which is what the body
-	case needs (the element is taller than any screenshot can be).
-
 	A fixed wait guessed wrong in both directions here: a specimen scrolled
 	into view for the first time was still painting (22,049 px moved between
 	two shots of an untouched timeline row), and a longer fixed wait only
@@ -326,8 +327,7 @@ def stable_shot(page, frame):
 	that never settles returns its last difference, and the control refuses
 	the case on it.
 	"""
-	snap = (lambda: page.screenshot(animations='disabled', caret='hide', timeout=90000)) if frame is None \
-		else (lambda: frame.screenshot(animations='disabled', caret='hide', timeout=90000))
+	snap = (lambda: frame.screenshot(animations='disabled', caret='hide', timeout=90000))
 	a = snap()
 	n = 0
 	for _ in range(12):
@@ -368,15 +368,8 @@ def run_case(page, kind, sel, flip, pose=None):
 	"""
 	if not page.evaluate(PICK, [sel]):
 		return None
-	# The page itself is 90-odd thousand pixels tall: an element screenshot
-	# of it never finishes. Its box is the viewport, so the viewport is
-	# what gets photographed, and the page is scrolled to the top first so
-	# both pictures show the same part of it.
-	whole = page.evaluate('() => document.querySelector("[data-fc-pick]") === document.body')
-	if whole:
-		page.evaluate('() => window.scrollTo(0, 0)')
 	settle(page)
-	frame = None if whole else page.locator('[data-fc-frame]').first
+	frame = page.locator('[data-fc-frame]').first
 	page.evaluate(SNAP)
 	if pose == 'hover':
 		# Clipped by its own scroller at this width (the sidebar specimen on
@@ -436,19 +429,22 @@ def read_case(page, sel, probe, pose):
 
 
 class Sweep(dict):
-	"""The sweep's cases, plus the two checks that are not cases.
+	"""The sweep's cases, plus the checks that are not cases.
 
-	The style assertion and the STYLE_ABSENT assertions belong to a style, not
-	to a case, so they ride alongside the mapping rather than inside it: the
+	The style assertion, the STYLE_ABSENT assertions and the base layer's
+	background-image assertions belong to a style or to a sweep, not to a
+	case, so they ride alongside the mapping rather than inside it: the
 	control's broken-case gate is about cases that cannot measure anything,
 	and a style that never landed is not that. A caller that only wants the
-	cases (tests/mutate-forced-colors.py) reads the mapping and ignores these.
+	cases (tests/mutate-forced-colors.py) reads the mapping and ignores
+	these.
 	"""
 
 	def __init__(self):
 		super().__init__()
 		self.style_check: tuple | None = None
 		self.absent: list = []
+		self.images: list = []
 
 
 def listed_styles(browser):
@@ -508,14 +504,13 @@ def sweep(browser, forced, scheme, style=None):
 				elif best.get(name) is None or got[1] - got[0] > best[name][1] - best[name][0]:
 					best[name] = got
 		# The base layer's background images, forced sweep only: with forced
-		# colors OFF they are indistinguishable from the canvas behind them.
+		# colors OFF they paint, so there is nothing to assert. Asserted on
+		# the computed value, because Chromium drops the image itself and no
+		# pixel moves when one of the rules goes.
 		if forced:
 			for name, sel in FORCED_ONLY:
-				got = run_case(page, 'mark', sel, None)
-				if got is None:
-					best.setdefault(name, None)
-				elif best.get(name) is None or got[1] - got[0] > best[name][1] - best[name][0]:
-					best[name] = got
+				got = page.evaluate(IMAGE_JS, [sel])
+				best.images.append((name, got == 'none', got))
 		# Posed as well as at rest, for the reason the states are: a hover
 		# rule that outranks the selection takes the text colour with it.
 		for probe, prefix, pose in ((False, 'reads: ', None), (True, 'reads with content: ', None),
@@ -569,9 +564,9 @@ def main():
 		# loop below runs once with style None and prints what it always did.
 		for style in (listed_styles(browser) or [None]):
 			control = sweep(browser, forced=False, scheme='dark', style=style)
-			# The base layer's background images are measured in the forced
-			# sweep only, so they are not cases the control can break.
-			forced_only = {n for n, _ in FORCED_ONLY}
+			# The base layer's background images are assertions, not cases:
+			# they run in the forced sweep only and never gate the control.
+			forced_only = set(FORCED_ONLY_NAMES)
 			# A resting case with no specimen is broken. A posed case with none
 			# (a table row cannot take focus) is simply not applicable, and is
 			# dropped here, by the control, before any verdict is read.
@@ -613,14 +608,18 @@ def main():
 						'not painted' if ok else detail))
 			for scheme in SCHEMES:
 				got = sweep(browser, forced=True, scheme=scheme, style=style)
-				# The forced-only cases join the verdict here, not in the control:
-				# with forced colors off they are the canvas they sit on.
-				reported = names + [n for n, _ in FORCED_ONLY]
-				for n in reported:
+				# The forced-only image assertions join the verdict here, not in
+				# the control: with forced colors off the images paint.
+				for name, ok, detail in got.images:
+					failures += 0 if ok else 1
+					print('%s  forced/%-5s %-34s %s' % ('ok  ' if ok else 'FAIL', scheme, name,
+						'background-image: none' if ok else 'background-image: %s' % (detail,)))
+					total += 1
+				for n in names:
 					ok = differs(got.get(n), n)
 					failures += 0 if ok else 1
 					print('%s  forced/%-5s %-34s %s' % ('ok  ' if ok else 'FAIL', scheme, n, describe(got.get(n))))
-				total += len(reported)
+					total += 1
 		browser.close()
 	print('\n%d/%d forced-colors checks passed' % (total - failures, total))
 	return 1 if failures else 0
