@@ -29,7 +29,9 @@ of showing up as a whole sweep measured in the wrong palette.
 A page that names no styles has exactly one, `void`. Nothing is seeded for
 it and every check is named for the theme alone, which is why this harness's
 output on a build with no style support is byte-for-byte the single-style run
-it always was.
+it always was. A page that names styles names the style in every check, so a
+failure says which style broke rather than leaving two runs with identical
+check names.
 
 Usage: verify-status-colour.py [URL]   (or OEM_UI_URL)
 """
@@ -138,6 +140,10 @@ def is_grey(c):
 
 def sweep(browser, style, theme):
     """Every probe, once, in one style x theme. `style` None = the page names none."""
+    # One label for the whole run: the theme alone when the page names no
+    # styles (so today's output is unchanged), the style and theme otherwise,
+    # so two styles in one run never produce two identical check names.
+    label = theme if style is None else f'{style}/{theme}'
     ctx = browser.new_context(viewport={'width': 1280, 'height': 900})
     ctx.add_init_script(f"try {{ localStorage.setItem('cm-theme', '{theme}'); }} catch (e) {{}}")
     # Seeded the way a returning visitor's choice arrives, and only when the
@@ -149,31 +155,31 @@ def sweep(browser, style, theme):
     pg.goto(URL, wait_until='load', timeout=240000)
     # The guard sets data-theme="light" and leaves dark as the default.
     got_theme = pg.evaluate("document.documentElement.getAttribute('data-theme') || 'dark'")
-    check(f'{theme}: the page is in the {theme} theme', got_theme == theme, got_theme)
+    check(f'{label}: the page is in the {theme} theme', got_theme == theme, got_theme)
     # ... and it writes the style it applied, so a style that never landed is
     # named here rather than showing up as a palette that measures wrong.
     if style is not None:
         got_style = pg.evaluate(APPLIED_JS)
-        check(f'{style}/{theme}: the page is in the {style} style', got_style == style, got_style)
+        check(f'{label}: the page is in the {style} style', got_style == style, got_style)
     cols = pg.evaluate("document.querySelectorAll('#chroma .cm-surface.cm-surface--flat.cm-stack').length")
-    check(f'{theme}: the #chroma specimen has two columns', cols == 2, cols)
+    check(f'{label}: the #chroma specimen has two columns', cols == 2, cols)
     offs = pg.evaluate("[...document.querySelectorAll('#chroma .cm-surface.cm-surface--flat.cm-stack')].map(c => c.getAttribute('data-cm-chroma'))")
-    check(f'{theme}: only the second column is off', offs == [None, 'off'], offs)
+    check(f'{label}: only the second column is off', offs == [None, 'off'], offs)
     tok = {k: rgb(v)[0] for k, v in pg.evaluate(TOKENS).items()}
-    check(f'{theme}: the four tokens resolve to colours', all(tok.values()), tok)
+    check(f'{label}: the four tokens resolve to colours', all(tok.values()), tok)
     for sel, role, prop, text in PROBES:
         on, off = pg.evaluate(READ, [sel, prop])
         if not on or not off:
-            check(f'{theme}: {sel} is in both columns', False, (on, off))
+            check(f'{label}: {sel} is in both columns', False, (on, off))
             continue
         c_on, _ = rgb(on['v'])
         c_off, _ = rgb(off['v'])
-        check(f'{theme}: {sel} {prop} is --chroma-{role} by default', c_on == tok[role], f"{on['v']} vs {tok[role]}")
-        check(f'{theme}: {sel} {prop} is grey with data-cm-chroma="off"', c_off is not None and is_grey(c_off), off['v'])
+        check(f'{label}: {sel} {prop} is --chroma-{role} by default', c_on == tok[role], f"{on['v']} vs {tok[role]}")
+        check(f'{label}: {sel} {prop} is grey with data-cm-chroma="off"', c_off is not None and is_grey(c_off), off['v'])
         if text and on['bg']:
             bg_c, _ = rgb(on['bg'])
             r = ratio(c_on, bg_c)
-            check(f'{theme}: {sel} text is AA on its background ({r:.2f}:1)', r >= 4.5, f"{on['v']} on {on['bg']}")
+            check(f'{label}: {sel} text is AA on its background ({r:.2f}:1)', r >= 4.5, f"{on['v']} on {on['bg']}")
     # The danger button's hover fill, through a real pointer.
     btn = pg.locator('#chroma .cm-surface.cm-surface--flat.cm-stack').nth(0).locator('.cm-btn--danger')
     btn.scroll_into_view_if_needed()
@@ -181,9 +187,9 @@ def sweep(browser, style, theme):
     pg.wait_for_timeout(400)
     hv = btn.evaluate("e => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]")
     fill, ink = rgb(hv[0])[0], rgb(hv[1])[0]
-    check(f'{theme}: a hovered danger button fills with --chroma-err', fill == tok['err'], hv)
+    check(f'{label}: a hovered danger button fills with --chroma-err', fill == tok['err'], hv)
     if fill and ink:
-        check(f'{theme}: its label is AA on the fill ({ratio(fill, ink):.2f}:1)', ratio(fill, ink) >= 4.5, hv)
+        check(f'{label}: its label is AA on the fill ({ratio(fill, ink):.2f}:1)', ratio(fill, ink) >= 4.5, hv)
     ctx.close()
 
 
