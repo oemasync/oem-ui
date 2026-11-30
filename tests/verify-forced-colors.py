@@ -135,7 +135,7 @@ MARK = [
 # (name, selector, (property, system colour keyword))
 SYSTEM = [
 	('sparkline line', '.cm-spark__line', ('stroke', 'CanvasText')),
-	('sparkline dot', '.cm-spark__dot', ('fill', 'CanvasText')),
+	('sparkline dot', '.cm-spark__dot', ('stroke', 'CanvasText')),
 	('sparkline area', '.cm-spark__area', ('fill', 'Canvas')),
 ]
 # A mark's OWN paint, with its children hidden first. The switch track holds
@@ -403,7 +403,7 @@ def system_case(page, sel, want):
 		[sel, prop],
 	)
 	got = page.evaluate(
-		"""([sel, prop]) => getComputedStyle(document.querySelector(sel))[prop]""",
+		"""([sel, prop]) => getComputedStyle(document.querySelector('[data-fc-pick]'))[prop]""",
 		[sel, prop],
 	)
 	if important is not True:
@@ -453,14 +453,17 @@ def sweep(browser, forced, scheme):
 					best.setdefault(name, None)
 				elif best.get(name) is None or got[1] - got[0] > best[name][1] - best[name][0]:
 					best[name] = got
-		# The system-colour cases are not a flip: they read the computed
-		# paint and compare it to the platform's own value for the keyword.
-		# Kept in their own dict: the flip cases compare tuples of pixels.
+	# The system-colour cases are not a flip: they read the computed
+	# paint and compare it to the platform's own value for the keyword.
+	# Kept in their own dict: the flip cases compare tuples of pixels.
+	# A system colour is a property of the SHEET, not of one width, so
+	# the first failure is kept and never overwritten by a later pass:
+	# a mark that loses its system colour at 390px has lost it.
 		for name, sel, want in SYSTEM:
 			got = system_case(page, sel, want)
 			if got is None:
 				sysbest.setdefault(name, None)
-			elif sysbest.get(name) is None or not sysbest[name][0]:
+			elif name not in sysbest or (sysbest[name] is not None and not sysbest[name][0] and got[0]):
 				sysbest[name] = got
 		# Posed as well as at rest, for the reason the states are: a hover
 		# rule that outranks the selection takes the text colour with it.

@@ -183,6 +183,13 @@
 	   consumer that wants a taller one overrides it in a scope. */
 	--spark-h: 2rem;
 
+	/* The width of the mark that names the last value. It is a STROKE,
+	   not a radius: the SVG is stretched to the cell (preserveAspectRatio
+	   none), so a `r` is an ellipse about 9.6x3.2px in a 300px cell. A
+	   zero-length line with a round cap is round at every cell width,
+	   and non-scaling-stroke keeps it this wide. */
+	--spark-dot: 3.2px;
+
 	/* ---- typeset controls -----------------------------------------
 	   The three knobs the typeset system is built on, and the reason
 	   it is a system rather than a prose block: every other value in

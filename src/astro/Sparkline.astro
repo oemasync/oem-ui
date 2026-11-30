@@ -19,10 +19,12 @@
  * the accessible name and the summary: `label` is REQUIRED (the shape
  * is meaningless without it - "is this going up or down" is not
  * self-evident from a polyline), and `summary` carries the trend in
- * words for a reader who cannot see the line. The `<svg>` is
- * `role="img"` named by the label, and the summary is a visually
- * hidden paragraph after it, so the figure is announced once and the
- * numbers behind it are not read out as a second, competing shape.
+ * words for a reader who cannot see the line. ONE wrapper carries the
+ * name: the outer span is `role="img"` named
+ * `${label}: ${summary}`, the svg is `aria-hidden`, and the "no data"
+ * text is `aria-hidden` too, so the figure is announced once with its
+ * trend and the numbers behind it are not read out as a second,
+ * competing shape.
  */
 interface Props {
 	/** The series, oldest first. */
@@ -87,25 +89,44 @@ const emptyCls = [...cls, 'cm-spark--empty'];
 
 {
 	hasData ? (
-		<span class:list={cls}>
+		<span class:list={cls} role="img" aria-label={`${label}: ${summary}`}>
 			<svg
 				class="cm-spark__svg"
 				viewBox={`0 0 ${width} ${height}`}
 				preserveAspectRatio="none"
-				role="img"
-				aria-label={label}
+				aria-hidden="true"
 			>
 				{variant === 'area' && <polygon class="cm-spark__area" points={area} />}
 				<polyline class="cm-spark__line" points={line} />
-				{showDot && last && <circle class="cm-spark__dot" cx={last.x} cy={last.y} r={1.6} />}
+				{showDot && last && (
+					<line
+						class="cm-spark__dot"
+						x1={last.x}
+						y1={last.y}
+						x2={last.x}
+						y2={last.y}
+					/>
+				)}
 			</svg>
 			<span class="cm-sr-only">{summary}</span>
 		</span>
 	) : (
-		<span class:list={emptyCls}>
-			<span class="cm-spark__label" role="img" aria-label={label}>
-				no data
-			</span>
+		<span class:list={emptyCls} role="img" aria-label={`${label}: ${summary}`}>
+			<svg
+				class="cm-spark__svg"
+				viewBox={`0 0 ${width} ${height}`}
+				preserveAspectRatio="none"
+				aria-hidden="true"
+			>
+				<line
+					class="cm-spark__line"
+					x1={0}
+					y1={height / 2}
+					x2={width}
+					y2={height / 2}
+				/>
+			</svg>
+			<span class="cm-spark__label" aria-hidden="true">no data</span>
 			<span class="cm-sr-only">{summary}</span>
 		</span>
 	)

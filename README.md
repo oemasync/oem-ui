@@ -3713,19 +3713,27 @@ The series is drawn in the chart scale (`--chart-c1`, `--chart-c2` for
 chart it was cut from cannot disagree about what the first series looks
 like. The line is the mark that carries the meaning and clears 3:1 against
 every surface it is drawn on in both themes (measured worst case: 12.98:1
-dark, 15.98:1 light); the area is a 6% tint, the same one the chart
-gradients use, and a tint is not asked to clear 3:1 because the line above
-it already carries the value. The height is `--spark-h`, and the stroke is
-`vector-effect: non-scaling-stroke` so it stays 2px when the viewBox is
-stretched to the cell.
+dark, 15.98:1 light); the area is the 6% tint the chart gradient fades to
+(`--accent-glow`), and a tint is not asked to clear 3:1 because the line
+above it already carries the value. The height is `--spark-h`, and the
+stroke is `vector-effect: non-scaling-stroke` so it stays 2px when the
+viewBox is stretched to the cell. The last-value dot is the same ink drawn
+as a zero-length line with a round cap, width `--spark-dot` and
+`non-scaling-stroke`: a circle's `r` would be an ellipse once the viewBox
+is stretched (about 9.6x3.2px in a 300px cell), and the dot is round at
+120px and 300px alike.
 
 **A sparkline has no text in it, so its name and its trend are required
-props.** `label` is the accessible name (`role="img"` on the svg) and
-`summary` is the trend in words, rendered as a visually hidden paragraph
-after the drawing — a reader who cannot see the line still hears "trending
-down, from 412 to 210", not the word "image". The empty state carries the
-same pair. In forced colors the line and dot take `CanvasText` and the area
-takes `Canvas`, so the mark survives the mode that drops every fill.
+props.** `label` is the accessible name and `summary` is the trend in
+words; ONE wrapper carries both as `role="img"` named
+"`label`: `summary`", the `<svg>` and the visible "no data" text are
+`aria-hidden`, and a visually hidden copy of the summary sits inside the
+wrapper — a reader who cannot see the line still hears "trending down,
+from 412 to 210", not the word "image" twice. The empty state is the same
+form: a centred hairline (`.cm-spark--empty .cm-spark__line`, which the
+empty branch really renders) beside the words "no data". In forced colors
+the line and dot take `CanvasText` and the area takes `Canvas`, so the
+mark survives the mode that drops every fill.
 
 Class table: `.cm-chart` and its `--bar` / `--pie` / `--radar` /
 `--radial` variants; `.cm-chart__plot`, `__svg`, `__style`, `__grid`,

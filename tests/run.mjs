@@ -859,6 +859,17 @@ check('the sparkline is defined, and its marks are token-driven', () => {
 	assert(/height:\s*var\(--spark-h\)/.test(block[0]),
 		'.cm-spark does not take its height from --spark-h');
 	assert(/--spark-h:\s*[\d.]+rem/.test(tokenSrc), '--spark-h is not declared in tokens.css');
+	// The dot is a round-capped STROKE, so its width is a token too. A
+	// literal width here would ignore a consumer retuning it, and a
+	// `fill` would draw an ellipse under preserveAspectRatio="none".
+	assert(/--spark-dot:\s*[\d.]+px/.test(tokenSrc), '--spark-dot is not declared in tokens.css');
+	const dot = css.match(/\.cm-spark__dot \{[\s\S]*?\n\}/);
+	assert(dot, 'components.css has no .cm-spark__dot rule');
+	assert(/stroke-width:\s*var\(--spark-dot\)/.test(dot[0]),
+		'.cm-spark__dot does not take its width from --spark-dot');
+	assert(/stroke-linecap:\s*round/.test(dot[0]), '.cm-spark__dot has no round cap');
+	assert(/vector-effect:\s*non-scaling-stroke/.test(dot[0]),
+		'.cm-spark__dot scales its width with the cell');
 });
 check('the sparkline component computes its own scale', () => {
 	const src = read('src/astro/Sparkline.astro');
@@ -880,14 +891,29 @@ check('the sparkline has a text alternative, and the label is required', () => {
 	// prop (no `?`): a sparkline with no name is an anonymous image.
 	assert(/label:\s*string;/.test(src), 'label is not a required prop');
 	assert(/summary:\s*string;/.test(src), 'summary is not a required prop');
-	assert(/role="img"/.test(src) && /aria-label=\{label\}/.test(src),
-		'the svg is not a named image');
+	// ONE named wrapper: the outer span carries the role and the name,
+	// and the svg inside it is hidden. A role on the svg as well would
+	// announce the figure twice, and a role on the text span would
+	// announce "no data" as a second, competing image.
+	assert(/role="img"/.test(src) && /aria-label=\{`\$\{label\}: \$\{summary\}`\}/.test(src),
+		'the wrapper is not a named image carrying both the label and the summary');
+	assert(/<svg[\s\S]*?aria-hidden="true"/.test(src),
+		'the svg is not hidden from the reader that already has the name');
 	assert(/cm-sr-only/.test(src) && /\{summary\}/.test(src),
 		'the trend in words is not rendered as a visually hidden summary');
-	// The empty state is a name too: "no data" with no accessible name
-	// is a blank cell to a reader who cannot see it.
-	assert(/cm-spark__label" role="img" aria-label=\{label\}/.test(src),
-		'the empty state has no accessible name');
+	// The empty state is the SAME form: one named wrapper (name AND
+	// summary in the label), the hairline aria-hidden, and the visible
+	// "no data" text hidden from the reader who already has the name.
+	const empty = /<span class:list=\{emptyCls\}[^>]*>[\s\S]*?<\/span>\s*\)/.exec(src);
+	assert(empty, 'the empty branch is not a single named wrapper');
+	assert(/role="img"/.test(empty[0]) && /aria-label=\{`\$\{label\}: \$\{summary\}`\}/.test(empty[0]),
+		'the empty state has no accessible name carrying the summary');
+	assert(!/class="cm-spark__label" role="img"/.test(src),
+		'the empty text span is a second named image');
+	assert(/<line[\s\S]*?class="cm-spark__line"/.test(empty[0]),
+		'the empty state renders no hairline');
+	assert(/aria-hidden="true"/.test(empty[0]),
+		'the empty state hairline is not hidden from the reader');
 });
 check('the showcase renders the sparkline', () => {
 	const page = read('src/pages/[...family].astro');
