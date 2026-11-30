@@ -11910,24 +11910,22 @@ input.cm-slider:disabled {
    and the hand-rolled copies of it share one bug: the rule sets
    `color: transparent`, so if the clip does not apply the text is
    INVISIBLE. That is not a degraded render, it is the headline gone.
-
-   There is no @supports gate here, and its absence is the fix. MEASURED in
-   WebKit at 1440 and 390, both themes: the gate was open (the engine
-   supports the clip) and the headline still painted nothing, because the
-   stops fell back to `currentColor` and this same rule sets
-   `color: transparent` - so the "safe" fallback was transparent by
-   construction, and the guard that exists to prevent an invisible headline
-   was what produced one. A gate can only protect against an engine that
-   drops the clip; it cannot protect against a fallback that resolves to
-   the transparent colour the rule just set.
+   `.cm-shimmer` already guards its whole rule inside an @supports gate for
+   exactly this reason, and this primitive is the static sibling of it -
+   same gate, same reason, and the gate is the invariant a test must pin
+   rather than the declaration's presence.
 
    The library is deliberately zero-chroma (`--accent` is a grey ramp), so
    the STOPS are the consumer's and only the MECHANISM is ours:
-   `--cm-grad-from` / `--cm-grad-to` are read with fallbacks, and the
-   fallback is an INK TOKEN rather than `currentColor` - a missing stop
-   degrades to readable text, never to nothing. That is why the fallback
-   is `var(--ink)` and not `transparent`: a missing stop must never be the
-   difference between readable and invisible.
+   `--cm-grad-from` / `--cm-grad-to` are read with fallbacks, so an unset
+   value degrades to flat ink rather than to nothing. That is why the
+   fallback is `var(--ink)` and not `transparent`, and not `currentColor`
+   either: this rule sets `color: transparent`, so `currentColor` IS
+   transparent and a missing stop would be the difference between readable
+   and invisible. The stops are deliberately NOT declared on the element -
+   a declaration here would override the stops a parent sets, which is the
+   documented way to use this primitive (the README and the showcase both
+   put them on the parent).
 
    The two stops are a PAIR: a gradient whose leading stop fails contrast
    on the page is "a bug with a smooth edge", and the half that passes is
@@ -11937,24 +11935,23 @@ input.cm-slider:disabled {
    for the light theme rather than reusing the dark one. The knobs here are
    per-theme by construction, because a custom property resolved on the
    element follows `data-theme` for free. */
-.cm-grad-text {
-	--cm-grad-angle: 120deg;
-	--cm-grad-from: var(--ink);
-	--cm-grad-to: var(--ink);
-	background-image: linear-gradient(var(--cm-grad-angle, 120deg),
-		var(--cm-grad-from, var(--ink)),
-		var(--cm-grad-to, var(--ink)));
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+	.cm-grad-text {
+		--cm-grad-angle: 120deg;
+		background-image: linear-gradient(var(--cm-grad-angle, 120deg),
+			var(--cm-grad-from, var(--ink)),
+			var(--cm-grad-to, var(--ink)));
+		-webkit-background-clip: text;
+		background-clip: text;
+		color: transparent;
+	}
 }
 /* The stop sign, and the ONLY thing that makes this component's guarantee
-   true rather than aspirational: with the class gone, `.cm-grad-text` must
-   be ordinary text - the gradient is the class, so dropping the class drops
-   the paint with it. A consumer that needs plain text - forced colours, a
-   print stylesheet, an engine without the clip - gets ink, not a blank.
-   Declared after the base rule so equal specificity lands later and wins
-   (the same ordering rule the scroll-fade `--none` stop sign uses). */
+   true rather than aspirational: with the gate closed, `.cm-grad-text`
+   must be ordinary text. Declared after the gate so equal specificity
+   lands later and wins (the same ordering rule the scroll-fade `--none`
+   stop sign uses). A consumer that needs plain text - forced colours, a
+   print stylesheet, an engine without the clip - gets ink, not a blank. */
 .cm-grad-text--none {
 	background-image: none;
 	color: inherit;

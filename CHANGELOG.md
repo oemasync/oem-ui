@@ -18,7 +18,7 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
-- Gradient headline (`.cm-grad-text`) painted nothing: the stops fell back to `currentColor` while the same rule sets `color: transparent`, so the "safe" fallback was transparent by construction. The stops are now declared on the element and fall back to `var(--ink)`; the `@supports` gate that hid this is gone.
+- Gradient headline (`.cm-grad-text`) painted nothing: the stops fell back to `currentColor` while the same rule sets `color: transparent`, so the "safe" fallback was transparent by construction. The stops now fall back to `var(--ink)`, inside the `@supports` gate that was always the real invariant (without the clip, `color: transparent` is invisible text), and the element declares no stops of its own so the stops a parent sets still win.
 - Closed `<dialog>` sheet previews and the lightbox preview floated over the content instead of sitting in the flow (a sheet's `height: 100%` and a lightbox's `100vw/100vh` resolved against the page). Both specimens are now `height: auto`, and the lightbox is width-`100%` capped to the column.
 - `.cm-guide` collapsed on phones: the mobile reset only cleared `grid-column`, so the desktop `grid-row` still placed every program on its channel label's row. `grid-row: auto` is reset too, and the now-line is out of flow (`position: absolute`) so it no longer generates an empty fifth row on desktop.
 - `.cm-table__action svg` had no size, so a 24-viewBox arrow rendered at the CSS default 300x150 (measured 0x0 in the resolved flex row). It is now `1em`, tracking the button's text.

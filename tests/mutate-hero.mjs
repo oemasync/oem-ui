@@ -25,23 +25,31 @@ function rebuild() {
 }
 
 const MUTATIONS = [
-	/* The @supports gate is GONE, and its absence is the fix: the stops fell
-	   back to currentColor while the same rule set color: transparent, so the
-	   "safe" fallback was transparent by construction and the headline painted
-	   nothing. These three mutants are the regression the gate hid. */
+	/* The gate is the invariant: with `color: transparent` in the rule, an
+	   engine that drops the clip paints INVISIBLE text. */
+	['the gradient primitive is moved OUT of its @supports gate (invisible text)',
+		'src/styles/components.css',
+		(s) => s.replace(
+			'@supports ((background-clip: text) or (-webkit-background-clip: text)) {\n	.cm-grad-text {',
+			'.cm-grad-text {')
+			.replace(/(		color: transparent;\n	\}\n)\}/, '$1')],
+	['the stop sign is renamed, so it no longer reaches the gradient class',
+		'src/styles/components.css',
+		(s) => s.replace('.cm-grad-text--none {\n	background-image: none;\n	color: inherit;\n}',
+			'.cm-grad-text--none-inside {\n	background-image: none;\n	color: inherit;\n}')],
 	['the leading stop falls back to currentColor, which the rule sets transparent',
 		'src/styles/components.css',
 		(s) => s.replace('var(--cm-grad-from, var(--ink))', 'var(--cm-grad-from, currentColor)')],
-	['the leading stop is not declared on the element, so the fallback never applies',
+	['the trailing stop falls back to transparent, so the headline paints nothing',
 		'src/styles/components.css',
-		(s) => s.replace('--cm-grad-from: var(--ink);', '')],
+		(s) => s.replace('var(--cm-grad-to, var(--ink))', 'var(--cm-grad-to, transparent)')],
+	['the element declares its own from stop, overriding the stops a parent sets',
+		'src/styles/components.css',
+		(s) => s.replace('		--cm-grad-angle: 120deg;\n		background-image:',
+			'		--cm-grad-angle: 120deg;\n		--cm-grad-from: var(--ink);\n		background-image:')],
 	['the library ships its own stop instead of leaving it to the consumer',
 		'src/styles/components.css',
-		(s) => s.replace('--cm-grad-from: var(--ink);', '--cm-grad-from: #7a4bd0;')],
-	['the stop sign is renamed, so it no longer reaches the gradient class',
-		'src/styles/components.css',
-		(s) => s.replace('.cm-grad-text--none {\n\tbackground-image: none;\n\tcolor: inherit;\n}',
-			'.cm-grad-text--none-inside {\n\tbackground-image: none;\n\tcolor: inherit;\n}')],
+		(s) => s.replace('var(--cm-grad-from, var(--ink))', 'var(--cm-grad-from, #7a4bd0)')],
 	['the stop sign stops clearing the painted gradient',
 		'src/styles/components.css',
 		(s) => s.replace('.cm-grad-text--none {\n\tbackground-image: none;\n\tcolor: inherit;\n}',

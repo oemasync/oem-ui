@@ -18178,87 +18178,89 @@ console.log('\ncontract: typeset (the markdown styling system)');
 		return null;
 	};
 
-	// The @supports gate this check used to require is GONE, and requiring it
-	// was the bug: MEASURED in WebKit at 1440 and 390, both themes, the gate
-	// was open and the headline still painted nothing, because the stops fell
-	// back to currentColor while this same rule set color: transparent. A gate
-	// protects against an engine that drops the clip; it cannot protect
-	// against a fallback that resolves to the colour the rule itself sets.
-	// The replacement is STRICTER: the fallback must be a token that is not
-	// transparent, the stops must be declared on the element (an undeclared
-	// custom property cannot be replaced by its own fallback), and the stop
-	// sign must still win on source order.
-	check('hero: the gradient headline cannot resolve to a transparent stop', () => {
-		const body = ruleBody('.cm-grad-text') || '';
-		assert(body, '.cm-grad-text has no rule');
-		// No gate: a gate is not protection when the fallback is the bug.
-		// Find the gate whose BODY actually contains the selector - a
-		// `[^}]*` scan stops at the first inner rule and would read
-		// .cm-shimmer's gate as this one's.
+	check('hero: the gradient text is behind a supports gate, and that is the invariant', () => {
+		// The gate must WRAP the rule, not merely exist nearby.
+		//
+		// `indexOf(gate)` finds the FIRST occurrence, and `.cm-shimmer`
+		// already used the identical gate text before this block shipped -
+		// so the first match is somebody else's rule and the assertion
+		// reported "not inside the gate" for a rule that plainly is. Find
+		// the gate whose body actually contains the selector instead: a
+		// probe that pins an ambiguous needle tests which needle came
+		// first, not whether the component is protected.
 		const gate = '@supports ((background-clip: text) or (-webkit-background-clip: text))';
-		let gated = false;
-		for (let from = 0, at; (at = heroCss.indexOf(gate, from)) !== -1;) {
-			const open = heroCss.indexOf('{', at);
-			let depth = 0, end = -1;
-			for (let j = open; j < heroCss.length; j++) {
-				if (heroCss[j] === '{') depth++;
-				else if (heroCss[j] === '}' && --depth === 0) { end = j; break; }
+		const gateBodies = [];
+		{
+			let from = 0;
+			for (;;) {
+				const at = heroCss.indexOf(gate, from);
+				if (at === -1) break;
+				const open = heroCss.indexOf('{', at);
+				let depth = 0, end = -1;
+				for (let j = open; j < heroCss.length; j++) {
+					if (heroCss[j] === '{') depth++;
+					else if (heroCss[j] === '}' && --depth === 0) { end = j; break; }
+				}
+				if (end < 0) break;
+				gateBodies.push({ start: open, end, text: heroCss.slice(open, end) });
+				from = end;
 			}
-			if (end < 0) break;
-			if (/\.cm-grad-text\s*\{/.test(heroCss.slice(open, end))) gated = true;
-			from = end;
 		}
-		assert(!gated,
-			'.cm-grad-text is inside an @supports gate - the gate is what hid the invisible headline');
-		// The stops are declared ON the element, not only as var() fallbacks.
-		assert(/--cm-grad-from:\s*var\(--ink\)/.test(body),
-			'--cm-grad-from is not declared on the element, so its var() fallback can never apply');
-		assert(/--cm-grad-to:\s*var\(--ink\)/.test(body),
-			'--cm-grad-to is not declared on the element');
-		// The fallback must be an ink token, never currentColor (which this
-		// rule sets to transparent) and never a literal transparent.
-		// The fallback is itself a var(), so `[^)]+` stops at the inner
-		// paren and reads `var(--ink` as the whole fallback.
-		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*(var\([^)]*\)|[^,)]+)\)/g)) {
-			assert(m[2].trim() !== 'currentColor',
-				`${m[1]} falls back to currentColor, which this rule sets to transparent - `
-				+ 'the headline paints nothing at all');
-			assert(!/transparent/i.test(m[2]),
-				`${m[1]} falls back to a transparent value - the headline paints nothing`);
-			assert(/var\(--ink\)/.test(m[2]),
-				`${m[1]} does not fall back to an ink token, so a missing stop is invisible text`);
+		assert(gateBodies.length >= 2,
+			`only ${gateBodies.length} background-clip gate(s) in the layer; shimmer and the `
+			+ 'gradient primitive each need one, so fewer than two means one is missing');
+		const mine = gateBodies.find((g) => /\.cm-grad-text\s*\{/.test(g.text));
+		assert(mine, '.cm-grad-text is NOT inside any @supports gate, so an engine without '
+			+ 'background-clip paints its text with color: transparent - the headline is invisible');
+		assert(mine.text.includes('color: transparent'),
+			'the gated rule no longer sets color: transparent; if that is deliberate, the '
+			+ 'gate is not protecting anything and this comment is lying');
+
+		// And the reverse direction, which is the one a presence test misses
+		// entirely: `--none` must be declared AFTER the gate, so equal
+		// specificity lands later and wins. Inside the gate it would be dead.
+		const noneAt = heroCss.indexOf('.cm-grad-text--none {');
+		assert(noneAt > mine.end,
+			'.cm-grad-text--none is declared INSIDE the @supports gate (or before it); '
+			+ 'at (0,1,0) against (0,1,0) the cascade is decided by source order, so it '
+			+ 'must come after the gate closes to be reachable at all');
+		assert(/background-image:\s*none/.test(ruleBody('.cm-grad-text--none') || ''),
+			'the stop sign does not clear the painted gradient');
+		assert(/color:\s*inherit/.test(ruleBody('.cm-grad-text--none') || ''),
+			'the stop sign leaves the text transparent, which is the exact failure the '
+			+ 'gate exists to prevent');
+	});
+
+	check('hero: the gradient stops fall back to an opaque ink, never to transparent', () => {
+		const body = ruleBody('.cm-grad-text') || '';
+		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
+		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');
+		// The COLOUR stops must degrade to something that renders.
+		// `var(--x, transparent)` would reintroduce invisible text by a
+		// different route: the stop vanishes instead of the clip failing.
+		// The ANGLE is not a colour and has its own correct default - it is
+		// not a stop, and holding it to the colour rule would push the
+		// real failure (a transparent colour) out of the test's reach.
+		// A fallback is either a nested `var(...)` or one bare token, and the
+		// lazy tail has to allow both: `[^)]+` stopped at the first `)` -
+		// inside `var(--ink)` - and compared the truncated `var(--ink`, and a
+		// plain `[\s\S]*?\)\)` cannot tell `var(--ink))` from the real close.
+		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*((?:var\([^)]*\)|[^,)]*))\)/g)) {
+			// The fallback is a REAL colour, and it has to be: the clip paints
+			// the glyphs with the gradient and sets `color: transparent`, so the
+			// element's own currentColor is transparent - a20 measured both hero
+			// specimens painting two rgba(0,0,0,0) stops, i.e. no text at all.
+			// `--ink` is the theme's opaque ink, so an unset stop is flat text.
+			assert(m[2].trim() === 'var(--ink)',
+				`${m[1]} falls back to \`${m[2].trim()}\`; a colour stop must degrade to `
+				+ 'var(--ink), because currentColor is transparent under the clip and a '
+				+ 'missing stop must never be the difference between readable and invisible');
 		}
 		assert(/var\(\s*--cm-grad-angle\s*,/.test(body), 'the angle has no fallback');
 		// The library is zero-chroma, so it must not ship a stop of its own.
 		assert(!/--(cm-grad-(from|to|angle))\s*:\s*#/.test(body),
 			'the library ships its own gradient stop; --accent is a grey ramp and the '
 			+ "stops are the consumer's - the mechanism is ours, the colour is theirs");
-		// The stop sign must be declared AFTER the base rule and clear both the
-		// paint and the transparent colour.
-		const none = ruleBody('.cm-grad-text--none') || '';
-		assert(heroCss.indexOf('.cm-grad-text--none {') > heroCss.indexOf('.cm-grad-text {'),
-			'.cm-grad-text--none is declared BEFORE the base rule, so at (0,1,0) against '
-			+ '(0,1,0) the base rule wins and the stop sign is dead');
-		assert(/background-image:\s*none/.test(none), 'the stop sign does not clear the painted gradient');
-		assert(/color:\s*inherit/.test(none),
-			'the stop sign leaves the text transparent, which is the exact failure this primitive exists to prevent');
-	});
-
-	check('hero: the gradient stops are declared, not merely defaulted', () => {
-		// This check used to assert the fallback WAS currentColor. That is the
-		// defect, not the contract: the rule sets color: transparent, so a
-		// currentColor fallback is transparent by construction. The replacement
-		// is stricter - it requires the declaration on the element AND a
-		// non-transparent fallback, which is what actually renders.
-		const body = ruleBody('.cm-grad-text') || '';
-		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
-		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');
-		for (const stop of ['--cm-grad-from', '--cm-grad-to']) {
-			const decl = new RegExp(`${stop}:\\s*([^;]+)`).exec(body);
-			assert(decl, `${stop} is not declared on the element, so the var() fallback never applies`);
-			assert(!/transparent|currentColor/i.test(decl[1]),
-				`${stop} is declared as \`${decl[1].trim()}\`, which this rule paints transparent`);
-		}
 	});
 
 	check('hero: the composition is token-driven, not raw', () => {
@@ -22766,10 +22768,13 @@ check('the workbench specimens are in the showcase and the README', () => {
    one names the measured symptom in its failure message, so a regression
    says what broke rather than which line moved. */
 
-check('D1 H1: the gradient headline has a readable fallback, not currentColor', () => {
+check('D1 H1: the gradient headline keeps its gate and its fallbacks, and declares no stops', () => {
 	const css = read('src/styles/components.css');
-	const bodies = ruleBodies(css, '.cm-grad-text');
-	const body = bodies.join('\n');
+	// `ruleBodies` cannot reach inside an @supports block: its regex reads
+	// the INNER rule as the at-rule's body, so the selector never appears
+	// and a rule that only exists inside a gate reads as absent. That is a
+	// silent wrong answer, so the gated body comes from the at-rule walker.
+	const body = allAtRuleBodies(css, '@supports ((background-clip: text) or (-webkit-background-clip: text))');
 	assert(body, '.cm-grad-text has no rule of its own');
 	// The defect: the stops fell back to currentColor while the same rule
 	// set color: transparent, so the fallback was transparent by
@@ -22782,20 +22787,26 @@ check('D1 H1: the gradient headline has a readable fallback, not currentColor', 
 		'the leading stop does not fall back to --ink, so a missing stop is invisible text');
 	assert(/var\(--cm-grad-to,\s*var\(--ink\)\)/.test(body),
 		'the trailing stop does not fall back to --ink');
-	// ...and the stops are declared on the element, not only as fallbacks:
-	// an undeclared custom property cannot be replaced by its own fallback.
-	assert(/--cm-grad-from:\s*var\(--ink\)/.test(body),
-		'--cm-grad-from is not declared on the element, so the var() fallback never applies');
-	assert(/--cm-grad-to:\s*var\(--ink\)/.test(body),
-		'--cm-grad-to is not declared on the element');
-	// The stop sign must still clear the paint AND the transparent colour.
+	// ...and the element declares NO stop of its own. A declaration here
+	// would beat the inherited value, so the documented shape - the stops
+	// set on the PARENT (README, and the hero specimen in the showcase) -
+	// would paint flat ink instead of a gradient. The var() fallback is
+	// what covers an unset stop; a declaration is not needed for that and
+	// breaks the parent-set case. Only the gradient rule is read: the
+	// shimmer gate contributes its own body to `allAtRuleBodies`, and a
+	// needle that far away would make this assertion pass or fail on the
+	// wrong component.
+	const grad = /\.cm-grad-text\s*\{([\s\S]*?)\n	\}/.exec(body);
+	assert(grad, '.cm-grad-text has no rule of its own inside the gate');
+	assert(!/--cm-grad-(from|to)\s*:/.test(grad[1]),
+		'the element must not override stops a parent sets');
+	// The gate stays: without the clip the rule's own `color: transparent`
+	// is invisible text, and the stop sign has to land after the gate.
+	assert(/@supports[^{]*background-clip[^{]*\{\s*\.cm-grad-text/.test(css),
+		'.cm-grad-text is not behind an @supports gate, so an engine without background-clip paints it transparent');
 	const none = ruleBodies(css, '.cm-grad-text--none').join('\n');
 	assert(/background-image:\s*none/.test(none), '.cm-grad-text--none no longer clears the gradient');
 	assert(/color:\s*inherit/.test(none), '.cm-grad-text--none leaves the text transparent');
-	// No @supports gate: the gate cannot protect against a fallback that
-	// resolves to the colour the rule itself sets, and it is what hid this.
-	assert(!/@supports[^{]*background-clip[^{]*\{\s*\.cm-grad-text/.test(css),
-		'.cm-grad-text is back inside an @supports gate - the gate is what made the invisible headline possible');
 });
 
 check('D1 H2: a closed preview dialog or lightbox is in flow, not over the page', () => {
