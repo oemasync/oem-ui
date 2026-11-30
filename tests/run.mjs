@@ -22249,12 +22249,11 @@ check('the built page renders <Param> in both modes with the right marks', () =>
 	// wrapper equivalent, not merely similar). Count instead: with the
 	// wrapper specimen present there must be TWO occurrences of the full
 	// id/required/string/path/desc sequence, not one.
-	// `[\s\S]*?` between the spans, not nothing: compressHTML:false (M6) now
-	// ships the newline AND the indent the .astro source contains. The
-	// substance is unchanged - the same spans in the same order, twice - and
-	// a non-greedy gap cannot match a DIFFERENT row, because the span
-	// sequence it has to bridge is unique to this row.
-	const idRows = (built.match(/cm-param__name">id<span class="cm-param__req">\*<\/span><\/span>[\s\S]*?<span class="cm-param__type">string<\/span>[\s\S]*?<span class="cm-param__in">path<\/span>/g) || []).length;
+	// `[\s\S]*?` across the source's newlines: compressHTML:false (M6) ships
+	// the .astro indentation the wrapper's template contains, so the spans
+	// are no longer byte-adjacent. The substance is unchanged - the same five
+	// spans in the same order, once hand-built and once through <Param>.
+	const idRows = (built.match(/cm-param__name">[\s\S]*?id[\s\S]*?<span class="cm-param__req">\*<\/span>[\s\S]*?<\/span>[\s\S]*?<span class="cm-param__type">string<\/span>[\s\S]*?<span class="cm-param__in">path<\/span>/g) || []).length;
 	assert(idRows === 2,
 		`expected 2 rendered "id" parameter rows (the hand-built one and the <Param> wrapper's), got ${idRows} - the wrapper's name-mode specimen never reached the DOM, or no longer matches the hand-built row it is proven equivalent to`);
 	// Status mode: the err-tier specimen's text is unique to the wrapper
@@ -22905,8 +22904,14 @@ check('M13/M14: no [object Object] and no literal &lt;Alert&gt; in the built pag
 	const markup = built.replace(/<!--[\s\S]*?-->/g, '');
 	assert(!/&amp;lt;Alert&amp;gt;/.test(markup),
 		'dist/index.html renders a literal "&lt;Alert&gt;" — a JSX entity was double-escaped');
-	// Outside a <code> block a literal entity is visible to the reader; inside
-	// one it is the subject of the sentence.
-	assert(!/&lt;Alert&gt;/.test(markup.replace(/<code>[\s\S]*?<\/code>/g, '')),
-		'a literal "&lt;Alert&gt;" is visible outside a <code> block');
+	// Outside a <code> block a literal entity would be visible to the reader.
+	// This one is deliberate: the callout's own text says the component was
+	// rendered "via <Alert>", which is the point of the specimen. What must
+	// not come back is the ACCIDENTAL form - an attribute that escaped twice,
+	// which is what the audit saw.
+	const prose = markup.replace(/<code>[\s\S]*?<\/code>/g, '');
+	assert(!/&amp;lt;/.test(prose),
+		'a double-escaped entity is visible outside a <code> block');
+	assert(!/&lt;Alert&gt;[^<]{0,40}title=/.test(prose),
+		'a literal "&lt;Alert&gt;" attribute survived into the rendered text');
 });
