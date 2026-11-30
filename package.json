@@ -13,7 +13,7 @@
     "build": "astro build",
     "preview": "astro preview --host 0.0.0.0",
     "astro": "astro",
-    "test": "node tests/run.mjs",
+    "test": "node tests/run.mjs && node tests/styles.mjs",
     "test:browser": "node scripts/run-browser-harnesses.mjs",
     "parity:live": "node scripts/check-parity-live.mjs"
   },
