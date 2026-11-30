@@ -22845,8 +22845,12 @@ check('D1 H5: a table action icon is sized by the component', () => {
 check('D1 H7: trace text is inset from the icon geometry, not a fixed step', () => {
 	const css = read('src/styles/components.css');
 	const item = ruleBodies(css, '.cm-trace__item').join('\n');
-	assert(/padding-inline-start:\s*calc\(var\(--trace-icon\)\s*\+\s*var\(--space-2\)\s*\+\s*var\(--space-1\)\)/.test(item),
-		'the trace text inset is not derived from the icon size plus a gap, so the marker covers the first ink');
+	// The inset must clear the icon's FAR edge: the icon starts one step in
+	// and is --trace-icon wide, so the text needs --space-1 + --trace-icon
+	// + a gap. A formula that adds the icon size to the icon's own start
+	// (or omits the start) leaves the marker over the first ink.
+	assert(/padding-inline-start:\s*calc\(var\(--trace-icon\)\s*\+\s*var\(--space-1\)\s*\+\s*var\(--space-2\)\)/.test(item),
+		'the trace text inset does not clear the icon\'s far edge (icon start + icon size + gap), so the marker covers the first ink');
 	// The icon size is a TOKEN, not a literal re-declared on the item: a
 	// consumer that retypes the marker must move the text with it.
 	const tokens = read('src/styles/tokens.css');
@@ -22855,8 +22859,11 @@ check('D1 H7: trace text is inset from the icon geometry, not a fixed step', () 
 	const icon = ruleBodies(css, '.cm-trace__icon').join('\n');
 	assert(/width:\s*var\(--trace-icon/.test(icon) && /height:\s*var\(--trace-icon/.test(icon),
 		'.cm-trace__icon does not size from --trace-icon, so the text inset and the icon can disagree');
-	assert(/inset-inline-start:\s*calc\(var\(--trace-icon[^)]*\)\s*-\s*var\(--space-1\)\)/.test(icon),
-		'the icon is not positioned from --trace-icon, so the rail and the marker drift apart');
+	assert(/inset-inline-start:\s*var\(--space-1\)/.test(icon),
+		'the icon is not one step in from the item edge, so the text inset and the icon disagree');
+	const rail = ruleBodies(css, '.cm-trace__item::before').join('\n');
+	assert(/inset-inline-start:\s*calc\(var\(--space-1\)\s*\+\s*\(var\(--trace-icon\)\s*\/\s*2\)\)/.test(rail),
+		'the rail is not centred on the icon, so the connector and the marker drift apart');
 });
 
 check('D1 M4: the "me" bubble obeys the row alignment', () => {

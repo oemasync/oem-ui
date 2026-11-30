@@ -12210,14 +12210,16 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 .cm-trace__item {
 	position: relative;
 	/* The rail is drawn inset from the item's inline start so it sits under
-	   the icon, not beside it. The text inset is DERIVED from the icon:
+	   the icon, not beside it. Every part is DERIVED from one token:
 	   `--trace-icon` (a token, so a consumer can retype the marker) is the
-	   icon's own inline size, the rail sits at half a step inside it, and
-	   the content starts one gap past the icon's far edge. MEASURED in
-	   WebKit at 1440 and 390, both themes: a fixed 2rem inset put the
-	   title's first ink at 468px while the icon box ran to 480px - the
-	   marker covered the first 12px of every title. */
-	padding-inline-start: calc(var(--trace-icon) + var(--space-2) + var(--space-1));
+	   icon's inline size; the icon is one small step in from the item's
+	   edge; the rail runs down its centre; and the content starts one gap
+	   past the icon's far edge. MEASURED in WebKit at 1440 and 390, both
+	   themes: a fixed 2rem inset put the title's first ink at 468px while
+	   the icon box ran to 480px - the marker covered the first 12px of
+	   every title. The inset has to clear the icon's far edge
+	   (`--space-1` + `--trace-icon`), not the icon's own size. */
+	padding-inline-start: calc(var(--trace-icon) + var(--space-1) + var(--space-2));
 	padding-block: var(--space-2);
 	/* The connector between this item's dot and the next. It stops short
 	   of the dot below so two stacked rails do not double through the
@@ -12226,7 +12228,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 .cm-trace__item::before {
 	content: "";
 	position: absolute;
-	inset-inline-start: calc(var(--trace-icon) / 2);
+	inset-inline-start: calc(var(--space-1) + (var(--trace-icon) / 2));
 	inset-block: 0;
 	width: 1px;
 	background: var(--line);
@@ -12240,7 +12242,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
    failed. */
 .cm-trace__icon {
 	position: absolute;
-	inset-inline-start: calc(var(--trace-icon) - var(--space-1));
+	inset-inline-start: var(--space-1);
 	inset-block-start: var(--space-2);
 	display: grid;
 	place-items: center;
