@@ -2221,9 +2221,14 @@ The list is a `div[role=listbox]` whose children are `div[role=group]`s
 of `div[role=option]`s. It used to be a `ul` holding `li[role=group]`, and
 `group` is not a role an `li` may take (axe `aria-allowed-role`). The
 heading is the group's name through `aria-labelledby`, not a second copy
-of the text. The list itself is a Tab stop (`tabindex="0"`) because it is
-a scroller, and the active row is published on the listbox as well as on
-the input, so a focused list announces what Enter would take.
+in `aria-label`. The list is a scroller, so it carries `tabindex="0"`: a
+scroll region with no focusable child is one a keyboard cannot reach
+(axe `scrollable-region-focusable`). Focus starts in the input; Tab moves
+it to the list, and the runtime writes the active row's id to
+`aria-activedescendant` on BOTH the input and the listbox, so either one
+announces the row Enter would run, and the same Up/Down/Enter work from
+both. Every move calls `scrollIntoView({block: 'nearest'})` on the row it
+lands on.
 
 **`⌘K` / `Ctrl+K` is wired**, not decorative: the runtime binds one
 `keydown` for `metaKey`/`ctrlKey` + `k`, toggles the native dialog (the
@@ -2922,6 +2927,12 @@ clicking the readonly input with `popovertarget` set opens nothing.
 `click` fires after the pointerdown a light dismiss judges, so the
 opening press cannot dismiss what it opened.
 
+Opening moves focus to the **day**, not to the first button (APG date
+picker dialog): the grid's roving stop, which is the selected day, else
+today, else the 1st of the shown month. Focus used to land on "previous
+month", where the arrows do nothing and Enter pages the calendar instead of
+picking.
+
 ```html
 <div class="cm-field cm-datepicker">
   <label class="cm-field__label" for="dp-input">ship date</label>
@@ -2987,7 +2998,10 @@ when opened, and handles Up/Down/Home/End, skipping disabled items.
 Escape and light-dismiss remain the browser's job. A `.cm-search__clear`
 button now empties its sibling `.cm-search__input`, dispatches a bubbling
 `input` event (so a listener can update its model), and returns focus to
-that input.
+that input. The button is always in the markup and is `hidden` while the
+field is empty: `<Search>` renders it hidden unless `value` is set, and a
+delegated `input` listener keeps it in step after that, so typing into an
+empty field shows the X and a clear (by the X or by hand) hides it.
 
 ### Finding in a long timeline
 
@@ -3728,7 +3742,11 @@ number shortcuts, an explicit skip on optional items, validation that
 jumps to the first unanswered required item and focuses an answer
 control, and a submit that toasts and wipes with a full `form.reset()`.
 Successful navigation focuses the new legend; failed validation keeps
-focus in the field that failed.
+focus in the field that failed. The letter shortcuts stand down while the
+reader is typing: a keydown in a text input, a textarea, a select or a
+contenteditable (or mid-composition) is text, so typing "bd" in the free
+answer no longer ticks "b" and then "d". The binder guards on
+`data-cm-quiz-bound`.
 
 ### Dropdown depth
 
@@ -4050,6 +4068,8 @@ Markup is the same three parts, with `data-cm-navmenu-sub` marking the nested on
 </div>
 ```
 
+**Inside a `role="menu"` panel the sub root is a `group` and its words are `menuitem`s.** A menu may own only items and groups of items (APG menu pattern), so a nested `role="navigation"` there is a broken accessibility tree — axe `aria-required-children`, critical — and a word that is not an item is one the panel's arrow walk never reaches (measured: ArrowDown cycled the three links and skipped "deep dive", which only Tab could find). As items, the words join the parent panel's Up/Down walk, and ArrowRight on an open word still steps into its submenu.
+
 Three things follow from a bar being able to nest, and all three are load-bearing:
 
 **Every own-element read is scoped.** A bar that contains another bar cannot ask `bar.querySelector('.cm-navmenu__trigger')` and get its own rows — it gets the nested ones too, and the walk, the spy, the idle gate and the indicator all read the wrong bar's state. `navOwn(bar, selector)` filters to `el.closest('[data-cm-navmenu]') === bar`, and every trigger and mark read goes through it.
@@ -4058,7 +4078,7 @@ Three things follow from a bar being able to nest, and all three are load-bearin
 
 **A hover record cannot decide a hover.** `__cmNavHoverLast` remembers the last hovered word and is cleared only by a `pointerout` whose target is itself a trigger — a pointer that leaves for the bar's own padding, or for the sticky header, or leaves the window, never produces one. Measured in WebKit: a word whose panel a click had closed was then dead to the pointer for the rest of the session, because a second guard answered the same keypress with the bare record and every later hover returned before the 200ms timer could re-arm. The arrival is answered once, about what the hover **did** — a timer pending, or this word's panel open — and the one thing that legitimately holds a word is a click, scoped to while that click's own panel is open.
 
-**Keyboard.** ArrowRight on an open nested word steps into the submenu's first row; on an outer word it still roves sections, because a key has one meaning per bar. ArrowLeft is the dropdown's: from inside a submenu it closes it and returns to the row that owns it, and a second press steps out to the parent word — one level per press.
+**Keyboard.** ArrowDown on an open top-level word moves focus into its panel's first row (the `into` branch now runs before the bar's "no next word" bail-out, which used to swallow it). ArrowRight on an open nested word steps into the submenu's first row; on an outer word it still roves sections, because a key has one meaning per bar. ArrowLeft is the dropdown's: from inside a submenu it closes it and returns to the row that owns it, and a second press steps out to the parent word — one level per press.
 
 **Proof:** suite 587/0 · navmenu 52/52 stable 3/3 · mutation 11/11 killed, one pattern cut as a mutation-proved equivalent and documented in `tests/mutate-navmenu-sub.py` · select-tabs 40/40 · sidebar 34/34. The mutator's first run is what found the hover bug above — it was shipped code, not a test weakness.
 
@@ -5113,6 +5133,18 @@ appends overflow, so a 100k-line buffer holds without layout collapse.
 
 The app calls `window.cliMono.termAppend(text, level)` to append lines; the
 runtime keeps the DOM bounded and auto-scrolls only while following.
+
+Only the **reader** pauses follow. A scroll event does not say who caused
+it, and the runtime's own jump to the tail, a font swap or a late layout all
+fire one - counted as "scrolled up", follow used to pause itself on load
+with no input and again on every append. A scroll now disengages only
+within a short window after real input on the body (wheel, touch, a key, a
+press on its scrollbar); any other scroll away from the tail is put back
+while following. The jump to the tail is instant, never smooth. The body is
+a scroll box in both states (`overflow-y: auto; max-height: 25rem` keyed on
+`[data-cm-term-body]`, not only on `--following`), so scrolling back to the
+bottom always has somewhere to go and re-engages. The binder guards on
+`data-cm-term-bound`.
 
 Two markup rules the follow body depends on:
 
