@@ -71,7 +71,7 @@ const MUTATIONS = [
 		name: 'the dot is no longer centred on the rail',
 		file: 'src/styles/components.css',
 		from: /^\.cm-timeline__item::after\s*\{([\s\S]*?)inset-inline-start:\s*-0\.25rem;/m,
-		to: '.cm-timeline__item::after {$1left: 0;',
+		to: '.cm-timeline__item::after {$1inset-inline-start: 0;',
 		expectFail: 'must be exactly -half its width',
 	},
 	{
