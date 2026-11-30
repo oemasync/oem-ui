@@ -26,6 +26,52 @@
 (function () {
 	'use strict';
 
+	/* The style FOUC guard's body, verbatim from
+	   src/js/cli-mono-style-guard.js. It is inlined as a string because a
+	   consumer may not have the file (a flat install that copied only
+	   the runtime), and tests/styles/runtime.mjs compares the two byte
+	   for byte, so a fix cannot land in one and miss the other. */
+	var STYLE_GUARD = [
+		"(function () {",
+		"\ttry {",
+		"\t\tvar d = document.documentElement;",
+		"\t\tvar g = function (a) {",
+		"\t\t\ttry {",
+		"\t\t\t\treturn d.getAttribute(a);",
+		"\t\t\t} catch (e) {",
+		"\t\t\t\treturn null;",
+		"\t\t\t}",
+		"\t\t};",
+		"\t\tvar raw = g('data-cm-styles');",
+		"\t\tif (!raw) return;",
+		"\t\tvar list = raw.split(',');",
+		"\t\tvar has = function (v) {",
+		"\t\t\tfor (var i = 0; i < list.length; i++) {",
+		"\t\t\t\tif (list[i].trim() === v) return true;",
+		"\t\t\t}",
+		"\t\t\treturn false;",
+		"\t\t};",
+		"\t\tvar pick = function (v) {",
+		"\t\t\treturn v && has(v) ? v : null;",
+		"\t\t};",
+		"\t\tvar q = null;",
+		"\t\ttry {",
+		"\t\t\tq = new URLSearchParams(location.search).get('cm-style');",
+		"\t\t} catch (e) {}",
+		"\t\tvar s = null;",
+		"\t\ttry {",
+		"\t\t\ts = localStorage.getItem(g('data-cm-style-key') || 'cm-style');",
+		"\t\t} catch (e) {}",
+		"\t\tvar one = pick(q) || pick(s) || pick(g('data-cm-style'));",
+		"\t\tif (one) d.setAttribute('data-cm-style', one);",
+		"\t} catch (e) {}",
+		"})();",
+	].join('\n');
+
+	function styleGuardBody() {
+		return STYLE_GUARD;
+	}
+
 	/* Per-project storage key. A site that already persisted its theme
 	   under its own key (oem-links uses 'oem-links-theme', the blog
 	   'oem-log-theme') must keep that value, so it can declare its key
@@ -94,11 +140,34 @@
 		try {
 			localStorage.setItem(storeKey(), theme);
 		} catch (e) {}
-		var meta = document.querySelector('meta[name="theme-color"]');
-		if (meta) {
-			meta.setAttribute('content', theme === 'light' ? '#fafafa' : '#0a0a0a');
-		}
+		syncThemeColor();
 		syncToggles();
+	}
+
+	/* The browser chrome colour is a TOKEN, never a literal here. The
+	   hex this used to carry (#fafafa light / #0a0a0a dark) was the one
+	   colour in the runtime that no theme block could change, so a
+	   second style with its own --bg would have painted the wrong
+	   chrome on a phone. `--bg` is read off the root as the browser
+	   would resolve it, which also means a consumer that re-skins the
+	   library through tokens alone gets the right chrome for free.
+
+	   getComputedStyle is guarded by typeof: the suite evaluates this
+	   module in contexts that have a document stub and no layout engine
+	   at all, and an unguarded call there is a load-time throw. With no
+	   engine the meta is left alone rather than blanked. */
+	function syncThemeColor() {
+		var meta = document.querySelector('meta[name="theme-color"]');
+		if (!meta) return;
+		if (typeof getComputedStyle !== 'function') return;
+		var bg;
+		try {
+			bg = getComputedStyle(document.documentElement).getPropertyValue('--bg');
+		} catch (e) {
+			return;
+		}
+		if (!bg) return;
+		meta.setAttribute('content', bg.trim());
 	}
 
 	/* The toggle selector covers both the library's own markup and the
@@ -124,6 +193,147 @@
 
 	function toggleTheme() {
 		applyTheme(getTheme() === 'light' ? 'dark' : 'light');
+	}
+
+	/* ---------- style (void | iris | …) ----------
+	   A style is a whole second look: typeface, radii, palette. It is
+	   INDEPENDENT of the theme, so a site can offer iris in dark and in
+	   light, and `data-cm-style` never touches `data-theme`.
+
+	   The set a page offers is declared once, on <html data-cm-styles>,
+	   and everything here reads that list. A page that declares none
+	   has exactly one style: getStyle() reports the author's attribute
+	   (or void), applyStyle() is a no-op that only re-applies what is
+	   already there, and cycleStyle() has nothing to cycle to. That is
+	   what keeps every existing consumer byte-identical. */
+	var STYLE_KEY = 'cm-style';
+	var STYLE_ATTR = 'data-cm-style';
+
+	function styleKey() {
+		var el = document.documentElement;
+		return el.getAttribute('data-cm-style-key') || STYLE_KEY;
+	}
+
+	/* The offered list, in the author's order. `data-cm-styles` on the
+	   root is the only source; a subtree cannot widen it. */
+	function styleList() {
+		var raw = document.documentElement.getAttribute('data-cm-styles');
+		if (!raw) return [];
+		return raw
+			.split(',')
+			.map(function (s) {
+				return s.trim();
+			})
+			.filter(Boolean);
+	}
+
+	function hasStyle(name) {
+		return styleList().indexOf(name) !== -1;
+	}
+
+	/* The URL wins and is never persisted: a compare view puts one
+	   style in each iframe through ?cm-style=, and a stored value would
+	   make the second frame lie. The precedence is the guard's, so a
+	   reload cannot disagree with the first paint. */
+	function urlStyle() {
+		try {
+			var q = new URLSearchParams(location.search).get('cm-style');
+			return q && hasStyle(q) ? q : null;
+		} catch (e) {
+			return null;
+		}
+	}
+
+	function storedStyle() {
+		var v = null;
+		try {
+			v = localStorage.getItem(styleKey());
+		} catch (e) {}
+		return v && hasStyle(v) ? v : null;
+	}
+
+	function getStyle() {
+		var list = styleList();
+		if (!list.length) {
+			return document.documentElement.getAttribute(STYLE_ATTR) || 'void';
+		}
+		return (
+			urlStyle() ||
+			storedStyle() ||
+			(document.documentElement.getAttribute(STYLE_ATTR) || list[0])
+		);
+	}
+
+	/* Persisting is part of the choice, not of the read: only an
+	   explicit applyStyle writes, and only for a style the page
+	   actually offers. An unknown name is refused rather than stored,
+	   so a typo cannot brick the next visit into a style with no CSS
+	   behind it. */
+	function applyStyle(name) {
+		var list = styleList();
+		if (list.indexOf(name) === -1) return getStyle();
+		document.documentElement.setAttribute(STYLE_ATTR, name);
+		try {
+			localStorage.setItem(styleKey(), name);
+		} catch (e) {}
+		syncStyleToggles();
+		syncThemeColor();
+		var el = document.documentElement;
+		if (typeof CustomEvent === 'function') {
+			el.dispatchEvent(
+				new CustomEvent('cm:style', { detail: { style: name }, bubbles: true })
+			);
+		}
+		return name;
+	}
+
+	/* One style, one step, wrapping. With one offered style this is a
+	   no-op that still re-applies, so a consumer's "next" button stays
+	   honest instead of pointing at nothing. */
+	function cycleStyle() {
+		var list = styleList();
+		var at = list.indexOf(getStyle());
+		var next = list.length ? list[(at + 1) % list.length] : getStyle();
+		return applyStyle(next);
+	}
+
+	/* The toggle covers one button per page in practice; the selector is
+	   plural because a header and a drawer both carry one. */
+	var STYLE_TOGGLE_SEL = '[data-cm-style-toggle]';
+
+	function syncStyleToggles() {
+		var list = styleList();
+		var at = list.indexOf(getStyle());
+		var next = list.length ? list[(at + 1) % list.length] : '';
+		document.querySelectorAll(STYLE_TOGGLE_SEL).forEach(function (btn) {
+			btn.setAttribute('aria-label', 'Switch to ' + next + ' style');
+			/* The pressed state is only meaningful when there is a
+			   second style to be pressed away from. */
+			if (list.length > 1) {
+				btn.setAttribute('aria-pressed', at === 0 ? 'false' : 'true');
+			} else {
+				btn.removeAttribute('aria-pressed');
+			}
+		});
+	}
+
+	/* The style FOUC guard, as a string. It is the SAME code as
+	   src/js/cli-mono-style-guard.js, not a second implementation of it:
+	   the two are compared by the suite, so a fix cannot land in one and
+	   miss the other. A consumer that inlines this string and a consumer
+	   that copies the file therefore get identical behaviour.
+
+	   It reads the offered list, the key and the author's attribute from
+	   <html>, because it runs before this module's state exists.
+
+	   The body is embedded here rather than fetched, because this module
+	   is loaded with a plain script src and a synchronous XHR at parse
+	   time is not an option. That makes it a COPY, and a copy drifts -
+	   so tests/styles/runtime.mjs compares this string against
+	   src/js/cli-mono-style-guard.js byte for byte and fails on any
+	   difference. Change one, change both; the suite says which. */
+	function styleInitScript() {
+		return styleGuardBody();
 	}
 
 	/* The FOUC guard. Emit it in <head>, BEFORE any stylesheet, as an
@@ -5622,6 +5832,14 @@
 				btn.addEventListener('click', toggleTheme);
 			});
 		syncToggles();
+		root.querySelectorAll(STYLE_TOGGLE_SEL).forEach(function (btn) {
+			/* Per element and idempotent, like every binder here: a
+			   second init() on the same button must not double-fire. */
+			if (btn.dataset.cmStyleToggleBound) return;
+			btn.dataset.cmStyleToggleBound = '1';
+			btn.addEventListener('click', cycleStyle);
+		});
+		syncStyleToggles();
 		initHeader(document.querySelector('[data-cm-header]'));
 		initNavToggle(root);
 		/* The spy is generic over whatever `[data-cm-spy]` rows it is handed,
@@ -7174,6 +7392,10 @@
 		getTheme: getTheme,
 		toggleTheme: toggleTheme,
 		themeInitScript: themeInitScript,
+		getStyle: getStyle,
+		applyStyle: applyStyle,
+		cycleStyle: cycleStyle,
+		styleInitScript: styleInitScript,
 		storeKey: storeKey,
 		setLegacyKeys: function (keys) {
 			LEGACY_KEYS = keys || [];
