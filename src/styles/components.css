@@ -2842,6 +2842,11 @@ button.cm-row--on:hover {
    the current time and the scale; the component only renders it. */
 
 .cm-guide {
+	/* The containing block for the now-line, which is a MARKER out of
+	   flow. Without this it resolved against the initial containing
+	   block and painted the line at the guide's own offset from the top
+	   of the document. */
+	position: relative;
 	display: grid;
 	grid-template-columns: 12rem repeat(var(--guide-hours, 24), 6rem);
 	grid-auto-rows: 2.5rem;
