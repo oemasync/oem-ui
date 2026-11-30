@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 // Measure WCAG 2.x contrast for every ink tier against every surface token
-// in src/styles/tokens.css, per theme block. No dependencies.
+// in each palette file, per theme block. No dependencies.
+//
+// `src/styles/tokens.css` is the document palette (the `void` style); every
+// `src/styles/styles/*.tokens.css` is a style palette (today: `iris`). The
+// two are parsed by the same code and reported with the same table shape, so
+// a style's numbers are directly comparable with void's.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,43 +13,93 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const TOKENS = path.resolve(ROOT, 'src/styles/tokens.css');
-
-const src = fs.readFileSync(TOKENS, 'utf8');
+const STYLE_DIR = path.resolve(ROOT, 'src/styles/styles');
 
 /* ---------- block discovery ---------- */
 // A theme block is any rule block whose body declares --bg. This picks up
 // the document themes, the scoped [data-cm-theme] blocks and the print block
 // without naming them, so a new theme block is measured automatically.
-const blocks = [];
-for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-	const body = m[2].replace(/\/\*[\s\S]*?\*\//g, '');
-	if (!/--bg\s*:/.test(body)) continue;
-	const sel = m[1].replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ').trim();
-	let label;
-	if (sel.includes("data-cm-theme='dark'")) label = 'dark (scoped)';
-	else if (sel.includes("data-cm-theme='light'")) label = 'light (scoped)';
-	else if (sel.includes("data-theme='light'") && sel.includes("data-theme='dark'")) label = 'print';
-	else if (sel.includes("data-theme='light'")) label = 'light';
-	else label = 'dark';
-
-	const decls = {};
-	for (const d of body.matchAll(/--([a-zA-Z0-9-]+)\s*:\s*([^;]+);/g)) {
-		decls[d[1]] = d[2].trim();
+//
+// Classification is POSITIONAL first: a block inside `@media print` is the
+// print block whatever its selector says, because a style's print block
+// repeats the document selectors (and a `[data-cm-theme]` one) with the light
+// values. Testing the selector text alone called iris's dark block "print"
+// (its `:not([data-theme='light'])` mentions light) and its real print block
+// a second scoped dark. `:not(...)` is stripped before the light test for the
+// same reason.
+function parsePalette(src) {
+	const blocks = [];
+	// `@media print {` … its matching close: the wrapper's own position and
+	// its extent decide `print`, so no inner selector has to be recognised.
+	const printAt = src.indexOf('@media print');
+	let printEnd = -1;
+	if (printAt !== -1) {
+		const open = src.indexOf('{', printAt);
+		let depth = 0;
+		for (let i = open; i < src.length; i++) {
+			if (src[i] === '{') depth++;
+			else if (src[i] === '}' && --depth === 0) { printEnd = i; break; }
+		}
 	}
-	blocks.push({ label, sel, decls });
-}
+	for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+		const body = m[2].replace(/\/\*[\s\S]*?\*\//g, '');
+		if (!/--bg\s*:/.test(body)) continue;
+		const sel = m[1].replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ').trim();
+		// Classify on the selector TEXT, with `:not(...)` stripped, exactly as
+		// before — except that a style's print block is recognised by its
+		// POSITION inside `@media print` instead of by mentioning both
+		// `data-theme` values. That one change is the whole fix: iris's dark
+		// selector contains `data-theme='light'` inside its `:not()`, which
+		// the old text test read as "print", and its real print block was
+		// then a second scoped dark. Void mentions both values in its print
+		// selector and has no `@media print` collision, so its labels — and
+		// its output — are unchanged.
+		//
+		// Only the FIRST selector of a list decides the label: a style's
+		// document block lists its scoped twin after a comma, and reading the
+		// whole list called the document light block "scoped".
+		const first = sel.split(',')[0].trim();
+		const bare = first.replace(/:not\([^)]*\)/g, '');
+		const styled = /data-cm-style=/.test(sel);
+		const inPrint = printAt !== -1 && m.index > printAt && (printEnd === -1 || m.index < printEnd);
+		// A style's document blocks carry the theme in `data-theme`; its scoped
+		// blocks carry it in `data-cm-theme` under a style ancestor. Void has
+		// no style attribute, so its two `[data-cm-theme]` blocks are document
+		// blocks and keep the labels they always had. Void's print selector
+		// names dark and light across the list, which is the other print test.
+		const cmScoped = /data-cm-theme=/.test(bare);
+		const docLight = sel.includes("data-theme='light'");
+		const docDark = sel.includes("data-theme='dark'");
+		// Void's print selector is the document one repeated with all three
+		// theme values (`:root, :root[data-theme='dark'],
+		// :root[data-theme='light']`). A style's print block is positional,
+		// so the text test is void's alone.
+		const voidPrint = !styled && docLight && docDark;
+		let label;
+		if (voidPrint || (styled && inPrint)) label = 'print';
+		else if (cmScoped && /data-cm-theme='dark'/.test(bare)) label = 'dark (scoped)';
+		else if (cmScoped && /data-cm-theme='light'/.test(bare)) label = 'light (scoped)';
+		else if (/data-theme='light'/.test(bare)) label = 'light';
+		else label = 'dark';
 
-// De-duplicate identical (label+body) blocks, keep first.
-const seen = new Set();
-const uniq = [];
-for (const b of blocks) {
-	const key = b.label + '|' + JSON.stringify(b.decls);
-	if (seen.has(key)) continue;
-	seen.add(key);
-	uniq.push(b);
+		const decls = {};
+		for (const d of body.matchAll(/--([a-zA-Z0-9-]+)\s*:\s*([^;]+);/g)) {
+			decls[d[1]] = d[2].trim();
+		}
+		blocks.push({ label, sel, decls });
+	}
+
+	// De-duplicate identical (label+body) blocks, keep first.
+	const seen = new Set();
+	const uniq = [];
+	for (const b of blocks) {
+		const key = b.label + '|' + JSON.stringify(b.decls);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		uniq.push(b);
+	}
+	return uniq;
 }
-blocks.length = 0;
-blocks.push(...uniq);
 
 /* ---------- colour parsing ---------- */
 function parseHex(h) {
@@ -79,15 +134,15 @@ function parseColor(v) {
 	return null;
 }
 
-function resolveVar(raw, block, depth = 0) {
+function resolveVar(raw, block, depth = 0, scope = null) {
 	if (depth > 8) return null;
 	raw = raw.trim();
 	const varm = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(raw);
 	if (varm) {
 		const name = varm[1];
-		let r = resolveToken(name, block, depth + 1);
+		let r = resolveToken(name, block, depth + 1, scope);
 		if (r) return r;
-		if (varm[2]) return resolveVar(varm[2].trim(), block, depth + 1);
+		if (varm[2]) return resolveVar(varm[2].trim(), block, depth + 1, scope);
 		return null;
 	}
 	const c = parseColor(raw);
@@ -96,25 +151,26 @@ function resolveVar(raw, block, depth = 0) {
 }
 
 const resolveCache = new Map();
-function resolveToken(name, block, depth = 0) {
-	const key = block.label + '|' + name;
+function resolveToken(name, block, depth = 0, scope = null) {
+	const key = (scope ? scope.name : 'void') + '|' + block.label + '|' + name;
 	if (resolveCache.has(key)) return resolveCache.get(key);
-	// find raw decl: block first, then any block, then whole file
+	// find raw decl: block first, then any block in the same palette, then
+	// the whole palette file
 	let raw = block.decls[name];
-	if (raw === undefined) {
-		for (const b of blocks) {
+	if (raw === undefined && scope) {
+		for (const b of scope.blocks) {
 			if (b.decls[name] !== undefined) { raw = b.decls[name]; break; }
 		}
 	}
-	if (raw === undefined) {
-		const m = new RegExp(`--${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s*([^;]+);`).exec(src);
+	if (raw === undefined && scope) {
+		const m = new RegExp(`--${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s*([^;]+);`).exec(scope.src);
 		if (m) raw = m[1].trim();
 	}
 	if (raw === undefined) {
 		resolveCache.set(key, null);
 		return null;
 	}
-	const res = resolveVar(raw, block, depth);
+	const res = resolveVar(raw, block, depth, scope);
 	resolveCache.set(key, res);
 	return res;
 }
@@ -164,73 +220,98 @@ function verdict(r) {
 const out = [];
 // (No document title: the including document owns the H1.)
 
-for (const block of blocks) {
-	out.push(`## ${block.label} theme`);
-	out.push('');
-	out.push(`Selector: \`${block.sel}\``);
-	out.push('');
-
-	// Measure the tokens declared in this block (so a block that omits a
-	// compat token is not scored against fallback values from another block),
-	// plus global aliases such as --focus that live in the base :root block.
-	const candidates = [...new Set([...Object.keys(block.decls), 'focus'])];
-	const surfaces = candidates.filter(isSurface).sort();
-	const inks = candidates.filter(isInk).sort();
-
-	// resolve surfaces
-	const surfResolved = {};
-	for (const s of surfaces) {
-		const c = resolveToken(s, block);
-		if (c) surfResolved[s] = c;
+/* A palette is one file plus the blocks parsed from it. `void` is the
+ * document palette; every style file is another. */
+const palettes = [{ name: 'void', file: 'src/styles/tokens.css', src: fs.readFileSync(TOKENS, 'utf8') }];
+if (fs.existsSync(STYLE_DIR)) {
+	for (const f of fs.readdirSync(STYLE_DIR).filter((x) => x.endsWith('.tokens.css')).sort()) {
+		palettes.push({ name: f.replace(/\.tokens\.css$/, ''), file: `src/styles/styles/${f}`, src: fs.readFileSync(path.join(STYLE_DIR, f), 'utf8') });
 	}
-	const surfNames = Object.keys(surfResolved);
+}
 
-	out.push('| ink token | surface | ratio | verdict |');
-	out.push('|---|---|---:|---|');
-	const rows = [];
-	const composited = [];
-	for (const ink of inks) {
-		const ic = resolveToken(ink, block);
-		if (!ic) continue;
-		// Paired foreground tokens (--X-foreground) are only meaningful
-		// against their own --X surface; scoring them on every surface
-		// produces meaningless rows.
-		let targetSurfaces = surfNames;
-		const paired = /^([\w-]+)-foreground$/.exec(ink);
-		if (paired) {
-			const base = paired[1];
-			let own = null;
-			if (block.decls[base] !== undefined) own = base;
-			else if (block.decls[base + '-background'] !== undefined) own = base + '-background';
-			else if (base === 'sidebar' && block.decls['sidebar-background'] !== undefined) own = 'sidebar-background';
-			targetSurfaces = own && (block.decls[own] !== undefined || surfResolved[own]) ? [own] : [];
-		}
-		for (const surf of targetSurfaces) {
-			const sc = surfResolved[surf] || resolveToken(surf, block);
-			if (!sc) continue;
-			let icUse = ic;
-			if (ic.a < 1) {
-				icUse = composite(ic, sc);
-				composited.push(`--${ink} on --${surf}`);
-			}
-			const r = contrast(icUse, sc);
-			rows.push(`| --${ink} | --${surf} | ${r.toFixed(2)}:1 | ${verdict(r)} |`);
-		}
-	}
-	// inverted hover pair: --bg on --ink
-	for (const ink of ['ink']) {
-		const ic = resolveToken(ink, block);
-		const bgc = resolveToken('bg', block);
-		if (ic && bgc) {
-			const r = contrast(bgc, ic);
-			rows.push(`| --bg (on --${ink}, inverted hover) | --${ink} | ${r.toFixed(2)}:1 | ${verdict(r)} |`);
-		}
-	}
-	out.push(...rows);
-	out.push('');
-	if (composited.length) {
-		out.push('_Alpha ink tokens were composited over the surface they sit on before measuring._');
+for (const palette of palettes) {
+	const blocks = parsePalette(palette.src);
+	palette.blocks = blocks;
+	// void's output is the document the checked-in `docs/contrast-*.md` was
+	// generated from: its shape must not change, or the doc regenerates as a
+	// diff. A style is the newer half and carries its own labels.
+	const isVoid = palette.name === 'void';
+	if (!isVoid) {
+		out.push(`## ${palette.name} style`);
 		out.push('');
+		out.push(`Source: \`${palette.file}\``);
+		out.push('');
+	}
+
+	for (const block of blocks) {
+		out.push(`${isVoid ? '##' : '###'} ${block.label} theme`);
+		out.push('');
+		out.push(`Selector: \`${block.sel}\``);
+		out.push('');
+
+		// Measure the tokens declared in this block (so a block that omits a
+		// compat token is not scored against fallback values from another
+		// block), plus global aliases such as --focus that live in the base
+		// :root block.
+		const candidates = [...new Set([...Object.keys(block.decls), 'focus'])];
+		const surfaces = candidates.filter(isSurface).sort();
+		const inks = candidates.filter(isInk).sort();
+
+		// resolve surfaces
+		const surfResolved = {};
+		for (const s of surfaces) {
+			const c = resolveToken(s, block, 0, palette);
+			if (c) surfResolved[s] = c;
+		}
+		const surfNames = Object.keys(surfResolved);
+
+		out.push('| ink token | surface | ratio | verdict |');
+		out.push('|---|---|---:|---|');
+		const rows = [];
+		const composited = [];
+		for (const ink of inks) {
+			const ic = resolveToken(ink, block, 0, palette);
+			if (!ic) continue;
+			// Paired foreground tokens (--X-foreground) are only meaningful
+			// against their own --X surface; scoring them on every surface
+			// produces meaningless rows.
+			let targetSurfaces = surfNames;
+			const paired = /^([\w-]+)-foreground$/.exec(ink);
+			if (paired) {
+				const base = paired[1];
+				let own = null;
+				if (block.decls[base] !== undefined) own = base;
+				else if (block.decls[base + '-background'] !== undefined) own = base + '-background';
+				else if (base === 'sidebar' && block.decls['sidebar-background'] !== undefined) own = 'sidebar-background';
+				targetSurfaces = own && (block.decls[own] !== undefined || surfResolved[own]) ? [own] : [];
+			}
+			for (const surf of targetSurfaces) {
+				const sc = surfResolved[surf] || resolveToken(surf, block, 0, palette);
+				if (!sc) continue;
+				let icUse = ic;
+				if (ic.a < 1) {
+					icUse = composite(ic, sc);
+					composited.push(`--${ink} on --${surf}`);
+				}
+				const r = contrast(icUse, sc);
+				rows.push(`| --${ink} | --${surf} | ${r.toFixed(2)}:1 | ${verdict(r)} |`);
+			}
+		}
+		// inverted hover pair: --bg on --ink
+		for (const ink of ['ink']) {
+			const ic = resolveToken(ink, block, 0, palette);
+			const bgc = resolveToken('bg', block, 0, palette);
+			if (ic && bgc) {
+				const r = contrast(bgc, ic);
+				rows.push(`| --bg (on --${ink}, inverted hover) | --${ink} | ${r.toFixed(2)}:1 | ${verdict(r)} |`);
+			}
+		}
+		out.push(...rows);
+		out.push('');
+		if (composited.length) {
+			out.push('_Alpha ink tokens were composited over the surface they sit on before measuring._');
+			out.push('');
+		}
 	}
 }
 

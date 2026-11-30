@@ -1,0 +1,479 @@
+/* iris — the Iris dashboard palette.
+ *
+ * A STYLE, not a theme: it paints the same components with a different set of
+ * values and adds nothing of its own. The file is five blocks in the shape
+ * src/styles/tokens.css uses, so the same parser reads both:
+ *
+ *   1. theme-independent: the scale and the hooks, once
+ *   2. dark   `:root[data-cm-style='iris']:not([data-theme='light'])`
+ *   3. light  `:root[data-cm-style='iris'][data-theme='light']`
+ *   4. scoped dark/light, for a subtree that names its own theme
+ *   5. print, which is light
+ *
+ * Block 1 carries NO colour: the palette lives in blocks 2-5, so a colour is
+ * declared once per theme and never in two places. What block 1 carries is the
+ * shape — radius, case, tracking, leading, weight, the type scale, the measures
+ * and the motion curve — none of which varies by theme in iris.
+ *
+ * The `[data-cm-style='iris']` half of block 1 is what makes the whole file
+ * inert on a page that never opts in: it matches nothing there, so every value
+ * below is a no-op until something sets the attribute.
+ *
+ * Values are the plan's table (multi-style.md §1) with ONE exception, marked
+ * where it is declared: light `--chroma-warn`, which cannot sit 30 degrees from
+ * `--chroma-err` and stay AA. Nothing else is a deviation — `--line`,
+ * `--accent-dim`, the two shadows, the Inter stack and the radii are the plan's.
+ */
+
+:root[data-cm-style='iris'],
+[data-cm-style='iris'] {
+	/* ---- shape ----
+	 * The dashboard's 10/7/5, not 6/4/2. `--radius-pill` is 999px, not 9999:
+	 * both clamp to a capsule, and the smaller number is the one the plan
+	 * and the dashboard write. */
+	--radius-lg: 10px;
+	--radius: 7px;
+	--radius-sm: 5px;
+	--radius-pill: 999px;
+
+	/* ---- type ----
+	 * One face for the chrome (`--font-ui`) and the body, mono kept for code.
+	 * The family name is the one the @font-face declares. */
+	--font-body: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--font-ui: var(--font-body);
+	--font-features: "cv11", "ss01";
+	--text: 0.875rem;
+	--text-sm: 0.8125rem;
+	--text-xs: 0.75rem;
+	--text-micro: 0.75rem;
+	--head-h1: 1.5rem;
+	--head-h2: var(--text-md);
+	--tracking-tight: -0.01em;
+	--leading-body: 1.5;
+	--head-weight: 600;
+
+	/* ---- case and tracking ----
+	 * `--label-track` and `--control-track` are MULTIPLIERS, not lengths: a
+	 * component writes `calc(0.18em * var(--label-track))`, so void's 1 keeps
+	 * every literal tracking in components.css exact and iris's 0 removes it.
+	 * A length here would make that calc a length times a length.
+	 * Labels are sentence case in iris, so both case hooks are `none`. */
+	--label-case: none;
+	--control-case: none;
+	--label-track: 0;
+	--control-track: 0;
+
+	/* ---- measures and motion ---- */
+	--measure: 62ch;
+	--measure-narrow: 32ch;
+	--measure-title: 40ch;
+	--cm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---- dark ----
+ * The first selector is (0,3,0), so it beats void's light block at (0,2,0)
+ * whatever the load order. */
+:root[data-cm-style='iris']:not([data-theme='light']),
+[data-cm-style='iris'][data-cm-theme='dark'] {
+	--bg: #09090b;
+	--bg-2: #0c0c0f;
+	--bg-3: #111115;
+	--panel: #0c0c0f;
+	--panel-nested: #111115;
+	--surface-raised: #18181c;
+	--line: #232328;
+	--line-soft: rgba(255, 255, 255, 0.08);
+	--ink: #fafafa;
+	--ink-dim: #d4d4d8;
+	--ink-faint: #a1a1aa;
+
+	/* ---- violet, iris ---- */
+	--accent: #818cf8;
+	--accent-bright: #a5b4fc;
+	--accent-dim: #34343b;
+	--accent-glow: rgba(129, 140, 248, 0.25);
+	--focus: #818cf8;
+	--chroma-ok: #34d399;
+	--chroma-ok-soft: rgba(52, 211, 153, 0.12);
+	--chroma-ok-line: rgba(52, 211, 153, 0.4);
+	--chroma-warn: #fbbf24;
+	--chroma-warn-soft: rgba(251, 191, 36, 0.12);
+	--chroma-warn-line: rgba(251, 191, 36, 0.4);
+	--chroma-err: #f87171;
+	--chroma-err-soft: rgba(248, 113, 113, 0.12);
+	--chroma-err-line: rgba(248, 113, 113, 0.4);
+	--chroma-info: #38bdf8;
+	--chroma-info-soft: rgba(56, 189, 248, 0.12);
+	--chroma-info-line: rgba(56, 189, 248, 0.4);
+	--cyan: #22d3ee;
+	--green: #34d399;
+
+	/* ---- data, iris ---- */
+	--chart-c1: #818cf8;
+	--chart-c2: #2dd4bf;
+	--chart-c3: #facc15;
+	--chart-c4: #fb7185;
+	--chart-c5: #c084fc;
+
+	/* ---- depth and texture, iris ----
+	 * The two shadows are the Iris dashboard stylesheet's own (`--shadow` and
+	 * `--shadow-lg` there), not void's values under iris names. */
+	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+	--shadow-card: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+	--scrim: rgba(0, 0, 0, 0.6);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
+
+	/* ---- chrome ---- */
+	--header-bg: #0c0c0f;
+	--footer-bg: #09090b;
+
+	/* ---- sidebar and selection, iris ---- */
+	--sidebar-background: #0c0c0f;
+	--sidebar-foreground: #a1a1aa;
+	--sidebar-primary: #6366f1;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #1c1c21;
+	--sidebar-accent-foreground: #fafafa;
+	--sidebar-border: #232328;
+	--sidebar-ring: #818cf8;
+	--selection-bg: rgba(129, 140, 248, 0.4);
+	--selection-color: #ffffff;
+
+	/* ---- primary and control hover, iris ----
+	 * The primary fill is indigo with white on it, so a filled button and a
+	 * filled tab read as selected. Hover is a QUIET FILL — two greys, not an
+	 * inversion — which is what the dashboard does and what keeps a hovered
+	 * row's own status colour legible. Both are literal per theme, because
+	 * the suite grades the pair; an inversion would grade as ink on bg and
+	 * say nothing about the fill a control actually paints. */
+	--primary: #4f46e5;
+	--primary-fg: #ffffff;
+	--control-hover-bg: #18181c;
+	--control-hover-fg: #fafafa;
+}
+
+/* ---- light ---- */
+:root[data-cm-style='iris'][data-theme='light'],
+[data-cm-style='iris'][data-cm-theme='light'] {
+	--bg: #fafafa;
+	--bg-2: #ffffff;
+	--bg-3: #f4f4f5;
+	--panel: #ffffff;
+	--panel-nested: #f8f8f9;
+	--surface-raised: #f1f1f3;
+	--line: #e4e4e7;
+	--line-soft: rgba(9, 9, 11, 0.08);
+	--ink: #09090b;
+	--ink-dim: #27272a;
+	--ink-faint: #63636b;
+
+	/* ---- violet, iris ----
+	 * --accent and --focus are #4f46e5 rather than the source #6366f1: the
+	 * source value is 3.71:1 on the darkest light surface, and both tokens
+	 * are read as text (a link, a small label). */
+	--accent: #4f46e5;
+	--accent-bright: #4338ca;
+	--accent-dim: #d4d4d8;
+	--accent-glow: rgba(79, 70, 229, 0.18);
+	--focus: #4f46e5;
+	/* The ONE value that is not the plan's. The plan's #92400e is 22.7°
+	 * from --chroma-err #b91c1c, and the suite's hue rule (tests/run.mjs,
+	 * matched here) asks 30° with a 60/255 chroma floor: two states that
+	 * close read as one at a glance. #854d0e is the nearest amber that
+	 * clears it — 31.8° from err — and it is AA on every surface and on
+	 * its own tint. */
+	--chroma-warn: #854d0e;
+	--chroma-warn-soft: rgba(133, 77, 14, 0.1);
+	--chroma-warn-line: rgba(133, 77, 14, 0.35);
+	--chroma-ok: #065f46;
+	--chroma-ok-soft: rgba(6, 95, 70, 0.1);
+	--chroma-ok-line: rgba(6, 95, 70, 0.35);
+	--chroma-err: #b91c1c;
+	--chroma-err-soft: rgba(185, 28, 28, 0.1);
+	--chroma-err-line: rgba(185, 28, 28, 0.35);
+	--chroma-info: #0369a1;
+	--chroma-info-soft: rgba(3, 105, 161, 0.1);
+	--chroma-info-line: rgba(3, 105, 161, 0.35);
+	--cyan: #0e7490;
+	--green: #047857;
+
+	/* ---- data, iris ---- */
+	--chart-c1: #4f46e5;
+	--chart-c2: #0f766e;
+	--chart-c3: #a16207;
+	--chart-c4: #be123c;
+	--chart-c5: #7e22ce;
+
+	/* ---- depth and texture, iris ---- */
+	--shadow-1: 0 1px 2px rgba(9, 9, 11, 0.06);
+	--shadow-card: 0 12px 32px -12px rgba(9, 9, 11, 0.18), 0 2px 6px rgba(9, 9, 11, 0.06);
+	--scrim: rgba(9, 9, 11, 0.4);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
+
+	/* ---- chrome ---- */
+	--header-bg: #fafafa;
+	--footer-bg: #f0f0f0;
+
+	/* ---- sidebar and selection, iris ---- */
+	--sidebar-background: #fafafa;
+	--sidebar-foreground: #27272a;
+	--sidebar-primary: #4f46e5;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #f4f4f5;
+	--sidebar-accent-foreground: #09090b;
+	--sidebar-border: #e4e4e7;
+	--sidebar-ring: #4f46e5;
+	--selection-bg: rgba(79, 70, 229, 0.18);
+	--selection-color: #09090b;
+
+	/* ---- primary and control hover, iris ---- */
+	--primary: #4f46e5;
+	--primary-fg: #ffffff;
+	--control-hover-bg: #f1f1f3;
+	--control-hover-fg: #09090b;
+}
+
+/* ---- scoped ----
+ * `[data-cm-theme]` lets one subtree name its own theme; it scopes to the
+ * subtree, so a component cannot repaint the document. The `:not([data-cm-style])`
+ * half keeps an iris root's own attribute — which is the style, not a theme —
+ * from making the subtree rule lose to the document blocks above.
+ *
+ * The plan writes these with a `:where()` ancestor. The ancestor is left
+ * OUT here on purpose: `:where()` contributes no specificity, which would
+ * leave the scoped dark block at (0,2,0) and losing to the document light
+ * block at (0,3,0) — the exact bug the scoped pair exists to fix. */
+[data-cm-style='iris'] [data-cm-theme='dark']:not([data-cm-style]) {
+	--bg: #09090b;
+	--bg-2: #0c0c0f;
+	--bg-3: #111115;
+	--panel: #0c0c0f;
+	--panel-nested: #111115;
+	--surface-raised: #18181c;
+	--line: #232328;
+	--line-soft: rgba(255, 255, 255, 0.08);
+	--ink: #fafafa;
+	--ink-dim: #d4d4d8;
+	--ink-faint: #a1a1aa;
+
+	/* ---- violet, iris ---- */
+	--accent: #818cf8;
+	--accent-bright: #a5b4fc;
+	--accent-dim: #34343b;
+	--accent-glow: rgba(129, 140, 248, 0.25);
+	--focus: #818cf8;
+	--chroma-ok: #34d399;
+	--chroma-ok-soft: rgba(52, 211, 153, 0.12);
+	--chroma-ok-line: rgba(52, 211, 153, 0.4);
+	--chroma-warn: #fbbf24;
+	--chroma-warn-soft: rgba(251, 191, 36, 0.12);
+	--chroma-warn-line: rgba(251, 191, 36, 0.4);
+	--chroma-err: #f87171;
+	--chroma-err-soft: rgba(248, 113, 113, 0.12);
+	--chroma-err-line: rgba(248, 113, 113, 0.4);
+	--chroma-info: #38bdf8;
+	--chroma-info-soft: rgba(56, 189, 248, 0.12);
+	--chroma-info-line: rgba(56, 189, 248, 0.4);
+	--cyan: #22d3ee;
+	--green: #34d399;
+
+	/* ---- data, iris ---- */
+	--chart-c1: #818cf8;
+	--chart-c2: #2dd4bf;
+	--chart-c3: #facc15;
+	--chart-c4: #fb7185;
+	--chart-c5: #c084fc;
+
+	/* ---- depth and texture, iris ---- */
+	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+	--shadow-card: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+	--scrim: rgba(0, 0, 0, 0.6);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
+
+	/* ---- chrome ---- */
+	--header-bg: #0c0c0f;
+	--footer-bg: #09090b;
+
+	/* ---- sidebar and selection, iris ---- */
+	--sidebar-background: #0c0c0f;
+	--sidebar-foreground: #a1a1aa;
+	--sidebar-primary: #6366f1;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #1c1c21;
+	--sidebar-accent-foreground: #fafafa;
+	--sidebar-border: #232328;
+	--sidebar-ring: #818cf8;
+	--selection-bg: rgba(129, 140, 248, 0.4);
+	--selection-color: #ffffff;
+
+	/* ---- primary and control hover, iris ---- */
+	--primary: #4f46e5;
+	--primary-fg: #ffffff;
+	--control-hover-bg: #18181c;
+	--control-hover-fg: #fafafa;
+}
+
+/* ---- scoped, light ---- */
+[data-cm-style='iris'] [data-cm-theme='light']:not([data-cm-style]) {
+	--bg: #fafafa;
+	--bg-2: #ffffff;
+	--bg-3: #f4f4f5;
+	--panel: #ffffff;
+	--panel-nested: #f8f8f9;
+	--surface-raised: #f1f1f3;
+	--line: #e4e4e7;
+	--line-soft: rgba(9, 9, 11, 0.08);
+	--ink: #09090b;
+	--ink-dim: #27272a;
+	--ink-faint: #63636b;
+
+	/* ---- violet, iris ---- */
+	--accent: #4f46e5;
+	--accent-bright: #4338ca;
+	--accent-dim: #d4d4d8;
+	--accent-glow: rgba(79, 70, 229, 0.18);
+	--focus: #4f46e5;
+	--chroma-ok: #065f46;
+	--chroma-ok-soft: rgba(6, 95, 70, 0.1);
+	--chroma-ok-line: rgba(6, 95, 70, 0.35);
+	--chroma-warn: #854d0e;
+	--chroma-warn-soft: rgba(133, 77, 14, 0.1);
+	--chroma-warn-line: rgba(133, 77, 14, 0.35);
+	--chroma-err: #b91c1c;
+	--chroma-err-soft: rgba(185, 28, 28, 0.1);
+	--chroma-err-line: rgba(185, 28, 28, 0.35);
+	--chroma-info: #0369a1;
+	--chroma-info-soft: rgba(3, 105, 161, 0.1);
+	--chroma-info-line: rgba(3, 105, 161, 0.35);
+	--cyan: #0e7490;
+	--green: #047857;
+
+	/* ---- data, iris ---- */
+	--chart-c1: #4f46e5;
+	--chart-c2: #0f766e;
+	--chart-c3: #a16207;
+	--chart-c4: #be123c;
+	--chart-c5: #7e22ce;
+
+	/* ---- depth and texture, iris ---- */
+	--shadow-1: 0 1px 2px rgba(9, 9, 11, 0.06);
+	--shadow-card: 0 12px 32px -12px rgba(9, 9, 11, 0.18), 0 2px 6px rgba(9, 9, 11, 0.06);
+	--scrim: rgba(9, 9, 11, 0.4);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
+
+	/* ---- chrome ---- */
+	--header-bg: #fafafa;
+	--footer-bg: #f0f0f0;
+
+	/* ---- sidebar and selection, iris ---- */
+	--sidebar-background: #fafafa;
+	--sidebar-foreground: #27272a;
+	--sidebar-primary: #4f46e5;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #f4f4f5;
+	--sidebar-accent-foreground: #09090b;
+	--sidebar-border: #e4e4e7;
+	--sidebar-ring: #4f46e5;
+	--selection-bg: rgba(79, 70, 229, 0.18);
+	--selection-color: #09090b;
+
+	/* ---- primary and control hover, iris ---- */
+	--primary: #4f46e5;
+	--primary-fg: #ffffff;
+	--control-hover-bg: #f1f1f3;
+	--control-hover-fg: #09090b;
+}
+
+/* ---- print ----
+ * Paper is light. The document blocks are repeated with the light values and
+ * the textures off, because a print stylesheet must not inherit a screen
+ * background. The selectors are blocks 2 and 3's own: the dark document
+ * selector is (0,3,0), so a print block that missed it would print iris dark.
+ * The scoped pair is here too, so a themed subtree prints in the same palette
+ * it shows on screen. */
+@media print {
+	:root[data-cm-style='iris']:not([data-theme='light']),
+	[data-cm-style='iris'][data-cm-theme='dark'],
+	:root[data-cm-style='iris'][data-theme='light'],
+	[data-cm-style='iris'][data-cm-theme='light'],
+	[data-cm-style='iris'] [data-cm-theme='dark']:not([data-cm-style]),
+	[data-cm-style='iris'] [data-cm-theme='light']:not([data-cm-style]) {
+		--bg: #fafafa;
+		--bg-2: #ffffff;
+		--bg-3: #f4f4f5;
+		--panel: #ffffff;
+		--panel-nested: #f8f8f9;
+		--surface-raised: #f1f1f3;
+		--line: #e4e4e7;
+		--line-soft: rgba(9, 9, 11, 0.08);
+		--ink: #09090b;
+		--ink-dim: #27272a;
+		--ink-faint: #63636b;
+
+		/* ---- violet, iris ---- */
+		--accent: #4f46e5;
+		--accent-bright: #4338ca;
+		--accent-dim: #d4d4d8;
+		--accent-glow: rgba(79, 70, 229, 0.18);
+		--focus: #4f46e5;
+		--chroma-ok: #065f46;
+		--chroma-ok-soft: rgba(6, 95, 70, 0.1);
+		--chroma-ok-line: rgba(6, 95, 70, 0.35);
+		--chroma-warn: #854d0e;
+		--chroma-warn-soft: rgba(133, 77, 14, 0.1);
+		--chroma-warn-line: rgba(133, 77, 14, 0.35);
+		--chroma-err: #b91c1c;
+		--chroma-err-soft: rgba(185, 28, 28, 0.1);
+		--chroma-err-line: rgba(185, 28, 28, 0.35);
+		--chroma-info: #0369a1;
+		--chroma-info-soft: rgba(3, 105, 161, 0.1);
+		--chroma-info-line: rgba(3, 105, 161, 0.35);
+		--cyan: #0e7490;
+		--green: #047857;
+
+		/* ---- data, iris ---- */
+		--chart-c1: #4f46e5;
+		--chart-c2: #0f766e;
+		--chart-c3: #a16207;
+		--chart-c4: #be123c;
+		--chart-c5: #7e22ce;
+
+		/* ---- depth and texture, iris ---- */
+		--shadow-1: 0 1px 2px rgba(9, 9, 11, 0.06);
+		--shadow-card: 0 12px 32px -12px rgba(9, 9, 11, 0.18), 0 2px 6px rgba(9, 9, 11, 0.06);
+		--scrim: rgba(9, 9, 11, 0.4);
+		--vignette: none;
+		--dot-grid: none;
+		--scanline: none;
+
+		/* ---- chrome ---- */
+		--header-bg: #fafafa;
+		--footer-bg: #f0f0f0;
+
+		/* ---- sidebar and selection, iris ---- */
+		--sidebar-background: #fafafa;
+		--sidebar-foreground: #27272a;
+		--sidebar-primary: #4f46e5;
+		--sidebar-primary-foreground: #ffffff;
+		--sidebar-accent: #f4f4f5;
+		--sidebar-accent-foreground: #09090b;
+		--sidebar-border: #e4e4e7;
+		--sidebar-ring: #4f46e5;
+		--selection-bg: rgba(79, 70, 229, 0.18);
+		--selection-color: #09090b;
+
+		/* ---- primary and control hover, iris ---- */
+		--primary: #4f46e5;
+		--primary-fg: #ffffff;
+		--control-hover-bg: #f1f1f3;
+		--control-hover-fg: #09090b;
+	}
+}
