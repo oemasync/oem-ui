@@ -1470,8 +1470,14 @@ What a surface shows before it has data, and after it fails. Status is carried b
 					     Astro escapes a JSX text child once, so `&lt;Alert&gt;` in
 					     the attribute reached the page as a literal "&lt;Alert&gt;".
 					     `{'<Alert>'}` is a string the renderer escapes exactly
-					     once, which is what a reader must see. -->
-					<Alert variant="ok" title="saved" text={'Rendered via <Alert> so consumers do not hand-write the mark and body.'} />
+					     once, which is what a reader must see.
+					     It rides the SLOT, not `text`: `text` is a string prop and
+					     escapes its markup, so a <code> span cannot survive it.
+					     The <p> keeps the class the text prop would have applied,
+					     so this banner is styled like every other one. -->
+					<Alert variant="ok" title="saved">
+						<p class="cm-alert__text">Rendered via <code>&lt;Alert&gt;</code> so consumers do not hand-write the mark and body.</p>
+					</Alert>
 
 					<h3 class="cm-kicker">chip component</h3>
 					<p class="cm-hint">the same status label, rendered through the Astro wrapper.</p>
