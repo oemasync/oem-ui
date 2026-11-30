@@ -11,8 +11,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
 
-REPO = Path('/root/projects/oem-ui')
+REPO = ROOT
 JS = REPO / 'src/js/cli-mono.js'
 CSS = REPO / 'src/styles/components.css'
 LOG = Path('/root/.hermes/cache/scratch/mut10.txt')

@@ -21,10 +21,11 @@ import hashlib
 import json
 import subprocess
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 import urllib.request
 
 URL = "http://192.168.1.68:4322/"
-LIB = "/root/projects/oem-ui/src/js/cli-mono.js"
+LIB = ROOT / "src/js/cli-mono.js"
 SERVED = "http://192.168.1.68:4322/cli-mono.js"
 
 results = []

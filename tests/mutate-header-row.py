@@ -9,9 +9,10 @@ that silently outranks the block.
 import pathlib
 import subprocess
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-TEST = '/root/projects/oem-ui/tests/contract-header-row.py'
-LIB = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
+TEST = str(ROOT / "tests/contract-header-row.py")
+LIB = ROOT / "src/styles/components.css"
 DASH = pathlib.Path(
     '/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/pages/Dashboard.tsx')
 MET = pathlib.Path(

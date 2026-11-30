@@ -20,9 +20,10 @@ import hashlib
 import os
 import pathlib
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 LIB = pathlib.Path(os.environ.get(
-    'OEM_UI_SRC', '/root/projects/oem-ui/src'))
+    'OEM_UI_SRC', str(ROOT / 'src')))
 
 # The app's vendored copy, on the LIVE tree.
 #

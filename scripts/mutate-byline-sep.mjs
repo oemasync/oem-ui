@@ -118,7 +118,7 @@ const MUTATIONS = [
 		// anything at - so every other check in the block becomes vacuous,
 		// which is exactly the state that must fail loudly.
 		from: '\tflex-wrap: wrap;\n\tgap: var(--space-2);\n\tfont-family: var(--font-mono);\n\tfont-size: var(--text-xs);\n\tcolor: var(--ink-faint);\n\tfont-variant-numeric: tabular-nums;\n}',
-		to: '\tflex-wrap: nowrap;\n\tgap: var(--space-2);\n\tfont-family: var(--font-mono);\n\tfont-size: var(--text-xs);\n\tcolor: var(--ink-faint);\n}',
+		to: '	flex-wrap: nowrap;\n	gap: var(--space-2);\n	font-family: var(--font-mono);\n	font-size: var(--text-xs);\n	color: var(--ink-faint);\n	font-variant-numeric: tabular-nums;\n}',
 		expect: 'the byline is a wrapping row, or the separator case cannot occur',
 	},
 	{

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 # The repo root comes from THIS file, not from a sibling checkout: a
-# harness pinned to /root/projects/oem-ui measures whatever is checked out
+# harness pinned to a checkout path measures whatever is checked out
 # there, which is another worker's tree.
 ROOT = Path(__file__).resolve().parent.parent
 TAB = '\t'

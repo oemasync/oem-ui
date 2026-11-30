@@ -9,7 +9,7 @@ pass on broken code.
 """
 import pathlib, subprocess, sys
 
-ROOT = pathlib.Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 VENV = sys.executable
 FILES = ['src/styles/components.css', 'src/js/cli-mono.js']
 CSS = 'src/styles/components.css'

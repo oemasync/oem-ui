@@ -8,10 +8,11 @@ import pathlib
 import shutil
 import subprocess
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-TEST = '/root/projects/oem-ui/tests/contract-type-scale.py'
-LIB = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
-TOK = pathlib.Path('/root/projects/oem-ui/src/styles/tokens.css')
+TEST = str(ROOT / "tests/contract-type-scale.py")
+LIB = ROOT / "src/styles/components.css"
+TOK = ROOT / 'src/styles/tokens.css'
 DASH = pathlib.Path('/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/pages/Dashboard.tsx')
 PY = sys.executable
 

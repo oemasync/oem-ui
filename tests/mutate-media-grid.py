@@ -23,7 +23,7 @@ import signal
 import subprocess
 import sys
 
-ROOT = "/root/projects/oem-ui"
+ROOT = str(ROOT)
 CSS = f"{ROOT}/src/styles/components.css"
 ASTRO = f"{ROOT}/src/pages/[...family].astro"
 README = f"{ROOT}/README.md"

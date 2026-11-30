@@ -8,7 +8,7 @@ is OPT-IN (a list that did not ask for a stack is still flush).
 Each mutation edits the library source in a temp copy, runs the real
 suite, and must be caught. A survivor is a broken transfer.
 
-Run from /root/projects/oem-ui:  python3 tests/mutate-stack.py
+Run from the repo root:  python3 tests/mutate-stack.py
 """
 import re
 import shutil
@@ -16,8 +16,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
 
-LIB = Path('/root/projects/oem-ui').resolve()
+LIB = ROOT
 CSS = LIB / 'src/styles/components.css'
 VENV = sys.executable
 

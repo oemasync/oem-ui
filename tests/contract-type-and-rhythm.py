@@ -20,8 +20,9 @@ Both are token questions, so both are asserted as tokens.
 import re
 import sys
 from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
 
-LIB = Path('/root/projects/oem-ui/src')
+LIB = ROOT / "src"
 CSS = (LIB / 'styles/components.css').read_text()
 BASE = (LIB / 'styles/base.css').read_text()
 TOK = (LIB / 'styles/tokens.css').read_text()
