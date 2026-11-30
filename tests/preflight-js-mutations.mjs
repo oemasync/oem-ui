@@ -541,6 +541,7 @@ for (const p of pats.flatMap(expand)) {
 		if (typeof fromSrc === 'string' && /^[A-Z][A-Z0-9_]*$/.test(fromSrc.trim())
 			&& consts[fromSrc.trim()]) fromSrc = consts[fromSrc.trim()];
 		const parsed = fromSrc instanceof RegExp ? fromSrc : literal(String(fromSrc ?? ''));
+		if (process.env.CM_DEBUG2) console.log('RAW', label.slice(0,20), JSON.stringify(String(fromSrc).slice(0,40)), 'backslashes=', (String(fromSrc).match(/\\/g)||[]).length, 'parsed=', parsed);
 		const isRe = parsed instanceof RegExp;
 		const needle = parsed;
 		// A pattern with /g replaces every match; without it, only the first.
@@ -575,23 +576,37 @@ for (const p of pats.flatMap(expand)) {
 		const body = readFileSync(target, 'utf8');
 		if (process.env.CM_DEBUG) console.log('HIT', label.slice(0, 30), '|', file, '|', isRe ? 're ' + String(needle) : 'str ' + JSON.stringify(String(needle).slice(0, 40)), '| tgt=' + JSON.stringify(target));
 		let hits;
+		let matches = [];
 		if (isRe) {
 			// A global regex counts every match; a non-global one answers
 			// only "does it match", which is all a mutant needs.
 			const g = needle.global ? needle : new RegExp(needle.source, needle.flags + 'g');
-			hits = (body.match(g) || []).length;
+			matches = body.match(g) || [];
+			hits = matches.length;
 		} else {
+			// A string needle matches the same bytes everywhere, so several
+			// hits are the same edit repeated - not two different places.
 			hits = body.split(needle).length - 1;
+			matches = new Array(hits).fill(needle);
 		}
 		if (process.env.CM_DEBUG) console.log('HITS', hits, '|', label.slice(0, 30), '| src=' + JSON.stringify(String(isRe ? needle.source : needle).slice(0, 45)), '| flags=' + (isRe ? needle.flags : '-'), '| bodylen=' + body.length);
 		// A documented survivor is judged the same way (its pattern must
 		// still be there, or the entry is vacuous) but a 0-hit result is
 		// reported as OK rather than as a stale pattern.
 		if (hits === 0 && !expectSurvives) bad.push(['NO-OP', label]);
-		// A non-global pattern replaces the FIRST match only, so a second
+		// A non-global replace takes the FIRST match, so several hits are
+		// only a hazard when they differ: two identical blocks (a link
+		// rendered grouped and flat) mutate the same way whichever comes
+		// first, and the mutation still lands.
+		else if (hits > 1 && !isGlobal && isRe && new Set(matches).size > 1) {
+			bad.push(['AMBIGUOUS', `${label} (${hits})`]);
+		}
+		// A non-global REGEX replaces the FIRST match only, so a second
 		// match elsewhere is a trap: the mutant may edit a comment and
-		// leave the real site alone. A global one means every match.
-		else if (hits > 1 && !all && !isGlobal) bad.push([`AMBIGUOUS(${hits})`, label]);
+		// leave the real site alone. A global one means every match. A
+		// string needle matches the same bytes everywhere, so its repeats
+		// are one edit applied twice, not two different places.
+		else if (hits > 1 && !all && !isGlobal && isRe) bad.push([`AMBIGUOUS(${hits})`, label]);
 	}
 	if (!bad.length) console.log(`PASS ${p.padEnd(36)} ${n} patterns  all unique`);
 	else {

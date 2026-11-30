@@ -28,35 +28,35 @@ const MUTATIONS = [
 	{
 		name: 'Header stops rendering aria-current',
 		file: 'src/astro/Header.astro',
-		from: /aria-current=\{l\.active \? 'page' : undefined\}/,
+		from: /aria-current={\n\t\t\t\t\t\t\tl.active !== undefined/,
 		to: 'data-mutated={l.active}',
 		expectFail: 'Header can express the current page',
 	},
 	{
 		name: 'Header stops emitting data-cm-nav',
 		file: 'src/astro/Header.astro',
-		from: /data-cm-nav=\{anySpy \? true : undefined\}/,
+		from: 'data-cm-nav={anySpy || groupedSpy ? true : undefined}',
 		to: 'data-mutated',
 		expectFail: 'Header hands its links to the runtime scroll-spy',
 	},
 	{
 		name: 'Header stops emitting data-cm-spy',
 		file: 'src/astro/Header.astro',
-		from: /data-cm-spy=\{l\.spyId\}/,
+		from: "data-cm-spy={l.spyId}",
 		to: 'data-mutated={l.spyId}',
 		expectFail: 'Header hands its links to the runtime scroll-spy',
 	},
 	{
 		name: 'Header stops inferring the spy id from the href',
 		file: 'src/astro/Header.astro',
-		from: /l\.href\.startsWith\('#'\)/,
+		from: "l.href.startsWith('#') ? l.href.slice(1) : undefined",
 		to: "l.href.startsWith('@')",
 		expectFail: 'Header hands its links to the runtime scroll-spy',
 	},
 	{
 		name: 'Header hardcodes the spy class (conflating the two states)',
 		file: 'src/astro/Header.astro',
-		from: /aria-current=\{l\.active \? 'page' : undefined\}/,
+		from: /aria-current={\n\t\t\t\t\t\t\tl.active !== undefined/,
 		to: "class:list={['cm-header__link', l.active && 'is-active']}",
 		expectFail: 'the spy and the current page are DIFFERENT attributes',
 	},
@@ -72,7 +72,7 @@ const MUTATIONS = [
 	},
 	{
 		name: 'HeaderLink stops normalising the trailing slash',
-		file: 'src/astro/HeaderLink.astro',
+		file: 'src/astro/current.ts',
 		// Written as a string, not a regex literal: the source is
 		// `out.replace(/\/+$/, '')`, whose backslashes and `+` are metacharacters
 		// in a regex and were silently failing to match.
@@ -82,7 +82,7 @@ const MUTATIONS = [
 	},
 	{
 		name: 'HeaderLink treats an external href as the current page',
-		file: 'src/astro/HeaderLink.astro',
+		file: 'src/astro/current.ts',
 		from: "if (/^[a-z][a-z0-9+.-]*:/i.test(out) || out.startsWith('//')) return null;",
 		to: '// mutated: no external check',
 		expectFail: 'HeaderLink normalises before it compares',
