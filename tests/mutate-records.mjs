@@ -48,7 +48,7 @@ const MUTATIONS = [
 	{
 		name: 'the stat label loses its mobile floor',
 		file: 'src/styles/components.css',
-		from: /^\.cm-stat__label\s*\{\n([\s\S]*?)font-size:\s*max\(var\(--min-font\), 0\.72rem\);/m,
+		from: /^\.cm-stat__label\s*\{\n([\s\S]*?)font-size:\s*max\(var\(--min-font\), var\(--text-micro\)\);/m,
 		to: '.cm-stat__label {\n$1font-size: 0.72rem;',
 		expectFail: 'declares a font-size with no --min-font floor',
 	},
@@ -158,7 +158,7 @@ const MUTATIONS = [
 		file: 'src/pages/[...family].astro',
 		from: "	'code', 'overlays', 'records'",
 		to: "	'code', 'overlays',",
-		expectFail: 'the records section is not in the nav',
+		expectFail: 'the records section is not in the section index the nav is built from',
 	},
 	{
 		name: 'the README stops documenting the tile note',
