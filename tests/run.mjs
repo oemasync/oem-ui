@@ -11142,7 +11142,11 @@ check('SectionHead: the action slot renders the control, and the title keeps its
 	// rpm hand-writes this block 18 times with a button in it. Without a
 	// demonstrated action, the slot is an untested branch and the component
 	// does not cover the shape that motivated it.
-	assert(/class="cm-head-row__action"><span><button[^>]*class="cm-btn/.test(built),
+	// The whitespace between the slot's <span> and its <button> is \s* rather
+	// than nothing: compressHTML:false (M6) now ships the newline the source
+	// contains, and a check that demanded byte-adjacency would fail on correct
+	// markup. The substance asserted is unchanged - a real .cm-btn in the slot.
+	assert(/class="cm-head-row__action"><span>\s*<button[^>]*class="cm-btn/.test(built),
 		'the action slot never renders a control on the built page');
 	// A section title beside an action must not push the action under
 	// itself: the action is pushed to the far end with margin-left:auto.
@@ -22245,7 +22249,12 @@ check('the built page renders <Param> in both modes with the right marks', () =>
 	// wrapper equivalent, not merely similar). Count instead: with the
 	// wrapper specimen present there must be TWO occurrences of the full
 	// id/required/string/path/desc sequence, not one.
-	const idRows = (built.match(/cm-param__name">id<span class="cm-param__req">\*<\/span><\/span><span class="cm-param__type">string<\/span><span class="cm-param__in">path<\/span>/g) || []).length;
+	// `[\s\S]*?` between the spans, not nothing: compressHTML:false (M6) now
+	// ships the newline AND the indent the .astro source contains. The
+	// substance is unchanged - the same spans in the same order, twice - and
+	// a non-greedy gap cannot match a DIFFERENT row, because the span
+	// sequence it has to bridge is unique to this row.
+	const idRows = (built.match(/cm-param__name">id<span class="cm-param__req">\*<\/span><\/span>[\s\S]*?<span class="cm-param__type">string<\/span>[\s\S]*?<span class="cm-param__in">path<\/span>/g) || []).length;
 	assert(idRows === 2,
 		`expected 2 rendered "id" parameter rows (the hand-built one and the <Param> wrapper's), got ${idRows} - the wrapper's name-mode specimen never reached the DOM, or no longer matches the hand-built row it is proven equivalent to`);
 	// Status mode: the err-tier specimen's text is unique to the wrapper
@@ -22350,7 +22359,9 @@ check('the built page renders <Tree> with root attrs on only the outer ul, and t
 	assert(ariaLabelCount === 1,
 		`expected exactly 1 aria-label in the wrapper's rendered subtree, got ${ariaLabelCount} - a nested <ul> is repeating the root's own label`);
 	// The closed "tests/" branch must carry no `open` attribute at all.
-	const testsIdx = rendered.indexOf('tests/</summary>');
+	// `\s*` after the label: compressHTML:false (M6) ships the newline the
+	// source contains between `tests/` and `</summary>`.
+	const testsIdx = rendered.search(/tests\/\s*<\/summary>/);
 	assert(testsIdx !== -1, 'the wrapper specimen never rendered its "tests/" branch');
 	const testsDetailsStart = rendered.lastIndexOf('<details class="cm-disclosure"', testsIdx);
 	const betweenTestsDetailsAndSummary = rendered.slice(testsDetailsStart, testsIdx);
@@ -22358,7 +22369,9 @@ check('the built page renders <Tree> with root attrs on only the outer ul, and t
 		'the wrapper\'s closed "tests/" branch carries an open attribute - a branch given no open prop must default to closed, matching the platform default');
 	// The href-less "LICENSE" leaf must fall back to href="#", not render
 	// without an href (which would be a dead, unfocusable row).
-	assert(/<a class="cm-tree__row" href="#">LICENSE<\/a>/.test(rendered),
+	// `[\s\S]*?` for the source's newline+indent: compressHTML:false (M6) ships
+	// the whitespace the .astro file contains between the anchor and its label.
+	assert(/<a class="cm-tree__row" href="#">[\s\S]*?LICENSE[\s\S]*?<\/a>/.test(rendered),
 		'the wrapper\'s href-less "LICENSE" leaf did not fall back to href="#" - it rendered either with no href at all, or with the wrong one');
 });
 
@@ -22692,13 +22705,17 @@ check('the built page renders <Diff> identically through the wrapper: every op, 
 	const at = built.indexOf('id="diff"');
 	assert(at > 0, 'the built page has no #diff section');
 	const sec = built.slice(at, built.indexOf('</section>', at));
-	assert(/<li class="cm-diff__row" data-op="create" aria-label="create: new field"><span class="cm-diff__op">create<\/span><span class="cm-diff__val">new field: <code>api_key<\/code><\/span><\/li>/.test(sec),
+	// `\s*` where the source has a newline: compressHTML:false (M6) now ships
+	// it. The substance is unchanged - the same tags in the same order with the
+	// same classes and the same text, which is what "identically through the
+	// wrapper" means.
+	assert(/<li class="cm-diff__row" data-op="create" aria-label="create: new field">\s*<span class="cm-diff__op">create<\/span>\s*<span class="cm-diff__val">\s*new field: <code>api_key<\/code>\s*<\/span>\s*<\/li>/.test(sec),
 		'the built create row does not match the pre-wrapper markup exactly');
-	assert(/<li class="cm-diff__row" data-op="update" aria-label="update: url base"><span class="cm-diff__op">update<\/span><span class="cm-diff__val">url base: <del class="cm-diff__del">http:\/\/old<\/del> → <ins class="cm-diff__ins">https:\/\/new<\/ins><\/span><\/li>/.test(sec),
+	assert(/<li class="cm-diff__row" data-op="update" aria-label="update: url base">\s*<span class="cm-diff__op">update<\/span>\s*<span class="cm-diff__val">\s*url base: <del class="cm-diff__del">http:\/\/old<\/del> → <ins class="cm-diff__ins">https:\/\/new<\/ins>\s*<\/span>\s*<\/li>/.test(sec),
 		'the built update row does not match the pre-wrapper markup exactly');
-	assert(/<li class="cm-diff__row" data-op="delete" aria-label="delete: legacy_port"><span class="cm-diff__op">delete<\/span><span class="cm-diff__val">legacy_port<\/span><\/li>/.test(sec),
+	assert(/<li class="cm-diff__row" data-op="delete" aria-label="delete: legacy_port">\s*<span class="cm-diff__op">delete<\/span>\s*<span class="cm-diff__val">\s*legacy_port\s*<\/span>\s*<\/li>/.test(sec),
 		'the built delete row does not match the pre-wrapper markup exactly');
-	assert(/<details><summary>3 unchanged<\/summary>/.test(sec),
+	assert(/<details>\s*<summary>\s*3 unchanged\s*<\/summary>/.test(sec),
 		'the built fold summary does not read "3 unchanged"');
 	const sameInFold = (sec.slice(sec.indexOf('<details>')).match(/data-op="same"/g) || []).length;
 	assert(sameInFold === 3, `expected 3 same rows inside the fold, found ${sameInFold}`);
@@ -22751,4 +22768,145 @@ check('the workbench specimens are in the showcase and the README', () => {
 	const readme = read('README.md');
 	assert(/### Dense workbench — `\.cm-dense`/.test(readme), 'the README does not document .cm-dense');
 	assert(/### Property list — `\.cm-props`/.test(readme), 'the README does not document .cm-props');
+});
+
+/* ================= showcase markup defects (visual audit, worker D2) =================
+   Every check here reads the BUILT page or the showcase source and fails on
+   the defect it names. None of them weakens an existing assertion. */
+
+check('H3: the check/radio/toolbar/inline-edit specimens are inside the selection section', () => {
+	// These four blocks sat between `</section>` and the next `{shows(...)}`
+	// gate, so they rendered on EVERY /f/* route with no section around them.
+	const page = read('src/pages/[...family].astro');
+	const sel = page.indexOf('<section id="selection"');
+	const stack = page.indexOf('<section id="stack"');
+	assert(sel > 0 && stack > sel, 'the selection and stack sections are gone or reordered');
+	const between = page.slice(sel, stack);
+	for (const k of ['check row', 'radio row', 'action toolbar', 'inline edit']) {
+		assert(between.includes(`>${k}<`), `the "${k}" specimen is not inside the selection section`);
+	}
+	// And the gate: nothing ungated may sit between the two sections.
+	const close = between.indexOf('</section>');
+	assert(close > 0, 'the selection section is never closed');
+	const after = between.slice(close);
+	assert(!/<h3 class="cm-kicker">/.test(after),
+		'a specimen sits after the selection section closes, outside any shows() gate');
+});
+
+check('M1: the sidebar demo uses no sticky toolbar and no nested <main>', () => {
+	const page = read('src/pages/[...family].astro');
+	const sb = page.slice(page.indexOf('<section id="sidebar"'), page.indexOf('<section id="crumbs"'));
+	assert(!/class="cm-toolbar"/.test(sb),
+		'the sidebar trigger bar reuses .cm-toolbar, which is position:sticky and covers the heading');
+	assert(/cm-sidebar__inset/.test(sb), 'the sidebar inset lost its styling hook');
+	// Comments are stripped first: the note that EXPLAINS why this is a div
+	// contains the string "<main>", and a check that cannot tell a comment
+	// from a tag would fail on its own documentation.
+	const sbMarkup = sb.replace(/<!--[\s\S]*?-->/g, '');
+	assert(!/<main\b/.test(sbMarkup), 'the sidebar demo nests a <main>, so the page has two main landmarks');
+	// The built page must agree: one main, comments stripped.
+	const built = builtHtml().replace(/<!--[\s\S]*?-->/g, '');
+	assert((built.match(/<main\b/g) || []).length === 1,
+		'the built page does not have exactly one <main> landmark');
+});
+
+check('M2: the grouped-rail fixture is bounded and does not restate page tokens', () => {
+	const page = read('src/pages/[...family].astro');
+	const at = page.indexOf('data-cm-grouped-rail-fixture');
+	assert(at > 0, 'the grouped-rail fixture is gone');
+	const tag = page.slice(page.lastIndexOf('<div', at), page.indexOf('>', at) + 1);
+	assert(/height:auto/.test(tag),
+		'the fixture does not neutralise .cm-header--rail{height:100vh}, so the demo is 100vh tall');
+	assert(/max-height:/.test(tag), 'the fixture has no max-height, so the demo is unbounded');
+	assert(/--rail-w:/.test(tag) && /--gutter:/.test(tag),
+		'the fixture does not re-declare the two rail tokens it consumes, so it inherits the page measure');
+});
+
+check('M6: the built page has no word/inline-tag joins left', () => {
+	// The compressor used to eat the whitespace between a word and an inline
+	// tag: 'set in <code>rem</code>' shipped as 'set in<code>rem</code>'.
+	// compressHTML:false is the fix; this is the proof, on the built page.
+	const built = builtHtml();
+	assert(built, 'dist/index.html is missing — run `npm run build` before the contract tests');
+	const noVerbatim = built.replace(/<(pre|script|style|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+	const INLINE = 'kbd|code|strong|em|b|i|small|sup|sub|mark|del|ins|abbr|cite|q|time|var|samp|u|s';
+	const a = (noVerbatim.match(new RegExp('\\w<(?:' + INLINE + ')\\b[^>]*>', 'g')) || []).length;
+	const b = (noVerbatim.match(new RegExp('</(?:' + INLINE + ')\\b[^>]*>\\w', 'g')) || []).length;
+	assert(a === 0 && b === 0,
+		`${a + b} word/inline joins survive in dist/index.html (${a} before a tag, ${b} after) — ` +
+		'the whitespace between a word and an inline tag is being stripped');
+	// And the config that prevents it must still be off.
+	assert(/compressHTML:\s*false/.test(read('astro.config.mjs')),
+		'compressHTML is not false in astro.config.mjs, so the built page will regress');
+});
+
+check('M8/M9: no list row carries the section class, and #tiles is a real section', () => {
+	const page = read('src/pages/[...family].astro');
+	// A row with .cm-section increments the section counter, so the numbered
+	// headings skip and repeat.
+	const bad = [...page.matchAll(/<li class="[^"]*\bcm-section\b[^"]*"/g)];
+	assert(bad.length === 0,
+		`${bad.length} <li> element(s) carry .cm-section, which increments the section counter: ` +
+		bad.slice(0, 3).map((m) => m[0]).join(' | '));
+	// #tiles shipped with no class at all, so it had no number and no divider.
+	assert(/<section id="tiles" class="cm-section cm-section--pad">/.test(page),
+		'#tiles is not a .cm-section.cm-section--pad, so it renders unstyled and unnumbered');
+	assert(/<SectionHead title="Tiles & inline navigation" \/>/.test(page),
+		'#tiles still carries a literal &amp; in its title, which renders as "&amp;"');
+});
+
+check('M10/L5: the wrapping row is a real row, and the hero chips are in a row', () => {
+	const page = read('src/pages/[...family].astro');
+	// L5: .cm-card__body is `flex-direction: column`, so `cm-row--wrap` on it
+	// had nothing to wrap and the chips rendered as a centred column.
+	assert(!/class="cm-card__body cm-row cm-row--wrap"/.test(page),
+		'the wrap demo is still on .cm-card__body, which is a column flex container');
+	assert(/class="cm-row cm-row--wrap"/.test(page),
+		'the wrap demo is not on a .cm-row, so flex-wrap has a row to wrap');
+	// M10: chips in a row must be in a wrapping flex row, never a bare column.
+	// `.cm-hero__actions` is `display:flex; flex-wrap:wrap`, so the three
+	// gradient-token chips inside the SECOND one are a row. Find the instance
+	// that carries chips rather than the hero's own two buttons.
+	const rows = [...page.matchAll(/<div class="cm-hero__actions">([\s\S]*?)<\/div>/g)];
+	assert(rows.length >= 2, 'the hero action rows are gone');
+	const chipRow = rows.find((m) => (m[1].match(/class="cm-chip"/g) || []).length >= 3);
+	assert(chipRow,
+		'the gradient chips are not inside a .cm-hero__actions row, so they stretch to the column width');
+});
+
+check('M12: the terminal log <pre> has no newline between its lines', () => {
+	const built = builtHtml();
+	assert(built, 'dist/index.html is missing — run `npm run build` before the contract tests');
+	// Read the BUILT page, comments stripped: the note that explains the fix
+	// contains newlines inside a literal `<pre>` example, and the source slice
+	// would match that comment rather than the log.
+	const markup = built.replace(/<!--[\s\S]*?-->/g, '');
+	const at = markup.indexOf('data-cm-term-body');
+	assert(at > 0, 'the follow-mode terminal body is gone');
+	const open = markup.indexOf('<pre>', at);
+	const close = markup.indexOf('</pre>', at);
+	assert(open > 0 && close > open, 'the follow-mode terminal has no <pre> body');
+	const pre = markup.slice(open, close);
+	// A newline inside <pre> is a rendered blank line; `.cm-term__line` is
+	// display:block and supplies the break itself.
+	assert(!/\n/.test(pre),
+		'the log <pre> contains a newline, so every log row is followed by a blank line');
+	assert((pre.match(/cm-term__line/g) || []).length >= 5,
+		'the log <pre> lost its rows');
+});
+
+check('M13/M14: no [object Object] and no literal &lt;Alert&gt; in the built page', () => {
+	const built = builtHtml();
+	assert(built, 'dist/index.html is missing — run `npm run build` before the contract tests');
+	assert(!/\[object Object\]/.test(built),
+		'dist/index.html renders "[object Object]" — an Astro expression reached a text child');
+	// Comments are stripped first: the note explaining this fix quotes the
+	// entity it fixed, and the check must not fail on its own documentation.
+	const markup = built.replace(/<!--[\s\S]*?-->/g, '');
+	assert(!/&amp;lt;Alert&amp;gt;/.test(markup),
+		'dist/index.html renders a literal "&lt;Alert&gt;" — a JSX entity was double-escaped');
+	// Outside a <code> block a literal entity is visible to the reader; inside
+	// one it is the subject of the sentence.
+	assert(!/&lt;Alert&gt;/.test(markup.replace(/<code>[\s\S]*?<\/code>/g, '')),
+		'a literal "&lt;Alert&gt;" is visible outside a <code> block');
 });
