@@ -60,9 +60,8 @@ PATTERNS = [
      "window.matchMedia('(hover: hover)').matches", 'suite'),
 
     ('the timer opens even after the pointer has left',
-     JS, "if (bar.__cmNavHoverLast === trigger &&",
-     "if (bar.__cmNavHoverLast === trigger && navFine()) return;",
-     'harness'),
+     JS, "if (bar.__cmNavHoverLast !== trigger || !navFine() ||",
+     "if (false || !navFine() ||", 'harness'),
 
     ('the hover stops owning what it opened',
      JS, "bar.__cmNavHoverOwned = 1;",
