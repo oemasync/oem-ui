@@ -723,11 +723,25 @@ def run(pw):
         const marks = [...box.querySelectorAll('.cm-chart__slice, .cm-chart__ring')]
           .map(el => {
             const d = el.getAttribute('d');
-            const nums = (d.match(/-?[\\d.]+/g) || []).map(Number);
-            let maxR = 0;
-            for (let i = 0; i + 1 < nums.length; i += 2) {
-              maxR = Math.max(maxR, Math.hypot(nums[i] - cx, nums[i + 1] - cy));
+            // Walk the path by COMMAND, never by pairing raw numbers.
+            // An `A` is 7 numbers (rx ry rot large sweep x y) and only
+            // its LAST TWO are the endpoint; pairing the whole run as
+            // (x,y) read the radius operand as a point, so a ring of
+            // r=112 measured a vertex at ~397 and the radius check
+            // failed on correct output. M/L take 2 (with M's extra
+            // pairs an implicit L), Z takes 0, and anything else is
+            // not a mark this library draws.
+            const pts = [];
+            for (const seg of d.matchAll(/([MLAZ])([^MLAZ]*)/g)) {
+              const ns = (seg[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(Number);
+              if (seg[1] === 'M' || seg[1] === 'L') {
+                for (let i = 0; i + 1 < ns.length; i += 2) pts.push([ns[i], ns[i + 1]]);
+              } else if (seg[1] === 'A') {
+                for (let i = 0; i + 6 < ns.length; i += 7) pts.push([ns[i + 5], ns[i + 6]]);
+              }
             }
+            let maxR = 0;
+            for (const [x, y] of pts) maxR = Math.max(maxR, Math.hypot(x - cx, y - cy));
             const cs = getComputedStyle(el);
             return {cls: el.getAttribute('class'), tone: el.getAttribute('data-cm-tone'),
                     maxR: Math.round(maxR * 1000) / 1000, fill: cs.fill,

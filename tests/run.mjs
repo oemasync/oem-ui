@@ -22854,10 +22854,49 @@ check('the workbench specimens are in the showcase and the README', () => {
 		// the scoped rule painted one fill and the pie read as a disc.
 		assert(tones.length === 4, `expected a tone on 4 slices, got ${tones.length}`);
 		assert(new Set(tones).size === 4, `the tones repeat: ${tones.join(',')}`);
-		// The per-series rule is still emitted (a hand-written chart may
-		// use it); what changed is that the slice no longer depends on it.
-		assert(fills.length === 1, `expected one per-series slice rule, got ${fills.length}`);
+		// The per-series rule is gone for a polar type, and that is the
+		// whole fix: the attribute alone was never the claim.
+		assert(fills.length === 0, `a polar chart still emits a per-series slice fill: ${fills.join(',')}`);
 	});
+
+	/* WHICH RULE WINS, not which attribute exists. A pie's slices are
+	   its rows, so `.cm-chart__slice{fill:var(--cm-chart-tone,…)}` has
+	   to be the rule that paints them: a per-series
+	   `#uid .cm-chart__slice[data-cm-k=…]{fill:…}` outranks it on
+	   specificity ((1,1,0) against (0,1,0)) and paints every share one
+	   colour no matter how many tones the markup carries. The first
+	   version of this check asserted the tone attribute and the
+	   per-slice rule and stayed green while the pie rendered as a flat
+	   disc, because both were true of the losing side. */
+	const polarTypes = ['pie', 'radial'];
+	const cartesian = ['line', 'area', 'bar'];
+	const styleOf = (out) => (out.match(/<style class="cm-chart__style">([\s\S]*?)<\/style>/) || [, ''])[1];
+	const seriesSliceRules = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.map((m) => ({ sel: m[1].trim(), body: m[2] }))
+		.filter((r) => /\.cm-chart__slice\b/.test(r.sel) && /(^|;)\s*fill\s*:/.test(r.body)
+			&& /data-cm-k=/.test(r.sel));
+	for (const type of polarTypes) {
+		const out = markup({
+			type, title: type, h: 260, series: [{ key: 's', label: 'S' }],
+			data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+		}, 640);
+		check(`a ${type} emits no per-series slice fill rule, so the tone rule is the one that wins`, () => {
+			assert(seriesSliceRules(styleOf(out)).length === 0,
+				`${type} emits ${seriesSliceRules(styleOf(out)).map((r) => r.sel).join(' | ')}`);
+		});
+	}
+	for (const type of cartesian) {
+		const out = markup({
+			type, title: type, h: 260, series: [{ key: 's', label: 'S' }],
+			data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }],
+		}, 640);
+		check(`a ${type} still paints its series through the per-series slice rule`, () => {
+			// The other half: the polar fix must not cost the cartesian
+			// charts their series colours.
+			assert(seriesSliceRules(styleOf(out)).length === 1,
+				`${type} emits ${seriesSliceRules(styleOf(out)).length} per-series slice fill rules`);
+		});
+	}
 
 	const sheet = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
 	// The rule that DECLARES the fill, not the first block whose selector

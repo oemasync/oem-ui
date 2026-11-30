@@ -6604,7 +6604,23 @@
 	   rule that names it. Here the block also rewrites each fill to
 	   url(#uid-g-key), which is the gradient-id mechanism the gradient
 	   needs and the reason two charts on one page cannot collide. */
-	function chStyle(uid, ser) {
+	/* Which types put a SERIES on the slice mark. A polar chart's
+	   slices are its ROWS - one series over four shares is four
+	   categories, not four series - so a per-series slice fill there
+	   is a rule that outranks `.cm-chart__slice{fill:var(--cm-chart-
+	   tone,…)}` and paints every share one flat colour. MEASURED: the
+	   pie and the donut still rendered as one disc with seams after
+	   the per-slice tones landed, because this rule was emitted for
+	   them and won on specificity ((1,1,0) against (0,1,0)).
+
+	   Emitting the tone INTO this rule instead would make the five
+	   tone setters dead weight for polar charts and leave two places
+	   that decide a slice's colour, so the rule is simply not emitted
+	   for a polar type. The line, the bar, the area, the radar and the
+	   marker rules are untouched: those marks really are one per
+	   series. */
+	var SERIES_SLICE = { line: 1, area: 1, bar: 1, radar: 1 };
+	function chStyle(uid, ser, type) {
 		var out = [];
 		var decls = ser.map(function (s) {
 			return '--cm-chart-' + chIdent(s.key) + ':var(--chart-c' + s.tone + ')';
@@ -6618,7 +6634,9 @@
 			out.push('#' + uid + ' .cm-chart__stop' + sel + '[data-cm-stop="top"]{stop-color:' + v + ';stop-opacity:.42}');
 			out.push('#' + uid + ' .cm-chart__stop' + sel + '[data-cm-stop="base"]{stop-color:' + v + ';stop-opacity:.06}');
 			out.push('#' + uid + ' .cm-chart__bar' + sel + '{fill:' + v + '}');
-			out.push('#' + uid + ' .cm-chart__slice' + sel + '{fill:' + v + '}');
+			if (SERIES_SLICE[type]) {
+				out.push('#' + uid + ' .cm-chart__slice' + sel + '{fill:' + v + '}');
+			}
 			out.push('#' + uid + ' .cm-chart__radar' + sel + '{fill:color-mix(in srgb,' + v + ' 16%,transparent);stroke:' + v + '}');
 			out.push('#' + uid + ' .cm-chart__marker' + sel + '{stroke:' + v + '}');
 			out.push('#' + uid + ' .cm-chart__tip-dot' + sel + ',#' + uid + ' .cm-chart__legend-dot' + sel + '{background:' + v + '}');
@@ -7140,7 +7158,7 @@
 			' data-cm-chart-title="' + chEsc(cfg.title || 'chart') + '"' +
 			' data-cm-chart-desc="' + chEsc(cfg.description || cfg.title || 'chart') + '"' +
 			' data-cm-chart-state="idle">' +
-			'<style class="cm-chart__style">' + chStyle(uid, ser) + '</style>' +
+			'<style class="cm-chart__style">' + chStyle(uid, ser, cfg.type || 'line') + '</style>' +
 			'<div class="cm-chart__plot">' + chartPlot(cfg) + '</div>' +
 			(legend ? '<ul class="cm-chart__legend" role="list">' + legend + '</ul>' : '') +
 			'<div class="cm-sr-only" id="' + uid + '-data"><table class="cm-chart__table"><caption>' +
