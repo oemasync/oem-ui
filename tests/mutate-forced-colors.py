@@ -151,15 +151,17 @@ def main():
 		return 2
 	# The unmutated sheet through the SAME path, first, once per style. The
 	# only cases it may fail are the ones with nothing to measure (a table row
-	# cannot take focus), and a mutant is killed only by a case that passes
-	# here. A style whose guard or deltas have not landed fails here, which is
-	# the sweep refusing to run rather than reporting a verdict.
+	# cannot take focus) and the forced-only ones (the base layer's background
+	# images, which are the canvas they sit on with forced colors off), and a
+	# mutant is killed only by a case that passes here. A style whose guard or
+	# deltas have not landed fails here, which is the sweep refusing to run
+	# rather than reporting a verdict.
 	baseline, absent = set(), set()
 	for style in styles:
 		_, _, failed, nothing = run_one(('baseline', css, style))
 		baseline |= set(failed)
 		absent |= set(nothing)
-	real = [n for n in baseline if n not in absent]
+	real = [n for n in baseline if n not in absent and n not in harness().FORCED_ONLY_NAMES]
 	if real:
 		print('the unmutated build already fails: %s' % ', '.join(sorted(real)))
 		return 2
