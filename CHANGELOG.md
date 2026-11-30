@@ -32,6 +32,7 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
+- The compare view's frames are sized by `.cm-compare__frame` from the new `--compare-frame-h`/`--compare-frame-min-h` tokens instead of an inline `style` on each `<iframe>`. The old inline value was `calc(var(--doc-header-h) * 3)`, about 170px - too short to compare a whole family page - and an inline style is a design decision the library keeps out of markup. The rule sits in the page's own `<style>` block rather than `components.css`, which 17 other worktrees are editing; `tests/styles/compare.mjs` now asserts the frames carry no inline style, that the class is declared, and that its sizes come from tokens.
 - `tests/mutate-logical-props.py` holds its restore snapshot in memory and byte-verifies every restore, so an interrupted sweep can no longer leave a mutant applied; `--skip N` resumes one.
 - Calendar/foundation page overflow at 402px and 320px (swatch value wrap).
 - Hovered list and table rows now carry their descendants' colour, border and background instead of leaving chips, status codes, icons and table actions at their resting paint.
