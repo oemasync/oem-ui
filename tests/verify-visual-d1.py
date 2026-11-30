@@ -180,6 +180,13 @@ BADGE_JS = r"""
   const rail = document.querySelector('.cm-guildrail');
   if (!rail) return null;
   const rb = rail.getBoundingClientRect();
+  // overflow-y: auto clips at the PADDING box, not the border box, so the
+  // clip rect is inset by the rail's own border widths.
+  const rcs = getComputedStyle(rail);
+  const clipTop = rb.y + parseFloat(rcs.borderTopWidth || 0);
+  const clipRight = rb.right - parseFloat(rcs.borderRightWidth || 0);
+  const clipBottom = rb.bottom - parseFloat(rcs.borderBottomWidth || 0);
+  const clipLeft = rb.x + parseFloat(rcs.borderLeftWidth || 0);
   const gap = parseFloat(getComputedStyle(rail).rowGap) || 0;
   const out = [];
   for (const item of document.querySelectorAll('.cm-guildrail__item')) {
@@ -196,10 +203,15 @@ BADGE_JS = r"""
     out.push({
       label: item.getAttribute('aria-label'), badge: r(bb), icon: ib ? r(ib) : null, item: r(it),
       prev: pb ? r(pb) : null, gap,
+      // The badge hangs off the item's corner, so it is MEANT to overlap the
+      // item's own 1px border; only the icon's rect decides whether it covers
+      // the monogram.
       overlapIcon: hit(bb, ib), overlapItem: hit(bb, it), overlapPrev: hit(bb, pb),
-      insideRail: bb.y >= rb.y - 0.5 && bb.right <= rb.right + 0.5,
-      railTop: rb.y, railRight: rb.right,
-      clipped: bb.y < rb.y - 0.5,
+      insideRail: bb.y >= clipTop - 0.5 && bb.right <= clipRight + 0.5
+                  && bb.bottom <= clipBottom + 0.5 && bb.x >= clipLeft - 0.5,
+      railTop: clipTop, railRight: clipRight, railBottom: clipBottom, railLeft: clipLeft,
+      clipped: bb.y < clipTop - 0.5 || bb.x < clipLeft - 0.5
+               || bb.right > clipRight + 0.5 || bb.bottom > clipBottom + 0.5,
     });
   }
   return out;
@@ -381,6 +393,16 @@ def run(theme, width, height):
             # clip rect. Those are the three checks below.
             check(f'{tag} (f) badge "{x["label"]}" has a non-zero box',
                   x['badge']['w'] > 0 and x['badge']['h'] > 0, f'badge {x["badge"]}')
+            # The discriminator. A badge that clears its own item entirely is
+            # the B3 defect: MEASURED on 639b93e the badge sat 6px above the
+            # item's border box (inset -23px, from the percentage that resolved
+            # against the 44px item), so it touched nothing it belonged to and
+            # read as a speck floating in the gap. The fixed offset overlaps the
+            # item's corner by 1px, so this is exactly the property that
+            # separates the two trees at both widths and in both themes.
+            check(f'{tag} (f) badge "{x["label"]}" is anchored to its own item corner',
+                  x['overlapItem'],
+                  f'badge {x["badge"]} does not touch item {x["item"]}')
             check(f'{tag} (f) badge "{x["label"]}" misses the item above',
                   not x['overlapPrev'], f'badge {x["badge"]} overlaps {x["prev"]}')
             check(f'{tag} (f) badge "{x["label"]}" is inside the rail clip rect',
