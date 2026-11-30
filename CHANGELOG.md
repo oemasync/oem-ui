@@ -1,6 +1,7 @@
 ## Unreleased — terminal-refined redesign
 
 ### Added
+- Compare view: `/compare/<family>/` renders the same family in two styles side by side (two iframes of `/f/<family>/?cm-style=void|iris`, each with its own accessible title, stacked below 760px). The family list is imported from `src/astro/families.ts` rather than restated, and `tests/styles/compare.mjs` asserts from `dist/` that every family has a page, that each carries exactly the two styled frames, and that no second copy of the list exists.
 - Multi-style: `src/styles/styles/iris.css` (the iris component deltas — decorations hidden, one structural gap, no colour and no specificity) with `tests/styles/delta.mjs` to hold that contract.
 - Multi-style axis: `data-cm-style="void|iris"` on `<html>`, independent of `data-theme`. `src/js/cli-mono-style-guard.js` (a second FOUC guard, separate from the byte-synced theme guard), `cliMono.getStyle/applyStyle/cycleStyle/styleInitScript`, a `[data-cm-style-toggle]` binder, and `tests/styles.mjs` + `tests/styles/runtime.mjs` wired into `npm test`. A page that declares no `data-cm-styles` is unchanged.
 - The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.
