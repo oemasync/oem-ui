@@ -1,6 +1,15 @@
 ## Unreleased — terminal-refined redesign
 
 ### Added
+- `install.sh --styles <list>` distributes a style: the style's
+  `<name>.tokens.css`, `<name>.css` and (when it has one) `<name>.font.css`
+  beside the layers, the `fonts/` directory with its OFL.txt, and the
+  separate `src/js/cli-mono-style-guard.js`. Without the flag an install is
+  byte-identical to before the flag existed, which the suite proves by
+  diffing an install of this script against one of the base commit.
+  `check-design-sync.sh` treats the style surface as optional (ALT, not MAP)
+  and compares it when present; `make-scoped-entry.mjs --style <name>` adds a
+  style to a scoped entry.
 - Multi-style: `src/styles/styles/iris.css` (the iris component deltas — decorations hidden, one structural gap, no colour and no specificity) with `tests/styles/delta.mjs` to hold that contract.
 - Multi-style axis: `data-cm-style="void|iris"` on `<html>`, independent of `data-theme`. `src/js/cli-mono-style-guard.js` (a second FOUC guard, separate from the byte-synced theme guard), `cliMono.getStyle/applyStyle/cycleStyle/styleInitScript`, a `[data-cm-style-toggle]` binder, and `tests/styles.mjs` + `tests/styles/runtime.mjs` wired into `npm test`. A page that declares no `data-cm-styles` is unchanged.
 - The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.

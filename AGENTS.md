@@ -24,10 +24,14 @@ tests/run.mjs               contract tests
 
 ## Rules that are easy to break by accident
 
-1. **Tokens are the only place values live.** No hex, px, or timing literals
-   in `components.css`. A hardcoded value is a rebrand bug.
-2. **Load order is `tokens → base → components`.** Each layer must work with
-   only the layers above it present.
+1. **Values live only in token files** — `src/styles/tokens.css` and
+   `src/styles/styles/*.tokens.css`. No hex, px, or timing literals in
+   `components.css`, and none in a style's `*.css` either. A hardcoded value
+   is a rebrand bug.
+2. **Load order is `tokens → [style.tokens, style.font] → base → components →
+   [style.css]`.** Each layer must work with only the layers above it
+   present. The style block is optional: a consumer that installs no style
+   loads today's three files, and nothing changes for them.
 3. **Astro tree-shakes side-effect-only frontmatter imports.** The runtime
    must be loaded with `<script src="../js/cli-mono.js"></script>`. A
    frontmatter `import` compiles fine and silently does nothing at runtime —
@@ -68,6 +72,29 @@ tests/run.mjs               contract tests
     never `--chroma-*` directly (the `data-cm-chroma="off"` switch only
     reaches `--tone`), and never a hue as the only cue. Add the state to
     `STATE_HUES` in `tests/run.mjs` and run `node tests/mutate-chroma.mjs`.
+
+## Rules for a style (`src/styles/styles/`)
+
+A style is a second LOOK — typeface, radii, palette — and it is INDEPENDENT
+of the theme. `data-cm-style` never writes `data-theme`, and a page that
+declares no `data-cm-styles` is byte-for-byte what it is today.
+
+A new style ships its tokens, its deltas, a `tests/styles/` check, and it
+passes the per-style harness sweeps. All four, or it is not a style.
+
+`iris.css` (the deltas file) carries rules of its own, because it loads
+AFTER `components.css` and could silently undo it:
+
+- **Every selector starts with `:where([data-cm-style='iris'])`**, so the
+  file adds no specificity and only ever ties — which source order then
+  breaks in the library's favour.
+- **No colour properties at all.** A same-specificity rule loaded after
+  `components.css` would beat its `forced-colors` block and erase a state.
+  Every colour change goes through tokens.
+- **Values are keywords, `0` or `var()` only** — never a literal, never a
+  hex.
+- **Logical properties only** (`border-radius`, `padding-inline`, never
+  `padding-left`). The built-CSS Direction baseline scans for this.
 
 ## Verifying your change
 
