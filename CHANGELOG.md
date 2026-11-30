@@ -1,6 +1,9 @@
 ## Unreleased — terminal-refined redesign
 
 ### Added
+- Multi-style: `src/styles/styles/iris.css` (the iris component deltas — decorations hidden, one structural gap, no colour and no specificity) with `tests/styles/delta.mjs` to hold that contract.
+- Multi-style axis: `data-cm-style="void|iris"` on `<html>`, independent of `data-theme`. `src/js/cli-mono-style-guard.js` (a second FOUC guard, separate from the byte-synced theme guard), `cliMono.getStyle/applyStyle/cycleStyle/styleInitScript`, a `[data-cm-style-toggle]` binder, and `tests/styles.mjs` + `tests/styles/runtime.mjs` wired into `npm test`. A page that declares no `data-cm-styles` is unchanged.
+- The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.
 - `Sparkline.astro` and the `.cm-spark*` family: one series, no axes, for a table cell. The points arrive in the markup (no runtime), the scale is computed in the component, and `label` + `summary` are required props so the shape always carries an accessible name and the trend in words. New `--spark-h` token; the line/dot draw in the chart scale (`--chart-c1`/`c2`/`c4`) and clear 3:1 on every surface in both themes; forced-colors rules keep the mark in system colours.
 - New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-width`, `--focus-width-coarse`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--spark-h`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
 - `scripts/measure-contrast.mjs` for regenerating the contrast document from `tokens.css`.
@@ -9,6 +12,7 @@
 - Opt-in `.cm-hero__title--caret` modifier for the blinking caret.
 
 ### Changed
+- `tests/verify-status-colour.py` sweeps every style the page names on `<html data-cm-styles>` times every theme: the choice is seeded in `localStorage` under `cm-style` the way a returning visitor's arrives, and `<html data-cm-style>` is asserted to have taken it. Every check name carries the style, so a failure names the style that broke. A page that names no styles still runs once, with byte-identical output to the single-style run.
 - Terminal-refined restyle across components: sheet/drawer/alert panels, calendar, charts, code blocks, dialogs, dropdowns, popovers, tooltips, toasts, hovercards, chat, navigation, search, quiz, auth cards, readme blocks, prose, hero, cards, tiles, term, artwork.
 - Showcase page (`src/pages/[...family].astro`) reorganised into family pages with section heads, family grid on `/`, install snippet, display-size page head.
 - Chart grey ramp `--chart-c2`..`--chart-c5` re-spaced (constant ~1.44 dark / ~1.52 light step) so every series is now >= 3:1 on every surface in both themes.
@@ -16,6 +20,7 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
+- `tests/mutate-logical-props.py` holds its restore snapshot in memory and byte-verifies every restore, so an interrupted sweep can no longer leave a mutant applied; `--skip N` resumes one.
 - Calendar/foundation page overflow at 402px and 320px (swatch value wrap).
 - Hovered list and table rows now carry their descendants' colour, border and background instead of leaving chips, status codes, icons and table actions at their resting paint.
 - Rows containing form controls (checkbox, switch, input, select, disclosure) use a non-inverting hover so native controls keep their own paint; inline code now follows the inverted hover.

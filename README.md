@@ -5035,8 +5035,76 @@ each source check can fail.
 cliMono.getTheme();      // 'dark' | 'light'
 cliMono.applyTheme('light');
 cliMono.toggleTheme();
+cliMono.getStyle();      // 'void' | 'iris' | ... whatever <html> offers
+cliMono.applyStyle('iris');   // sets data-cm-style AND persists it
+cliMono.cycleStyle();    // next offered style, wrapping
 cliMono.init(rootEl);    // re-bind after client-side navigation
 ```
+
+#### Styles: a second look, independent of the theme
+
+A *style* is the whole look at once — typeface, radii, palette. `void` is
+the terminal look and stays the default; `iris` is the dashboard look.
+A style is **independent of the theme**, so `data-cm-style` never writes
+`data-theme`: a site can offer iris in dark and in light.
+
+A page opts in by naming what it offers, once, on the root element:
+
+```html
+<html data-cm-styles="void,iris">          <!-- offered, in cycle order -->
+      data-cm-style="void">                <!-- optional: the author's pick -->
+      data-cm-style-key="my-site-style">   <!-- optional: storage key, default cm-style -->
+```
+
+**A page that declares no `data-cm-styles` has exactly one style and the
+whole axis is inert.** `getStyle()` reports `void`, `applyStyle()` refuses
+anything, and the guard below writes nothing — which is why every existing
+consumer is byte-identical after this change.
+
+Resolution order, highest first, and the same order in the guard and in
+`getStyle()`, so a reload cannot disagree with the first paint:
+
+1. `?cm-style=iris` in the URL. **Never persisted** — a compare view puts
+   one style in each iframe and the two frames must not share a choice.
+2. the stored choice, under `data-cm-style-key` (default `cm-style`).
+3. the author's own `data-cm-style` attribute.
+
+A value the list does not offer is ignored at every step, so a typo cannot
+brick the next visit into a style with no CSS behind it.
+
+`applyStyle(name)` fires a `cm:style` event on `<html>` with
+`detail.style`, and keeps the `theme-color` meta in step by re-reading
+`--bg` — the chrome colour follows the style's palette, not a literal.
+
+A button opts in with `data-cm-style-toggle`; the runtime labels it with
+the style it will switch **to** (`aria-label="Switch to iris style"`) and
+keeps `aria-pressed` honest when there is a second style to be pressed
+away from. Binding is per element via `data-cm-style-toggle-bound`, so a
+second `init()` is still a no-op.
+
+#### The style FOUC guard
+
+`src/js/cli-mono-style-guard.js` is the style half of the head guard, and
+a **separate file** from `cli-mono-theme-guard.js`: that one is byte-synced
+into consumers and is asserted to touch `data-theme` and nothing else.
+
+```astro
+---
+import styleGuard from '../js/cli-mono-style-guard.js?raw';
+---
+<head>
+  <script is:inline set:html={themeGuard} />
+  <script is:inline set:html={styleGuard} />   <!-- after the theme guard, before CSS -->
+```
+
+`cliMono.styleInitScript()` returns the same code as a string, for a
+consumer that copied only the runtime. It is a copy, so
+`tests/styles/runtime.mjs` compares the two byte for byte and fails on any
+difference.
+
+Run the style tests on their own with `node tests/styles.mjs` (or
+`node tests/styles/runtime.mjs`); `npm test` runs them after the contract
+suite.
 
 `init()` can be called as often as a page likes. It binds each element once,
 and it lets go of what it bound for elements that have since left the
