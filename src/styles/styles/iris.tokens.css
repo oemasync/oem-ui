@@ -22,7 +22,10 @@
 /* -------------------------------------------------------------------------
  * iris, dark (what `data-cm-style="iris"` with no data-theme resolves to)
  * ---------------------------------------------------------------------- */
-:root[data-cm-style='iris'],
+/* The document dark block carries `:not([data-theme='light'])` at (0,3,0)
+ * so it beats void's light block at (0,2,0) whatever the load order: a
+ * consumer who loads void after this file must not repaint iris dark. */
+:root[data-cm-style='iris']:not([data-theme='light']),
 :root[data-cm-style='iris'][data-theme='dark'] {
 	/* surfaces */
 	--bg: #09090b;

@@ -125,7 +125,9 @@ function classify(blocks, mediaPrintAt) {
 		if (mediaPrintAt !== -1 && b.at > mediaPrintAt) key = 'print';
 		else if (/\[data-cm-theme='dark'\]/.test(b.sel)) key = 'scoped-dark';
 		else if (/\[data-cm-theme='light'\]/.test(b.sel)) key = 'scoped-light';
-		else if (/data-theme='light'/.test(b.sel)) key = 'light';
+		// `:not([data-theme='light'])` is the DARK document selector, so the
+		// light test must not read the negation as an opt-in.
+		else if (/data-theme='light'/.test(b.sel.replace(/:not\(\[data-theme='light'\]\)/g, ''))) key = 'light';
 		else key = 'dark';
 		if (out[key] !== undefined) {
 			throw new Error(`two blocks classify as ${key}: "${out[key].sel}" and "${b.sel}"`);
@@ -226,6 +228,10 @@ function suiteFor(file, src) {
 		}
 		assert(/data-cm-theme='dark'/.test(blocks['scoped-dark'].sel), 'the scoped dark block must select [data-cm-theme=dark]');
 		assert(/data-cm-theme='light'/.test(blocks['scoped-light'].sel), 'the scoped light block must select [data-cm-theme=light]');
+		// The document dark block must out-specify void's light block, or a
+		// consumer loading void after this file repaints iris dark.
+		assert(/:not\(\[data-theme='light'\]\)/.test(blocks.dark.sel),
+			`the dark block selector "${blocks.dark.sel}" does not carry :not([data-theme='light']), so void's light block at (0,2,0) can beat it`);
 	});
 
 	for (const theme of ['dark', 'light']) {
