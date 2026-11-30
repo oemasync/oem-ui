@@ -53,7 +53,7 @@ const MUTANTS = [
 		'hardcode the emphasis colour instead of using the token (a rebrand bug)',
 		'src/styles/base.css',
 		/^strong, b { color: var\(--ink\); font-weight: 700; \}/m,
-		'color: #e8e8e8; font-weight: 700; }',
+		'strong, b { color: #e8e8e8; font-weight: 700; }',
 	],
 	[
 		'scope it to a class instead of the bare element (a bare <strong> stops working)',
@@ -65,7 +65,7 @@ const MUTANTS = [
 		'keep the element but orphan the weight, so it is a colour-only nudge again',
 		'src/styles/base.css',
 		/^strong, b { color: var\(--ink\); font-weight: 700; \}$/m,
-		'}',
+		'strong, b { color: var(--ink); }',
 	],
 	[
 		// The global-flag trap, hit while writing this file. A non-global
@@ -103,8 +103,8 @@ const MUTANTS = [
 	[
 		'flatten --ink onto --ink-dim, so emphasis is indistinguishable',
 		'src/styles/tokens.css',
-		/^\t--line-soft: #1c1c1c;\n\t*\n\t--ink: #e8e8e8;/m,
-		'--line-soft: #1c1c1c;'+BS+'n'+BS+'t*'+BS+'n'+'--ink: #9c9c9c;',
+		/^	--line-soft: #1c1c1c;\n\n	--ink: #e8e8e8;/m,
+		'	--line-soft: #1c1c1c;\n\n	--ink: #9c9c9c;',
 	],
 	[
 		// components.css has no top-level :root, so the anchor is its

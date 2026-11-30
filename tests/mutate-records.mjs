@@ -32,7 +32,6 @@ const MUTATIONS = [
 	},
 	{
 		name: 'the stat value out-shouts the section heading',
-		all: true,
 		file: 'src/styles/components.css',
 		from: /^\.cm-stat__val\s*\{([\s\S]*?)font-size:\s*var\(--text\);/m,
 		to: '.cm-stat__val {$1font-size: 1.9rem;',
@@ -70,7 +69,6 @@ const MUTATIONS = [
 	},
 	{
 		name: 'the dot is no longer centred on the rail',
-		all: true,
 		file: 'src/styles/components.css',
 		from: /^\.cm-timeline__item::after\s*\{([\s\S]*?)inset-inline-start:\s*-0\.25rem;/m,
 		to: '.cm-timeline__item::after {$1left: 0;',
@@ -159,6 +157,7 @@ const MUTATIONS = [
 		name: 'the records showcase section is unlinked from the nav',
 		file: 'src/pages/[...family].astro',
 		from: "	'code', 'overlays', 'records'",
+		to: "	'code', 'overlays',",
 		expectFail: 'the records section is not in the nav',
 	},
 	{
