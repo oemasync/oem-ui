@@ -1,0 +1,94 @@
+/* iris.css — the iris component deltas, and nothing else.
+ *
+ * WHAT THIS FILE IS. A style is a second axis on top of the theme, so the
+ * palette, the type scale and the radii reach iris through tokens
+ * (styles/iris.tokens.css) and never through a declaration here. What is
+ * left over is what a token cannot express: a decoration the terminal look
+ * draws and iris does not, and a structural rule that has to be re-stated
+ * because the hook token it would use does not exist yet.
+ *
+ * THREE RULES, EACH LOAD-BEARING:
+ *
+ * 1. Every selector starts with `:where([data-cm-style='iris'])`. `:where()`
+ *    is zero-specificity, so a rule here adds nothing to the cascade and
+ *    only source order decides. That is what lets a consumer drop this file
+ *    in after components.css without a specificity war.
+ *
+ * 2. NO COLOUR PROPERTIES. Not `color`, not `background*`, not
+ *    `border-color`, not `outline-color`, not `fill`, not `stroke`, not a
+ *    coloured `box-shadow`, not `text-decoration-color`. components.css
+ *    ends with an `@media (forced-colors: active)` block that repaints
+ *    state in system colours; a same-specificity colour rule loaded after
+ *    it would beat that block and erase a state in Windows High Contrast.
+ *    Colour is a token's job, so the forced-colors block keeps the last
+ *    word. tests/styles/delta.mjs enforces this.
+ *
+ * 3. Values are keywords, `0` or `var()` of a declared token. No hex, no
+ *    `rgb()`, no `px`/`rem`/`em`/`ms`/`s`/`ch` literal (a bare `0` is not
+ *    a literal, it is the identity). Logical properties only — `inline-*`
+ *    and `block-*`, never `left`/`right`/`margin-left`, so the built-CSS
+ *    Direction baseline stays true. delta.mjs enforces all three.
+ *
+ * NOTHING LOADS THIS FILE YET. The showcase gains `data-cm-styles` in a
+ * later slice; until then a page that declares no style is byte-identical
+ * to today.
+ */
+
+/* ---------- decorations the terminal look draws ---------- */
+/* The kicker's `~/` prefix: a path, which is terminal furniture. The
+   label itself stays, so the line keeps its text and only loses the
+   prompt. `.cm-kicker--plain` already has no mark and needs no rule. */
+:where([data-cm-style='iris']) .cm-kicker::before { content: none; }
+
+/* The spec's bracketed `[ label ]` caption. The rule keeps the element's
+   own box (padding, the bottom rule) and drops only the generated label,
+   so a spec block still reads as a titled band rather than collapsing. */
+:where([data-cm-style='iris']) .cm-spec::before { content: none; }
+
+/* The prose h2's `## ` marker: markdown source showing through the
+   rendered heading. */
+:where([data-cm-style='iris']) .cm-prose h2::before { content: none; }
+
+/* The terminal title's brackets. The title text is the author's, the
+   brackets are the machine's. */
+:where([data-cm-style='iris']) .cm-term__title::before,
+:where([data-cm-style='iris']) .cm-term__title::after { content: none; }
+
+/* The search field's `$` prompt. The svg beside it is already
+   `display: none` in components.css and the `::before` is what paints
+   the glyph, so dropping the pseudo-element leaves the field's
+   left-gutter arithmetic untouched. */
+:where([data-cm-style='iris']) .cm-search__icon::before { content: none; }
+
+/* The message header's `$ ` lead-in. The header row keeps its name and
+   timestamp and loses the shell prompt in front of them. */
+:where([data-cm-style='iris']) .cm-msg__header::before { content: none; }
+
+/* ---------- decorations the terminal look blinks ---------- */
+/* The hero's blinking `_`. The caret is a terminal cursor, not a brand
+   mark iris uses; `.cm-hero__title` keeps its baseline. */
+:where([data-cm-style='iris']) .cm-hero__title--caret::after { content: none; }
+
+/* The standalone cursor block, emitted by PageHead and by the header
+   brand. `display: none` rather than `content: none`, because this one
+   is an element with a box and no pseudo-element to empty. The
+   reduced-motion block in components.css sets its opacity; hiding it
+   makes that rule moot here instead of contradictory. */
+:where([data-cm-style='iris']) .cm-cursor { display: none; }
+
+/* The header brand's `$` prompt, an aria-hidden span rather than a
+   pseudo-element, so it needs the element rule. */
+:where([data-cm-style='iris']) .cm-header__prompt { display: none; }
+
+/* ---------- structural deltas ---------- */
+/* The header brand loses its prompt and its cursor, so the gap the
+   stylesheet left between them would otherwise open in front of the
+   name. Logical property, keyword value. */
+:where([data-cm-style='iris']) .cm-header__brand { column-gap: 0; }
+
+/* The status glyphs (the mark glyphs on alerts, toasts and status codes)
+   are deliberately NOT hidden: they are the non-hue cue rule 11 of
+   AGENTS.md requires, and iris keeps them for the same reason void
+   does. This comment is the record of that decision, because a later
+   reader who greps for a decoration sweep will find the list above and
+   wonder where the glyphs went. */
