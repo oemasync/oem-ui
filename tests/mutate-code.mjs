@@ -94,14 +94,14 @@ const MUTATIONS = [
 		name: 'the code bar stops flattening the pre default it wraps',
 		file: 'src/styles/components.css',
 		from: '\tborder-inline-start: 0;\n\tborder-radius: 0;',
-		to: '\tborder-left: 0;\n\tborder-radius: var(--radius-sm);',
+		to: '	border-inline-start: 0;\n	border-radius: var(--radius-sm);',
 		expectFail: 'the code bar flattens the pre default it wraps',
 	},
 	{
 		name: 'the code bar goes back to asymmetric insets',
 		file: 'src/styles/components.css',
 		from: 'when every element inside it is correctly placed. */\n	padding: 0 var(--space-2);',
-		to: '	padding: 0 var(--space-2) 0 var(--space-4);',
+		to: 'when every element inside it is correctly placed. */\n	padding: 0 var(--space-2) 0 var(--space-4);',
 		expectFail: 'the code bar is symmetric, so the copy button is not hugging the edge',
 	},
 	{
