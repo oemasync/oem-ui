@@ -79,7 +79,7 @@ TOKENS = 'src/styles/tokens.css'
 
 ADD_REACTION = ('<button type="button" class="cm-icon-btn" '
                 'aria-label="Add a reaction to this message">+</button>')
-BAR = '<div class="cm-msglist__actions">\n' + TAB * 10 + ADD_REACTION + '\n' + TAB * 9 + '</div>'
+BAR = ('<div class="cm-msglist__actions" role="toolbar"' ' aria-label="Message actions">\n' + TAB * 11 + ADD_REACTION + '\n' + TAB * 10 + '</div>')
 
 MENTION_OLD = ('.cm-msglist__msg--mention {\n' + TAB + 'border-inline-start: 2px solid var(--ink);\n'
                + TAB + 'padding-inline-start: calc(var(--space-2) - 2px);\n'
@@ -138,10 +138,10 @@ MUTANTS = [
      'the toolbar is not parked on the fourth track, so it would land wherever auto-flow put it',
      None, 'one'],
     ['the last row ships an empty toolbar', ASTRO, BAR,
-     '<div class="cm-msglist__actions"></div>',
+     '<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions"></div>',
      'the action toolbar carries 0 buttons - the contract wants ONE', 'data-message-id="ml8"', 'one'],
     ['the last row gives up its action cell', ASTRO,
-     TAB * 9 + '<div class="cm-msglist__actions">\n' + TAB * 10 + ADD_REACTION + '\n' + TAB * 9 + '</div>\n',
+     TAB * 10 + '<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions">\n' + TAB * 11 + ADD_REACTION + '\n' + TAB * 10 + '</div>\n',
      '',
      '6 action toolbars for 6 message rows - every row but the system note carries one',
      'data-message-id="ml8"', 'one'],
@@ -157,37 +157,35 @@ MUTANTS = [
      'the gutter stamp must be visibility:hidden (not removed): it is still the column the grid reserves',
      None, 'one'],
     ['a continuation row stamps itself a second time', ASTRO,
-     TAB * 9 + '<div class="cm-msglist__main">\n' + TAB * 10
-     + '<div class="cm-msglist__msg">\n' + TAB * 11
-     + '<p class="cm-msglist__text">same author, three minutes on:',
-     TAB * 9 + '<div class="cm-msglist__main">\n' + TAB * 10
+     TAB * 10 + '<div class="cm-msglist__main">\n' + TAB * 11
+     + '<div class="cm-msglist__text">same author, three minutes on:',
+     TAB * 10 + '<div class="cm-msglist__main">\n' + TAB * 11
      + '<p class="cm-msglist__meta"><b class="cm-msglist__author">alex</b>'
-     + '<time datetime="2026-10-10T11:13">11:13</time></p>\n' + TAB * 10
-     + '<div class="cm-msglist__msg">\n' + TAB * 11
-     + '<p class="cm-msglist__text">same author, three minutes on:',
+     + '<time datetime="2026-10-10T11:13">11:13</time></p>\n' + TAB * 11
+     + '<div class="cm-msglist__text">same author, three minutes on:',
      'a grouped row still stamps itself in a meta line - that is the double stamp this rule exists to stop',
      None, 'one'],
     ['a continuation row loses the stamp that is its only one', ASTRO,
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:14">11:14</time></span>\n',
+     TAB * 10 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:14">11:14</time></span>\n',
      '',
      'a grouped row has no stamp at all: the header is gone and the gutter is its only one', None, 'one'],
     ['an ungrouped row loses the meta line that stamps it', ASTRO,
-     TAB * 10 + '<p class="cm-msglist__meta"><b class="cm-msglist__author">alex</b>'
+     TAB * 11 + '<p class="cm-msglist__meta"><b class="cm-msglist__author">alex</b>'
      + '<time datetime="2026-10-10T11:12">11:12</time></p>\n',
      '',
      'an ungrouped row must carry exactly one meta line, with its own stamp', None, 'one'],
 
     # --- C: the grouped row keeps an EMPTY avatar slot ---
     ['the continuation row drops its empty avatar slot', ASTRO,
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:13">11:13</time></span>\n'
-     + TAB * 9 + '<span class="cm-msglist__avatar"></span>\n',
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:13">11:13</time></span>\n',
+     TAB * 10 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:13">11:13</time></span>\n'
+     + TAB * 10 + '<span class="cm-msglist__avatar"></span>\n',
+     TAB * 10 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:13">11:13</time></span>\n',
      'N empty avatar slots for M grouped rows - the slot is what keeps the text aligned', None, 'one'],
     ['the empty slot is dressed as a real avatar', ASTRO,
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:14">11:14</time></span>\n'
-     + TAB * 9 + '<span class="cm-msglist__avatar"></span>\n',
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:14">11:14</time></span>\n'
-     + TAB * 9 + '<span class="cm-avatar cm-msglist__avatar" aria-hidden="true"></span>\n',
+     TAB * 10 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:14">11:14</time></span>\n'
+     + TAB * 10 + '<span class="cm-msglist__avatar"></span>\n',
+     TAB * 10 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:14">11:14</time></span>\n'
+     + TAB * 10 + '<span class="cm-avatar cm-msglist__avatar" aria-hidden="true"></span>\n',
      'N empty avatar slots for M grouped rows - the slot is what keeps the text aligned', None, 'one'],
     ['the empty slot opens a different width than a real avatar', TOKENS,
      TAB + '--msglist-avatar: 2.5rem;\n',
@@ -264,9 +262,9 @@ MUTANTS = [
      '<div class="cm-msglist__msg" data-message-id="ml4" data-scroll-anchor>',
      'a row outside cm-scroller__item skips the scroller content-visibility contract', None, 'one'],
     ['the system row stops composing .cm-marker', ASTRO,
-     'cm-msglist__msg--system" data-message-id="ml6" data-scroll-anchor>\n' + TAB * 9
+     'cm-msglist__msg--system" data-message-id="ml6" data-scroll-anchor>\n' + TAB * 10
      + '<div class="cm-marker cm-marker--border">',
-     'cm-msglist__msg--system" data-message-id="ml6" data-scroll-anchor>\n' + TAB * 9
+     'cm-msglist__msg--system" data-message-id="ml6" data-scroll-anchor>\n' + TAB * 10
      + '<div class="cm-msglist__system-note">',
      'the system row does not compose .cm-marker - it would be a second system-note implementation',
      None, 'one'],
