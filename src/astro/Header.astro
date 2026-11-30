@@ -89,6 +89,19 @@ interface Props {
 	 * does nothing when pressed - for a thumb and for a screen reader.
 	 */
 	groups?: { label: string; links: Link[] }[];
+	/**
+	 * The styles this page offers, in cycle order: `['void', 'iris']`.
+	 * With two or more, the header renders a style toggle beside the
+	 * theme toggle; with fewer it renders nothing, so a page with one
+	 * style is byte-identical to one written before the axis existed.
+	 *
+	 * The BUTTON ships no label of its own beyond the next style's name:
+	 * the runtime sets `aria-label` ("Switch to iris style") and
+	 * `aria-pressed` on every `[data-cm-style-toggle]` at init and after
+	 * each change, so the accessible name is never a build-time guess
+	 * that goes stale the moment the visitor switches.
+	 */
+	styles?: string[];
 }
 
 const {
@@ -99,7 +112,23 @@ const {
 	extraLinks = [],
 	rail = false,
 	groups = [],
+	styles = [],
 } = Astro.props;
+
+/* One style is not a switch. The list is normalised the same way the
+   guard and the runtime normalise `data-cm-styles`, so a trailing comma
+   in a page's declaration cannot produce a phantom style here. */
+const styleList = styles.map((s) => String(s).trim()).filter(Boolean);
+const showStyleToggle = styleList.length > 1;
+/* The label names the style the button switches TO, which is the next
+   entry after the one the page declares as current. The runtime
+   overwrites both this and the aria-label on init, so this is the
+   no-JS name and the pre-hydration name, not the authority. */
+const currentStyle = styleList[0] ?? 'void';
+const nextStyle =
+	styleList.length > 1
+		? styleList[(styleList.indexOf(currentStyle) + 1) % styleList.length]
+		: '';
 
 /* A link can be current in two ways, and conflating them is a real bug.
    `active` is a statement about WHERE YOU ARE (one link, the current page);
@@ -241,6 +270,30 @@ const currentPath = Astro.url.pathname;
 					</button>
 				)
 			}
+			{/* Beside the theme toggle, and a DIFFERENT class on purpose:
+			    `.cm-header__icon-link` is the glyph-link the extra links
+			    use, and it is 18px wide until the coarse-pointer block
+			    widens it - a control that switches the whole look of the
+			    page cannot be the one that is 18px on a mouse. The
+			    `.cm-icon-btn` the theme toggle wears is 44px at every
+			    pointer, so the two controls in this row match.
+
+			    `aria-pressed` and `aria-label` are the RUNTIME's: it
+			    writes them at init and after every change from the
+			    live list on <html>, so the name can never disagree
+			    with what a press will actually do. The label here is
+			    the no-JS name only. */}
+			{showStyleToggle && (
+				<button
+					class="cm-icon-btn cm-style-toggle"
+					type="button"
+					data-cm-style-toggle
+					aria-label={`Switch to ${nextStyle} style`}
+					title={`Switch to ${nextStyle} style`}
+				>
+					<span class="cm-style-toggle__label" aria-hidden="true" style="font-size: 0.7em">{nextStyle}</span>
+				</button>
+			)}
 			{
 				extraLinks.map((l) => (
 					<a
