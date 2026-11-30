@@ -1,3 +1,0 @@
-### Added
-- Multi-style axis: `data-cm-style="void|iris"` on `<html>`, independent of `data-theme`. `src/js/cli-mono-style-guard.js` (a second FOUC guard, separate from the byte-synced theme guard), `cliMono.getStyle/applyStyle/cycleStyle/styleInitScript`, a `[data-cm-style-toggle]` binder, and `tests/styles.mjs` + `tests/styles/runtime.mjs` wired into `npm test`. A page that declares no `data-cm-styles` is unchanged.
-- The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.
