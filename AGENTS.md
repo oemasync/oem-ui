@@ -86,15 +86,18 @@ passes the per-style harness sweeps. All four, or it is not a style.
 AFTER `components.css` and could silently undo it:
 
 - **Every selector starts with `:where([data-cm-style='iris'])`**, so the
-  file adds no specificity and only ever ties — which source order then
-  breaks in the library's favour.
+  file adds no specificity and only ever ties — and since it loads after
+  `components.css`, source order then breaks the tie in `iris.css`'s favour.
+  That is exactly why the next rule matters: `forced-colors` has to keep the
+  last word.
 - **No colour properties at all.** A same-specificity rule loaded after
   `components.css` would beat its `forced-colors` block and erase a state.
   Every colour change goes through tokens.
 - **Values are keywords, `0` or `var()` only** — never a literal, never a
   hex.
-- **Logical properties only** (`border-radius`, `padding-inline`, never
-  `padding-left`). The built-CSS Direction baseline scans for this.
+- **Logical properties only** (`margin-inline-start`, `padding-inline`,
+  `inset-inline-end`; never `padding-left` or `left`). The built-CSS Direction
+  baseline scans for this.
 
 ## Verifying your change
 
