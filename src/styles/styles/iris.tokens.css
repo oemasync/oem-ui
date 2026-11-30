@@ -27,46 +27,46 @@
 	/* surfaces */
 	--bg: #09090b;
 	--bg-2: #0c0c0f;
-	--bg-3: #111114;
-	--panel: #101013;
-	--panel-nested: #0c0c0f;
-	--surface-raised: #18181b;
+	--bg-3: #111115;
+	--panel: #0c0c0f;
+	--panel-nested: #111115;
+	--surface-raised: #18181c;
 	--header-bg: #0c0c0f;
 	--footer-bg: #0c0c0f;
 	--sidebar-background: #0c0c0f;
 	--sidebar-accent: #18181b;
 
 	/* text */
-	--ink: #f4f4f5;
-	--ink-dim: #a1a1aa;
-	--ink-faint: #8b8b94;
+	--ink: #fafafa;
+	--ink-dim: #d4d4d8;
+	--ink-faint: #a1a1aa;
 	--selection-bg: rgba(99, 102, 241, 0.32);
 	--selection-color: #ffffff;
 
 	/* hairlines */
 	--line: #27272a;
 	--line-soft: #1c1c20;
-	--focus: #a5b4fc;
+	--focus: #818cf8;
 
 	/* accent — indigo, with the near-white tier the void palette has */
-	--accent: #a5b4fc;
+	--accent: #818cf8;
 	--accent-dim: #818cf8;
 	--accent-bright: #e0e7ff;
 	--accent-glow: rgba(255, 255, 255, 0.06);
 
 	/* status hues (the `data-cm-chroma` switch still gates them) */
-	--chroma-ok: #4ade80;
-	--chroma-ok-soft: rgba(74, 222, 128, 0.14);
-	--chroma-ok-line: rgba(74, 222, 128, 0.4);
-	--chroma-warn: #facc15;
-	--chroma-warn-soft: rgba(250, 204, 21, 0.14);
-	--chroma-warn-line: rgba(250, 204, 21, 0.4);
-	--chroma-err: #ff7b72;
-	--chroma-err-soft: rgba(255, 123, 114, 0.14);
-	--chroma-err-line: rgba(255, 123, 114, 0.4);
-	--chroma-info: #79b8ff;
-	--chroma-info-soft: rgba(121, 184, 255, 0.14);
-	--chroma-info-line: rgba(121, 184, 255, 0.4);
+	--chroma-ok: #34d399;
+	--chroma-ok-soft: rgba(52, 211, 153, 0.12);
+	--chroma-ok-line: rgba(52, 211, 153, 0.4);
+	--chroma-warn: #fbbf24;
+	--chroma-warn-soft: rgba(251, 191, 36, 0.12);
+	--chroma-warn-line: rgba(251, 191, 36, 0.4);
+	--chroma-err: #f87171;
+	--chroma-err-soft: rgba(248, 113, 113, 0.12);
+	--chroma-err-line: rgba(248, 113, 113, 0.4);
+	--chroma-info: #38bdf8;
+	--chroma-info-soft: rgba(56, 189, 248, 0.12);
+	--chroma-info-line: rgba(56, 189, 248, 0.4);
 
 	/* chart series */
 	--chart-c1: #f4f4f5;
@@ -96,8 +96,8 @@
 
 	/* aliases, resolved to values: a style block is self-contained, so a
 	   consumer who adopts only this file gets the same colours. */
-	--primary: var(--accent);
-	--primary-fg: var(--bg);
+	--primary: #4f46e5;
+	--primary-fg: #ffffff;
 	--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-ui: var(--font-body);
 	--sidebar-ring: var(--focus);
@@ -116,34 +116,49 @@
 	--font-features: 'cv11' 1, 'ss01' 1;
 	--control-hover-bg: var(--ink);
 	--control-hover-fg: var(--bg);
+
+	/* The theme-independent scale iris re-values: the dashboard's type
+	 * scale, tracking step, measures and motion curve. They are the same
+	 * in both themes, and every block declares them because a scoped
+	 * subtree must not fall back to void's scale. */
+	--text: 0.875rem;
+	--text-sm: 0.8125rem;
+	--text-xs: 0.75rem;
+	--text-micro: 0.75rem;
+	--head-h1: 1.5rem;
+	--tracking-tight: -0.01em;
+	--measure: 62ch;
+	--measure-narrow: 32ch;
+	--measure-title: 40ch;
+	--cm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* -------------------------------------------------------------------------
  * iris, light
  * ---------------------------------------------------------------------- */
 :root[data-cm-style='iris'][data-theme='light'] {
-	--bg: #ffffff;
-	--bg-2: #fafafa;
+	--bg: #fafafa;
+	--bg-2: #ffffff;
 	--bg-3: #f4f4f5;
 	--panel: #ffffff;
-	--panel-nested: #fafafa;
-	--surface-raised: #f4f4f5;
+	--panel-nested: #f8f8f9;
+	--surface-raised: #f1f1f3;
 	--header-bg: #ffffff;
 	--footer-bg: #ffffff;
 	--sidebar-background: #fafafa;
 	--sidebar-accent: #f4f4f5;
 
-	--ink: #18181b;
-	--ink-dim: #52525b;
-	--ink-faint: #6f6f78;
+	--ink: #09090b;
+	--ink-dim: #27272a;
+	--ink-faint: #63636b;
 	--selection-bg: rgba(79, 70, 229, 0.18);
 	--selection-color: #1e1b4b;
 
 	--line: #e4e4e7;
 	--line-soft: #efeff1;
-	--focus: #4338ca;
+	--focus: #4f46e5;
 
-	--accent: #4338ca;
+	--accent: #4f46e5;
 	--accent-dim: #4f46e5;
 	--accent-bright: #3730a3;
 	--accent-glow: rgba(0, 0, 0, 0.06);
@@ -151,15 +166,15 @@
 	--chroma-ok: #166534;
 	--chroma-ok-soft: rgba(22, 101, 52, 0.1);
 	--chroma-ok-line: rgba(22, 101, 52, 0.28);
-	--chroma-warn: #8a6100;
-	--chroma-warn-soft: rgba(138, 97, 0, 0.08);
-	--chroma-warn-line: rgba(138, 97, 0, 0.28);
+	--chroma-warn: #705e04;
+	--chroma-warn-soft: rgba(112, 94, 4, 0.08);
+	--chroma-warn-line: rgba(112, 94, 4, 0.28);
 	--chroma-err: #b91c1c;
 	--chroma-err-soft: rgba(185, 28, 28, 0.1);
 	--chroma-err-line: rgba(185, 28, 28, 0.28);
-	--chroma-info: #1d4ed8;
-	--chroma-info-soft: rgba(29, 78, 216, 0.1);
-	--chroma-info-line: rgba(29, 78, 216, 0.28);
+	--chroma-info: #0369a1;
+	--chroma-info-soft: rgba(3, 105, 161, 0.1);
+	--chroma-info-line: rgba(3, 105, 161, 0.28);
 
 	--chart-c1: #18181b;
 	--chart-c2: #52525b;
@@ -183,8 +198,8 @@
 	--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
 	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
 
-	--primary: var(--accent);
-	--primary-fg: var(--bg);
+	--primary: #4f46e5;
+	--primary-fg: #ffffff;
 	--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-ui: var(--font-body);
 	--sidebar-ring: var(--focus);
@@ -202,6 +217,22 @@
 	--font-features: 'cv11' 1, 'ss01' 1;
 	--control-hover-bg: var(--ink);
 	--control-hover-fg: var(--bg);
+
+	/* The theme-independent scale iris re-values: the dashboard's type
+	 * scale, tracking step, measures and motion curve. They are the same
+	 * in both themes, and every block declares them because a scoped
+	 * subtree must not fall back to void's scale. */
+	--text: 0.875rem;
+	--text-sm: 0.8125rem;
+	--text-xs: 0.75rem;
+	--text-micro: 0.75rem;
+	--head-h1: 1.5rem;
+	--tracking-tight: -0.01em;
+	--measure: 62ch;
+	--measure-narrow: 32ch;
+	--measure-title: 40ch;
+	--cm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
 }
 
 /* -------------------------------------------------------------------------
@@ -210,42 +241,42 @@
 [data-cm-style='iris'][data-cm-theme='dark'] {
 	--bg: #09090b;
 	--bg-2: #0c0c0f;
-	--bg-3: #111114;
-	--panel: #101013;
-	--panel-nested: #0c0c0f;
-	--surface-raised: #18181b;
+	--bg-3: #111115;
+	--panel: #0c0c0f;
+	--panel-nested: #111115;
+	--surface-raised: #18181c;
 	--header-bg: #0c0c0f;
 	--footer-bg: #0c0c0f;
 	--sidebar-background: #0c0c0f;
 	--sidebar-accent: #18181b;
 
-	--ink: #f4f4f5;
-	--ink-dim: #a1a1aa;
-	--ink-faint: #8b8b94;
+	--ink: #fafafa;
+	--ink-dim: #d4d4d8;
+	--ink-faint: #a1a1aa;
 	--selection-bg: rgba(99, 102, 241, 0.32);
 	--selection-color: #ffffff;
 
 	--line: #27272a;
 	--line-soft: #1c1c20;
-	--focus: #a5b4fc;
+	--focus: #818cf8;
 
-	--accent: #a5b4fc;
+	--accent: #818cf8;
 	--accent-dim: #818cf8;
 	--accent-bright: #e0e7ff;
 	--accent-glow: rgba(255, 255, 255, 0.06);
 
-	--chroma-ok: #4ade80;
-	--chroma-ok-soft: rgba(74, 222, 128, 0.14);
-	--chroma-ok-line: rgba(74, 222, 128, 0.4);
-	--chroma-warn: #facc15;
-	--chroma-warn-soft: rgba(250, 204, 21, 0.14);
-	--chroma-warn-line: rgba(250, 204, 21, 0.4);
-	--chroma-err: #ff7b72;
-	--chroma-err-soft: rgba(255, 123, 114, 0.14);
-	--chroma-err-line: rgba(255, 123, 114, 0.4);
-	--chroma-info: #79b8ff;
-	--chroma-info-soft: rgba(121, 184, 255, 0.14);
-	--chroma-info-line: rgba(121, 184, 255, 0.4);
+	--chroma-ok: #34d399;
+	--chroma-ok-soft: rgba(52, 211, 153, 0.12);
+	--chroma-ok-line: rgba(52, 211, 153, 0.4);
+	--chroma-warn: #fbbf24;
+	--chroma-warn-soft: rgba(251, 191, 36, 0.12);
+	--chroma-warn-line: rgba(251, 191, 36, 0.4);
+	--chroma-err: #f87171;
+	--chroma-err-soft: rgba(248, 113, 113, 0.12);
+	--chroma-err-line: rgba(248, 113, 113, 0.4);
+	--chroma-info: #38bdf8;
+	--chroma-info-soft: rgba(56, 189, 248, 0.12);
+	--chroma-info-line: rgba(56, 189, 248, 0.4);
 
 	--chart-c1: #f4f4f5;
 	--chart-c2: #a1a1aa;
@@ -269,8 +300,8 @@
 	--shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
 	--shadow-card: 0 20px 50px -24px rgba(0, 0, 0, 0.8);
 
-	--primary: var(--accent);
-	--primary-fg: var(--bg);
+	--primary: #4f46e5;
+	--primary-fg: #ffffff;
 	--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-ui: var(--font-body);
 	--sidebar-ring: var(--focus);
@@ -288,34 +319,50 @@
 	--font-features: 'cv11' 1, 'ss01' 1;
 	--control-hover-bg: var(--ink);
 	--control-hover-fg: var(--bg);
+
+	/* The theme-independent scale iris re-values: the dashboard's type
+	 * scale, tracking step, measures and motion curve. They are the same
+	 * in both themes, and every block declares them because a scoped
+	 * subtree must not fall back to void's scale. */
+	--text: 0.875rem;
+	--text-sm: 0.8125rem;
+	--text-xs: 0.75rem;
+	--text-micro: 0.75rem;
+	--head-h1: 1.5rem;
+	--tracking-tight: -0.01em;
+	--measure: 62ch;
+	--measure-narrow: 32ch;
+	--measure-title: 40ch;
+	--cm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
 }
 
 /* -------------------------------------------------------------------------
  * iris, light (scoped)
  * ---------------------------------------------------------------------- */
 [data-cm-style='iris'][data-cm-theme='light'] {
-	--bg: #ffffff;
-	--bg-2: #fafafa;
+	--bg: #fafafa;
+	--bg-2: #ffffff;
 	--bg-3: #f4f4f5;
 	--panel: #ffffff;
-	--panel-nested: #fafafa;
-	--surface-raised: #f4f4f5;
+	--panel-nested: #f8f8f9;
+	--surface-raised: #f1f1f3;
 	--header-bg: #ffffff;
 	--footer-bg: #ffffff;
 	--sidebar-background: #fafafa;
 	--sidebar-accent: #f4f4f5;
 
-	--ink: #18181b;
-	--ink-dim: #52525b;
-	--ink-faint: #6f6f78;
+	--ink: #09090b;
+	--ink-dim: #27272a;
+	--ink-faint: #63636b;
 	--selection-bg: rgba(79, 70, 229, 0.18);
 	--selection-color: #1e1b4b;
 
 	--line: #e4e4e7;
 	--line-soft: #efeff1;
-	--focus: #4338ca;
+	--focus: #4f46e5;
 
-	--accent: #4338ca;
+	--accent: #4f46e5;
 	--accent-dim: #4f46e5;
 	--accent-bright: #3730a3;
 	--accent-glow: rgba(0, 0, 0, 0.06);
@@ -323,15 +370,15 @@
 	--chroma-ok: #166534;
 	--chroma-ok-soft: rgba(22, 101, 52, 0.1);
 	--chroma-ok-line: rgba(22, 101, 52, 0.28);
-	--chroma-warn: #8a6100;
-	--chroma-warn-soft: rgba(138, 97, 0, 0.08);
-	--chroma-warn-line: rgba(138, 97, 0, 0.28);
+	--chroma-warn: #705e04;
+	--chroma-warn-soft: rgba(112, 94, 4, 0.08);
+	--chroma-warn-line: rgba(112, 94, 4, 0.28);
 	--chroma-err: #b91c1c;
 	--chroma-err-soft: rgba(185, 28, 28, 0.1);
 	--chroma-err-line: rgba(185, 28, 28, 0.28);
-	--chroma-info: #1d4ed8;
-	--chroma-info-soft: rgba(29, 78, 216, 0.1);
-	--chroma-info-line: rgba(29, 78, 216, 0.28);
+	--chroma-info: #0369a1;
+	--chroma-info-soft: rgba(3, 105, 161, 0.1);
+	--chroma-info-line: rgba(3, 105, 161, 0.28);
 
 	--chart-c1: #18181b;
 	--chart-c2: #52525b;
@@ -355,8 +402,8 @@
 	--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
 	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
 
-	--primary: var(--accent);
-	--primary-fg: var(--bg);
+	--primary: #4f46e5;
+	--primary-fg: #ffffff;
 	--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-ui: var(--font-body);
 	--sidebar-ring: var(--focus);
@@ -374,6 +421,22 @@
 	--font-features: 'cv11' 1, 'ss01' 1;
 	--control-hover-bg: var(--ink);
 	--control-hover-fg: var(--bg);
+
+	/* The theme-independent scale iris re-values: the dashboard's type
+	 * scale, tracking step, measures and motion curve. They are the same
+	 * in both themes, and every block declares them because a scoped
+	 * subtree must not fall back to void's scale. */
+	--text: 0.875rem;
+	--text-sm: 0.8125rem;
+	--text-xs: 0.75rem;
+	--text-micro: 0.75rem;
+	--head-h1: 1.5rem;
+	--tracking-tight: -0.01em;
+	--measure: 62ch;
+	--measure-narrow: 32ch;
+	--measure-title: 40ch;
+	--cm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
 }
 
 /* Paper is light. A dark iris block under `@media print` would put the dark
@@ -386,28 +449,28 @@
 	:root[data-cm-style='iris'][data-theme='light'],
 	[data-cm-style='iris'][data-cm-theme='dark'],
 	[data-cm-style='iris'][data-cm-theme='light'] {
-		--bg: #ffffff;
-		--bg-2: #fafafa;
+		--bg: #fafafa;
+		--bg-2: #ffffff;
 		--bg-3: #f4f4f5;
 		--panel: #ffffff;
-		--panel-nested: #fafafa;
-		--surface-raised: #f4f4f5;
+		--panel-nested: #f8f8f9;
+		--surface-raised: #f1f1f3;
 		--header-bg: #ffffff;
 		--footer-bg: #ffffff;
 		--sidebar-background: #fafafa;
 		--sidebar-accent: #f4f4f5;
 
-		--ink: #18181b;
-		--ink-dim: #52525b;
-		--ink-faint: #6f6f78;
+		--ink: #09090b;
+		--ink-dim: #27272a;
+		--ink-faint: #63636b;
 		--selection-bg: rgba(79, 70, 229, 0.18);
 		--selection-color: #1e1b4b;
 
 		--line: #e4e4e7;
 		--line-soft: #efeff1;
-		--focus: #4338ca;
+		--focus: #4f46e5;
 
-		--accent: #4338ca;
+		--accent: #4f46e5;
 		--accent-dim: #4f46e5;
 		--accent-bright: #3730a3;
 		--accent-glow: rgba(0, 0, 0, 0.06);
@@ -415,15 +478,15 @@
 		--chroma-ok: #166534;
 		--chroma-ok-soft: rgba(22, 101, 52, 0.1);
 		--chroma-ok-line: rgba(22, 101, 52, 0.28);
-		--chroma-warn: #8a6100;
-		--chroma-warn-soft: rgba(138, 97, 0, 0.08);
-		--chroma-warn-line: rgba(138, 97, 0, 0.28);
+		--chroma-warn: #705e04;
+		--chroma-warn-soft: rgba(112, 94, 4, 0.08);
+		--chroma-warn-line: rgba(112, 94, 4, 0.28);
 		--chroma-err: #b91c1c;
 		--chroma-err-soft: rgba(185, 28, 28, 0.1);
 		--chroma-err-line: rgba(185, 28, 28, 0.28);
-		--chroma-info: #1d4ed8;
-		--chroma-info-soft: rgba(29, 78, 216, 0.1);
-		--chroma-info-line: rgba(29, 78, 216, 0.28);
+		--chroma-info: #0369a1;
+		--chroma-info-soft: rgba(3, 105, 161, 0.1);
+		--chroma-info-line: rgba(3, 105, 161, 0.28);
 
 		--chart-c1: #18181b;
 		--chart-c2: #52525b;
@@ -447,8 +510,8 @@
 		--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
 		--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
 
-		--primary: var(--accent);
-		--primary-fg: var(--bg);
+		--primary: #4f46e5;
+		--primary-fg: #ffffff;
 		--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 		--font-ui: var(--font-body);
 		--sidebar-ring: var(--focus);
@@ -466,5 +529,21 @@
 		--font-features: 'cv11' 1, 'ss01' 1;
 		--control-hover-bg: var(--ink);
 		--control-hover-fg: var(--bg);
+		/* The theme-independent scale iris re-values: the dashboard's type
+		 * scale, tracking step, measures and motion curve. They are the same
+		 * in both themes, and every block declares them because a scoped
+		 * subtree must not fall back to void's scale. */
+		--text: 0.875rem;
+		--text-sm: 0.8125rem;
+		--text-xs: 0.75rem;
+		--text-micro: 0.75rem;
+		--head-h1: 1.5rem;
+		--tracking-tight: -0.01em;
+		--measure: 62ch;
+		--measure-narrow: 32ch;
+		--measure-title: 40ch;
+		--cm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
 	}
+
 }

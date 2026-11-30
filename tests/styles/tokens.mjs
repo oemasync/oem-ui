@@ -192,6 +192,11 @@ const PENDING_HOOKS = [
 	/* void's `:root` block, not a theme block: the alias, the depth set and
 	 * the three textures a style re-values or turns off. */
 	'--focus', '--font-body',
+	/* void's `:root` unit scale, which a style may re-value: the type
+	 * scale, the tracking step, the measures and the motion curve. */
+	'--text', '--text-sm', '--text-xs', '--text-micro', '--head-h1',
+	'--tracking-tight', '--measure', '--measure-narrow', '--measure-title',
+	'--cm-ease',
 	'--shadow-1', '--shadow-card',
 	'--vignette', '--dot-grid', '--scanline',
 ];
@@ -450,11 +455,11 @@ const irisSrc = readFileSync(join(STYLE_DIR, 'iris.tokens.css'), 'utf8');
 
 check('mutation: a broken iris palette is rejected, and by a named assertion each time', () => {
 	const mutants = [
-		['a text tier loses contrast', (s) => s.replace('--ink-faint: #8b8b94;', '--ink-faint: #3f3f46;')],
-		['a surface token is dropped', (s) => s.replace(/\t--panel-nested: #0c0c0f;\n/, '')],
-		['a focus ring drops below 3:1', (s) => s.replace('--focus: #a5b4fc;', '--focus: #52525b;')],
-		['a chroma hue drifts off its tint', (s) => s.replace('--chroma-ok-soft: rgba(74, 222, 128, 0.14);', '--chroma-ok-soft: rgba(59, 130, 246, 0.14);')],
-		['print mirrors dark', (s) => s.replace(/@media print \{[\s\S]*?\n\}/, (m) => m.replace('--bg: #ffffff;', '--bg: #09090b;'))],
+		['a text tier loses contrast', (s) => s.replace('--ink-faint: #a1a1aa;', '--ink-faint: #3f3f46;')],
+		['a surface token is dropped', (s) => s.replace(/\t--panel-nested: #111115;\n/, '')],
+		['a focus ring drops below 3:1', (s) => s.replace('--focus: #818cf8;', '--focus: #52525b;')],
+		['a chroma hue drifts off its tint', (s) => s.replace('--chroma-ok-soft: rgba(52, 211, 153, 0.12);', '--chroma-ok-soft: rgba(59, 130, 246, 0.12);')],
+		['print mirrors dark', (s) => s.replace(/@media print \{[\s\S]*?\n\}/, (m) => m.replace('--bg: #fafafa;', '--bg: #09090b;'))],
 		['an alias is left as a var()', (s) => s.replace('--radius: 7px;', '--radius: var(--radius-lg);')],
 		['an orphan name appears', (s) => s.replace('--radius: 7px;', '--radius: 7px;\n\t--radius-xl: 14px;')],
 	];
