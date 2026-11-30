@@ -9,11 +9,11 @@ import { SITE } from './config';
 // project that owns its own <head>. `?raw` inlines it verbatim: a <script
 // src> here would run AFTER the stylesheets, which is the bug.
 import themeGuard from '../js/cli-mono-theme-guard.js?raw';
-// The second guard, for the style axis, and a SEPARATE file for the same
-// reason the theme one is a file: scripts/check-design-sync.sh byte-syncs
-// cli-mono-theme-guard.js into consumers and the suite asserts its snippet
-// touches data-theme and nothing else, so a style line added there would
-// break both. Same `?raw` treatment, same position rule.
+// The style guard is a SEPARATE file for the same reason the theme one is:
+// scripts/check-design-sync.sh byte-syncs cli-mono-theme-guard.js into
+// consumers and the suite asserts its snippet touches data-theme and nothing
+// else, so a style line added there would break both. Same ?raw treatment,
+// same position rule.
 import styleGuard from '../js/cli-mono-style-guard.js?raw';
 
 interface Props {

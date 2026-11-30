@@ -285,13 +285,14 @@ const currentPath = Astro.url.pathname;
 			    the no-JS name only. */}
 			{showStyleToggle && (
 				<button
-					class="cm-icon-btn cm-style-toggle"
+					class="cm-icon-btn"
 					type="button"
 					data-cm-style-toggle
 					aria-label={`Switch to ${nextStyle} style`}
 					title={`Switch to ${nextStyle} style`}
 				>
-					<span class="cm-style-toggle__label" aria-hidden="true" style="font-size: 0.7em">{nextStyle}</span>
+					<span class="cm-sr-only">Style: </span>
+					<span aria-hidden="true" style="font-size: 0.7em">{nextStyle}</span>
 				</button>
 			)}
 			{
