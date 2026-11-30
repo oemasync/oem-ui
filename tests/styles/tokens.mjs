@@ -13,7 +13,8 @@
  * imports it, so a failure here is a failure there.
  *
  * No dependencies. The luminance and contrast maths are the same ones
- * `tests/run.mjs` uses, so a value that passes here passes there.
+ * `tests/run.mjs` uses, and so are its two hue rules — 30 degrees apart, and
+ * a 60/255 channel spread — so a palette that passes here passes there.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -112,22 +113,39 @@ const STYLE_KINDS = ['dark', 'light', 'scoped-dark', 'scoped-light', 'print'];
  *  Only a block that declares `--bg` is a theme block. tokens.css's bare
  *  `:root` carries the unit scale (92 tokens, no colour) and a style file
  *  carries colours only, so keying on `--bg` is what separates a palette
- *  from the scale it sits on. */
+ *  from the scale it sits on. The one exception is a style's
+ *  theme-INDEPENDENT block (`:root[data-cm-style=…], [data-cm-style=…]`),
+ *  which declares the whole default palette plus the hooks: it is keyed
+ *  `independent` and is not one of the five. */
 function classify(blocks, mediaPrintAt) {
 	const out = {};
 	for (const b of blocks) {
 		if (b.sel.startsWith('@')) continue;
+		// Only the FIRST selector of a list decides the key: a style's
+		// document block lists its scoped twin after a comma, and reading the
+		// whole list would key the document dark block as scoped.
+		const first = b.sel.split(',')[0].trim();
+		const bare = first.replace(/:not\([^)]*\)/g, '');
+		// A style's theme-INDEPENDENT block first: it is the one block that
+		// carries the shape (radius, case, tracking, leading, the type scale)
+		// and no colour, so it cannot be keyed on `--bg` like the rest.
+		if (/data-cm-style=/.test(first) && !/data-theme=/.test(first) && !/data-cm-theme=/.test(first)) {
+			out.independent = b;
+			continue;
+		}
 		// A theme block declares a surface. tokens.css's bare `:root` is the
 		// unit scale (no colour at all) and a style file carries colours
 		// only, so a surface token is what separates a palette from a scale.
 		if (!('--bg' in b.decls)) continue;
 		let key;
 		if (mediaPrintAt !== -1 && b.at > mediaPrintAt) key = 'print';
-		else if (/\[data-cm-theme='dark'\]/.test(b.sel)) key = 'scoped-dark';
-		else if (/\[data-cm-theme='light'\]/.test(b.sel)) key = 'scoped-light';
+		else if (/\[data-cm-theme='dark'\]/.test(bare)) key = 'scoped-dark';
+		else if (/\[data-cm-theme='light'\]/.test(bare)) key = 'scoped-light';
 		// `:not([data-theme='light'])` is the DARK document selector, so the
 		// light test must not read the negation as an opt-in.
-		else if (/data-theme='light'/.test(b.sel.replace(/:not\(\[data-theme='light'\]\)/g, ''))) key = 'light';
+		else if (/data-theme='light'/.test(bare)) key = 'light';
+		// A style's theme-independent block: the style attribute, no theme.
+		else if (/data-cm-style=/.test(first) && !/data-theme=/.test(first)) key = 'independent';
 		else key = 'dark';
 		if (out[key] !== undefined) {
 			throw new Error(`two blocks classify as ${key}: "${out[key].sel}" and "${b.sel}"`);
@@ -176,32 +194,40 @@ const VOID_COLOUR = Object.keys(voidBlocks.dark.decls).filter((n) => isColour(vo
 const VOID_ALIAS = Object.keys(voidBlocks.dark.decls)
 	.filter((n) => /^var\(--[a-zA-Z0-9-]+\)$/.test(voidBlocks.dark.decls[n].trim()));
 
+/* Every name void declares ANYWHERE: the `:root` unit scale plus all four
+ * theme blocks plus print. A style may re-value any of them; a name outside
+ * this set is an orphan unless a hook allows it. */
+const VOID_ALL = new Set();
+for (const b of blocksOf(voidSrc)) for (const n of Object.keys(b.decls)) VOID_ALL.add(n);
+
 /* Tokens void declares that are neither a colour nor an alias: the depth and
  * texture tokens. A style re-declares them with its own values. */
 const VOID_OTHER = Object.keys(voidBlocks.dark.decls)
 	.filter((n) => !VOID_COLOUR.includes(n) && !VOID_ALIAS.includes(n));
 
 /* The names a style may declare beyond the theme-block set: the hooks void
- * has not declared yet, plus the tokens void declares in its `:root` scale
- * block rather than in a theme block. */
+ * has not declared yet. This list is a DEBT, not a vocabulary — the plan
+ * asserts it shrinks to nothing once slice S4 lands the hooks in tokens.css,
+ * so its length is pinned and a new entry has to be a deliberate edit here.
+ *
+ * It is exactly the token names void's `:root` scale and theme blocks do NOT
+ * declare. `--radius`, `--focus`, `--font-body`, `--text*`, `--head-h1`,
+ * `--shadow-1/-card` and the three textures are void's own names (they are in
+ * `known` below), so listing them here would hide an orphan instead of
+ * allowing one. */
 const PENDING_HOOKS = [
 	'--font-ui',
-	'--radius-lg', '--radius', '--radius-sm', '--radius-pill',
+	'--radius-lg', '--radius-pill',
 	'--label-case', '--control-case', '--label-track', '--control-track',
 	'--leading-body', '--head-weight', '--font-features',
 	'--primary', '--primary-fg',
 	'--control-hover-bg', '--control-hover-fg',
-	/* void's `:root` block, not a theme block: the alias, the depth set and
-	 * the three textures a style re-values or turns off. */
-	'--focus', '--font-body',
-	/* void's `:root` unit scale, which a style may re-value: the type
-	 * scale, the tracking step, the measures and the motion curve. */
-	'--text', '--text-sm', '--text-xs', '--text-micro', '--head-h1',
-	'--tracking-tight', '--measure', '--measure-narrow', '--measure-title',
-	'--cm-ease',
-	'--shadow-1', '--shadow-card',
-	'--vignette', '--dot-grid', '--scanline',
 ];
+/* The plan's "asserted to shrink": 14 today, and a fifteenth name is a
+ * failure until this number comes down. */
+const PENDING_HOOKS_MAX = 14;
+assert(PENDING_HOOKS.length <= PENDING_HOOKS_MAX,
+	`PENDING_HOOKS holds ${PENDING_HOOKS.length} names, over the pinned ${PENDING_HOOKS_MAX}: a new hook has to land in tokens.css, not here`);
 
 /* Surfaces text is drawn on, by token name (the same list tests/run.mjs
  * grades). */
@@ -248,11 +274,26 @@ function suiteFor(file, src) {
 		});
 
 		check(`${label} ${theme}: re-declares void's aliases so each resolves in this block`, () => {
+			// A theme block plus the theme-independent block is what a
+			// component in that theme actually sees, so an alias may resolve
+			// through either.
+			const all = { ...blocks.independent.decls, ...decls };
 			for (const n of VOID_ALIAS) {
-				assert(decls[n] !== undefined, `--${n} is an alias in void and is not re-declared here`);
-				assert(resolveHex(decls, n) !== null || n === '--font-body',
-					`--${n} is ${decls[n]}, which does not resolve to a colour inside this block`);
+				assert(all[n] !== undefined, `--${n} is an alias in void and is not re-declared here`);
+				assert(resolveHex(all, n) !== null || n === '--font-body',
+					`--${n} is ${all[n]}, which does not resolve to a colour inside this block`);
 			}
+			// The aliases the brief names: a ring, a body face and a section
+			// heading size. Each must be concrete HERE, not a var() that
+			// resolves through a void block an iris subtree may not be in.
+			for (const n of ['--focus', '--sidebar-ring']) {
+				assert(decls[n] !== undefined, `--${n} is an alias in void and is not re-declared in the ${theme} block`);
+				assert(!/^var\(/.test(decls[n].trim()),
+					`--${n} is ${decls[n]}: a style re-declares an alias with its own value, not a pointer to void's`);
+			}
+			assert(all['--head-h2'] !== undefined, '--head-h2 is an alias in void and is not re-declared here');
+			assert(/^var\(--font-body\)$/.test(String(all['--font-ui']).trim()),
+				`--font-ui is ${all['--font-ui']}, want var(--font-body): one face, two names`);
 		});
 
 		check(`${label} ${theme}: declares the depth and texture tokens void declares`, () => {
@@ -262,8 +303,10 @@ function suiteFor(file, src) {
 		});
 
 		check(`${label} ${theme}: declares no token name void does not know and no hook allows`, () => {
-			const known = new Set([...VOID_COLOUR, ...VOID_ALIAS]);
-			const orphans = Object.keys(decls).filter((n) => !known.has(n) && !PENDING_HOOKS.includes(n));
+			// `known` is every name void declares ANYWHERE — the `:root`
+			// scale plus all four theme blocks plus print — so a name void
+			// has is never an orphan and never needs a hook to allow it.
+			const orphans = Object.keys(decls).filter((n) => !VOID_ALL.has(n) && !PENDING_HOOKS.includes(n));
 			assert(orphans.length === 0,
 				`orphan token(s) no component reads and no hook declares: ${orphans.join(', ')}`);
 		});
@@ -345,7 +388,8 @@ function suiteFor(file, src) {
 				const hex = resolveHex(decls, `chroma-${role}`);
 				const [r, g, b] = srgb(hex);
 				const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-				assert(d >= 0.23, `--chroma-${role} ${hex} is nearly grey, so it reports no state by hue`);
+				// The same floor tests/run.mjs uses: 60/255 of channel spread.
+				assert(d >= 60 / 255, `--chroma-${role} ${hex} is nearly grey, so it reports no state by hue`);
 				const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
 				hues.push((h * 60 + 360) % 360);
 			}
@@ -353,7 +397,9 @@ function suiteFor(file, src) {
 				for (let j = i + 1; j < hues.length; j++) {
 					const d = Math.abs(hues[i] - hues[j]);
 					const gap = Math.min(d, 360 - d);
-					assert(gap >= 40,
+					// 30 degrees, the rule tests/run.mjs grades void by: two
+					// states closer than that read as one at a glance.
+					assert(gap >= 30,
 						`--chroma-${CHROMA_ROLES[i]} and --chroma-${CHROMA_ROLES[j]} are ${gap.toFixed(0)}deg apart: two states read as one`);
 				}
 			}
@@ -393,10 +439,11 @@ function suiteFor(file, src) {
 	});
 
 	check(`${label}: the hook tokens are declared with the iris values`, () => {
-		const d = blocks.dark.decls;
+		// The hooks live in the theme-independent block, so read them there.
+		const d = blocks.independent.decls;
 		const want = {
-			'--radius-lg': '10px', '--radius': '7px', '--radius-sm': '5px', '--radius-pill': '9999px',
-			'--label-case': 'uppercase', '--control-case': 'none',
+			'--radius-lg': '10px', '--radius': '7px', '--radius-sm': '5px', '--radius-pill': '999px',
+			'--label-case': 'none', '--control-case': 'none',
 			/* Multipliers, not lengths: a component writes
 			 * `calc(0.18em * var(--label-track))`, so void's 1 keeps all 38
 			 * literal trackings exact and iris's 0 removes the tracking. */
@@ -424,7 +471,106 @@ function suiteFor(file, src) {
 			assert(textures.has(m[1]),
 				`--${m[1]} paints a texture of its own; a style palette only re-values void's textures`);
 		}
+
+		/* ---- shape: one theme-independent block, colours only in the rest ----
+		 * The hooks (radius, case, tracking, leading, weight, the type scale)
+		 * do not vary by theme in iris, so the plan puts them in one block
+		 * instead of five copies. A hook that ever needs two values moves back
+		 * into the theme blocks, and this check is what says so. */
+		const THEME = /^(dark|light|scoped-dark|scoped-light|print)$/;
+		// A theme block may paint, and may re-value the depth set (a shadow is
+		// not a colour but it is per theme). Anything else there is a hook.
+		const DEPTH = ['--shadow-1', '--shadow-card', '--vignette', '--dot-grid', '--scanline'];
+		const COLOURISH = (v) => isHex(v) || rgbaOf(v) !== null;
+		const independent = blocks.independent;
+		assert(independent, 'no theme-independent block: a palette with no scale of its own is five copies of one list');
+		const themeNames = Object.keys(blocks).filter((k) => THEME.test(k));
+		for (const k of themeNames) {
+			const strays = Object.keys(blocks[k].decls)
+				.filter((n) => !COLOURISH(blocks[k].decls[n]) && !DEPTH.includes(n));
+			assert(strays.length === 0,
+				`the ${k} block declares ${strays.join(', ')}: a non-colour that is not a depth token is a hook that belongs in the theme-independent block`);
+		}
+		// The independent block is shape only: a colour there would be a
+		// palette with no theme, and the theme blocks would inherit it.
+		const strayColours = Object.keys(independent.decls).filter((n) => COLOURISH(independent.decls[n]));
+		assert(strayColours.length === 0,
+			`the theme-independent block declares ${strayColours.join(', ')}: a colour there has no theme, so it belongs in blocks 2-5`);
+		const hooked = ['--radius-lg', '--radius', '--radius-sm', '--radius-pill',
+			'--label-case', '--control-case', '--label-track', '--control-track',
+			'--leading-body', '--head-weight', '--font-features', '--font-ui',
+			'--font-body', '--head-h2'];
+		for (const n of hooked) {
+			assert(independent.decls[n] !== undefined,
+				`--${n} is not in the theme-independent block, so a theme block has to repeat it`);
+		}
+		// The per-theme pair: a fill and its foreground, graded by the suite.
+		for (const n of ['--primary', '--primary-fg', '--control-hover-bg', '--control-hover-fg']) {
+			assert(themeNames.every((k) => blocks[k].decls[n] !== undefined),
+				`--${n} is not declared in every theme block, so one theme would fall back to another's fill`);
+		}
+		/* A hook is declared once, in block 1: the same name in a theme block
+		 * is the duplicate that lets a value drift. The palette itself is
+		 * declared once per theme by design, so only block 1 is checked
+		 * against the theme blocks. */
+		const seen = new Map();
+		for (const n of Object.keys(independent.decls)) seen.set(n, 'independent');
+		for (const k of themeNames) {
+			for (const n of Object.keys(blocks[k].decls)) {
+				assert(!seen.has(n), `--${n} is declared in both the ${seen.get(n)} and ${k} blocks`);
+			}
+		}
 	});
+
+		check(`${label}: the theme-independent block declares no orphan name`, () => {
+		// The shape block is not a theme block, so the per-theme orphan check
+		// never reads it. A name there is still a name no component reads.
+		const orphans = Object.keys(blocks.independent.decls)
+			.filter((n) => !VOID_ALL.has(n) && !PENDING_HOOKS.includes(n));
+		assert(orphans.length === 0,
+			`orphan token(s) in the theme-independent block, no component reads and no hook declares: ${orphans.join(', ')}`);
+	});
+
+	check(`${label}: a nested theme-only subtree is scoped, not left to void`, () => {
+		// `[data-cm-theme='light']` on a node inside an iris page with no
+		// data-cm-style of its own: the plan's scoped selectors are what keep
+		// that subtree in iris's light palette instead of void's.
+		for (const theme of ['dark', 'light']) {
+			const sel = blocks[`scoped-${theme}`].sel;
+			assert(new RegExp(`\\[data-cm-style='iris'\\] \\[data-cm-theme='${theme}'\\]:not\\(\\[data-cm-style\\]\\)`).test(sel),
+				`the scoped ${theme} selector "${sel}" is missing the plan's [data-cm-style='iris'] [data-cm-theme='${theme}']:not([data-cm-style])`);
+		}
+	});
+
+		check(`${label}: the control hover pair is a quiet fill, and AA`, () => {
+		for (const k of ['dark', 'light']) {
+			const d = blocks[k].decls;
+			const bg = resolveHex(d, 'control-hover-bg');
+			const fg = resolveHex(d, 'control-hover-fg');
+			assert(bg && fg, `${k}: --control-hover-bg/-fg must both resolve to a hex, so the suite can grade the pair`);
+			const r = contrast(fg, bg);
+			assert(r >= 4.5, `${k}: --control-hover-fg ${fg} on --control-hover-bg ${bg} = ${r.toFixed(2)}:1 (need 4.5)`);
+			// An inversion would pass the ratio and say nothing about the fill:
+			// void's pair is ink on bg, which is the same two colours as body
+			// text. A quiet fill is two greys of its own.
+			assert(bg !== resolveHex(d, 'ink') && fg !== resolveHex(d, 'bg'),
+				`${k}: the hover pair is void's inversion (ink/bg); iris hover is a quiet fill of its own greys`);
+		}
+		});
+
+		check(`${label}: every dark and light selector appears in the print list`, () => {
+		// Print repeats the light values under the document selectors. A theme
+		// selector the print block does not list is a theme that prints in the
+		// wrong palette, and the dark document selector out-specifies a print
+		// block that misses it.
+		const p = blocks.print.sel;
+		for (const k of ['dark', 'light', 'scoped-dark', 'scoped-light']) {
+			for (const part of blocks[k].sel.split(',').map((s) => s.trim())) {
+				assert(p.includes(part),
+					`the ${k} selector "${part}" is not in the print list "${p}": that theme would print in the other palette`);
+			}
+		}
+		});
 }
 
 for (const file of styleFiles) {
@@ -462,20 +608,17 @@ const irisSrc = readFileSync(join(STYLE_DIR, 'iris.tokens.css'), 'utf8');
 check('mutation: a broken iris palette is rejected, and by a named assertion each time', () => {
 	const mutants = [
 		['a text tier loses contrast', (s) => s.replace('--ink-faint: #a1a1aa;', '--ink-faint: #3f3f46;')],
-		['a surface token is dropped', (s) => s.replace(/\t--panel-nested: #111115;\n/, '')],
+		['a surface token is dropped', (s) => s.replace(/	--panel-nested: #111115;\n/, '')],
 		['a focus ring drops below 3:1', (s) => s.replace('--focus: #818cf8;', '--focus: #52525b;')],
 		['a chroma hue drifts off its tint', (s) => s.replace('--chroma-ok-soft: rgba(52, 211, 153, 0.12);', '--chroma-ok-soft: rgba(59, 130, 246, 0.12);')],
 		['print mirrors dark', (s) => s.replace(/@media print \{[\s\S]*?\n\}/, (m) => m.replace('--bg: #fafafa;', '--bg: #09090b;'))],
 		['an alias is left as a var()', (s) => s.replace('--radius: 7px;', '--radius: var(--radius-lg);')],
-		['an orphan name appears', (s) => s.replace('--radius: 7px;', '--radius: 7px;\n\t--radius-xl: 14px;')],
+		['an orphan name appears', (s) => s.replace('--radius: 7px;', '--radius: 7px;\n	--radius-xl: 14px;')],
 	];
 	const seen = new Set();
 	for (const [what, mutate] of mutants) {
 		const broken = mutate(irisSrc);
 		assert(broken !== irisSrc, `the mutant "${what}" did not change the source, so it proves nothing`);
-		// A mutant that changes only the FIRST of several identical lines is
-		// still a mutant, but it must change the block the assertion reads.
-		// Compare the dark block's own text, not the whole file.
 		const caught = runSuite(broken, 'iris.tokens.css');
 		assert(caught.length > 0, `the mutant "${what}" survived: no assertion rejected it`);
 		const key = caught.join('|');
@@ -486,10 +629,13 @@ check('mutation: a broken iris palette is rejected, and by a named assertion eac
 });
 
 /* ================= report ================= */
-const total = passed + failures.length;
-console.log(`${passed} passed, ${failures.length} failed`);
+/* The counts are PUBLISHED, not printed-and-exited, so tests/styles.mjs can
+   aggregate them: a file that printed its own zero would report a pass for a
+   file that registered nothing, and a bare process.exit() would kill the
+   runner before its summary. */
+globalThis.__cmStyleResults = { passed, failed: failures.length };
+console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
-	for (const [n, m] of failures) console.log(`  - ${n}: ${m}`);
-	process.exit(1);
+	for (const [n, m] of failures) console.error(`  FAIL ${n}: ${m}`);
+	process.exitCode = 1;
 }
-process.exit(0);

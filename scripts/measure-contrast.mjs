@@ -19,17 +19,67 @@ const STYLE_DIR = path.resolve(ROOT, 'src/styles/styles');
 // A theme block is any rule block whose body declares --bg. This picks up
 // the document themes, the scoped [data-cm-theme] blocks and the print block
 // without naming them, so a new theme block is measured automatically.
+//
+// Classification is POSITIONAL first: a block inside `@media print` is the
+// print block whatever its selector says, because a style's print block
+// repeats the document selectors (and a `[data-cm-theme]` one) with the light
+// values. Testing the selector text alone called iris's dark block "print"
+// (its `:not([data-theme='light'])` mentions light) and its real print block
+// a second scoped dark. `:not(...)` is stripped before the light test for the
+// same reason.
 function parsePalette(src) {
 	const blocks = [];
+	// `@media print {` … its matching close: the wrapper's own position and
+	// its extent decide `print`, so no inner selector has to be recognised.
+	const printAt = src.indexOf('@media print');
+	let printEnd = -1;
+	if (printAt !== -1) {
+		const open = src.indexOf('{', printAt);
+		let depth = 0;
+		for (let i = open; i < src.length; i++) {
+			if (src[i] === '{') depth++;
+			else if (src[i] === '}' && --depth === 0) { printEnd = i; break; }
+		}
+	}
 	for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 		const body = m[2].replace(/\/\*[\s\S]*?\*\//g, '');
 		if (!/--bg\s*:/.test(body)) continue;
 		const sel = m[1].replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ').trim();
+		// Classify on the selector TEXT, with `:not(...)` stripped, exactly as
+		// before — except that a style's print block is recognised by its
+		// POSITION inside `@media print` instead of by mentioning both
+		// `data-theme` values. That one change is the whole fix: iris's dark
+		// selector contains `data-theme='light'` inside its `:not()`, which
+		// the old text test read as "print", and its real print block was
+		// then a second scoped dark. Void mentions both values in its print
+		// selector and has no `@media print` collision, so its labels — and
+		// its output — are unchanged.
+		//
+		// Only the FIRST selector of a list decides the label: a style's
+		// document block lists its scoped twin after a comma, and reading the
+		// whole list called the document light block "scoped".
+		const first = sel.split(',')[0].trim();
+		const bare = first.replace(/:not\([^)]*\)/g, '');
+		const styled = /data-cm-style=/.test(sel);
+		const inPrint = printAt !== -1 && m.index > printAt && (printEnd === -1 || m.index < printEnd);
+		// A style's document blocks carry the theme in `data-theme`; its scoped
+		// blocks carry it in `data-cm-theme` under a style ancestor. Void has
+		// no style attribute, so its two `[data-cm-theme]` blocks are document
+		// blocks and keep the labels they always had. Void's print selector
+		// names dark and light across the list, which is the other print test.
+		const cmScoped = /data-cm-theme=/.test(bare);
+		const docLight = sel.includes("data-theme='light'");
+		const docDark = sel.includes("data-theme='dark'");
+		// Void's print selector is the document one repeated with all three
+		// theme values (`:root, :root[data-theme='dark'],
+		// :root[data-theme='light']`). A style's print block is positional,
+		// so the text test is void's alone.
+		const voidPrint = !styled && docLight && docDark;
 		let label;
-		if (sel.includes("data-cm-theme='dark'")) label = 'dark (scoped)';
-		else if (sel.includes("data-cm-theme='light'")) label = 'light (scoped)';
-		else if (sel.includes("data-theme='light'") && sel.includes("data-theme='dark'")) label = 'print';
-		else if (sel.includes("data-theme='light'")) label = 'light';
+		if (voidPrint || (styled && inPrint)) label = 'print';
+		else if (cmScoped && /data-cm-theme='dark'/.test(bare)) label = 'dark (scoped)';
+		else if (cmScoped && /data-cm-theme='light'/.test(bare)) label = 'light (scoped)';
+		else if (/data-theme='light'/.test(bare)) label = 'light';
 		else label = 'dark';
 
 		const decls = {};
