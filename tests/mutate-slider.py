@@ -8,6 +8,7 @@ because the harness reads dist, and a survivor means the harness would
 pass on broken code.
 """
 import pathlib, subprocess, sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VENV = sys.executable

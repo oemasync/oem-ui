@@ -200,9 +200,22 @@ def main():
             continue
         n = body.count(old)
         count_all = any(str(v) == "all" for v in entry)
+        # An optional trailing integer is the sweep's own expected count:
+        # a legitimately repeated anchor (a rule the runtime emits twice,
+        # a variant rendered four times) is checked EXACTLY, which is
+        # stricter than "not 1" and stricter than "2 or more".
+        want = next((v for v in reversed(entry) if isinstance(v, int)
+                     and not isinstance(v, bool)), None)
         if n == 0:
             rows.append([str(label), "NO-OP"])
             bad_detail.append(detail_for(label, "NO-OP", cand, old, entry))
+        elif want is not None:
+            if n == want:
+                rows.append([str(label), f"ok ({n} matches, expected {want})"])
+            else:
+                rows.append([str(label), f"COUNT ({n} matches, expected {want})"])
+                bad_detail.append(detail_for(label, f"COUNT ({n} matches, expected {want})",
+                                             cand, old, entry))
         elif n > 1:
             # The harnesses replace the FIRST match and (usually) assert
             # exactly one: an ambiguous pattern silently mutates the wrong
