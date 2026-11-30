@@ -16,6 +16,7 @@ the selection model has a number to disagree with.
 import os
 import sys
 from playwright.sync_api import sync_playwright
+from harness_wait import nav_timeout
 
 URL = os.environ.get('OEM_UI_URL', sys.argv[1] if len(sys.argv) > 1 else 'http://192.168.1.68:4321/')
 SC = '#data-table'
@@ -65,8 +66,8 @@ with sync_playwright() as pw:
     page = b.new_page(viewport={"width": 402, "height": 667})
     page_errors = []
     page.on('pageerror', lambda e: page_errors.append(str(e)))
-    page.goto(URL, wait_until='networkidle')
-    page.wait_for_function("() => window.cliMono")
+    page.goto(URL, wait_until='networkidle', timeout=nav_timeout())
+    page.wait_for_function("() => window.cliMono", timeout=nav_timeout())
     page.evaluate(
         "() => document.querySelector('#data-table').scrollIntoView({block:'center'})")
     page.wait_for_timeout(400)
