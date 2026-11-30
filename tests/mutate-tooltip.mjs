@@ -27,10 +27,13 @@ const MUTATIONS = [
 		from: 'overflow-x: clip;', to: '' },
 	{ name: 'the forbidden form: overflow-x: hidden (breaks sticky)', path: BASE,
 		from: 'overflow-x: clip;', to: 'overflow-x: hidden;' },
+	// The BASE block's own cap, not a variant's: the check asserts the
+	// base block separately precisely so a variant cannot stand in for
+	// it, so the mutant has to remove the base one to prove that.
 	{ name: 'drop the tip width cap', path: COMP,
-		from: 'max-width: min(18rem, 52vw);', to: '' },
+		from: 'max-width: min(18rem, 50vw);', to: '' },
 	{ name: 'replace the viewport-derived cap with the old bare 18rem', path: COMP,
-		from: 'max-width: min(18rem, 52vw);', to: 'max-width: 18rem;' },
+		from: 'max-width: min(18rem, 50vw);', to: 'max-width: 18rem;' },
 	{ name: 'drop the centring transform', path: COMP,
 		from: 'transform: translateX(-50%);', to: '' },
 	// The comment above the html rule names `hidden` several times. The

@@ -6891,7 +6891,20 @@ check('the page cannot scroll sideways on a phone, and the tip is capped', () =>
 	const bare = comp.replace(/\/\*[\s\S]*?\*\//g, '');
 	const tipRules = [...bare.matchAll(/(?:^|[}\s,])\.cm-tooltip__tip\s*\{([^}]*)\}/g)].map((m) => m[1]);
 	assert(tipRules.length >= 2, `found ${tipRules.length} .cm-tooltip__tip blocks; the class is split across two`);
+	// The CAP lives in its own block, further down - the file says so in a
+	// prose comment - while the base box (width: max-content) is the first
+	// block and the variants come last. So the block that must carry the
+	// cap is the non-variant one: the base box or the cap block, never
+	// `.cm-tooltip--start/--end/--below`.
+	const capBlock = tipRules.find(
+		(r) => /max-width:/.test(r) && !/inset-inline-start:\s*(0|auto|100%)/.test(r),
+	) || '';
 	const tip = tipRules.join('\n');
+	assert(capBlock, 'no non-variant .cm-tooltip__tip block carries a width cap');
+	assert(
+		/\d+vw/.test(capBlock),
+		'the base .cm-tooltip__tip cap must be derived from the viewport (a vw fraction), not a bare px value, or it is wrong at every width but the one it was written for',
+	);
 	assert(/max-width:/.test(tip), 'the tip has no width cap');
 	// The cap must be a FRACTION OF THE VIEWPORT, and `vw` is the unit
 	// that says so. This used to demand `100vw` literally, which was
@@ -18862,7 +18875,7 @@ console.log('\ncontract: mention typeahead + image viewer (batch 31)');
 	});
 
 	check('the docs point at files that exist', () => {
-		/* The showcase was renamed in the split (`src/pages/[...family].astro` ->
+		/* The showcase was renamed in the split (`src/pages/index.astro` ->
 		   `src/pages/[...family].astro`) and two agent-facing docs kept
 		   naming the old path for a while. Nothing failed: the suite reads
 		   the file it wants by name and never asked whether the docs agree,
