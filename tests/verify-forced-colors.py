@@ -457,14 +457,17 @@ def sweep(browser, forced, scheme):
 	# paint and compare it to the platform's own value for the keyword.
 	# Kept in their own dict: the flip cases compare tuples of pixels.
 	# A system colour is a property of the SHEET, not of one width, so
-	# the first failure is kept and never overwritten by a later pass:
-	# a mark that loses its system colour at 390px has lost it.
-		for name, sel, want in SYSTEM:
-			got = system_case(page, sel, want)
-			if got is None:
-				sysbest.setdefault(name, None)
-			elif name not in sysbest or (sysbest[name] is not None and not sysbest[name][0] and got[0]):
-				sysbest[name] = got
+	# the FIRST failure is kept: a mark that loses its system colour at
+	# 390px has lost it, and a later width that passes must not clear it.
+	for name, sel, want in SYSTEM:
+		got = system_case(page, sel, want)
+		if got is None:
+			sysbest.setdefault(name, None)
+		elif name not in sysbest:
+			sysbest[name] = got
+		elif sysbest[name] is not None and sysbest[name][0] and not got[0]:
+			# A pass at one width never clears a failure at another.
+			sysbest[name] = got
 		# Posed as well as at rest, for the reason the states are: a hover
 		# rule that outranks the selection takes the text colour with it.
 		for probe, prefix, pose in ((False, 'reads: ', None), (True, 'reads with content: ', None),
