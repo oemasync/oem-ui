@@ -448,7 +448,9 @@ for (const p of pats.flatMap(expand)) {
 				// `find:` / `replace:` is the same pair under two other
 				// names (mutate-inline-rows).
 				from: raw.from ?? raw.old ?? raw.find ?? firstReplaceArg(raw.apply ?? '') ?? '',
-				all: /\ball\s*:\s*true|\bstring/.test(e.text) && /replaceAll/.test(src),
+				// `all: true` says the mutation applies to EVERY match, so a
+				// second hit in the other theme is expected, not a trap.
+				all: /\ball\s*:\s*true/.test(e.text),
 				// (raw is the objectFields result for THIS entry; `fields`
 				// is still the previous entry here.)
 			};
