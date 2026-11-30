@@ -191,7 +191,7 @@ const PENDING_HOOKS = [
 	'--control-hover-bg', '--control-hover-fg',
 	/* void's `:root` block, not a theme block: the alias, the depth set and
 	 * the three textures a style re-values or turns off. */
-	'--focus', '--font-body', '--line-strong',
+	'--focus', '--font-body',
 	'--shadow-1', '--shadow-card',
 	'--vignette', '--dot-grid', '--scanline',
 ];
@@ -386,7 +386,10 @@ function suiteFor(file, src) {
 		const want = {
 			'--radius-lg': '10px', '--radius': '7px', '--radius-sm': '5px', '--radius-pill': '9999px',
 			'--label-case': 'uppercase', '--control-case': 'none',
-			'--label-track': '0.08em', '--control-track': 'normal',
+			/* Multipliers, not lengths: a component writes
+			 * `calc(0.18em * var(--label-track))`, so void's 1 keeps all 38
+			 * literal trackings exact and iris's 0 removes the tracking. */
+			'--label-track': '0', '--control-track': '0',
 			'--leading-body': '1.5', '--head-weight': '600',
 		};
 		for (const [n, v] of Object.entries(want)) {

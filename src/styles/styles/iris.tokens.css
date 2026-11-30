@@ -46,7 +46,6 @@
 	/* hairlines */
 	--line: #27272a;
 	--line-soft: #1c1c20;
-	--line-strong: #3f3f46;
 	--focus: #a5b4fc;
 
 	/* accent — indigo, with the near-white tier the void palette has */
@@ -89,9 +88,9 @@
 
 	/* overlays and depth */
 	--scrim: rgba(0, 0, 0, 0.72);
-	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
-	--dot-grid: radial-gradient(circle, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-	--scanline: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255, 255, 255, 0.025) 2px, rgba(255, 255, 255, 0.025) 3px);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
 	--shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
 	--shadow-card: 0 20px 50px -24px rgba(0, 0, 0, 0.8);
 
@@ -110,8 +109,8 @@
 	--radius-pill: 9999px;
 	--label-case: uppercase;
 	--control-case: none;
-	--label-track: 0.08em;
-	--control-track: normal;
+	--label-track: 0;
+	--control-track: 0;
 	--leading-body: 1.5;
 	--head-weight: 600;
 	--font-features: 'cv11' 1, 'ss01' 1;
@@ -142,7 +141,6 @@
 
 	--line: #e4e4e7;
 	--line-soft: #efeff1;
-	--line-strong: #d4d4d8;
 	--focus: #4338ca;
 
 	--accent: #4338ca;
@@ -179,9 +177,9 @@
 	--sidebar-border: #e4e4e7;
 
 	--scrim: rgba(24, 24, 24, 0.42);
-	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
-	--dot-grid: radial-gradient(circle, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
-	--scanline: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(0, 0, 0, 0.025) 2px, rgba(0, 0, 0, 0.025) 3px);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
 	--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
 	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
 
@@ -197,8 +195,8 @@
 	--radius-pill: 9999px;
 	--label-case: uppercase;
 	--control-case: none;
-	--label-track: 0.08em;
-	--control-track: normal;
+	--label-track: 0;
+	--control-track: 0;
 	--leading-body: 1.5;
 	--head-weight: 600;
 	--font-features: 'cv11' 1, 'ss01' 1;
@@ -229,7 +227,6 @@
 
 	--line: #27272a;
 	--line-soft: #1c1c20;
-	--line-strong: #3f3f46;
 	--focus: #a5b4fc;
 
 	--accent: #a5b4fc;
@@ -266,9 +263,9 @@
 	--sidebar-border: #27272a;
 
 	--scrim: rgba(0, 0, 0, 0.72);
-	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
-	--dot-grid: radial-gradient(circle, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-	--scanline: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255, 255, 255, 0.025) 2px, rgba(255, 255, 255, 0.025) 3px);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
 	--shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
 	--shadow-card: 0 20px 50px -24px rgba(0, 0, 0, 0.8);
 
@@ -284,8 +281,8 @@
 	--radius-pill: 9999px;
 	--label-case: uppercase;
 	--control-case: none;
-	--label-track: 0.08em;
-	--control-track: normal;
+	--label-track: 0;
+	--control-track: 0;
 	--leading-body: 1.5;
 	--head-weight: 600;
 	--font-features: 'cv11' 1, 'ss01' 1;
@@ -316,7 +313,6 @@
 
 	--line: #e4e4e7;
 	--line-soft: #efeff1;
-	--line-strong: #d4d4d8;
 	--focus: #4338ca;
 
 	--accent: #4338ca;
@@ -353,9 +349,9 @@
 	--sidebar-border: #e4e4e7;
 
 	--scrim: rgba(24, 24, 24, 0.42);
-	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
-	--dot-grid: radial-gradient(circle, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
-	--scanline: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(0, 0, 0, 0.025) 2px, rgba(0, 0, 0, 0.025) 3px);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
 	--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
 	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
 
@@ -371,8 +367,8 @@
 	--radius-pill: 9999px;
 	--label-case: uppercase;
 	--control-case: none;
-	--label-track: 0.08em;
-	--control-track: normal;
+	--label-track: 0;
+	--control-track: 0;
 	--leading-body: 1.5;
 	--head-weight: 600;
 	--font-features: 'cv11' 1, 'ss01' 1;
@@ -409,7 +405,6 @@
 
 		--line: #e4e4e7;
 		--line-soft: #efeff1;
-		--line-strong: #d4d4d8;
 		--focus: #4338ca;
 
 		--accent: #4338ca;
@@ -464,8 +459,8 @@
 		--radius-pill: 9999px;
 		--label-case: uppercase;
 		--control-case: none;
-		--label-track: 0.08em;
-		--control-track: normal;
+		--label-track: 0;
+		--control-track: 0;
 		--leading-body: 1.5;
 		--head-weight: 600;
 		--font-features: 'cv11' 1, 'ss01' 1;
