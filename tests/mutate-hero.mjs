@@ -25,22 +25,23 @@ function rebuild() {
 }
 
 const MUTATIONS = [
-	['the gradient primitive is moved OUT of its @supports gate (invisible text)',
+	/* The @supports gate is GONE, and its absence is the fix: the stops fell
+	   back to currentColor while the same rule set color: transparent, so the
+	   "safe" fallback was transparent by construction and the headline painted
+	   nothing. These three mutants are the regression the gate hid. */
+	['the leading stop falls back to currentColor, which the rule sets transparent',
 		'src/styles/components.css',
-		(s) => s.replace(
-			'@supports ((background-clip: text) or (-webkit-background-clip: text)) {\n\t.cm-grad-text {',
-			'.cm-grad-text {')
-			.replace(/(\t\tcolor: transparent;\n\t\}\n)\}/, '$1')],
-	['the stop sign is declared INSIDE the gate, where it is dead',
+		(s) => s.replace('var(--cm-grad-from, var(--ink))', 'var(--cm-grad-from, currentColor)')],
+	['the leading stop is not declared on the element, so the fallback never applies',
+		'src/styles/components.css',
+		(s) => s.replace('--cm-grad-from: var(--ink);', '')],
+	['the library ships its own stop instead of leaving it to the consumer',
+		'src/styles/components.css',
+		(s) => s.replace('--cm-grad-from: var(--ink);', '--cm-grad-from: #7a4bd0;')],
+	['the stop sign is renamed, so it no longer reaches the gradient class',
 		'src/styles/components.css',
 		(s) => s.replace('.cm-grad-text--none {\n\tbackground-image: none;\n\tcolor: inherit;\n}',
 			'.cm-grad-text--none-inside {\n\tbackground-image: none;\n\tcolor: inherit;\n}')],
-	['the colour stop falls back to transparent instead of currentColor',
-		'src/styles/components.css',
-		(s) => s.replace('var(--cm-grad-from, currentColor)', 'var(--cm-grad-from, transparent)')],
-	['the library ships its own stop instead of leaving it to the consumer',
-		'src/styles/components.css',
-		(s) => s.replace('--cm-grad-from: currentColor;', '--cm-grad-from: #7a4bd0;')],
 	['the stop sign stops clearing the painted gradient',
 		'src/styles/components.css',
 		(s) => s.replace('.cm-grad-text--none {\n\tbackground-image: none;\n\tcolor: inherit;\n}',

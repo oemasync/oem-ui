@@ -2877,24 +2877,37 @@ button.cm-row--on:hover {
 	color: var(--bg);
 }
 .cm-guide__now-line {
-	position: sticky;
-	top: 0;
+	/* The line is a MARKER, not a cell: auto-placed it became a grid item
+	   and generated a row of its own - MEASURED at 1440, a 40px empty
+	   fifth row under the last channel, in both themes. Out of flow, it
+	   is positioned against the guide's own padding box and adds no
+	   track. */
+	position: absolute;
+	inset-block: 0;
 	inset-inline-start: var(--guide-now-x, 9.5rem);
-	height: 100%;
-	width: 2px;
+	inline-size: 2px;
 	background: var(--ink-dim);
 	pointer-events: none;
 	z-index: 1;
 }
+
 /* Mobile: agenda list — one channel at a time, stacked programs */
 @media (max-width: 640px) {
 	.cm-guide {
 		grid-template-columns: 1fr;
 		grid-auto-rows: auto;
 	}
+	/* `grid-row` is reset too. `--guide-row` is the DESKTOP row number
+	   (1, 2, 3 ...), so a phone that only reset `grid-column` put every
+	   program of a channel back on the row its channel label claimed and
+	   the whole agenda collapsed: MEASURED in WebKit at 390, four
+	   channels and seven programs occupied four 25.8px rows - two
+	   programs overlapped to 0px of visible height and the now-line's
+	   empty fifth row vanished with them. */
 	.cm-guide__channel-label,
 	.cm-guide__program {
 		grid-column: 1;
+		grid-row: auto;
 	}
 	.cm-guide__now-line { display: none; }
 }
@@ -3079,6 +3092,13 @@ button.cm-row--on:hover {
 .cm-table__action svg {
 	color: var(--ink-faint);
 	flex: 0 0 auto;
+	/* The container decides an icon's size, and this container never
+	   said: the arrow is a 24-viewBox <svg> with no width, so it rendered
+	   at the CSS default 300x150 - MEASURED 0x0 in the row because the
+	   flex line had already been resolved, and untappable either way.
+	   1em tracks the button's own text, like every other icon here. */
+	width: 1em;
+	height: 1em;
 	/* The arrow is a hint, not the content: it slides in on hover rather
 	   than shifting the text, so a row of buttons does not jitter. */
 	opacity: 0;
@@ -4412,6 +4432,14 @@ dialog.cm-dialog--spec:not([open]) { display: block; }
    four borders, the shadow a real dialog paints with. */
 dialog.cm-dialog--spec:not([open]) {
 	width: min(24rem, 100%);
+	/* A sheet is `height: 100%` to dock to a viewport edge. In the page
+	   that percentage resolves against the containing block, so MEASURED
+	   in WebKit at 1440 and 390 (both themes) each closed sheet preview
+	   floated over the prose that followed it - 900px tall at 1440, 844px
+	   at 390 - instead of sitting in the flow as a specimen. `auto` is
+	   the height of its own content, which is what a preview is. */
+	height: auto;
+	max-height: none;
 	border-width: 1px;
 	box-shadow: var(--shadow-card);
 	margin-inline-start: auto;
@@ -4495,22 +4523,34 @@ dialog.cm-dialog--spec:not([open]) {
 	flex: 0 0 auto;
 	align-self: flex-start;
 	position: relative;
-	padding: 0 var(--space-1);
+	/* MEASURED in WebKit, all five specimens, both themes: the glyph
+	   painted 20px wide inside a 16px content box (scrollWidth 20 vs
+	   clientWidth 16) and the × hung out of its own padding. The close
+	   control is a 1em glyph in a --tap box, like every other icon
+	   button here, so the hit area is the target and the glyph fits it. */
+	inline-size: var(--tap);
+	block-size: var(--tap);
+	display: grid;
+	place-items: center;
+	padding: 0;
 	border: 0;
 	background: transparent;
 	color: var(--ink-faint);
 	font-family: var(--font-mono);
 	font-size: max(var(--min-font), var(--text-xs));
-	line-height: 1.2;
+	line-height: 1;
 	cursor: pointer;
 }
 .cm-toast__close::before {
 	content: '';
 	position: absolute;
-	inset: calc(var(--space-1) * -1);
+	/* The glyph sits in a --tap box now, so the invisible hit area only
+	   has to close the hairline the grid leaves around it - not reach
+	   past the box, which is what made the × overflow its own padding. */
+	inset: 0;
 }
 @media (pointer: coarse) {
-	.cm-toast__close::before { inset: calc(var(--space-4) * -1); }
+	.cm-toast__close::before { inset: 0; }
 }
 .cm-toast__close:hover { color: var(--ink); }
 .cm-toast--ok { border-inline-start-color: var(--tone, var(--ink-dim)); }
@@ -5843,6 +5883,16 @@ dialog.cm-dialog--spec:not([open]) {
 	overflow: hidden;
 	box-shadow: var(--shadow-1);
 }
+/* ...except inside `.cm-cards`, which is the one grid that declines to
+   stretch its items (`align-items: start`). A percentage height on an item
+   the grid refused to stretch has no stretched parent to resolve against,
+   so it fell back to the ROW: MEASURED in WebKit at 1440, both themes, the
+   "short card" specimen - whose own copy says it must NOT match its
+   neighbour - rendered 804px tall, exactly the tall card's height. (On a
+   phone the two rows are separate and it was already 204px.) A consumer
+   who wants matching bottoms says `align-items: stretch` and the base
+   `height: 100%` resolves, with no second rule. */
+.cm-cards > .cm-card { height: auto; }
 /* The accent is a border, not a gradient or a glow: the palette has
    no hue to spend on decoration, and a left rule reads as "this is
    the marked item" in both themes. */
@@ -6199,7 +6249,14 @@ button.cm-table__sort {
 	padding: var(--space-2) var(--space-3);
 	border: 0;
 	background: none;
+	/* `font: inherit` does NOT carry `text-transform` or
+	   `letter-spacing` - measured in WebKit, a sortable "project" header
+	   rendered lowercase and tracked `normal` beside an uppercase,
+	   0.08em "STATUS". The button IS the header, so it takes the header's
+	   three inherited properties explicitly. */
 	font: inherit;
+	text-transform: inherit;
+	letter-spacing: inherit;
 	color: inherit;
 	text-align: inherit;
 	cursor: pointer;
@@ -7674,9 +7731,18 @@ textarea.cm-code {
 }
 
 /* A hint that trails its label: lower contrast, and it wraps to the next
-   line instead of forcing the label to truncate. */
+   line instead of forcing the label to truncate.
+
+   The contrast is a TOKEN, not an opacity. `opacity: 0.5` composited the
+   hint against whatever was behind it, so the same class measured 5.81:1
+   on a panel and 2.25:1 on the page - and opacity makes a whole
+   subtree translucent, children included, so no child could be more
+   readable than its parent. `--ink-faint` is already held to 4.5:1 on
+   every surface in both themes by the suite's own contrast check, which
+   is the number a hint owes. MEASURED after: 8.2:1 dark / 9.7:1 light
+   on the page, 5.8:1 / 6.9:1 over a panel. */
 .cm-hint {
-	opacity: 0.5;
+	color: var(--ink-faint);
 	white-space: normal;
 }
 
@@ -9227,6 +9293,15 @@ input.cm-slider:disabled {
 .cm-msg__avatar { display: flex; align-items: flex-end; }
 .cm-msg__body { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; min-width: 0; }
 .cm-msg--end .cm-msg__body { align-items: flex-end; }
+/* ...and the bubble has to OBEY that alignment. `.cm-bubble` is
+   `align-self: flex-start` because that is its default side, and a
+   non-auto value beats the container's `align-items` whatever the
+   selector order - so the "me" bubble stayed hard left while its own
+   header and footer flipped right. MEASURED in WebKit at 1440 and 390:
+   the bubble's left edge was the body's left edge, 784px of empty row
+   to its right. The end row says so on the child, which is the only
+   place the child's own value can be overridden. */
+.cm-msg--end .cm-msg__body > .cm-bubble { align-self: flex-end; }
 .cm-msg__header,
 .cm-msg__footer {
 	margin: 0;
@@ -10858,11 +10933,19 @@ input.cm-slider:disabled {
    `max-inline-size: --tap` is the contract's "a two-digit count must not
    break the 44px square" read as a WIDTH bound on the badge itself: the
    count may hang outside the corner (it is chrome) but it can never be
-   wider than the target it belongs to. */
+   wider than the target it belongs to.
+
+   MEASURED in WebKit at 1440 and 390, both themes: the badge hung far
+   enough in to sit ON the monogram - "99+" covered 17.3px of "AR" and
+   "3" covered 2px of "OH" - because the offset was a flat quarter-step
+   while the badge is 16px tall and up to --tap wide. The offset is now
+   derived from the badge's OWN size (`-50%` of the badge, plus half a
+   step of air), so the badge hangs off the corner at any count width
+   and the monogram it covers is a number that cannot happen. */
 .cm-guildrail__badge {
 	position: absolute;
-	inset-block-start: calc(0px - var(--space-1) / 2);
-	inset-inline-end: calc(0px - var(--space-1) / 2);
+	inset-block-start: calc(-50% - var(--space-1) / 2);
+	inset-inline-end: calc(-50% - var(--space-1) / 2);
 	display: inline-grid;
 	place-items: center;
 	min-inline-size: var(--space-4);
@@ -11822,17 +11905,24 @@ input.cm-slider:disabled {
    and the hand-rolled copies of it share one bug: the rule sets
    `color: transparent`, so if the clip does not apply the text is
    INVISIBLE. That is not a degraded render, it is the headline gone.
-   `.cm-shimmer` already guards its whole rule inside an @supports gate for
-   exactly this reason, and this primitive is the static sibling of it -
-   same gate, same reason, and the gate is the invariant a test must pin
-   rather than the declaration's presence.
+
+   There is no @supports gate here, and its absence is the fix. MEASURED in
+   WebKit at 1440 and 390, both themes: the gate was open (the engine
+   supports the clip) and the headline still painted nothing, because the
+   stops fell back to `currentColor` and this same rule sets
+   `color: transparent` - so the "safe" fallback was transparent by
+   construction, and the guard that exists to prevent an invisible headline
+   was what produced one. A gate can only protect against an engine that
+   drops the clip; it cannot protect against a fallback that resolves to
+   the transparent colour the rule just set.
 
    The library is deliberately zero-chroma (`--accent` is a grey ramp), so
    the STOPS are the consumer's and only the MECHANISM is ours:
-   `--cm-grad-from` / `--cm-grad-to` are read with fallbacks, so an unset
-   value degrades to flat currentColor rather than to nothing. That is why
-   the fallback is `currentColor` and not `transparent` - a missing stop
-   must never be the difference between readable and invisible.
+   `--cm-grad-from` / `--cm-grad-to` are read with fallbacks, and the
+   fallback is an INK TOKEN rather than `currentColor` - a missing stop
+   degrades to readable text, never to nothing. That is why the fallback
+   is `var(--ink)` and not `transparent`: a missing stop must never be the
+   difference between readable and invisible.
 
    The two stops are a PAIR: a gradient whose leading stop fails contrast
    on the page is "a bug with a smooth edge", and the half that passes is
@@ -11842,25 +11932,24 @@ input.cm-slider:disabled {
    for the light theme rather than reusing the dark one. The knobs here are
    per-theme by construction, because a custom property resolved on the
    element follows `data-theme` for free. */
-@supports ((background-clip: text) or (-webkit-background-clip: text)) {
-	.cm-grad-text {
-		--cm-grad-angle: 120deg;
-		--cm-grad-from: currentColor;
-		--cm-grad-to: currentColor;
-		background-image: linear-gradient(var(--cm-grad-angle, 120deg),
-			var(--cm-grad-from, currentColor),
-			var(--cm-grad-to, currentColor));
-		-webkit-background-clip: text;
-		background-clip: text;
-		color: transparent;
-	}
+.cm-grad-text {
+	--cm-grad-angle: 120deg;
+	--cm-grad-from: var(--ink);
+	--cm-grad-to: var(--ink);
+	background-image: linear-gradient(var(--cm-grad-angle, 120deg),
+		var(--cm-grad-from, var(--ink)),
+		var(--cm-grad-to, var(--ink)));
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
 }
 /* The stop sign, and the ONLY thing that makes this component's guarantee
-   true rather than aspirational: with the gate closed, `.cm-grad-text`
-   must be ordinary text. Declared after the gate so equal specificity
-   lands later and wins (the same ordering rule the scroll-fade `--none`
-   stop sign uses). A consumer that needs plain text - forced colours, a
-   print stylesheet, an engine without the clip - gets ink, not a blank. */
+   true rather than aspirational: with the class gone, `.cm-grad-text` must
+   be ordinary text - the gradient is the class, so dropping the class drops
+   the paint with it. A consumer that needs plain text - forced colours, a
+   print stylesheet, an engine without the clip - gets ink, not a blank.
+   Declared after the base rule so equal specificity lands later and wins
+   (the same ordering rule the scroll-fade `--none` stop sign uses). */
 .cm-grad-text--none {
 	background-image: none;
 	color: inherit;
@@ -11956,6 +12045,12 @@ input.cm-slider:disabled {
    it can never reach a live viewer. */
 dialog.cm-lightbox--spec:not([open]) {
 	display: block;
+	/* `100vw`/`100vh` belong to a real full-viewport viewer. A specimen
+	   that keeps them is not a frame in the page, it is the page covered:
+	   MEASURED in WebKit at 1440 and 390, both themes, the closed
+	   lightbox preview painted 1440x900 (390x844) over the document and
+	   the prose under it was unreachable. The frame is the content's own
+	   size, capped to the column. */
 	width: 100%;
 	max-width: 22rem;
 	height: auto;
@@ -12110,8 +12205,14 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 .cm-trace__item {
 	position: relative;
 	/* The rail is drawn inset from the item's inline start so it sits under
-	   the icon, not beside it. */
-	padding-inline-start: var(--space-7);
+	   the icon, not beside it. The text inset is DERIVED from the icon:
+	   `--trace-icon` (a token, so a consumer can retype the marker) is the
+	   icon's own inline size, the rail sits at half a step inside it, and
+	   the content starts one gap past the icon's far edge. MEASURED in
+	   WebKit at 1440 and 390, both themes: a fixed 2rem inset put the
+	   title's first ink at 468px while the icon box ran to 480px - the
+	   marker covered the first 12px of every title. */
+	padding-inline-start: calc(var(--trace-icon) + var(--space-2) + var(--space-1));
 	padding-block: var(--space-2);
 	/* The connector between this item's dot and the next. It stops short
 	   of the dot below so two stacked rails do not double through the
@@ -12120,7 +12221,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 .cm-trace__item::before {
 	content: "";
 	position: absolute;
-	inset-inline-start: calc(var(--space-4) + 0.5rem);
+	inset-inline-start: calc(var(--trace-icon) / 2);
 	inset-block: 0;
 	width: 1px;
 	background: var(--line);
@@ -12134,12 +12235,12 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
    failed. */
 .cm-trace__icon {
 	position: absolute;
-	inset-inline-start: calc(var(--space-4) - var(--space-1));
+	inset-inline-start: calc(var(--trace-icon) - var(--space-1));
 	inset-block-start: var(--space-2);
 	display: grid;
 	place-items: center;
-	width: var(--space-7);
-	height: var(--space-7);
+	width: var(--trace-icon);
+	height: var(--trace-icon);
 	border: 1px solid var(--line);
 	background: var(--bg);
 	/* Sharp, like everything else in this system: the state is carried by

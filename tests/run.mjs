@@ -18178,80 +18178,87 @@ console.log('\ncontract: typeset (the markdown styling system)');
 		return null;
 	};
 
-	check('hero: the gradient text is behind a supports gate, and that is the invariant', () => {
-		// The gate must WRAP the rule, not merely exist nearby.
-		//
-		// `indexOf(gate)` finds the FIRST occurrence, and `.cm-shimmer`
-		// already used the identical gate text before this block shipped -
-		// so the first match is somebody else's rule and the assertion
-		// reported "not inside the gate" for a rule that plainly is. Find
-		// the gate whose body actually contains the selector instead: a
-		// probe that pins an ambiguous needle tests which needle came
-		// first, not whether the component is protected.
-		const gate = '@supports ((background-clip: text) or (-webkit-background-clip: text))';
-		const gateBodies = [];
-		{
-			let from = 0;
-			for (;;) {
-				const at = heroCss.indexOf(gate, from);
-				if (at === -1) break;
-				const open = heroCss.indexOf('{', at);
-				let depth = 0, end = -1;
-				for (let j = open; j < heroCss.length; j++) {
-					if (heroCss[j] === '{') depth++;
-					else if (heroCss[j] === '}' && --depth === 0) { end = j; break; }
-				}
-				if (end < 0) break;
-				gateBodies.push({ start: open, end, text: heroCss.slice(open, end) });
-				from = end;
-			}
-		}
-		assert(gateBodies.length >= 2,
-			`only ${gateBodies.length} background-clip gate(s) in the layer; shimmer and the `
-			+ 'gradient primitive each need one, so fewer than two means one is missing');
-		const mine = gateBodies.find((g) => /\.cm-grad-text\s*\{/.test(g.text));
-		assert(mine, '.cm-grad-text is NOT inside any @supports gate, so an engine without '
-			+ 'background-clip paints its text with color: transparent - the headline is invisible');
-		assert(mine.text.includes('color: transparent'),
-			'the gated rule no longer sets color: transparent; if that is deliberate, the '
-			+ 'gate is not protecting anything and this comment is lying');
-
-		// And the reverse direction, which is the one a presence test misses
-		// entirely: `--none` must be declared AFTER the gate, so equal
-		// specificity lands later and wins. Inside the gate it would be dead.
-		const noneAt = heroCss.indexOf('.cm-grad-text--none {');
-		assert(noneAt > mine.end,
-			'.cm-grad-text--none is declared INSIDE the @supports gate (or before it); '
-			+ 'at (0,1,0) against (0,1,0) the cascade is decided by source order, so it '
-			+ 'must come after the gate closes to be reachable at all');
-		assert(/background-image:\s*none/.test(ruleBody('.cm-grad-text--none') || ''),
-			'the stop sign does not clear the painted gradient');
-		assert(/color:\s*inherit/.test(ruleBody('.cm-grad-text--none') || ''),
-			'the stop sign leaves the text transparent, which is the exact failure the '
-			+ 'gate exists to prevent');
-	});
-
-	check('hero: the gradient stops fall back to currentColor, never to transparent', () => {
+	// The @supports gate this check used to require is GONE, and requiring it
+	// was the bug: MEASURED in WebKit at 1440 and 390, both themes, the gate
+	// was open and the headline still painted nothing, because the stops fell
+	// back to currentColor while this same rule set color: transparent. A gate
+	// protects against an engine that drops the clip; it cannot protect
+	// against a fallback that resolves to the colour the rule itself sets.
+	// The replacement is STRICTER: the fallback must be a token that is not
+	// transparent, the stops must be declared on the element (an undeclared
+	// custom property cannot be replaced by its own fallback), and the stop
+	// sign must still win on source order.
+	check('hero: the gradient headline cannot resolve to a transparent stop', () => {
 		const body = ruleBody('.cm-grad-text') || '';
-		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
-		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');
-		// The COLOUR stops must degrade to something that renders.
-		// `var(--x, transparent)` would reintroduce invisible text by a
-		// different route: the stop vanishes instead of the clip failing.
-		// The ANGLE is not a colour and has its own correct default - it is
-		// not a stop, and holding it to the colour rule would push the
-		// real failure (a transparent colour) out of the test's reach.
-		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*([^)]+)\)/g)) {
-			assert(m[2].trim() === 'currentColor',
-				`${m[1]} falls back to \`${m[2].trim()}\`; a colour stop must degrade to `
-				+ 'currentColor, because a missing stop must never be the difference between '
-				+ 'readable and invisible');
+		assert(body, '.cm-grad-text has no rule');
+		// No gate: a gate is not protection when the fallback is the bug.
+		// Find the gate whose BODY actually contains the selector - a
+		// `[^}]*` scan stops at the first inner rule and would read
+		// .cm-shimmer's gate as this one's.
+		const gate = '@supports ((background-clip: text) or (-webkit-background-clip: text))';
+		let gated = false;
+		for (let from = 0, at; (at = heroCss.indexOf(gate, from)) !== -1;) {
+			const open = heroCss.indexOf('{', at);
+			let depth = 0, end = -1;
+			for (let j = open; j < heroCss.length; j++) {
+				if (heroCss[j] === '{') depth++;
+				else if (heroCss[j] === '}' && --depth === 0) { end = j; break; }
+			}
+			if (end < 0) break;
+			if (/\.cm-grad-text\s*\{/.test(heroCss.slice(open, end))) gated = true;
+			from = end;
+		}
+		assert(!gated,
+			'.cm-grad-text is inside an @supports gate - the gate is what hid the invisible headline');
+		// The stops are declared ON the element, not only as var() fallbacks.
+		assert(/--cm-grad-from:\s*var\(--ink\)/.test(body),
+			'--cm-grad-from is not declared on the element, so its var() fallback can never apply');
+		assert(/--cm-grad-to:\s*var\(--ink\)/.test(body),
+			'--cm-grad-to is not declared on the element');
+		// The fallback must be an ink token, never currentColor (which this
+		// rule sets to transparent) and never a literal transparent.
+		// The fallback is itself a var(), so `[^)]+` stops at the inner
+		// paren and reads `var(--ink` as the whole fallback.
+		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*(var\([^)]*\)|[^,)]+)\)/g)) {
+			assert(m[2].trim() !== 'currentColor',
+				`${m[1]} falls back to currentColor, which this rule sets to transparent - `
+				+ 'the headline paints nothing at all');
+			assert(!/transparent/i.test(m[2]),
+				`${m[1]} falls back to a transparent value - the headline paints nothing`);
+			assert(/var\(--ink\)/.test(m[2]),
+				`${m[1]} does not fall back to an ink token, so a missing stop is invisible text`);
 		}
 		assert(/var\(\s*--cm-grad-angle\s*,/.test(body), 'the angle has no fallback');
 		// The library is zero-chroma, so it must not ship a stop of its own.
 		assert(!/--(cm-grad-(from|to|angle))\s*:\s*#/.test(body),
 			'the library ships its own gradient stop; --accent is a grey ramp and the '
 			+ "stops are the consumer's - the mechanism is ours, the colour is theirs");
+		// The stop sign must be declared AFTER the base rule and clear both the
+		// paint and the transparent colour.
+		const none = ruleBody('.cm-grad-text--none') || '';
+		assert(heroCss.indexOf('.cm-grad-text--none {') > heroCss.indexOf('.cm-grad-text {'),
+			'.cm-grad-text--none is declared BEFORE the base rule, so at (0,1,0) against '
+			+ '(0,1,0) the base rule wins and the stop sign is dead');
+		assert(/background-image:\s*none/.test(none), 'the stop sign does not clear the painted gradient');
+		assert(/color:\s*inherit/.test(none),
+			'the stop sign leaves the text transparent, which is the exact failure this primitive exists to prevent');
+	});
+
+	check('hero: the gradient stops are declared, not merely defaulted', () => {
+		// This check used to assert the fallback WAS currentColor. That is the
+		// defect, not the contract: the rule sets color: transparent, so a
+		// currentColor fallback is transparent by construction. The replacement
+		// is stricter - it requires the declaration on the element AND a
+		// non-transparent fallback, which is what actually renders.
+		const body = ruleBody('.cm-grad-text') || '';
+		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
+		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');
+		for (const stop of ['--cm-grad-from', '--cm-grad-to']) {
+			const decl = new RegExp(`${stop}:\\s*([^;]+)`).exec(body);
+			assert(decl, `${stop} is not declared on the element, so the var() fallback never applies`);
+			assert(!/transparent|currentColor/i.test(decl[1]),
+				`${stop} is declared as \`${decl[1].trim()}\`, which this rule paints transparent`);
+		}
 	});
 
 	check('hero: the composition is token-driven, not raw', () => {
@@ -22751,4 +22758,168 @@ check('the workbench specimens are in the showcase and the README', () => {
 	const readme = read('README.md');
 	assert(/### Dense workbench — `\.cm-dense`/.test(readme), 'the README does not document .cm-dense');
 	assert(/### Property list — `\.cm-props`/.test(readme), 'the README does not document .cm-props');
+});
+
+/* ---------- visual audit D1: the CSS component defects ----------
+   Every check below is a SOURCE check for a defect that was only visible
+   in a rendered page (WebKit, 1440x900 and 390x844, both themes). Each
+   one names the measured symptom in its failure message, so a regression
+   says what broke rather than which line moved. */
+
+check('D1 H1: the gradient headline has a readable fallback, not currentColor', () => {
+	const css = read('src/styles/components.css');
+	const bodies = ruleBodies(css, '.cm-grad-text');
+	const body = bodies.join('\n');
+	assert(body, '.cm-grad-text has no rule of its own');
+	// The defect: the stops fell back to currentColor while the same rule
+	// set color: transparent, so the fallback was transparent by
+	// construction and the headline painted nothing.
+	assert(!/var\(--cm-grad-from,\s*currentColor\)/.test(body),
+		'the leading stop falls back to currentColor, which this rule sets to transparent - the headline paints nothing');
+	assert(!/var\(--cm-grad-to,\s*currentColor\)/.test(body),
+		'the trailing stop falls back to currentColor, which this rule sets to transparent');
+	assert(/var\(--cm-grad-from,\s*var\(--ink\)\)/.test(body),
+		'the leading stop does not fall back to --ink, so a missing stop is invisible text');
+	assert(/var\(--cm-grad-to,\s*var\(--ink\)\)/.test(body),
+		'the trailing stop does not fall back to --ink');
+	// ...and the stops are declared on the element, not only as fallbacks:
+	// an undeclared custom property cannot be replaced by its own fallback.
+	assert(/--cm-grad-from:\s*var\(--ink\)/.test(body),
+		'--cm-grad-from is not declared on the element, so the var() fallback never applies');
+	assert(/--cm-grad-to:\s*var\(--ink\)/.test(body),
+		'--cm-grad-to is not declared on the element');
+	// The stop sign must still clear the paint AND the transparent colour.
+	const none = ruleBodies(css, '.cm-grad-text--none').join('\n');
+	assert(/background-image:\s*none/.test(none), '.cm-grad-text--none no longer clears the gradient');
+	assert(/color:\s*inherit/.test(none), '.cm-grad-text--none leaves the text transparent');
+	// No @supports gate: the gate cannot protect against a fallback that
+	// resolves to the colour the rule itself sets, and it is what hid this.
+	assert(!/@supports[^{]*background-clip[^{]*\{\s*\.cm-grad-text/.test(css),
+		'.cm-grad-text is back inside an @supports gate - the gate is what made the invisible headline possible');
+});
+
+check('D1 H2: a closed preview dialog or lightbox is in flow, not over the page', () => {
+	const css = read('src/styles/components.css');
+	const dialog = ruleBodies(css, 'dialog.cm-dialog--spec:not([open])').join('\n');
+	assert(/height:\s*auto/.test(dialog),
+		'a closed .cm-dialog--spec keeps height:100%, so the sheet preview floats over the prose after it');
+	assert(!/height:\s*100%/.test(dialog),
+		'a closed .cm-dialog--spec is height:100% - the sheet fills the containing block instead of its own content');
+	const lb = ruleBodies(css, 'dialog.cm-lightbox--spec:not([open])').join('\n');
+	assert(/width:\s*100%/.test(lb) && !/width:\s*100vw/.test(lb),
+		'a closed .cm-lightbox--spec keeps 100vw, so the preview covers the page rather than sitting in it');
+	assert(/height:\s*auto/.test(lb) && !/height:\s*100vh/.test(lb),
+		'a closed .cm-lightbox--spec keeps 100vh - the preview is the viewport, not a frame');
+	assert(/max-width:\s*22rem/.test(lb), 'the lightbox preview lost its column cap');
+	// The live dialog keeps every UA rule; only the specimen class is overridden.
+	assert(/\.cm-lightbox\s*\{[^}]*100vw/.test(css), '.cm-lightbox itself lost 100vw, so a real viewer is no longer full-viewport');
+});
+
+check('D1 H4: the guide resets grid-row on a phone and the now-line is out of flow', () => {
+	const css = read('src/styles/components.css');
+	// Mobile: resetting only grid-column leaves the desktop row number in
+	// force, so every program of a channel returns to the row its label
+	// claimed and the agenda collapses.
+	const mobile = allAtRuleBodies(css, '@media (max-width: 640px)');
+	const reset = /\.cm-guide__channel-label,\s*\.cm-guide__program\s*\{([^}]*)\}/.exec(mobile);
+	assert(reset, 'the mobile guide no longer resets the channel label and program together');
+	assert(/grid-column:\s*1/.test(reset[1]), 'the mobile guide does not reset grid-column to 1');
+	assert(/grid-row:\s*auto/.test(reset[1]),
+		'the mobile guide does not reset grid-row, so programs land on the desktop row their label claimed');
+	// The now-line is a MARKER: auto-placed it became a grid item and
+	// generated an empty row of its own under the last channel.
+	const now = ruleBodies(css, '.cm-guide__now-line').join('\n');
+	assert(/position:\s*absolute/.test(now),
+		'.cm-guide__now-line is in flow, so it generates a grid row of its own (an empty 40px row on desktop)');
+	assert(!/position:\s*sticky/.test(now), '.cm-guide__now-line is sticky again, which auto-places it as a grid item');
+});
+
+check('D1 H5: a table action icon is sized by the component', () => {
+	const css = read('src/styles/components.css');
+	const svg = ruleBodies(css, '.cm-table__action svg').join('\n');
+	assert(svg, '.cm-table__action svg has no rule');
+	assert(/width:\s*1em/.test(svg) && /height:\s*1em/.test(svg),
+		'.cm-table__action svg has no size, so a 24-viewBox <svg> renders at the CSS default 300x150');
+});
+
+check('D1 H7: trace text is inset from the icon geometry, not a fixed step', () => {
+	const css = read('src/styles/components.css');
+	const item = ruleBodies(css, '.cm-trace__item').join('\n');
+	assert(/padding-inline-start:\s*calc\(var\(--trace-icon\)\s*\+\s*var\(--space-2\)\s*\+\s*var\(--space-1\)\)/.test(item),
+		'the trace text inset is not derived from the icon size plus a gap, so the marker covers the first ink');
+	// The icon size is a TOKEN, not a literal re-declared on the item: a
+	// consumer that retypes the marker must move the text with it.
+	const tokens = read('src/styles/tokens.css');
+	assert(/^\s*--trace-icon:\s*var\(--space-7\)/m.test(tokens),
+		'--trace-icon is not declared in tokens.css, so every var() that names it is invalid and the text inset collapses');
+	const icon = ruleBodies(css, '.cm-trace__icon').join('\n');
+	assert(/width:\s*var\(--trace-icon/.test(icon) && /height:\s*var\(--trace-icon/.test(icon),
+		'.cm-trace__icon does not size from --trace-icon, so the text inset and the icon can disagree');
+	assert(/inset-inline-start:\s*calc\(var\(--trace-icon[^)]*\)\s*-\s*var\(--space-1\)\)/.test(icon),
+		'the icon is not positioned from --trace-icon, so the rail and the marker drift apart');
+});
+
+check('D1 M4: the "me" bubble obeys the row alignment', () => {
+	const css = read('src/styles/components.css');
+	const rule = ruleBodies(css, '.cm-msg--end .cm-msg__body > .cm-bubble').join('\n');
+	assert(rule, 'there is no rule making the end row\'s bubble obey align-items');
+	assert(/align-self:\s*flex-end/.test(rule),
+		'.cm-bubble stays align-self: flex-start, which beats the container and leaves the "me" bubble hard left');
+});
+
+check('D1 M5: the unread badge hangs off the corner, derived from its own size', () => {
+	const css = read('src/styles/components.css');
+	const badge = ruleBodies(css, '.cm-guildrail__badge').join('\n');
+	assert(/inset-block-start:\s*calc\(-50%/.test(badge),
+		'the badge offset is a flat step, so a two-digit count sits ON the monogram it belongs to');
+	assert(/inset-inline-end:\s*calc\(-50%/.test(badge),
+		'the badge inline offset is a flat step, so a wide count covers the monogram');
+	assert(/max-inline-size:\s*var\(--tap\)/.test(badge),
+		'a two-digit count is not width-bounded, so it can break the 44px square');
+});
+
+check('D1 M7: a hint takes its contrast from a token, never from opacity', () => {
+	const css = read('src/styles/components.css');
+	const hint = ruleBodies(css, '.cm-hint').join('\n');
+	assert(hint, '.cm-hint has no rule');
+	assert(!/opacity:/.test(hint),
+		'.cm-hint uses opacity, which composites against whatever is behind it - the same class measured 5.81:1 on a panel and 2.25:1 on the page');
+	assert(/color:\s*var\(--ink-faint\)/.test(hint),
+		'.cm-hint does not take --ink-faint, the token the suite already holds to 4.5:1 on every surface');
+});
+
+check('D1 M11: a card in a ragged row sizes to its own content', () => {
+	const css = read('src/styles/components.css');
+	const card = ruleBodies(css, '.cm-card').join('\n');
+	assert(/height:\s*100%/.test(card),
+		'.cm-card lost height:100%, so cards in a stretched row no longer share a bottom edge');
+	const cell = ruleBodies(css, '.cm-cards > .cm-card').join('\n');
+	assert(cell && /height:\s*auto/.test(cell),
+		'.cm-card is height:100% inside .cm-cards, so align-items:start cannot make a short card short - it stretches to the row');
+	const row = ruleBodies(css, '.cm-cards').join('\n');
+	assert(/align-items:\s*start/.test(row), '.cm-cards no longer declines to stretch its items');
+});
+
+check('D1 L1: a sortable header button inherits the header typography', () => {
+	const css = read('src/styles/components.css');
+	const btn = ruleBodies(css, 'button.cm-table__sort').join('\n');
+	assert(btn, 'there is no button.cm-table__sort rule');
+	// `font: inherit` does NOT carry text-transform or letter-spacing.
+	assert(/text-transform:\s*inherit/.test(btn),
+		'a sortable header does not inherit text-transform, so it renders lowercase beside an uppercase TH');
+	assert(/letter-spacing:\s*inherit/.test(btn),
+		'a sortable header does not inherit letter-spacing, so it renders untracked beside a tracked TH');
+});
+
+check('D1 L2: the toast close glyph fits its own box', () => {
+	const css = read('src/styles/components.css');
+	const close = ruleBodies(css, '.cm-toast__close').join('\n');
+	assert(close, '.cm-toast__close has no rule');
+	assert(/inline-size:\s*var\(--tap\)/.test(close) && /block-size:\s*var\(--tap\)/.test(close),
+		'the toast close is not a --tap box, so the glyph overflows its own padding');
+	assert(/place-items:\s*center/.test(close), 'the toast close glyph is not centred in its box');
+	assert(/padding:\s*0/.test(close), 'the toast close keeps padding, so the glyph hangs out of its box');
+	const before = ruleBodies(css, '.cm-toast__close::before').join('\n');
+	assert(/inset:\s*0/.test(before),
+		'the toast close hit area reaches past its own box (inset is negative), which is what made the × overflow');
 });

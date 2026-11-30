@@ -239,6 +239,11 @@
 	--cm-slider-track-h: 8px;
 	--cm-slider-thumb-h: 18px;
 	--underline-offset: 0.2em;
+	/* The trace marker's inline size. The item's text inset, its rail and
+	   the marker itself are all derived from this one value, so a consumer
+	   that retypes the trace cannot make the marker cover the first ink of
+	   a title the way a fixed inset did. */
+	--trace-icon: var(--space-7);
 
 	/* ---- rhythm ------------------------------------------------
 	   THE spacing contract for stacked blocks. The --space-N scale says

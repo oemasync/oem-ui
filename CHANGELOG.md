@@ -15,6 +15,17 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
+- Gradient headline (`.cm-grad-text`) painted nothing: the stops fell back to `currentColor` while the same rule sets `color: transparent`, so the "safe" fallback was transparent by construction. The stops are now declared on the element and fall back to `var(--ink)`; the `@supports` gate that hid this is gone.
+- Closed `<dialog>` sheet previews and the lightbox preview floated over the content instead of sitting in the flow (a sheet's `height: 100%` and a lightbox's `100vw/100vh` resolved against the page). Both specimens are now `height: auto`, and the lightbox is width-`100%` capped to the column.
+- `.cm-guide` collapsed on phones: the mobile reset only cleared `grid-column`, so the desktop `grid-row` still placed every program on its channel label's row. `grid-row: auto` is reset too, and the now-line is out of flow (`position: absolute`) so it no longer generates an empty fifth row on desktop.
+- `.cm-table__action svg` had no size, so a 24-viewBox arrow rendered at the CSS default 300x150 (measured 0x0 in the resolved flex row). It is now `1em`, tracking the button's text.
+- `.cm-trace__item` inset its text by a fixed step while the marker is `--space-7` wide, so the icon covered the first 12px of every title. The inset, the rail and the marker are all derived from a new `--trace-icon` token.
+- A chat "me" bubble stayed hard left: `.cm-bubble`'s `align-self: flex-start` beats the container's `align-items`, so the bubble ignored `.cm-msg--end`. The end row now says so on the child.
+- The guildrail unread badge covered the monogram it belongs to (17.3px of "AR" at "99+"). Its offset is now derived from the badge's own size rather than a flat step.
+- `.cm-hint` used `opacity: 0.5`, which composited against whatever was behind it (5.81:1 on a panel, 2.25:1 on the page). It now takes `--ink-faint`, already held to 4.5:1 on every surface in both themes.
+- `.cm-card` was `height: 100%` inside `.cm-cards`, whose `align-items: start` gives that percentage no stretched parent to resolve against, so the short-card specimen stretched to the tall card's 804px. The reset is scoped to the grid.
+- A sortable `<th>` button did not inherit `text-transform`/`letter-spacing` (`font: inherit` carries neither), so it rendered lowercase and untracked beside an uppercase, tracked header.
+- The toast close glyph painted 20px wide inside a 16px box and hung out of its own padding. It is now a `--tap` box with the glyph centred and no padding.
 - `tests/mutate-logical-props.py` holds its restore snapshot in memory and byte-verifies every restore, so an interrupted sweep can no longer leave a mutant applied; `--skip N` resumes one.
 - Calendar/foundation page overflow at 402px and 320px (swatch value wrap).
 - Hovered list and table rows now carry their descendants' colour, border and background instead of leaving chips, status codes, icons and table actions at their resting paint.
