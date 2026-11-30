@@ -4437,12 +4437,16 @@ dialog.cm-dialog--spec:not([open]) { display: block; }
    four borders, the shadow a real dialog paints with. */
 dialog.cm-dialog--spec:not([open]) {
 	width: min(24rem, 100%);
-	/* A sheet is `height: 100%` to dock to a viewport edge. In the page
-	   that percentage resolves against the containing block, so MEASURED
-	   in WebKit at 1440 and 390 (both themes) each closed sheet preview
-	   floated over the prose that followed it - 900px tall at 1440, 844px
-	   at 390 - instead of sitting in the flow as a specimen. `auto` is
-	   the height of its own content, which is what a preview is. */
+	/* The root cause is POSITION, not size. The UA sheet is
+	   `position: fixed`, so the box is out of flow and sized against the
+	   viewport - MEASURED in WebKit at 1440 and 390 (both themes) each
+	   closed sheet preview floated over the prose that followed it, 900px
+	   tall at 1440 and 844px at 390, and `height: 100%` resolved against
+	   the page. `static` puts the box back in the flow, where `auto` is the
+	   height of its own content, which is what a preview is; `max-height:
+	   none` drops the live sheet's viewport cap. The specimen needs no
+	   inline style, so Dialog.astro's `spec` prop is correct on its own. */
+	position: static;
 	height: auto;
 	max-height: none;
 	border-width: 1px;
@@ -12052,7 +12056,13 @@ dialog.cm-lightbox--spec:not([open]) {
 	   MEASURED in WebKit at 1440 and 390, both themes, the closed
 	   lightbox preview painted 1440x900 (390x844) over the document and
 	   the prose under it was unreachable. The frame is the content's own
-	   size, capped to the column. */
+	   size, capped to the column.
+	   `position: static` is the other half: the UA rule is
+	   `dialog { position: absolute; left: 0; right: 0 }`, so without it
+	   the closed preview is still out of flow and floats over whatever
+	   follows - the specimen in the showcase carries no inline style, so
+	   the property has to be the component's. */
+	position: static;
 	width: 100%;
 	max-width: 22rem;
 	height: auto;

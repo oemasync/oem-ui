@@ -22812,11 +22812,21 @@ check('D1 H1: the gradient headline keeps its gate and its fallbacks, and declar
 check('D1 H2: a closed preview dialog or lightbox is in flow, not over the page', () => {
 	const css = read('src/styles/components.css');
 	const dialog = ruleBodies(css, 'dialog.cm-dialog--spec:not([open])').join('\n');
+	// POSITION is the root cause, not size: the UA sheet is
+	// `position: fixed`, so the box is out of flow and `height: 100%`
+	// resolves against the page. A `height: auto` on a fixed box still
+	// floats over the prose after it, which is exactly what shipped.
+	assert(/position:\s*static/.test(dialog),
+		'a closed .cm-dialog--spec is not position: static, so the UA fixed positioning floats it over the prose');
 	assert(/height:\s*auto/.test(dialog),
-		'a closed .cm-dialog--spec keeps height:100%, so the sheet preview floats over the prose after it');
+		'a closed .cm-dialog--spec keeps height:100%, so the sheet preview fills the containing block instead of its own content');
 	assert(!/height:\s*100%/.test(dialog),
 		'a closed .cm-dialog--spec is height:100% - the sheet fills the containing block instead of its own content');
 	const lb = ruleBodies(css, 'dialog.cm-lightbox--spec:not([open])').join('\n');
+	// The live specimen in the showcase carries no inline style, so the
+	// property has to come from here or the UA `position: absolute` wins.
+	assert(/position:\s*static/.test(lb),
+		'a closed .cm-lightbox--spec is not position: static, so the UA absolute positioning floats it over the page');
 	assert(/width:\s*100%/.test(lb) && !/width:\s*100vw/.test(lb),
 		'a closed .cm-lightbox--spec keeps 100vw, so the preview covers the page rather than sitting in it');
 	assert(/height:\s*auto/.test(lb) && !/height:\s*100vh/.test(lb),
