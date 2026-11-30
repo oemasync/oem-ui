@@ -10,6 +10,10 @@
  * The track is a presentational bar, so it is hidden from assistive
  * tech: the value is already in the text next to it, and announcing
  * the same percentage twice is noise.
+ *
+ * tone: 'ok' | 'warn' | 'err' | 'info' adds `.cm-tone--<tone>`, which
+ * paints the fill in that state's hue. The label and the printed value
+ * still carry the meaning; the hue is never the only cue.
  */
 interface Props {
 	/** What the proportion measures, e.g. a domain name. */
@@ -20,9 +24,11 @@ interface Props {
 	pct: number;
 	/** 'accent' marks the dominant value, 'faint' recedes it. */
 	variant?: 'accent' | 'faint' | 'plain';
+	/** Status hue for the fill. Defaults to none. */
+	tone?: 'ok' | 'warn' | 'err' | 'info';
 }
 
-const { label, value, pct, variant = 'plain' } = Astro.props;
+const { label, value, pct, variant = 'plain', tone } = Astro.props;
 
 // A width outside 0-100 is a data bug, and a bar that silently clamps
 // it would hide exactly the error worth seeing. Throwing here fails
@@ -31,7 +37,7 @@ if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
 	throw new Error(`<Meter> pct must be 0-100, got ${pct} for "${label}"`);
 }
 
-const cls = ['cm-meter', variant !== 'plain' && `cm-meter--${variant}`];
+const cls = ['cm-meter', variant !== 'plain' && `cm-meter--${variant}`, tone && `cm-tone--${tone}`];
 ---
 
 <div class:list={cls.filter(Boolean)}>

@@ -95,6 +95,27 @@
   selected state's children keep the selection colour (master left
   `.cm-btn[aria-pressed='true']` painted but not cleared).
 
+- a20 markup: the trace step says its state in words (`<span class="cm-sr-only">`
+  inside the title) instead of relying on an aria-hidden glyph, and
+  `TraceStep.astro` owns the word so a step's glyph and its class cannot drift.
+- a20 markup: `<Dialog variant="alert">` is `role="alertdialog"` (the sheet and
+  modal stay `role="dialog"`), `<Tabs>` builds its ids from a per-widget `id`
+  prefix instead of a page-global counter, `<DataTable>` renders sortable
+  headers as real `button.cm-table__sort` controls with `aria-sort` and takes
+  per-row cell content from a function slot, `<Header>`/`<Pager>`/`<Progress>`
+  no longer emit an empty `cm-pagehead__row`, and `<Stat>`/`<Meter>` take a
+  `tone` that reaches `.cm-tone--<tone>`. `<Chip>`'s dead `label` prop is gone:
+  the slot text is the accessible text.
+- a20 markup: `<Kv link>` is a valid `<dl>` - the pair wrapper is the row and
+  the link lives inside the `<dt>`, stretched over the row by its `::after`, so
+  `definition-list`/`dlitem` and the 44px target both hold; the guide is a
+  `role="table"` of `role="row"`s with rowheaders and cells (was a grid
+  promising arrow keys it does not have); a row action is the summary's SIBLING
+  in a `.cm-disclosure-wrap`, not a button nested in the summary
+  (`nested-interactive`); the sortable `th` no longer draws a decorative
+  `↕` glyph; and every `.cm-spec` block that holds `role="listitem"` rows is
+  itself `role="list"`.
+
 ### Accessibility
 - Focus-ring geometry driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`, including coarse-pointer tap floors.
 - Hovered inverted rows keep every descendant readable in both themes and with status colour on or off; forced-colours hover state for selected list rows.

@@ -5,7 +5,30 @@
  * columns: [{ key, label }] — the head row; extra per-column
  * options: align ('left'|'center'|'right'), sortable (bool).
  * rows: plain objects keyed by column.key; values are rendered
- * via String() unless a `fmt` slot is provided (slot name = key).
+ * via String() unless a slot named after the column key is provided.
+ *
+ * Per-row cell content is the DEFAULT slot, written as a function of the
+ * row and the column key. A slot cannot receive props - the old
+ * `<slot name={key} row={r} />` passed nothing, so a named cell slot
+ * rendered the same content in every row - and Astro only hands
+ * arguments to a slot whose content IS the function, which a named
+ * `<Fragment slot="…">` is not (it compiles to a component and the
+ * function is then called with no row at all). So:
+ *
+ *   <DataTable columns={…} rows={…}>
+ *     {(row, key) => key === 'size' ? <code>{row.size}</code> : undefined}
+ *   </DataTable>
+ *
+ * The function runs once per cell through `Astro.slots.render('default',
+ * [row, key])`; a cell it returns nothing for falls back to String(value).
+ * A named slot (slot name = column key) still works for content that is
+ * the SAME in every row, such as a placeholder.
+ *
+ * A sortable column renders the shape `#table` documents: a
+ * `th scope="col" aria-sort` holding a `button.cm-table__sort`, and the
+ * table opts into the runtime with `data-cm-sort`. A header that only
+ * LOOKED sortable (a glyph on a bare th) could not be focused, did
+ * nothing on Enter, and announced no sort state.
  *
  * status: pure. No data fetching, no state — the caller owns
  * the array and re-renders with new rows.
@@ -22,16 +45,42 @@ interface Props {
 }
 
 const { columns, rows } = Astro.props;
+
+const sortable = columns.some((c) => c.sortable);
+// Rendered up front: Astro.slots.render is async, and the template is not.
+const perRow = Astro.slots.has('default');
+const cells: Record<string, string>[] = [];
+for (const r of rows) {
+	const out: Record<string, string> = {};
+	for (const c of columns) {
+		if (perRow) {
+			const html = (await Astro.slots.render('default', [r, c.key])) ?? '';
+			if (html.trim() !== '') { out[c.key] = html; continue; }
+		}
+		if (Astro.slots.has(c.key)) out[c.key] = (await Astro.slots.render(c.key)) ?? '';
+	}
+	cells.push(out);
+}
 ---
 
 <div class="cm-table-wrap">
-	<table class="cm-table">
+	<table class="cm-table" data-cm-sort={sortable ? '' : undefined}>
 		<thead>
 			<tr>
 				{columns.map((c) => (
-					<th class={`cm-table__th cm-table__th--${c.align ?? 'left'}${c.sortable ? ' cm-table__th--sortable' : ''}`}>
-						{c.label}
-					</th>
+					c.sortable ? (
+						<th
+							scope="col"
+							class={`cm-table__th cm-table__th--${c.align ?? 'left'} cm-table__sortcol${c.align === 'right' ? ' right' : ''}`}
+							aria-sort="none"
+						>
+							<button type="button" class="cm-table__sort">{c.label}</button>
+						</th>
+					) : (
+						<th scope="col" class={`cm-table__th cm-table__th--${c.align ?? 'left'}`}>
+							{c.label}
+						</th>
+					)
 				))}
 			</tr>
 		</thead>
@@ -41,11 +90,11 @@ const { columns, rows } = Astro.props;
 					<td class="cm-table__empty" colSpan={columns.length}>— empty —</td>
 				</tr>
 			)}
-			{rows.map((r) => (
+			{rows.map((r, ri) => (
 				<tr class="cm-table__tr">
 					{columns.map((c) => (
 						<td class={`cm-table__td cm-table__td--${c.align ?? 'left'}`}>
-							{Astro.slots.has(c.key) ? <slot name={c.key} row={r} /> : String(r[c.key] ?? '')}
+							{c.key in cells[ri] ? <Fragment set:html={cells[ri][c.key]} /> : String(r[c.key] ?? '')}
 						</td>
 					))}
 				</tr>

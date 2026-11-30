@@ -1771,8 +1771,17 @@ check('the whole-row kv link reaches the tap floor from the token', () => {
 	// The rule has to exist as its own rule. A bare `.cm-kv--link`
 	// substring is satisfied by the comment above it and by the media
 	// query, so the anchor is the selector list.
-	const rule = /(^|[},])\s*\.cm-kv--link a\s*\{([^}]*)\}/m.exec(comp);
-	assert(rule, 'the library does not style the link inside a whole-row kv');
+	// The ROW is the box now, not an <a> around the pair. `dl > div > a >
+	// dt + dd` was the audit 2026-11-20 finding (lane A, "cm-kv --link /
+	// Kv.astro link: invalid list structure", axe definition-list and
+	// dlitem): the pair wrapper <div> owns the grid and the floor, and the
+	// link in the <dt> is stretched over it.
+	const rule = /(^|[},])\s*\.cm-kv--link > div\s*\{([^}]*)\}/m.exec(comp);
+	assert(rule, 'the library does not style the row of a whole-row kv');
+	assert(/\.cm-kv--link dt > a::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0/.test(comp),
+		'the link in the term is not stretched over the row, so the target is the term alone');
+	assert(/(^|[},])\s*\.cm-kv--link > div\s*\{[^}]*position:\s*relative/m.test(comp),
+		'the row is not the containing block, so the stretched link covers the wrong box');
 	const body = rule[2];
 
 	// The floor comes from the token. A literal 44px measures the same
@@ -1785,9 +1794,9 @@ check('the whole-row kv link reaches the tap floor from the token', () => {
 	// It must be a GRID, or it stops being a two-column list and the
 	// term and the value stack with no way back.
 	assert(/display:\s*grid/.test(body),
-		'the link owns the two columns itself - a block link collapses the kv grid');
+		'the row owns the two columns itself - a block row collapses the kv grid');
 	assert(/grid-template-columns:\s*minmax\(/.test(body),
-		'the link must declare the term/value column split');
+		'the row must declare the term/value column split');
 
 	// The padding/margin cancellation. Both or neither: padding alone
 	// pushes the text away from the term above it, and a negative
@@ -1808,7 +1817,7 @@ check('the whole-row kv link is not a second grid owner', () => {
 	const block = /(^|[},])\s*\.cm-kv--link\s*\{([^}]*)\}/m.exec(comp);
 	assert(block, 'the library never neutralises .cm-kv for the whole-row variant');
 	assert(/display:\s*block/.test(block[2]),
-		'the whole-row variant must take the base kv grid out of the layout - the link owns the columns');
+		'the whole-row variant must take the base kv grid out of the layout - the row owns the columns');
 
 	// Spacing between rows belongs to the pairs. `> div` and not a
 	// descendant: a descendant also matches a div nested inside a dd.
@@ -1842,7 +1851,9 @@ check('the whole-row kv link keeps a term reading as a term', () => {
 	// the first, which is the one with no outline in it. That is the
 	// ordering trap: the check was green against a rule that could never
 	// satisfy it. Same shape as the anchor-count bug below.
-	const focusRules = [...comp.matchAll(/\.cm-kv--link a:focus-visible\s*\{([^}]*)\}/g)].map((m) => m[1]);
+	// The ring is drawn on the stretched ::after, around the row, since the
+	// <a> itself is only the term word (lane A finding, see above).
+	const focusRules = [...comp.matchAll(/\.cm-kv--link dt > a:focus-visible::after\s*\{([^}]*)\}/g)].map((m) => m[1]);
 	assert(focusRules.length > 0, 'the whole-row kv link has no focus-visible rule, so a keyboard user cannot see the row they are on');
 	assert(focusRules.some((b) => /outline:/.test(b)),
 		'the focused whole-row kv row must paint a visible outline');
@@ -1851,17 +1862,20 @@ check('the whole-row kv link keeps a term reading as a term', () => {
 
 	// And the hover state has to move BOTH parts, or hovering lights up
 	// half a row and the other half looks broken.
-	assert(/a:hover\s+dt/.test(comp),
+	assert(/\.cm-kv--link > div:hover\s+dt/.test(comp),
 		'hovering a whole-row kv must also lift the term out of its faint colour');
-	assert(/a:hover\s+dd/.test(comp),
+	assert(/\.cm-kv--link > div:hover\s+dd/.test(comp),
 		'hovering a whole-row kv must also lift the value');
+	assert(/\.cm-kv--link > div:has\(a:focus-visible\)\s+dt/.test(comp),
+		'focusing a whole-row kv must lift the term the way hovering does');
 });
 
 check('the showcase demonstrates a whole-row kv link', () => {
-	// Presence is not demonstration, and neither is the wrong markup:
-	// the <a> has to WRAP the dt/dd, because the entire point is that
-	// the target is the row. A class on the dd, or an <a> inside the
-	// dd, builds, renders, and is exactly the bug this component fixes.
+	// Presence is not demonstration, and neither is the wrong markup. The
+	// <a> used to have to WRAP the dt/dd; that is the audit 2026-11-20
+	// finding (lane A, "cm-kv --link: invalid list structure dl > div > a >
+	// dt+dd"). Now every row is `<div><dt><a>term</a></dt><dd>value</dd>`,
+	// and the stylesheet stretches the link over the row.
 	const show = read('src/pages/[...family].astro');
 	const start = show.indexOf('key-value, whole row is the link');
 	assert(start !== -1, 'the showcase has no section demonstrating a whole-row kv link');
@@ -1882,12 +1896,12 @@ check('the showcase demonstrates a whole-row kv link', () => {
 	const rows = (block.match(/<div>/g) || []).length;
 	assert(anchors.length === rows,
 		'every row in the whole-row kv specimen must be a link, or the untested ones are the ones that break');
+	const pairs = block.match(/<div>\s*<dt><a\b[^>]*>[^<]*<\/a><\/dt>\s*<dd>[^<]*<\/dd>\s*<\/div>/g) || [];
+	assert(pairs.length === rows,
+		`every row must be <div><dt><a>term</a></dt><dd>value</dd></div>; ${pairs.length} of ${rows} are`);
 	for (const a of anchors) {
-		const inner = a.replace(/<a\b[^>]*>/, '').replace(/<\/a>$/, '');
-		assert(/^\s*<dt>/.test(inner),
-			'the link must wrap the dt, or the tap target is the term alone and 14px tall');
-		assert(/<dd>/.test(inner),
-			'the link must wrap the dt AND the dd, or only half the row is a target');
+		assert(!/<dt>|<dd>/.test(a),
+			'an <a> wraps a dt or dd: a <dl> may hold only dt, dd and a div of them');
 	}
 	// A real href, not a placeholder: an <a> with no href is not focusable
 	// and not a target, so the specimen would demonstrate nothing.
@@ -5897,14 +5911,20 @@ check('cm-dialog: the markup is a real <dialog>, not a div with role=dialog', ()
 	// gets no focus trap from the engine. Each of those is the entire
 	// reason to use the element.
 	assert(/<dialog class="cm-dialog"/.test(showcase), 'the showcase has no <dialog class="cm-dialog">');
-	// A div pretending to be a MODAL gets no top layer, no inert-behind and
-	// no focus trap from the engine. The exception is an element that is
-	// already a top-layer [popover] and is not modal - that is the
-	// platform's own non-modal dialog, and the whole point of the popover
-	// API. Each match is checked as a whole tag, not as a bare attribute.
-	for (const tag of showcase.match(/<[a-z]+[^>]*role="dialog"[^>]*>/g) || []) {
-		assert(/\bpopover\b/.test(tag),
-			`a role="dialog" is a hand-rolled modal unless the tag is a top-layer [popover]: ${tag.slice(0, 90)}`);
+	/* A div pretending to be a MODAL gets no top layer, no inert-behind and
+	   no focus trap from the engine. The element that DOES get all three is
+	   <dialog>, and since a20 it carries role="dialog" explicitly (the
+	   alert variant carries role="alertdialog"), so the old blanket ban on
+	   role="dialog" would now reject the correct markup. The rule is
+	   therefore the STRICTER one: every role="dialog" must sit on a real
+	   <dialog> or on a top-layer [popover] - the platform's own non-modal
+	   dialog, which is the whole point of the popover API - and anything
+	   else is still the hand-rolled modal this check exists to stop. */
+	const dialogRoles = showcase.match(/<[a-z]+[^>]*role="dialog"[^>]*>/g) || [];
+	assert(dialogRoles.length > 0, 'no role="dialog" anywhere in the showcase: the check would pass on nothing');
+	for (const tag of dialogRoles) {
+		assert(/^<dialog\b/.test(tag) || /\bpopover\b/.test(tag),
+			`a role="dialog" must be a real <dialog> or a top-layer [popover]: ${tag.slice(0, 90)}`);
 	}
 	assert(/\.cm-dialog::backdrop/.test(compSrc), 'the dialog has no ::backdrop rule');
 });
@@ -10985,20 +11005,32 @@ check('no rule is declared inside another rule body', () => {
 });
 
 check('a disclosure action is walked to the end of the summary row', () => {
-	// The delete button is the one legal interactive child a <summary> may
-	// hold. Without `margin-left: auto` it sits hard against the last
-	// chip, and the row stops reading as one line of summary text.
-	const comp = read('src/styles/components.css');
-	const m = /((?:^|[,{}\s])[^{}\n]*\.cm-disclosure__action[^{}\n]*)\{([^}]*)\}/.exec(comp);
-	assert(m, 'the disclosure action slot must have its own rule');
-	assert(/margin-inline-start:\s*auto/.test(m[2]),
-		`the action must be walked to the far end of the row, got: ${m[2].trim()}`);
-	// `align-self` only matters once the summary is allowed to wrap, and at
-	// 390px it is: without it the button sits on the first line while the
-	// text flows to the second, which looks detached rather than aligned.
-	assert(/align-self:\s*center/.test(m[2]),
-		`the action must stay centred on its own line when the summary wraps, got: ${m[2].trim()}`);
+	// The action used to sit INSIDE the <summary>, walked to its end with
+	// `margin-inline-start: auto`. That is the audit 2026-11-20 finding
+	// (lane C, "disclosure: interactive control nested inside <summary>",
+	// axe nested-interactive): a summary is a button, and a button in it is
+	// two controls in one. So the action is the summary's sibling in
+	// `.cm-disclosure-wrap`, laid over the end of the summary row, and the
+	// summary reserves its width so the title never runs under it.
+	const comp = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	const own = /(^|[},])\s*\.cm-disclosure__action\s*\{([^}]*)\}/m.exec(comp);
+	assert(own, 'the disclosure action slot must have its own rule');
+	assert(/position:\s*absolute/.test(own[2]) && /inset-inline-end:/.test(own[2]),
+		`the action must be placed at the inline end of the row, got: ${own[2].trim()}`);
+	assert(/(^|[},])\s*\.cm-disclosure-wrap\s*\{[^}]*position:\s*relative/m.test(comp),
+		'the wrap is not the containing block, so the action is placed against the page');
+	const reserve = [...comp.matchAll(/\.cm-disclosure-wrap > \.cm-disclosure > \.cm-disclosure__summary\s*\{([^}]*)\}/g)].map((m) => m[1]);
+	assert(reserve.some((b) => /padding-inline-end:\s*calc\([^;]*var\(--space-7\)/.test(b)),
+		'the summary does not reserve the action\'s width, so a long title runs under the button');
+	assert(reserve.some((b) => /padding-inline-end:\s*calc\([^;]*var\(--tap\)/.test(b)),
+		'under a coarse pointer the action grows to --tap and the summary must reserve that too');
+	for (const src of ['src/pages/[...family].astro', 'README.md']) {
+		const text = read(src);
+		const nested = [...text.matchAll(/<summary\b[\s\S]*?<\/summary>/g)].filter((m) => /cm-disclosure__action/.test(m[0]));
+		assert(nested.length === 0, `${src} still puts a .cm-disclosure__action inside a <summary>`);
+	}
 });
+
 
 /* ---------- page head badge: ink only, and it holds its box ---------- */
 
@@ -20925,8 +20957,15 @@ check('cm-dialog: the Astro wrapper ships and renders the library classes', () =
 		'Dialog.astro does not expose the sheet variant');
 	assert(/<dialog\s+class/.test(d), 'Dialog.astro does not render a native <dialog>');
 	const dialogTag = d.match(/<dialog\s+class[\s\S]*?>/m)[0];
-	assert(/role="dialog"/.test(dialogTag),
-		'Dialog.astro puts role="dialog" on a child instead of the native element');
+	// The role lives on the native element. It used to be pinned to the
+	// literal role="dialog", which is the audit 2026-11-20 finding (lane C,
+	// "Dialog.astro: wrapper always renders role=dialog, including
+	// variant='alert'"): a decision dialog has to be an alertdialog. So the
+	// role is on <dialog> itself and maps alert to alertdialog.
+	assert(/\srole=/.test(dialogTag),
+		'Dialog.astro puts the dialog role on a child instead of the native element');
+	assert(/role=\{variant === 'alert' \? 'alertdialog' : 'dialog'\}/.test(dialogTag),
+		'Dialog.astro does not render role="alertdialog" for variant="alert" (and role="dialog" otherwise)');
 	assert(/aria-label=/.test(dialogTag),
 		'Dialog.astro is missing the accessible name on the native element');
 	const show = read('src/pages/[...family].astro');
@@ -23634,3 +23673,360 @@ check('a20 js: the palette list is a focusable div listbox of div groups named b
 		'the active row is not published on the listbox, so a focused list announces nothing');
 	assert(/<div class="cm-command__list" role="listbox"/.test(a20readme), 'the README palette markup is not the div listbox');
 });
+
+
+/* ============================================================ audit 2026-11-20, lane markup
+   Semantics and ARIA in the showcase, the Astro wrappers and the README.
+   Each check names the defect the audit measured (axe rule in brackets)
+   and fails when that fix is reverted. tests/mutate-a20-markup.mjs proves
+   it; tests/verify-a20-markup.py runs axe on the built pages in WebKit. */
+{
+	const SHOW = read('src/pages/[...family].astro');
+	const RM = read('README.md');
+	const CSS = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	// The source of one showcase section: from its id to the next <section.
+	const sec = (id) => {
+		const at = SHOW.indexOf(`id="${id}"`);
+		assert(at >= 0, `the showcase has no #${id} section`);
+		const open = SHOW.indexOf('>', at) + 1;
+		const end = SHOW.indexOf('<section', open);
+		return SHOW.slice(open, end < 0 ? undefined : end);
+	};
+	// One README section: from its heading to the next heading of any level <= 3.
+	const rmSec = (heading) => {
+		const at = RM.indexOf(heading);
+		assert(at >= 0, `the README has no "${heading}" section`);
+		const rest = RM.slice(at + heading.length);
+		const end = rest.search(/\n#{2,3} /);
+		return rest.slice(0, end < 0 ? undefined : end);
+	};
+	const built = (fam) => {
+		const f = join(root, `dist/f/${fam}/index.html`);
+		return existsSync(f) ? readFileSync(f, 'utf8') : '';
+	};
+
+	check('a20 markup: the guide is a table of rows, not a grid without rows [aria-required-children]', () => {
+		const g = sec('guide');
+		const open = /<div class="cm-guide"[^>]*>/.exec(g);
+		assert(open, 'no .cm-guide in #guide');
+		assert(/role="table"/.test(open[0]), `the guide must be role="table" (a grid promises cell arrow keys it does not have): ${open[0]}`);
+		assert(!/role="(grid|gridcell)"/.test(g), 'the guide still uses grid / gridcell roles');
+		const rows = (g.match(/<div class="cm-guide__row" role="row">/g) || []).length;
+		const heads = (g.match(/role="rowheader"/g) || []).length;
+		assert(rows === 4 && heads === 4, `every channel must be a role="row" holding its rowheader: ${rows} rows, ${heads} rowheaders`);
+		const progs = (g.match(/class="cm-guide__program[^"]*"[^>]*>/g) || []);
+		assert(progs.length >= 2 && progs.every((p) => /role="cell"/.test(p)), 'every programme must be role="cell"');
+		assert(/(^|[},])\s*\.cm-guide__row\s*\{\s*display:\s*contents;\s*\}/m.test(CSS),
+			'.cm-guide__row must be display: contents, or every channel becomes its own grid and the time columns stop lining up');
+	});
+
+	check('a20 markup: the programme on air is announced as now, not only filled', () => {
+		const g = sec('guide');
+		const now = g.match(/<div class="cm-guide__program cm-guide__program--now"[^>]*>[^<]*<span class="cm-sr-only">[^<]*<\/span><\/div>/g) || [];
+		const all = (g.match(/cm-guide__program--now/g) || []).length;
+		assert(all >= 1 && now.length === all, `every --now programme must carry a visually hidden "on now" (${now.length} of ${all})`);
+		assert(now.every((n) => /aria-current="time"/.test(n)), 'every --now programme must carry aria-current="time"');
+	});
+
+	check('a20 markup: the guide is one tab stop, so its arrow-key claim is true [scrollable-region-focusable]', () => {
+		const open = /<div class="cm-guide"[^>]*>/.exec(sec('guide'))[0];
+		assert(/tabindex="0"/.test(open) && /aria-label="/.test(open), 'the guide scroll box must be tabindex="0" with an aria-label');
+		const r = rmSec('### Guide grid — `cm-guide`');
+		const rOpen = /<div class="cm-guide"[^>]*>/.exec(r);
+		assert(rOpen && /role="table"/.test(rOpen[0]) && /tabindex="0"/.test(rOpen[0]),
+			'the README guide markup must ship role="table" and tabindex="0"');
+		assert(/role="row"/.test(r) && /aria-current="time"/.test(r) && !/role="grid"/.test(r),
+			'the README guide markup must ship the row wrapper and aria-current, and no grid role');
+	});
+
+	check('a20 markup: every switch has a name [label]', () => {
+		const s = sec('switch');
+		const inputs = s.match(/<label class="cm-switch">\s*<input[^>]*>/g) || [];
+		assert(inputs.length >= 2, `#switch renders ${inputs.length} switches`);
+		for (const i of inputs) {
+			const id = /aria-labelledby="([^"]+)"/.exec(i);
+			assert(id, `a switch has no aria-labelledby, so it is an unnamed checkbox: ${i.replace(/\s+/g, ' ')}`);
+			assert(new RegExp(`id="${id[1]}"`).test(s), `aria-labelledby="${id[1]}" points at nothing`);
+		}
+		const r = rmSec('### Switch — `.cm-switch`');
+		assert(/<label class="cm-switch">[\s\S]*?aria-labelledby="sw-ws-name"/.test(r) && /id="sw-ws-name"/.test(r),
+			'the README Switch section must show the aria-labelledby pattern');
+	});
+
+	check('a20 markup: a trace step says its state in words, not only in a hidden glyph', () => {
+		/* The steps are <TraceStep> output now, so read the BUILT page: the
+		   specimen's own markup is one wrapper call, and the state word is
+		   emitted by the component. The source check below still guards the
+		   README pattern, which is hand-typed. */
+		const t = builtHtml();
+		const items = [...t.matchAll(/<div class="cm-trace__item(?: (is-[a-z]+))?">([\s\S]*?)<(?:p|span) class="cm-trace__title">(<span class="cm-sr-only">[^<]*<\/span>)?/g)];
+		assert(items.length > 0, 'the trace section renders no steps to check');
+		// The specimen may be hand-typed or the <TraceStep> wrapper's output;
+		// what matters is that every step on the page carries the word.
+		const bare = [...t.matchAll(/<div class="cm-trace__item(?: is-[a-z]+)?"/g)].length;
+		assert(items.length === bare, `${bare - items.length} of ${bare} steps have no title to read a state word from`);
+		assert(items.length >= 5, `found ${items.length} trace steps`);
+		const word = { 'is-done': 'done', 'is-running': 'running', 'is-error': 'failed', '': 'not started' };
+		for (const m of items) {
+			const want = word[m[1] || ''];
+			assert(m[3] === `<span class="cm-sr-only">${want}: </span>`,
+				`a ${m[1] || 'idle'} step does not start its title with a hidden "${want}:" (got ${m[3] || 'nothing'})`);
+		}
+		assert(/<span class="cm-trace__title"><span class="cm-sr-only">done: <\/span>/.test(rmSec('### Trace — `.cm-trace`')),
+			'the README trace pattern must carry the state word');
+	});
+
+	check('a20 markup: <Kv link> renders a valid list: the link is inside the dt [definition-list, dlitem]', () => {
+		const k = read('src/astro/Kv.astro');
+		assert(/<dt><a href=\{e\.href\}>\{e\.term\}<\/a><\/dt>\s*<dd>\{e\.value\}<\/dd>/.test(k),
+			'Kv.astro link mode must render <dt><a>term</a></dt><dd>value</dd>');
+		assert(!/<a href=\{e\.href\}>\s*<dt>/.test(k), 'Kv.astro link mode wraps the dt/dd pair in an <a> again');
+		const r = RM.slice(RM.indexOf('A key/value row that is **one big link**'));
+		assert(/<div><dt><a href="\/work">role<\/a><\/dt><dd>engineer<\/dd><\/div>/.test(r.slice(0, 1500)),
+			'the README kv-link markup must put the link in the dt');
+	});
+
+	check('a20 markup: every scroll box in the showcase is reachable and named [scrollable-region-focusable]', () => {
+		const boxes = [
+			...sec('scrollarea').matchAll(/<div class="cm-scrollarea"[^>]*>/g),
+			...sec('utilities').matchAll(/<div class="cm-scroll(?:area|-fade)[^"]*"[^>]*>/g),
+		].map((m) => m[0]);
+		assert(boxes.length >= 13, `found ${boxes.length} scroll boxes`);
+		for (const b of boxes) {
+			assert(/tabindex="0"/.test(b) && /role="region"/.test(b) && /aria-label="[^"]+"/.test(b),
+				`a scroll box is not tabindex="0" role="region" aria-label: ${b.slice(0, 120)}`);
+		}
+		const r = RM.slice(RM.indexOf('**A scroll box a keyboard can reach.**') - 400);
+		assert(/<div class="cm-scrollarea" tabindex="0" role="region" aria-label="Hosts"/.test(r.slice(0, 700)),
+			'the README scroll area markup must ship tabindex, role and name');
+		assert(/<div class="cm-scrollarea cm-scroll-fade" tabindex="0" role="region"/.test(rmSec('#### Utilities: scroll-fade + shimmer')),
+			'the README scroll-fade section must show a reachable scrollport');
+	});
+
+	check('a20 markup: a long <pre> and the follow log are reachable by keyboard [scrollable-region-focusable]', () => {
+		for (const [needle, what] of [
+			['<pre tabindex="0" role="region" aria-label="code: layout tokens">', 'the prose layout-token pre'],
+			['<pre tabindex="0" role="region" aria-label="chart markup">{CHART_SNIPPET}', 'the chart snippet pre'],
+			['<pre tabindex="0" role="region" aria-label="code: send a read receipt">', 'the message-list receipt pre'],
+			['<pre tabindex="0" role="region" aria-label="README.md"># oem-ui', 'the README pre'],
+			['data-cm-term-body tabindex="0" role="region" aria-label="pipeline.log"', 'the follow log body'],
+		]) assert(SHOW.includes(needle), `${what} is not tabindex="0" role="region" with a name`);
+		assert(/<pre tabindex="0" role="region" aria-label="install script">/.test(RM),
+			'the README must show the attributes a long pre takes');
+	});
+
+	check('a20 markup: the follow log puts no whitespace between its block lines', () => {
+		const t = sec('term');
+		const at = t.indexOf('data-cm-term-body');
+		const pre = t.slice(t.indexOf('<pre>', at), t.indexOf('</pre>', at));
+		const lines = pre.match(/<span class="cm-term__line[^"]*">/g) || [];
+		assert(lines.length >= 15, `the follow log has ${lines.length} lines; it must overflow its 25rem box to prove follow mode`);
+		assert(!/<\/span>\s+<span/.test(pre) && !/<pre>\s+</.test(pre),
+			'source whitespace between .cm-term__line blocks renders as blank rows inside a <pre>');
+		assert(/<pre><span class="cm-term__line cm-term__line--info">\[INFO\] Starting pipeline<\/span\n\s*><span/.test(rmSec('### Terminal follow mode — `cm-term`')),
+			'the README follow-log markup must break lines inside the closing tag');
+	});
+
+	check('a20 markup: the dropzone is named by the words it shows [label-content-name-mismatch]', () => {
+		// Named by its content: an aria-label replaced the visible title, and
+		// aria-labelledby on the title alone still fails axe's rule, because
+		// the zone's visible text is ALL of its text (measured in WebKit).
+		const d = sec('dropzone');
+		const zones = d.match(/<div class="cm-dropzone[^"]*" role="button"[^>]*>/g) || [];
+		assert(zones.length === 5, `found ${zones.length} dropzones`);
+		for (const z of zones) {
+			assert(!/aria-label(ledby)?=/.test(z), `a dropzone overrides the name its visible text gives it: ${z}`);
+		}
+		const r = rmSec('### The drop target — `.cm-dropzone`');
+		const rz = /<div class="cm-dropzone" role="button"[^>]*>/.exec(r);
+		assert(rz && !/aria-label/.test(rz[0]) && /\*\*Give the zone no `aria-label`/.test(r),
+			'the README dropzone markup must leave the zone named by its content, and say why');
+	});
+
+
+	check('a20 markup: the disconnected bell says the count it paints [label-content-name-mismatch]', () => {
+		const b = /<button class="cm-bell cm-bell--off"[^>]*aria-label="([^"]+)"[^>]*>[\s\S]*?<span class="cm-bell__count"[^>]*>([^<]+)<\/span>/.exec(SHOW);
+		assert(b, 'no disconnected bell with a count');
+		assert(b[1].includes(b[2]), `the bell's label "${b[1]}" does not contain the visible "${b[2]}"`);
+	});
+
+	check('a20 markup: <Tabs> builds its ids from a per-widget prefix', () => {
+		const t = read('src/astro/Tabs.astro');
+		assert(/\bid\?: string;/.test(t), 'Tabs.astro has no id prop');
+		for (const a of ['id={`${uid}-tab-${i}`}', 'aria-controls={`${uid}-panel-${i}`}', 'id={`${uid}-panel-${i}`}', 'aria-labelledby={`${uid}-tab-${i}`}'])
+			assert(t.includes(a), `Tabs.astro does not emit ${a}`);
+		assert(/const uid = id \?\? `cm-tabs-\$\{seq\.__cmTabsSeq\}`;/.test(t), 'Tabs.astro has no generated prefix when id is omitted');
+		const b = builtHtml();
+		if (!b) return;
+		const ids = [...b.matchAll(/<button[^>]*class="cm-tabs__tab"[^>]*>/g)].map((m) => (/\sid="([^"]+)"/.exec(m[0]) || [])[1]).filter(Boolean);
+		assert(new Set(ids).size === ids.length, `two tabs on the built page share an id: ${ids.join(' ')}`);
+		assert(!ids.includes('tab-0'), 'the wrapper still emits the bare tab-0 id');
+	});
+
+	check('a20 markup: <Dialog variant="alert"> is an alertdialog on the built page', () => {
+		const b = built('panels');
+		if (!b) return;
+		const d = /<dialog[^>]*class="cm-dialog cm-dialog--alert"[^>]*>/.exec(b);
+		assert(d, 'no alert dialog on the panels page');
+		assert(/role="alertdialog"/.test(d[0]), `the alert variant renders ${d[0]}`);
+		/* The sheet is the non-alert variant, so it must be role="dialog" and
+		   never alertdialog: the two are different promises to a screen
+		   reader (browse vs answer). Checked on the class order the
+		   component actually emits, and on every sheet on the page. */
+		const sheets = [...b.matchAll(/<dialog[^>]*class="[^"]*cm-dialog--sheet[^"]*"[^>]*>/g)].map((m) => m[0]);
+		assert(sheets.length > 0, 'no sheet dialog on the panels page');
+		for (const t of sheets)
+			assert(/role="dialog"/.test(t) && !/role="alertdialog"/.test(t),
+				`a sheet dialog must stay role="dialog": ${t.slice(0, 90)}`);
+	});
+
+	check('a20 markup: <DataTable> sortable columns are real sort controls', () => {
+		const d = read('src/astro/DataTable.astro');
+		assert(/aria-sort="none"/.test(d) && /<button type="button" class="cm-table__sort">\{c\.label\}<\/button>/.test(d),
+			'DataTable.astro does not render aria-sort and a button.cm-table__sort for a sortable column');
+		assert(/data-cm-sort=\{sortable \? '' : undefined\}/.test(d), 'DataTable.astro does not opt a sortable table into data-cm-sort');
+		assert((d.match(/scope="col"/g) || []).length >= 2, 'DataTable.astro headers are not scope="col"');
+		assert(!/cm-table__th--sortable/.test(d + CSS), 'the decorative sortable arrow is back');
+		const b = built('tables');
+		if (!b) return;
+		assert(/<th scope="col" class="cm-table__th cm-table__th--left cm-table__sortcol" aria-sort="none"><button type="button" class="cm-table__sort">name<\/button><\/th>/.test(b),
+			'the built DataTable does not render the sortable header');
+	});
+
+	check('a20 markup: <DataTable> renders per-row cell content from a function slot', () => {
+		const d = read('src/astro/DataTable.astro');
+		assert(/Astro\.slots\.render\('default', \[r, c\.key\]\)/.test(d), 'DataTable.astro does not call the default slot per row');
+		assert(!/<slot name=\{c\.key\} row=\{r\} \/>/.test(d), 'DataTable.astro is back to a slot that cannot receive the row');
+		const b = built('tables');
+		if (!b) return;
+		assert(b.includes('<code>12 kb</code>') && b.includes('<code>4 kb</code>'),
+			'the built DataTable does not render a different cell per row from the function slot');
+	});
+
+	check('a20 markup: the header brand is named by the brand it shows [label-content-name-mismatch]', () => {
+		const h = read('src/astro/Header.astro');
+		const a = /<a href=\{homeHref\} class="cm-header__brand"[^>]*>/.exec(h);
+		assert(a && !/aria-label/.test(a[0]), `the brand link replaces its visible name: ${a && a[0]}`);
+		assert(/<span class="cm-header__name">\{brand\}<\/span><span class="cm-sr-only">, home<\/span>/.test(h),
+			'the brand link lost the hidden ", home"');
+	});
+
+	check('a20 markup: the sidebar specimen nests no second <main> [landmark-main-is-top-level]', () => {
+		const s = sec('sidebar');
+		assert(!/<main\b/.test(s), 'the sidebar inset specimen is a <main> inside the page <main>');
+		assert(/<div class="cm-sidebar__inset">/.test(s), 'the sidebar inset specimen is missing');
+	});
+
+	check('a20 markup: a listitem row always sits in a list [aria-required-parent]', () => {
+		const re = /<div class="cm-spec"([^>]*)>([\s\S]*?)(?=<div class="cm-spec"|<\/section>)/g;
+		let n = 0;
+		for (const m of SHOW.matchAll(re)) {
+			if (!/role="listitem"/.test(m[2].split(/<h3\b/)[0])) continue;
+			n++;
+			assert(/role="list"/.test(m[1]), `a .cm-spec holding role="listitem" rows has no role="list": <div class="cm-spec"${m[1]}>`);
+		}
+		assert(n >= 2, `found ${n} listitem specs`);
+	});
+
+	check('a20 markup: the message-list file card keeps its visible name [label-content-name-mismatch]', () => {
+		const f = /<a class="cm-msglist__file"[^>]*>\s*<span class="cm-msglist__filetitle">([\s\S]*?)<\/span>\s*<span/.exec(SHOW);
+		assert(f, 'no message-list file card');
+		assert(!/aria-label/.test(f[0].split('>')[0]), 'the file card replaces its visible text with an aria-label');
+		assert(/<span class="cm-sr-only">Download <\/span>sales-dashboard\.pdf/.test(f[1]), 'the file card lost the hidden "Download"');
+	});
+
+	check('a20 markup: <Pager> derives a distinct name when none is given [landmark-unique]', () => {
+		const p = read('src/astro/Pager.astro');
+		assert(/const navLabel = ariaLabel \?\? `Pagination, page \$\{safeCurrent\} of \$\{safeTotal\}`;/.test(p) && /aria-label=\{navLabel\}/.test(p),
+			'Pager.astro gives every pager the same fixed name');
+	});
+
+	check('a20 markup: <Chip> declares no prop it does not render', () => {
+		const c = read('src/astro/Chip.astro');
+		const props = /interface Props \{([\s\S]*?)\n\}/.exec(c)[1];
+		const names = [...props.matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1]);
+		const body = c.slice(c.indexOf('---', 4));
+		for (const n of names) assert(new RegExp(`\\b${n}\\b`).test(c.slice(c.indexOf('const {'))), `Chip.astro declares "${n}" and never reads it`);
+		assert(!names.includes('label'), 'Chip.astro declares a label prop again');
+		assert(body.length > 0);
+	});
+
+	check('a20 markup: <Stat> and <Meter> emit the tone hook the status colour block reads', () => {
+		const s = read('src/astro/Stat.astro');
+		assert(/tone\?: 'ok' \| 'warn' \| 'err' \| 'info';/.test(s) && /class:list=\{\['cm-stat', tone && `cm-tone--\$\{tone\}`\]\}/.test(s),
+			'Stat.astro has no tone prop emitting cm-tone--*');
+		const m = read('src/astro/Meter.astro');
+		assert(/tone\?: 'ok' \| 'warn' \| 'err' \| 'info';/.test(m) && /tone && `cm-tone--\$\{tone\}`/.test(m),
+			'Meter.astro has no tone prop emitting cm-tone--*');
+		assert(/<Stat value="1" label="dead host" tone="err" \/>/.test(SHOW), 'the showcase never renders a toned <Stat>');
+	});
+
+	check('a20 markup: <Progress> cannot render an unnamed progressbar [aria-progressbar-name]', () => {
+		const p = read('src/astro/Progress.astro');
+		assert(/^\tlabel: string;/m.test(p), 'Progress.astro makes label optional again');
+	});
+
+	check('a20 markup: the one-time code accepts digits only', () => {
+		const i = /<input id="a-code" class="cm-code-input"[^>]*>/.exec(SHOW);
+		assert(i && /pattern="\[0-9\]\*"/.test(i[0]), 'the showcase code input has no pattern="[0-9]*"');
+		const r = /<input id="code" class="cm-code-input"[^>]*>/.exec(RM);
+		assert(r && /pattern="\[0-9\]\*"/.test(r[0]), 'the README code input has no pattern="[0-9]*"');
+	});
+
+	check('a20 markup: #table sorts time and status by value, not by text', () => {
+		const t = sec('table');
+		assert(/<td data-cm-sort-value=\{agoSeconds\(r\.t\)\}>\{r\.t\}<\/td>/.test(t), 'the time column has no data-cm-sort-value ("1m ago" sorts before "2s ago")');
+		assert(/<td data-cm-sort-value=\{r\.s\}><span class=\{`cm-status-code/.test(t), 'the status column has no data-cm-sort-value');
+		assert(/const agoSeconds = /.test(SHOW), 'the age helper is gone');
+	});
+
+	check('a20 markup: the data-table status cells are toned chips', () => {
+		const t = sec('data-table');
+		assert(/<td data-col="status"><span class=\{`cm-chip\$\{DEPLOY_TONE\[status\]/.test(t), 'the status cell is bare text, so it takes no status colour');
+		assert(/const DEPLOY_TONE: Record<string, string> = \{ live: 'ok', rolling: 'warn', failed: 'err' \};/.test(SHOW), 'the status-to-tone map is wrong or gone');
+	});
+
+	check('a20 markup: no family page jumps from the h1 to an h3 [heading-order]', () => {
+		for (const fam of ['layout', 'content', 'tables', 'reference']) {
+			const b = built(fam);
+			if (!b) return;
+			const main = b.slice(b.indexOf('<main'));
+			const first = /<h([2-6])\b/.exec(main);
+			assert(first && first[1] === '2', `the first heading in ${fam}'s <main> is an h${first && first[1]}, not an h2`);
+		}
+		const s = sec('selection');
+		assert(/<h3 class="cm-kicker">check row<\/h3>/.test(s) && /<h3 class="cm-kicker">inline edit<\/h3>/.test(s),
+			'the check-row .. inline-edit specimens are outside #selection again');
+	});
+
+	check('a20 markup: the README documents the scroller hooks', () => {
+		const r = rmSec('### Message scroller');
+		for (const h of ['data-cm-scroller', 'data-scroller-start', 'data-scroller-end', 'data-scroller-pill', 'data-scroller-status', 'data-jump-to', 'data-track-visible', 'data-start-at-end', 'data-message-id', 'data-scroll-anchor'])
+			assert(new RegExp(`^\\|[^\\n]*?\`${h}[\`=" ][^\\n]*\\|[^\\n]*\\|`, 'm').test(r), `the scroller hook table has no row for ${h}`);
+		assert(/<div class="cm-scroller__viewport" role="region" aria-label="Messages"\s+tabindex="0"/.test(r), 'the scroller markup is missing its viewport');
+	});
+
+	check('a20 markup: the README documents the data table hooks', () => {
+		const r = rmSec('### Data table depth');
+		for (const h of ['data-cm-datatable', 'data-cm-filter', 'data-cm-select', 'data-cm-selectall', 'data-cm-selcount', 'data-cm-pagesize', 'data-cm-page', 'data-cm-pageinfo', 'data-cm-empty', 'data-cm-col', 'data-col', 'data-cm-size'])
+			assert(new RegExp(`\\| \`(button\\[)?${h}[\`=\\]" ]`).test(r), `the data table hook table has no row for ${h}`);
+		assert(/<section data-cm-datatable>/.test(r), 'the data table section shows no markup');
+	});
+
+	check('a20 markup: the README has a section for every documented-only pattern', () => {
+		for (const h of ['### Section head row — `.cm-head-row`', '### Count tiles — `.cm-tile`', '### Project cards — `.cm-project`',
+			'### Post head and byline — `.cm-post-head`, `.cm-byline`', '### Inline edit — `.cm-inline`', '### Table row action — `.cm-table__action`',
+			'### Attachment parts and upload states', '### Page table of contents — `.cm-doc__toc`', '### Switch — `.cm-switch`'])
+			assert(RM.includes('\n' + h + '\n'), `the README has no "${h}" section`);
+		const att = rmSec('### Attachment parts and upload states');
+		for (const s of ['--uploading', '--processing', '--error', '--done']) assert(att.includes(s), `the attachment section misses ${s}`);
+	});
+
+	check('a20 markup: the README Astro table lists every wrapper in src/astro', () => {
+		const table = rmSec('## Astro components');
+		const files = readdirSync(join(root, 'src/astro')).filter((f) => f.endsWith('.astro'));
+		for (const f of files) assert(table.includes('| `' + f + '` |'), `README Astro components table has no row for ${f}`);
+		assert(/`Tabs\.astro`[^\n]*`id`/.test(table) && /`Dialog\.astro`[^\n]*alertdialog/.test(table),
+			'the Tabs and Dialog rows do not document the id prop and the alertdialog role');
+	});
+}

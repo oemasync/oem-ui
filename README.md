@@ -737,6 +737,41 @@ works and simply shows an empty rail — the honest degradation rather than a
 fill that lies about the value. The thumb is a square: every corner here is
 sharp on purpose.
 
+### Switch — `.cm-switch`
+
+"This whole behaviour is on or off", as distinct from `cm-check` ("include
+this row"). The control is a real `<input type="checkbox">`, transparent and
+on top of the drawn track: it is the tap target, the focus target and the
+form value. The knob's position carries the state, not its colour.
+
+**A switch needs a name, and the label element alone does not give it one.**
+`<label class="cm-switch">` wraps only the input and the drawn track, so a
+switch whose words sit elsewhere in the row (the usual settings-row layout)
+is an unnamed checkbox: axe reports it as `label` (critical), and a screen
+reader says "switch, on" with nothing to say what is on. Point the input at
+the visible words with `aria-labelledby`, and at the note with
+`aria-describedby`:
+
+```html
+<div class="cm-row" style="justify-content:space-between">
+  <div class="cm-row__title">
+    <span id="sw-ws-name">WebSocket upgrade</span>
+    <div class="cm-row__meta" id="sw-ws-note">rewrite the Host header</div>
+  </div>
+  <label class="cm-switch">
+    <input type="checkbox" role="switch" checked
+           aria-labelledby="sw-ws-name" aria-describedby="sw-ws-note" />
+    <span class="cm-switch__track"><span class="cm-switch__knob"></span></span>
+  </label>
+</div>
+```
+
+When the words can live inside the label, put them there instead
+(`<label class="cm-switch"><input …/> … WebSocket upgrade</label>`) and the
+label names the input on its own. `role="switch"` is optional and allowed on
+a checkbox; it makes assistive tech say "on/off" rather than
+"checked/unchecked".
+
 ### Tabs, dialogs, toasts, dropdowns, tooltips
 
 Five surfaces that sit **on top of** the page. Four of them are native
@@ -1017,7 +1052,7 @@ A file target is a state machine, not a box, so the library owns all of
 it: idle, over, picked, busy, err.
 
 ```html
-<div class="cm-dropzone" role="button" tabindex="0" aria-label="Import a ROM">
+<div class="cm-dropzone" role="button" tabindex="0">
   <span class="cm-dropzone__mark" aria-hidden="true">&#8595;</span>
   <p class="cm-dropzone__title">Drop a ROM to start</p>
   <p class="cm-dropzone__text">or press Enter to pick a file</p>
@@ -1047,6 +1082,17 @@ It is a **control**, not a `div`: a keyboard user cannot drag, so the zone
 takes focus (`tabindex="0"`, `role="button"`) and the consumer answers
 Enter and Space. The library styles the focus ring; the consumer owns the
 key handling.
+
+**Give the zone no `aria-label`, and no `aria-labelledby` either.** A
+`role="button"` takes its name from its content, so the name is the words on
+screen: the title, the line under it, the platforms, the note. A separate
+`aria-label` ("Import a ROM") replaced them ("Drop a ROM to start"), so a
+voice-control user who says what they see hits nothing (axe:
+`label-content-name-mismatch`, WCAG 2.5.3). Pointing `aria-labelledby` at the
+title alone fails the same rule, MEASURED with axe-core in WebKit: the
+visible text of the zone is all of its text, and a name that is only the
+title does not contain it. Named by its content, the zone also follows its
+state: a picked zone announces the file name, a failed one the error.
 
 MEASURED in WebKit (Safari 26.6) at 320 / 375 / 390 / 402 / 768 / 1280:
 the zone is 240–820px wide and 262–345px tall at every width, the
@@ -1275,7 +1321,7 @@ only four classes are new here.
         <div class="cm-field">
           <label class="cm-field__label" for="code">authenticator code</label>
           <input id="code" class="cm-code-input" type="text"
-                 inputmode="numeric" maxlength="6"
+                 inputmode="numeric" pattern="[0-9]*" maxlength="6"
                  autocomplete="one-time-code" />
         </div>
         <div class="cm-divider">or continue with</div>
@@ -1313,6 +1359,11 @@ Four decisions that are easy to get wrong:
 - **`text-indent` cancels `letter-spacing`.** Tracking pushes a centred
   string visibly left of centre, because the trailing gap after the last
   glyph has no counterpart at the start. Measured: 6.4px each way.
+- **`pattern="[0-9]*"` beside `inputmode="numeric"`.** The input is
+  `type="text"` on purpose (a `number` field drops leading zeros and grows
+  spinner arrows), so nothing but `pattern` stops a pasted "12ab56" from
+  validating, and older iOS Safari keys its digit pad off `pattern`, not
+  `inputmode`.
 
 ### Article body — the three element defaults a reset erases
 
@@ -1711,15 +1762,22 @@ broken inside its row rather than dragging the page wide.
 A key/value row that is **one big link** — `.cm-kv--link`. Link only the
 `<dt>` and the target is the term: measured **14px tall** in WebKit at an
 iPhone viewport, because `<dt>` is inline and `min-height` is ignored on an
-inline box. So the `<a>` wraps the row and owns the two columns, and the
-pair wrapper above it stays a plain `<div>`.
+inline box. So the pair wrapper `<div>` owns the two columns and is the
+44px row, and the `<a>` inside the `<dt>` is **stretched** over it (its
+`::after` covers the row), so the whole row is the target.
 
 ```html
 <dl class="cm-kv cm-kv--link">
-  <div><a href="/work"><dt>role</dt><dd>engineer</dd></a></div>
-  <div><a href="/work"><dt>since</dt><dd>2014</dd></a></div>
+  <div><dt><a href="/work">role</a></dt><dd>engineer</dd></div>
+  <div><dt><a href="/work">since</a></dt><dd>2014</dd></div>
 </dl>
 ```
+
+Do not wrap the `<dt>`/`<dd>` pair in the `<a>`. A `<dl>` may hold only
+`<dt>`, `<dd>` and a `<div>` of them, so an `<a>` around the pair is an
+invalid list: assistive tech stops announcing it as a list of terms, and
+axe reports `definition-list` and `dlitem`. The link's name is the term;
+the value is read straight after it.
 
 The padding is cancelled with an equal negative margin, so the 44px target
 grows without pushing the text away from the row above it. Stacks to one
@@ -2081,6 +2139,35 @@ The key is the row's title and wraps; the peek is a one-line preview and
 truncates, and hides while the group is open. Depth is a rule down the
 side rather than another frame. Below 40rem the key takes its own line.
 
+#### A disclosure with a row action
+
+A delete or edit button for the row goes **beside** the `<summary>`, never
+inside it. The summary is already a button (it toggles the panel), so a
+button inside it is a control nested in a control: assistive tech reads the
+pair as one, and axe reports `nested-interactive`. It cannot go after the
+summary inside the `<details>` either, because that content is hidden while
+the panel is closed. `.cm-disclosure-wrap` holds the two and lays the action
+over the far end of the summary row; the summary reserves its width.
+
+```html
+<div class="cm-disclosure-wrap">
+  <details class="cm-disclosure">
+    <summary class="cm-disclosure__summary">
+      <span class="cm-disclosure__mark" aria-hidden="true">&#9656;</span>
+      <span class="cm-disclosure__title">10.0.0.0/8</span>
+      <span class="cm-chip cm-chip--ok">allow</span>
+    </summary>
+    <div class="cm-disclosure__body">…</div>
+  </details>
+  <button type="button" class="cm-icon-btn cm-icon-btn--bare cm-disclosure__action"
+          aria-label="Delete rule 10.0.0.0/8">&#215;</button>
+</div>
+```
+
+Name the action after the row it acts on ("Delete rule 10.0.0.0/8", not
+"Delete"): it is no longer inside the row's text, and a list of rows is a
+list of identical "Delete" buttons otherwise.
+
 ### Hover card and input group
 
 ```html
@@ -2212,7 +2299,7 @@ current) - a trace is a log you read downwards.
       <span class="cm-trace__icon" aria-hidden="true">&#10003;</span>
       <button class="cm-trace__trigger" type="button" aria-expanded="false"
               aria-controls="step-1">
-        <span class="cm-trace__title">measured the live list</span>
+        <span class="cm-trace__title"><span class="cm-sr-only">done: </span>measured the live list</span>
       </button>
       <div class="cm-trace__body" id="step-1" hidden>
         <p>fetched with a real Safari user agent...</p>
@@ -2225,7 +2312,8 @@ current) - a trace is a log you read downwards.
 | piece | for |
 |---|---|
 | `.cm-trace__item` | one step. Carries `is-running`, `is-done`, `is-error`, or none for idle |
-| `.cm-trace__icon` | the marker, which is the state: outline is idle, filled is working, glyph is finished |
+| `.cm-trace__icon` | the marker, which is the state: outline is idle, filled is working, glyph is finished. It is `aria-hidden`, so it carries the state for the eye only |
+| `.cm-sr-only` state word | the state for assistive tech: "done", "running", "failed" or "not started", first thing in the title so a trigger's name starts with it |
 | `.cm-trace__trigger` | the title, as a real `<button>` when the step can expand |
 | `.cm-trace__body` | the detail. Shipped `hidden` until it is opened |
 
@@ -2236,7 +2324,9 @@ Three decisions:
   the same reason `.cm-timeline` does it this way.
 - **The state is a shape and a weight, not a hue.** This system has no
   chroma, so idle/working/done/failed are carried by fill and glyph, which
-  survive greyscale. The first draft reached for `border-radius: 50%` and
+  survive greyscale. Neither a class nor an `aria-hidden` glyph reaches a
+  screen reader, so each step also says its state in words, visually
+  hidden, at the start of its title. The first draft reached for `border-radius: 50%` and
   the house corner check stopped it: a status dot is not geometry carrying
   meaning the way a spinner's rotation does, so it does not earn a circle.
 - **The disclosure is DELEGATED from the document, once**, exactly like the
@@ -2852,8 +2942,19 @@ the page behind it. Same containment a capped table wrapper gets, as a
 class you can put on any list.
 
 ```html
-<div class="cm-scrollarea" style="--scroll-h: 14rem">...</div>
+<div class="cm-scrollarea" tabindex="0" role="region" aria-label="Hosts"
+     style="--scroll-h: 14rem">...</div>
 ```
+
+**A scroll box a keyboard can reach.** A box that scrolls but holds
+nothing focusable is a dead end for a keyboard user: the arrow keys scroll
+the page, not the box, and the content past the fold is unreachable (axe:
+`scrollable-region-focusable`). Give every scroll box `tabindex="0"`, and
+because a focusable box has to say what it is, `role="region"` with an
+`aria-label` naming the content. The same three attributes go on a
+`.cm-scroll-fade` scrollport, a `.cm-table-wrap`, and a long `<pre>` that
+scrolls sideways at a phone width. A box whose content already contains
+links or buttons is reachable through them and does not need it.
 
 At 360px and below, a calendar cannot hold seven 44px taps inside any
 padded box (MEASURED at 320: card content 214-240px). The tiny
@@ -2947,6 +3048,201 @@ the cell carries one, otherwise from its text; a cell that reads as one
 number sorts as one (`7 < 99 < 1,024`), and everything else is compared
 with numeric collation, so `2s ago` precedes `10s ago`. Rows are moved,
 never rebuilt, and each `tbody` sorts independently.
+
+### Section head row — `.cm-head-row`
+
+The line that opens a block: a title (with an optional badge) and, at the
+far end, a count or an action. It wraps, and when it wraps the trailing
+part tucks under the title on the title's own start edge rather than
+sitting alone against the margin.
+
+```html
+<div class="cm-head-row">
+  <div class="cm-head-row__text">
+    <span class="cm-head__badge" aria-hidden="true">●</span>
+    <h3 class="cm-section__title">Certificates</h3>
+  </div>
+  <span class="cm-tag cm-head-row__meta">24 total</span>
+  <!-- or: <div class="cm-head-row__action"><button class="cm-btn">add</button></div> -->
+</div>
+```
+
+| class | for |
+|---|---|
+| `.cm-head-row__text` | the title group; it shrinks, the trailing part does not |
+| `.cm-head-row__meta` | a count or a tag at the end, centred on the title line |
+| `.cm-head-row__action` | one or more controls at the end |
+
+### Count tiles — `.cm-tile`
+
+A bucket count inside a panel: a label, a value, an optional note. Set them
+in `.cm-cards` (`.cm-cards--balance` for three over three).
+
+```html
+<div class="cm-cards cm-cards--balance">
+  <div class="cm-tile">
+    <div class="cm-tile__label">Healthy</div>
+    <div class="cm-tile__val">24</div>
+    <div class="cm-tile__note">&gt;30 days</div>
+  </div>
+  <div class="cm-tile cm-tile--warn">
+    <div class="cm-tile__label">Expiring soon</div>
+    <div class="cm-tile__val">2</div>
+  </div>
+  <div class="cm-tile cm-tile--err">
+    <div class="cm-tile__label">Expired</div>
+    <div class="cm-tile__val">1</div>
+  </div>
+</div>
+```
+
+The tier is a modifier that defaults to unmarked, so a healthy page shows
+no severity anywhere. `--warn` puts ▲ before the label and `--err` puts ✖,
+and both take the status hue (see "Status colour"); the shape tells the two
+apart in greyscale. `.cm-tile--empty` is the bucket with nothing in it.
+
+### Project cards — `.cm-project`
+
+One card per project inside a `.cm-projects` grid (`auto-fit` over
+`minmax(17rem, 1fr)`, so the column count follows the width). `Project.astro`
+renders it; the markup is:
+
+```html
+<ul class="cm-projects">
+  <li>
+    <a class="cm-project" href="/work/oem-ui">
+      <span class="cm-project__top">
+        <span class="cm-project__name">oem-ui</span>
+        <span class="cm-project__period">2025–now</span>
+      </span>
+      <span class="cm-project__blurb">The design language every oem site is built on.</span>
+      <span class="cm-project__note">private — the repo is not public</span>
+      <span class="cm-project__stack"><span class="cm-tag">css</span><span class="cm-tag">astro</span></span>
+    </a>
+  </li>
+  <li>
+    <div class="cm-project cm-project--pending" aria-hidden="true">…</div>
+  </li>
+</ul>
+```
+
+The em dash before the blurb is `::before`, so a caller cannot double it.
+The tag rows of a row of cards end on one line (`margin-top: auto` in a
+full-height card). `--pending` is a reserved slot: a `<div>`, no hover, no
+tab stop, hidden from assistive tech, because there is nothing to go to.
+
+### Post head and byline — `.cm-post-head`, `.cm-byline`
+
+The block above an article: kicker, title, byline. `PostHead.astro` renders
+it.
+
+```html
+<header class="cm-head cm-post-head">
+  <p class="cm-kicker">note</p>
+  <h1>··· Shipping the guide grid ···.md</h1>
+  <div class="cm-byline">
+    <span>Omar</span>
+    <time datetime="2026-11-20">Nov 20, 2026</time>
+    <span>updated Nov 21, 2026</span>
+  </div>
+</header>
+```
+
+`.cm-byline` is a wrapping mono row; the `·` between its parts is
+generated (`> *:not(:first-child)::before`), so it is never spoken and a
+wrapped line never ends with one.
+
+### Inline edit — `.cm-inline`
+
+A value you change in place. The display half is a dotted underline, not a
+box (a box on every cell turns a table into a form); the edit half is
+`.cm-inline__input`.
+
+```html
+<span class="cm-inline" tabindex="0">app.example.com</span>
+<span class="cm-inline cm-inline--wide" tabindex="0">a-very-long-forward-hostname.example.com</span>
+<input class="cm-inline__input" value="app.example.com" aria-label="hostname">
+```
+
+The display span truncates with an ellipsis at 22rem (`--wide`: 32rem) and
+keeps `tabindex="0"` so a keyboard reaches it; the consumer swaps it for the
+input on Enter or click and back on Escape or blur. Give the input an
+`aria-label` (or a `<label>`): it has no visible label of its own.
+
+### Table row action — `.cm-table__action`
+
+The cell that opens the row: a real `<button>` (or a link) that looks like
+the cell text, reaches the tap floor, and slides an arrow in on hover and
+focus.
+
+```html
+<td>
+  <button type="button" class="cm-table__action">
+    plex.mrx.sh
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+  </button>
+</td>
+```
+
+When the visible text is not the row's name ("actions"), add the name in a
+visually hidden span inside the button (`actions<span class="cm-sr-only">
+for oem-ui</span>`) so every row's control is distinct.
+
+### Attachment parts and upload states
+
+The `.cm-attach` card is four parts and five states:
+
+```html
+<div class="cm-attach cm-attach--uploading">
+  <span class="cm-attach__media" aria-hidden="true">CSV</span>
+  <span class="cm-attach__content">
+    <span class="cm-attach__title cm-shimmer">quarterly-export.csv</span>
+    <span class="cm-attach__desc">uploading · 1.1 of 3.8 MB</span>
+  </span>
+  <span class="cm-attach__actions">
+    <button class="cm-attach__action" type="button"
+            aria-label="Cancel quarterly-export.csv upload">×</button>
+  </span>
+</div>
+```
+
+| part | for |
+|---|---|
+| `.cm-attach__media` | the type badge or a thumbnail (`.cm-attach--image`); decoration, `aria-hidden` |
+| `.cm-attach__content` | `__title` (the file name) and `__desc` (size, progress, or the error reason) |
+| `.cm-attach__actions` | icon-only `__action` buttons, each with an `aria-label` that names the file |
+| `.cm-attach__trigger` | optional: a full-card button or link painted above the content and below the actions |
+
+| state | what changes |
+|---|---|
+| none | a file that is attached |
+| `--uploading`, `--processing` | the title dims and shimmers (`.cm-shimmer`); the desc says how far |
+| `--error` | the double rule in the err hue; the desc keeps the reason in words |
+| `--done` | the media box takes the ok hue; the desc says it is stored |
+
+Sizes are `--sm` and `--xs`, `--vertical` stacks the media over the content,
+and `.cm-attach-group` is a snapping horizontal strip of cards.
+
+### Page table of contents — `.cm-doc__toc`
+
+The "on this page" column beside a long document, from 1180px up (hidden
+below, where it would squeeze the text). The page renders the rows; the
+runtime's scroll spy (`data-cm-toc`) only marks the one in view, so with
+scripting off the list still reads and navigates.
+
+```html
+<nav class="cm-doc__toc" aria-label="On this page" data-cm-toc>
+  <p class="cm-doc__toc-label">on this page</p>
+  <ul class="cm-doc__toc-list">
+    <li><a class="cm-doc__toc-link" href="#install" data-cm-spy="install">install</a></li>
+    <li><a class="cm-doc__toc-link" href="#tokens" data-cm-spy="tokens">tokens</a></li>
+  </ul>
+</nav>
+```
+
+The row in view gets `.is-active` (the spy's class, shared with the header
+nav): an inline-start rule and full ink.
 
 ### Everything else
 
@@ -3112,6 +3408,14 @@ timeline.
 - Composition is the point: the scrollarea specimen is
   `.cm-scrollarea .cm-scroll-fade` - the box from one, the edges from
   the other.
+- The fade is paint, not reachability: the scrollport still needs
+  `tabindex="0" role="region" aria-label="…"` (see the scroll area above),
+  or a keyboard user can see the faded edge and never scroll to it.
+
+```html
+<div class="cm-scrollarea cm-scroll-fade" tabindex="0" role="region"
+     aria-label="Recent activity" style="--scroll-h: 12rem">...</div>
+```
 - Under `prefers-reduced-motion` the timeline stops (`animation: none`,
   listed in the single RM block) and the mask goes with it: a mask
   frozen at its rest state would hide the end edge even at the scroll
@@ -3205,6 +3509,55 @@ while you are on it), and `data-current-anchor` (the anchored turn,
 kept after it scrolls above the viewport). Visible-row tracking runs
 only while something subscribes - the outline does, with an
 IntersectionObserver, and marks rows on screen.
+
+```html
+<div class="cm-scroller" data-cm-scroller data-track-visible data-start-at-end>
+  <div class="cm-scroller__bar">
+    <span class="cm-scroller__status" data-scroller-status>live edge</span>
+    <span class="cm-scroller__bar">
+      <button class="cm-btn cm-btn--sm" type="button" data-scroller-start
+              data-active="false" tabindex="-1">jump to start</button>
+      <button class="cm-btn cm-btn--sm" type="button" data-scroller-end
+              data-active="true">jump to latest</button>
+    </span>
+  </div>
+  <div class="cm-scroller__viewport" role="region" aria-label="Messages"
+       tabindex="0" data-scrollable="">
+    <div class="cm-scroller__content" role="log" aria-relevant="additions">
+      <div class="cm-scroller__item cm-msg" data-message-id="m1" data-scroll-anchor>…</div>
+      <div class="cm-scroller__item cm-msg" data-message-id="m2">…</div>
+    </div>
+  </div>
+  <div class="cm-scroller__bar">
+    <button class="cm-btn cm-scroller__pill" type="button" data-scroller-pill
+            hidden>1 new message - jump to the live edge</button>
+  </div>
+  <div class="cm-scroller__outline">
+    <span class="cm-scroller__outline-title">transcript outline</span>
+    <button class="cm-scroller__link" type="button" data-jump-to="m1">deploy the branch?</button>
+  </div>
+</div>
+```
+
+| hook | on | what the runtime does with it |
+|---|---|---|
+| `data-cm-scroller` | the frame | binds the scroller once (guarded), and is the scope every hook below is looked up in |
+| `.cm-scroller__viewport` | the scroll box | the element that scrolls. Required: without it the frame is left alone. It carries `role="region"`, an `aria-label` and `tabindex="0"` so a keyboard reaches it |
+| `.cm-scroller__content` | inside the viewport | the rows; its growth is what pins the live edge (ResizeObserver) |
+| `data-scrollable` | viewport (written) | `start`, `end`, both or empty: which ways there is more to scroll |
+| `data-following` | frame (written) | `true` while the reader is on the live edge, so new content keeps them there |
+| `data-current-anchor` | frame (written) | the `data-message-id` of the anchored turn at the top of the viewport |
+| `data-message-id` | a row | the row's address for `scrollToMessage(id)` and `data-jump-to` |
+| `data-scroll-anchor` | a row | marks a turn that can become the current anchor |
+| `data-scroller-start` / `data-scroller-end` | a button | jump to the first / the latest message; `inert` + `tabindex="-1"` + `data-active="false"` while there is nothing that way |
+| `data-scroller-pill` | a button | shown (`hidden` removed) while the reader is away from the live edge; click jumps there |
+| `data-scroller-status` | any text | rewritten with where the reader is ("up only - at the latest message") |
+| `data-jump-to="<id>"` | a button, anywhere in the frame | click scrolls that row into view; the link for the current anchor gets `aria-current="true"` |
+| `data-track-visible` | the frame | opt-in: an IntersectionObserver marks each `data-jump-to` whose row is on screen with `data-visible="true"` |
+| `data-start-at-end` | the frame | open at the live edge, with no flash of the top |
+
+`frame.__scroller` exposes the same commands to script: `scrollToMessage(id)`,
+`scrollToStart()`, `scrollToEnd()`, `atStart()`, `atEnd()`.
 
 ### Message list
 
@@ -3457,6 +3810,70 @@ caught the rows-per-page label rendering unstyled on first pass.
 `tests/verify-data-table.py` drives it all in WebKit at 402x667: 36/36;
 `tests/mutate-data-table.py`: 34/34 killed, 0 survived - including the
 select-all killer reverted as pattern 1.
+
+The markup, cut down to one row (the `#data-table` specimen is the full
+version):
+
+```html
+<section data-cm-datatable>
+  <div class="cm-table__bar">
+    <input class="cm-input" type="search" data-cm-filter aria-label="filter rows">
+    <button type="button" class="cm-btn cm-btn--sm" popovertarget="dt-cols"
+            aria-haspopup="menu">columns</button>
+    <div class="cm-dropdown__menu" id="dt-cols" popover role="menu" aria-label="toggle columns">
+      <button type="button" class="cm-dropdown__item" role="menuitemcheckbox"
+              aria-checked="true" data-cm-col="status">status</button>
+    </div>
+  </div>
+  <div class="cm-scroll-fade-x cm-table-wrap">
+    <table class="cm-table" data-cm-sort data-cm-size="10">
+      <thead><tr>
+        <th class="cm-table__check" scope="col">
+          <input type="checkbox" data-cm-selectall aria-label="select all rows on this page">
+        </th>
+        <th scope="col" data-col="status">status</th>
+        <th scope="col" data-col="size" class="cm-table__sortcol cm-table__num" aria-sort="none">
+          <button type="button" class="cm-table__sort">size kb</button>
+        </th>
+        <th scope="col"><span class="cm-sr-only">actions</span></th>
+      </tr></thead>
+      <tbody>
+        <tr aria-selected="false">
+          <td class="cm-table__check"><input type="checkbox" data-cm-select aria-label="select oem-ui"></td>
+          <td data-col="status"><span class="cm-chip cm-chip--ok">live</span></td>
+          <td class="cm-table__num" data-col="size">412</td>
+          <td><button type="button" class="cm-table__action" aria-label="oem-ui actions">actions</button></td>
+        </tr>
+        <tr data-cm-empty hidden><td colspan="4">no results.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="cm-table__foot">
+    <span data-cm-selcount aria-live="polite">0 of 23 rows selected</span>
+    <select data-cm-pagesize class="cm-select" aria-label="rows per page">…</select>
+    <span data-cm-pageinfo>page 1 of 3</span>
+    <button type="button" class="cm-btn cm-btn--sm" data-cm-page="prev" aria-label="previous page">&#8249;</button>
+    <button type="button" class="cm-btn cm-btn--sm" data-cm-page="next" aria-label="next page">&#8250;</button>
+  </div>
+</section>
+```
+
+| hook | on | what it does |
+|---|---|---|
+| `data-cm-datatable` | a wrapper around bar + table + foot | the scope: every control below finds its own table inside it, so a page can hold several |
+| `data-cm-filter` | an input | bare: a global search across every cell. `data-cm-filter="<col>"`: that column only. Substring, case-insensitive; a row must pass every filter in the scope |
+| `data-col="<col>"` | a `th` / `td` | names the column a cell belongs to, for a column filter and for column visibility |
+| `data-cm-col="<col>"` | a `menuitemcheckbox` | shows or hides every `[data-col="<col>"]` cell from its `aria-checked` |
+| `data-cm-select` | a row's checkbox | toggles `aria-selected` on its `tr` (the state lives on the row) |
+| `data-cm-selectall` | the header checkbox | selects or clears the rows on the CURRENT page; checked / indeterminate follow the page |
+| `data-cm-selcount` | any text | rewritten "N of M rows selected", counting selected rows among the FILTERED ones |
+| `data-cm-size` | the `table` | rows per page (default 10) |
+| `data-cm-pagesize` | a `select` | writes its value into `data-cm-size` |
+| `data-cm-page` | the `table` (written) | the current page index, 0-based |
+| `button[data-cm-page="first\|prev\|next\|last"]` | a button | moves the page; disabled at the matching end. Element-qualified on purpose (see above) |
+| `data-cm-pageinfo` | any text | rewritten "page N of M" |
+| `data-cm-empty` | a full-width `tr` | shown only when the filters leave no rows |
+| `data-cm-sort` + `button.cm-table__sort` | the `table`, a `th` | the sortable columns (see "Sortable columns") |
 
 ### Sidebar
 
@@ -4618,21 +5035,27 @@ leave the reader unable to tell whether the write happened.
 
 The EPG guide: channels × time. One row per channel, fixed time scale, a
 vertical "now" line whose position is computed from a single injected
-timestamp (`--guide-now-x`). Keyboard scroll (arrows pan, Home/End jump).
-On mobile (≤640px) the grid collapses to a single-channel agenda list — the
-grid is never squeezed.
+timestamp (`--guide-now-x`). The guide is a native scroll box: give it
+`tabindex="0"` and a keyboard user tabs to it and pans it with the arrow
+keys. There is no runtime and no cell-to-cell navigation, so the roles are
+`table` / `row` / `rowheader` / `cell`, never `grid` (a grid promises arrow
+keys between cells, and a grid without `row` children is an error a screen
+reader cannot walk). On mobile (≤640px) the grid collapses to a
+single-channel agenda list — the grid is never squeezed.
 
 ```html
-<div class="cm-guide" role="grid" aria-label="TV guide"
+<div class="cm-guide" role="table" aria-label="TV guide" tabindex="0"
      style="--guide-hours: 4; --guide-now-x: 9.5rem;">
-  <div class="cm-guide__channel-label" style="--guide-row: 1;">KEXP-HD</div>
-  <div class="cm-guide__program"
-       style="--guide-row: 1; --guide-col-start: 2; --guide-col-span: 2;">
-    Morning Edition
-  </div>
-  <div class="cm-guide__program cm-guide__program--now"
-       style="--guide-row: 1; --guide-col-start: 4; --guide-col-span: 2;">
-    The Midday Show
+  <div class="cm-guide__row" role="row">
+    <div class="cm-guide__channel-label" style="--guide-row: 1;" role="rowheader">KEXP-HD</div>
+    <div class="cm-guide__program" role="cell"
+         style="--guide-row: 1; --guide-col-start: 2; --guide-col-span: 2;">
+      Morning Edition
+    </div>
+    <div class="cm-guide__program cm-guide__program--now" role="cell" aria-current="time"
+         style="--guide-row: 1; --guide-col-start: 4; --guide-col-span: 2;">
+      The Midday Show<span class="cm-sr-only">, on now</span>
+    </div>
   </div>
   <div class="cm-guide__now-line" aria-hidden="true"></div>
 </div>
@@ -4642,6 +5065,12 @@ The app sets `--guide-hours` (number of time slots) and `--guide-now-x` (the
 now-line's x offset in rem, computed from the current time and slot width).
 Each program cell uses `--guide-col-start` and `--guide-col-span` to place
 itself; the now-line is sticky so it scrolls with the timeline.
+`.cm-guide__row` is `display: contents`: it exists for the `row` role and
+draws nothing, so every cell stays an item of the one guide grid.
+
+The programme on air carries `aria-current="time"` and a visually hidden
+"on now" as well as the `--now` fill, because the fill is the only other
+cue and the now-line is hidden at 640px and below.
 
 ### Terminal follow mode — `cm-term`
 
@@ -4668,12 +5097,11 @@ appends overflow, so a 100k-line buffer holds without layout collapse.
     </button>
     <span class="cm-term__status" aria-live="polite">Following tail</span>
   </div>
-  <div class="cm-term__body cm-term__body--following" data-cm-term-body tabindex="0">
-    <pre>
-<span class="cm-term__line cm-term__line--info">[INFO] Starting pipeline</span>
-<span class="cm-term__line cm-term__line--warn">[WARN] Cache miss</span>
-<span class="cm-term__line cm-term__line--error">[ERROR] Timeout</span>
-    </pre>
+  <div class="cm-term__body cm-term__body--following" data-cm-term-body
+       tabindex="0" role="region" aria-label="pipeline.log">
+    <pre><span class="cm-term__line cm-term__line--info">[INFO] Starting pipeline</span
+    ><span class="cm-term__line cm-term__line--warn">[WARN] Cache miss</span
+    ><span class="cm-term__line cm-term__line--error">[ERROR] Timeout</span></pre>
   </div>
   <button type="button" class="cm-term__jump-tail" aria-hidden="true"
           data-cm-jump-tail>
@@ -4685,6 +5113,25 @@ appends overflow, so a 100k-line buffer holds without layout collapse.
 
 The app calls `window.cliMono.termAppend(text, level)` to append lines; the
 runtime keeps the DOM bounded and auto-scrolls only while following.
+
+Two markup rules the follow body depends on:
+
+- **No whitespace between the lines.** Each `.cm-term__line` is a block, and
+  the `<pre>` keeps every newline and tab between them, so source
+  indentation becomes blank rows (the showcase specimen rendered every log
+  line three rows apart that way) and tab runs wide enough to scroll a 390px
+  phone sideways. Break the source line inside the closing tag
+  (`</span` + newline + `>`), as above, or emit the spans back to back.
+- **The scroller is focusable and named.** The follow body is a scroll box,
+  so it carries `tabindex="0" role="region" aria-label="…"`, the same as any
+  `.cm-scrollarea`. A plain `.cm-term__body` (no follow) does not scroll, and
+  its `<pre>` does: a long command line scrolls the `<pre>` sideways at a
+  phone width, so a `<pre>` that can be wider than the screen takes the same
+  three attributes:
+
+```html
+<pre tabindex="0" role="region" aria-label="install script">curl -fsSL …</pre>
+```
 
 ### Artwork tiles — `cm-artwork`
 
@@ -4900,7 +5347,11 @@ so the decision is recorded here, once:
    draws it with the dashed "provisional" border the chips use.
 3. **The a11y bar:** the count is real text, AND the button's
    `aria-label` folds it in ("Notifications, 3 unread") — a badge's text
-   is not the button's name.
+   is not the button's name. Fold in the count **exactly as it is
+   painted**: the disconnected bell shows `99+`, so its label is
+   "Notifications, disconnected, 99+ unread". A label that drops the
+   visible text ("Notifications, disconnected") leaves a voice-control
+   user saying "99+" to nothing (axe: `label-content-name-mismatch`).
 
 Three states: unread (badge), all-read (no badge, quiet), disconnected
 (`--off`, capped `99+` whose width is pinned so 9 and 100 do not reflow
@@ -5067,15 +5518,34 @@ Copy from `src/astro/` and set your identity in `config.ts`:
 | `PostHead.astro` | article head with byline |
 | `PostRow.astro` | one list row |
 | `StatusStrip.astro` | label / value status line |
-| `Stat.astro` | one metric tile inside a `.cm-stats` list |
+| `Stat.astro` | one metric tile inside a `.cm-stats` list. `tone` (`ok`/`warn`/`err`/`info`) adds `.cm-tone--<tone>`, the status hue on the top edge |
 | `TimelineItem.astro` | one dated record, with the `now` variant |
 | `Card.astro` | one card inside a `.cm-cards` grid. Slots for head, body and foot |
 | `Project.astro` | one project card inside a `.cm-projects` grid. `name` / `period` / `blurb` / `note` / `stack` (array of tag strings) / `href`; the blurb is a plain string prop, the em dash is CSS. `pending` renders a non-interactive `aria-hidden` reserved slot instead of a link |
 | `Kv.astro` | a key/value list. `entries` (array of `{ term, value, href? }`), plus `flush` and `link` modifiers; owns the `display: contents` pair wrapper and the value link |
-| `Meter.astro` | one labelled proportion bar. Throws on a `pct` outside 0-100 |
-| `Progress.astro` | one linear progress bar. `value`/`max`/`label`, and `scroll` (true or a selector) hands the bar to the runtime's reading-progress driver |
+| `Meter.astro` | one labelled proportion bar. Throws on a `pct` outside 0-100. `tone` (`ok`/`warn`/`err`/`info`) adds `.cm-tone--<tone>`, the status hue on the fill |
+| `Progress.astro` | one linear progress bar. `value`/`max`/`label`, and `scroll` (true or a selector) hands the bar to the runtime's reading-progress driver. `label` is required: it is the `progressbar`'s name, and an unnamed progressbar announces a number with nothing it measures |
 | `CodeBlock.astro` | a `<pre>` with a language label and a copy button. Throws on a missing `id` |
+| `Diff.astro` | a split/unified diff. `rows` (array of `{ kind, text, old?, new? }`); the marker is a glyph plus a hidden word, never colour alone |
+| `Trace.astro` | the `<ol class="cm-trace">` wrapper for a run log. Pairs with `TraceStep.astro` |
+| `TraceStep.astro` | one `<li>` of a trace. `state` (`idle`/`running`/`done`/`error`) picks the glyph AND the hidden state word; `id` + slot content make it a real disclosure |
 | `Tree.astro` | a nested file/record tree. `nodes` (array of `{ label, href?, open?, children? }`), `label` required on the root call; recurses into itself for a branch's children |
+| `Back.astro` | the `.cm-back` link above a detail page. `href` required; `label` (or the slot; "back" when neither) and `arrow` (default ←, `aria-hidden`) |
+| `Chip.astro` | one `.cm-chip`. `variant` (`ok`/`warn`/`err`/`info`/`set`) adds the glyph and the status hue; `action` makes it a tap-floor control. The slot text is the accessible text: there is no label override |
+| `Crumbs.astro` | a `.cm-crumbs` breadcrumb `nav`. `items` (array of `{ label, href? }`; the last one is `aria-current="page"`), `ariaLabel` (default "Breadcrumb"; give a second trail on one page its own) |
+| `Field.astro` | a `.cm-field`: label, the control (slot), help and error. `label` required; `for`, `required` (draws the `*`), `help`, `error` (emitted `hidden`; `data-cm-validate` or the consumer reveals it) |
+| `Kbd.astro` | a `<kbd class="cm-kbd">` from `key` or the slot, or a `.cm-kbd-group` chord from `keys` (an array, or a space-separated string) |
+| `Alert.astro` | a `.cm-alert`. `variant` (`ok`/`warn`/`err`/`info`/`loading`, default `info`), `title`, `text` and the slot, and `role` (defaults to `alert` for `err`, `status` otherwise) |
+| `Pager.astro` | a `.cm-pager` nav of real links. `total` required; `current`, `href` (a template with `{page}`), `ariaLabel`. Without `ariaLabel` the name is derived ("Pagination, page 2 of 12") so two pagers on a page are two distinct landmarks |
+| `State.astro` | an empty / loading / error `.cm-state` block. `title` required; `mark`, `body` (the paragraph), `text` (the one-line hint), an `actions` slot, `id`, `class` |
+| `Avatar.astro` | a square `.cm-avatar`: `initials`, or `src` + `alt` for a photo; `size` (`sm`/`md`/`lg`) |
+| `DataTable.astro` | a `.cm-table` from `columns` (`{ key, label, align?, sortable? }`) and `rows`. A `sortable` column renders `th scope="col" aria-sort` with a `button.cm-table__sort` and opts the table into `data-cm-sort`. Per-row cell content is the default slot as a function: `{(row, key) => …}`; return nothing to fall back to the value |
+| `Search.astro` | the `.cm-search` field with its clear button. `placeholder`, `value`, `wide`, `id`, `clearLabel`, `autocomplete` |
+| `Tabs.astro` | a `.cm-tabs` widget the runtime drives. `tabs` (labels or `{ label, disabled }`), `orientation`, `ariaLabel`, and `id`, the prefix of every tab and panel id (unique per render when omitted, so two `<Tabs>` on a page never share `aria-controls` targets). Panels are the `panel-0`, `panel-1` … slots |
+| `Dialog.astro` | a native `<dialog class="cm-dialog">`: head (title + `head` slot), body (default slot), `foot` slot. `variant` `''` / `alert` / `sheet`; `alert` renders `role="alertdialog"` so the decision is announced as one. `title`, `ariaLabel`, `open` (specimens only) |
+| `Callout.astro` | the in-prose `.cm-callout`. `variant` (`ok`/`warn`/`err`/`info`) and `title` required; the slot is the body. The mark is the variant's `::before`, never a prop |
+| `Endpoint.astro` | the method badge + path row heading an API entry. `method` (`get`/`post`/`put`/`patch`/`delete`) and `path`; each `{token}` in the path renders as `.cm-endpoint__param` |
+| `Param.astro` | one parameter or response row (`.cm-param`). `name`, `type`, `in`, `required` for a parameter; `status` + `tier` for a response; the slot is the description |
 
 ```astro
 ---

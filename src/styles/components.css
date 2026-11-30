@@ -2279,11 +2279,17 @@ button.cm-row--on:hover {
    floor, and the reason a kv row cannot claim that exemption: a
    definition list is not a sentence.
 
-   The fix is structural. The link wraps the WHOLE row, so the target is
-   the row a thumb already aims at. That means the <a> must own the two
-   columns, which is why `.cm-kv` is neutralised to a block here: a
-   grid item's child cannot be handed the parent grid's template, so the
-   grid moves DOWN one level, onto the link itself.
+   The fix is structural: the target is the WHOLE row, the row a thumb
+   already aims at. The link cannot simply wrap the row, though. A <dl>
+   may hold only dt, dd and a div of them, so `dl > div > a > dt + dd`
+   is an invalid list: assistive tech stops announcing it as terms and
+   values, and axe reports `definition-list` and `dlitem`. So the pair
+   wrapper <div> is the row - it owns the two columns, which is why
+   `.cm-kv` is neutralised to a block here (the base rule makes the
+   wrapper `display: contents`; a grid item's child cannot be handed the
+   parent grid's template) - and the <a> lives in the <dt> and is
+   STRETCHED over the row by its `::after`, so the gap between the term
+   and the value is part of the target.
 
    The padding is CANCELLED with an equal negative margin. Growing the
    box with `min-height` alone pushes the text away from the term above
@@ -2292,11 +2298,12 @@ button.cm-row--on:hover {
 
    `dt` keeps the faint term colour and `dd` the dim value, and both
    step up on hover: the link must not paint the whole row as though it
-   were a single word, or a term stops reading as a term. */
+   were a single word, or a term stops reading as a term. The focus ring
+   is drawn on the stretched `::after`, around the row, not around the
+   term word the <a> itself is. */
 .cm-kv--link { display: block; }
-.cm-kv--link > div { margin-top: var(--space-2); }
-.cm-kv--link > div:first-child { margin-top: 0; }
-.cm-kv--link a {
+.cm-kv--link > div {
+	position: relative;
 	display: grid;
 	grid-template-columns: minmax(7rem, max-content) 1fr;
 	gap: 0 var(--space-4);
@@ -2307,29 +2314,37 @@ button.cm-row--on:hover {
 	padding: var(--space-2);
 	margin: calc(var(--space-2) * -1);
 	border-radius: var(--radius-sm);
-	text-decoration: none;
-	color: inherit;
 	transition: background var(--cm-t) var(--cm-ease);
 }
-.cm-kv--link a:hover,
-.cm-kv--link a:focus-visible { background: var(--panel); }
-.cm-kv--link a:focus-visible {
+.cm-kv--link dt > a {
+	color: inherit;
+	text-decoration: none;
+}
+.cm-kv--link dt > a::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.cm-kv--link > div:hover,
+.cm-kv--link > div:has(a:focus-visible) { background: var(--panel); }
+.cm-kv--link dt > a:focus-visible { outline: none; }
+.cm-kv--link dt > a:focus-visible::after {
 	outline: 1px solid var(--ink-dim);
 	outline-offset: -1px;
 }
 .cm-kv--link dt { color: var(--ink-faint); min-width: 0; }
-.cm-kv--link a:hover dt,
-.cm-kv--link a:focus-visible dt { color: var(--ink-dim); }
+.cm-kv--link > div:hover dt,
+.cm-kv--link > div:has(a:focus-visible) dt { color: var(--ink-dim); }
 .cm-kv--link dd { color: var(--ink-dim); min-width: 0; overflow-wrap: break-word; }
-.cm-kv--link a:hover dd,
-.cm-kv--link a:focus-visible dd { color: var(--ink); }
+.cm-kv--link > div:hover dd,
+.cm-kv--link > div:has(a:focus-visible) dd { color: var(--ink); }
 
 /* On a narrow phone the two columns leave the detail too cramped, so
    the row stacks with the term above the value. Same breakpoint as the
    base `.cm-kv`, deliberately: one list that changes shape at 520px
    and another at 480px is a list the reader has to re-learn. */
 @media (max-width: 520px) {
-	.cm-kv--link a {
+	.cm-kv--link > div {
 		grid-template-columns: 1fr;
 		gap: var(--space-0);
 		padding: var(--space-3) var(--space-2);
@@ -2868,6 +2883,7 @@ button.cm-row--on:hover {
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
 }
+.cm-guide__row { display: contents; }
 .cm-guide__channel-label {
 	grid-column: 1;
 	grid-row: var(--guide-row, auto);
@@ -7404,9 +7420,43 @@ button.cm-link:focus-visible {
    walks it to the far end of the row so the row still reads as one line
    of summary text, and `align-self` keeps it off the tap floor's optical
    line when the summary wraps at 390px. */
+/* A row action (delete, edit) is NOT inside the <summary>. A summary is
+   itself the toggle button, and a button nested in it is two controls in
+   one: a screen reader announces the pair as one, and axe reports
+   `nested-interactive`. So the action is the summary's SIBLING, outside
+   the <details> (anything after the summary inside it is hidden while the
+   panel is closed), and `.cm-disclosure-wrap` lays it over the far end of
+   the summary row.
+
+   The summary reserves the action's width at its end, and its minimum
+   height is the action's box plus the summary's own padding, so the
+   action and the summary text share one centre line in both the closed
+   and the open state. The action's box is the icon button's 2rem, and
+   the tap floor under a coarse pointer, where `.cm-icon-btn--bare` grows
+   to it - so the reservation is stated once per pointer, from the same
+   two tokens. */
+.cm-disclosure-wrap {
+	position: relative;
+	min-width: 0;
+}
+.cm-disclosure-wrap > .cm-disclosure > .cm-disclosure__summary {
+	padding-inline-end: calc(var(--space-4) + var(--space-7) + var(--space-3));
+	min-block-size: calc(var(--space-7) + 2 * var(--space-3));
+}
+@media (pointer: coarse) {
+	.cm-disclosure-wrap > .cm-disclosure > .cm-disclosure__summary {
+		padding-inline-end: calc(var(--space-4) + var(--tap) + var(--space-3));
+		min-block-size: calc(var(--tap) + 2 * var(--space-3));
+	}
+}
+/* Hovering the action is hovering the row it acts on. */
+.cm-disclosure-wrap:has(> .cm-disclosure__action:hover) > .cm-disclosure > .cm-disclosure__summary:not([aria-disabled='true']) {
+	background: var(--bg-3);
+}
 .cm-disclosure__action {
-	margin-inline-start: auto;
-	align-self: center;
+	position: absolute;
+	inset-block-start: calc(var(--space-3) + 1px);
+	inset-inline-end: calc(var(--space-4) + 1px);
 }
 .cm-disclosure__body {
 	padding: 0 var(--space-4) var(--space-4);
@@ -13555,7 +13605,6 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 .cm-table__th--center { text-align: center; }
 .cm-table__th--left { text-align: start; }
 .cm-table__th--right { text-align: end; }
-.cm-table__th--sortable::after { content: ' \2195'; opacity: 0.5; }
 .cm-table__td {
 	padding: var(--space-1) var(--space-3);
 	border-bottom: 1px solid var(--line);
