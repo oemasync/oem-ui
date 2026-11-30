@@ -1,0 +1,475 @@
+/* iris — the dashboard look.
+ *
+ * A style is a PALETTE plus a few hooks, never a component. This file carries
+ * the palette: every colour token `tokens.css` declares in its dark block is
+ * declared here again, for both document themes, so selecting
+ * `data-cm-style="iris"` cannot leave a component resolving a void value.
+ *
+ * Values come from the Iris dashboard's own stylesheet
+ * (`/root/iris/ui/src/styles/global.css`: zinc neutrals, indigo primary) and
+ * are then CORRECTED where the source fails WCAG AA. Every correction is
+ * measured by `tests/styles/tokens.mjs` and listed in the changelog entry.
+ *
+ * Nothing imports this file yet: the loader that gates it on
+ * `data-cm-style` lands in a later slice, and until then `void` is the only
+ * style that paints.
+ *
+ * Scope: four document/scoped blocks plus the print block. A style block
+ * declares the same token SET as the document block it mirrors; the loader
+ * composes `data-cm-style` with `data-cm-theme`.
+ */
+
+/* -------------------------------------------------------------------------
+ * iris, dark (what `data-cm-style="iris"` with no data-theme resolves to)
+ * ---------------------------------------------------------------------- */
+:root[data-cm-style='iris'],
+:root[data-cm-style='iris'][data-theme='dark'] {
+	/* surfaces */
+	--bg: #09090b;
+	--bg-2: #0c0c0f;
+	--bg-3: #111114;
+	--panel: #101013;
+	--panel-nested: #0c0c0f;
+	--surface-raised: #18181b;
+	--header-bg: #0c0c0f;
+	--footer-bg: #0c0c0f;
+	--sidebar-background: #0c0c0f;
+	--sidebar-accent: #18181b;
+
+	/* text */
+	--ink: #f4f4f5;
+	--ink-dim: #a1a1aa;
+	--ink-faint: #8b8b94;
+	--selection-bg: rgba(99, 102, 241, 0.32);
+	--selection-color: #ffffff;
+
+	/* hairlines */
+	--line: #27272a;
+	--line-soft: #1c1c20;
+	--line-strong: #3f3f46;
+	--focus: #a5b4fc;
+
+	/* accent — indigo, with the near-white tier the void palette has */
+	--accent: #a5b4fc;
+	--accent-dim: #818cf8;
+	--accent-bright: #e0e7ff;
+	--accent-glow: rgba(255, 255, 255, 0.06);
+
+	/* status hues (the `data-cm-chroma` switch still gates them) */
+	--chroma-ok: #4ade80;
+	--chroma-ok-soft: rgba(74, 222, 128, 0.14);
+	--chroma-ok-line: rgba(74, 222, 128, 0.4);
+	--chroma-warn: #facc15;
+	--chroma-warn-soft: rgba(250, 204, 21, 0.14);
+	--chroma-warn-line: rgba(250, 204, 21, 0.4);
+	--chroma-err: #ff7b72;
+	--chroma-err-soft: rgba(255, 123, 114, 0.14);
+	--chroma-err-line: rgba(255, 123, 114, 0.4);
+	--chroma-info: #79b8ff;
+	--chroma-info-soft: rgba(121, 184, 255, 0.14);
+	--chroma-info-line: rgba(121, 184, 255, 0.4);
+
+	/* chart series */
+	--chart-c1: #f4f4f5;
+	--chart-c2: #a1a1aa;
+	--chart-c3: #8b8b94;
+	--chart-c4: #818cf8;
+	--chart-c5: #a5b4fc;
+
+	/* compat names the void palette keeps for consumers */
+	--cyan: #79b8ff;
+	--green: #4ade80;
+
+	/* the sidebar's own set */
+	--sidebar-foreground: #e4e4e7;
+	--sidebar-primary: #a5b4fc;
+	--sidebar-primary-foreground: #09090b;
+	--sidebar-accent-foreground: #f4f4f5;
+	--sidebar-border: #27272a;
+
+	/* overlays and depth */
+	--scrim: rgba(0, 0, 0, 0.72);
+	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
+	--dot-grid: radial-gradient(circle, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+	--scanline: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255, 255, 255, 0.025) 2px, rgba(255, 255, 255, 0.025) 3px);
+	--shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+	--shadow-card: 0 20px 50px -24px rgba(0, 0, 0, 0.8);
+
+	/* aliases, resolved to values: a style block is self-contained, so a
+	   consumer who adopts only this file gets the same colours. */
+	--primary: var(--accent);
+	--primary-fg: var(--bg);
+	--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-ui: var(--font-body);
+	--sidebar-ring: var(--focus);
+
+	/* the hooks a component reads but void has not declared yet */
+	--radius-lg: 10px;
+	--radius: 7px;
+	--radius-sm: 5px;
+	--radius-pill: 9999px;
+	--label-case: uppercase;
+	--control-case: none;
+	--label-track: 0.08em;
+	--control-track: normal;
+	--leading-body: 1.5;
+	--head-weight: 600;
+	--font-features: 'cv11' 1, 'ss01' 1;
+	--control-hover-bg: var(--ink);
+	--control-hover-fg: var(--bg);
+}
+
+/* -------------------------------------------------------------------------
+ * iris, light
+ * ---------------------------------------------------------------------- */
+:root[data-cm-style='iris'][data-theme='light'] {
+	--bg: #ffffff;
+	--bg-2: #fafafa;
+	--bg-3: #f4f4f5;
+	--panel: #ffffff;
+	--panel-nested: #fafafa;
+	--surface-raised: #f4f4f5;
+	--header-bg: #ffffff;
+	--footer-bg: #ffffff;
+	--sidebar-background: #fafafa;
+	--sidebar-accent: #f4f4f5;
+
+	--ink: #18181b;
+	--ink-dim: #52525b;
+	--ink-faint: #6f6f78;
+	--selection-bg: rgba(79, 70, 229, 0.18);
+	--selection-color: #1e1b4b;
+
+	--line: #e4e4e7;
+	--line-soft: #efeff1;
+	--line-strong: #d4d4d8;
+	--focus: #4338ca;
+
+	--accent: #4338ca;
+	--accent-dim: #4f46e5;
+	--accent-bright: #3730a3;
+	--accent-glow: rgba(0, 0, 0, 0.06);
+
+	--chroma-ok: #166534;
+	--chroma-ok-soft: rgba(22, 101, 52, 0.1);
+	--chroma-ok-line: rgba(22, 101, 52, 0.28);
+	--chroma-warn: #8a6100;
+	--chroma-warn-soft: rgba(138, 97, 0, 0.08);
+	--chroma-warn-line: rgba(138, 97, 0, 0.28);
+	--chroma-err: #b91c1c;
+	--chroma-err-soft: rgba(185, 28, 28, 0.1);
+	--chroma-err-line: rgba(185, 28, 28, 0.28);
+	--chroma-info: #1d4ed8;
+	--chroma-info-soft: rgba(29, 78, 216, 0.1);
+	--chroma-info-line: rgba(29, 78, 216, 0.28);
+
+	--chart-c1: #18181b;
+	--chart-c2: #52525b;
+	--chart-c3: #71717a;
+	--chart-c4: #4338ca;
+	--chart-c5: #4f46e5;
+
+	--cyan: #1d4ed8;
+	--green: #15803d;
+
+	--sidebar-foreground: #27272a;
+	--sidebar-primary: #4338ca;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent-foreground: #18181b;
+	--sidebar-border: #e4e4e7;
+
+	--scrim: rgba(24, 24, 24, 0.42);
+	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
+	--dot-grid: radial-gradient(circle, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+	--scanline: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(0, 0, 0, 0.025) 2px, rgba(0, 0, 0, 0.025) 3px);
+	--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
+	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
+
+	--primary: var(--accent);
+	--primary-fg: var(--bg);
+	--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-ui: var(--font-body);
+	--sidebar-ring: var(--focus);
+
+	--radius-lg: 10px;
+	--radius: 7px;
+	--radius-sm: 5px;
+	--radius-pill: 9999px;
+	--label-case: uppercase;
+	--control-case: none;
+	--label-track: 0.08em;
+	--control-track: normal;
+	--leading-body: 1.5;
+	--head-weight: 600;
+	--font-features: 'cv11' 1, 'ss01' 1;
+	--control-hover-bg: var(--ink);
+	--control-hover-fg: var(--bg);
+}
+
+/* -------------------------------------------------------------------------
+ * iris, dark (scoped) — one component subtree, not the document
+ * ---------------------------------------------------------------------- */
+[data-cm-style='iris'][data-cm-theme='dark'] {
+	--bg: #09090b;
+	--bg-2: #0c0c0f;
+	--bg-3: #111114;
+	--panel: #101013;
+	--panel-nested: #0c0c0f;
+	--surface-raised: #18181b;
+	--header-bg: #0c0c0f;
+	--footer-bg: #0c0c0f;
+	--sidebar-background: #0c0c0f;
+	--sidebar-accent: #18181b;
+
+	--ink: #f4f4f5;
+	--ink-dim: #a1a1aa;
+	--ink-faint: #8b8b94;
+	--selection-bg: rgba(99, 102, 241, 0.32);
+	--selection-color: #ffffff;
+
+	--line: #27272a;
+	--line-soft: #1c1c20;
+	--line-strong: #3f3f46;
+	--focus: #a5b4fc;
+
+	--accent: #a5b4fc;
+	--accent-dim: #818cf8;
+	--accent-bright: #e0e7ff;
+	--accent-glow: rgba(255, 255, 255, 0.06);
+
+	--chroma-ok: #4ade80;
+	--chroma-ok-soft: rgba(74, 222, 128, 0.14);
+	--chroma-ok-line: rgba(74, 222, 128, 0.4);
+	--chroma-warn: #facc15;
+	--chroma-warn-soft: rgba(250, 204, 21, 0.14);
+	--chroma-warn-line: rgba(250, 204, 21, 0.4);
+	--chroma-err: #ff7b72;
+	--chroma-err-soft: rgba(255, 123, 114, 0.14);
+	--chroma-err-line: rgba(255, 123, 114, 0.4);
+	--chroma-info: #79b8ff;
+	--chroma-info-soft: rgba(121, 184, 255, 0.14);
+	--chroma-info-line: rgba(121, 184, 255, 0.4);
+
+	--chart-c1: #f4f4f5;
+	--chart-c2: #a1a1aa;
+	--chart-c3: #8b8b94;
+	--chart-c4: #818cf8;
+	--chart-c5: #a5b4fc;
+
+	--cyan: #79b8ff;
+	--green: #4ade80;
+
+	--sidebar-foreground: #e4e4e7;
+	--sidebar-primary: #a5b4fc;
+	--sidebar-primary-foreground: #09090b;
+	--sidebar-accent-foreground: #f4f4f5;
+	--sidebar-border: #27272a;
+
+	--scrim: rgba(0, 0, 0, 0.72);
+	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
+	--dot-grid: radial-gradient(circle, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+	--scanline: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255, 255, 255, 0.025) 2px, rgba(255, 255, 255, 0.025) 3px);
+	--shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+	--shadow-card: 0 20px 50px -24px rgba(0, 0, 0, 0.8);
+
+	--primary: var(--accent);
+	--primary-fg: var(--bg);
+	--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-ui: var(--font-body);
+	--sidebar-ring: var(--focus);
+
+	--radius-lg: 10px;
+	--radius: 7px;
+	--radius-sm: 5px;
+	--radius-pill: 9999px;
+	--label-case: uppercase;
+	--control-case: none;
+	--label-track: 0.08em;
+	--control-track: normal;
+	--leading-body: 1.5;
+	--head-weight: 600;
+	--font-features: 'cv11' 1, 'ss01' 1;
+	--control-hover-bg: var(--ink);
+	--control-hover-fg: var(--bg);
+}
+
+/* -------------------------------------------------------------------------
+ * iris, light (scoped)
+ * ---------------------------------------------------------------------- */
+[data-cm-style='iris'][data-cm-theme='light'] {
+	--bg: #ffffff;
+	--bg-2: #fafafa;
+	--bg-3: #f4f4f5;
+	--panel: #ffffff;
+	--panel-nested: #fafafa;
+	--surface-raised: #f4f4f5;
+	--header-bg: #ffffff;
+	--footer-bg: #ffffff;
+	--sidebar-background: #fafafa;
+	--sidebar-accent: #f4f4f5;
+
+	--ink: #18181b;
+	--ink-dim: #52525b;
+	--ink-faint: #6f6f78;
+	--selection-bg: rgba(79, 70, 229, 0.18);
+	--selection-color: #1e1b4b;
+
+	--line: #e4e4e7;
+	--line-soft: #efeff1;
+	--line-strong: #d4d4d8;
+	--focus: #4338ca;
+
+	--accent: #4338ca;
+	--accent-dim: #4f46e5;
+	--accent-bright: #3730a3;
+	--accent-glow: rgba(0, 0, 0, 0.06);
+
+	--chroma-ok: #166534;
+	--chroma-ok-soft: rgba(22, 101, 52, 0.1);
+	--chroma-ok-line: rgba(22, 101, 52, 0.28);
+	--chroma-warn: #8a6100;
+	--chroma-warn-soft: rgba(138, 97, 0, 0.08);
+	--chroma-warn-line: rgba(138, 97, 0, 0.28);
+	--chroma-err: #b91c1c;
+	--chroma-err-soft: rgba(185, 28, 28, 0.1);
+	--chroma-err-line: rgba(185, 28, 28, 0.28);
+	--chroma-info: #1d4ed8;
+	--chroma-info-soft: rgba(29, 78, 216, 0.1);
+	--chroma-info-line: rgba(29, 78, 216, 0.28);
+
+	--chart-c1: #18181b;
+	--chart-c2: #52525b;
+	--chart-c3: #71717a;
+	--chart-c4: #4338ca;
+	--chart-c5: #4f46e5;
+
+	--cyan: #1d4ed8;
+	--green: #15803d;
+
+	--sidebar-foreground: #27272a;
+	--sidebar-primary: #4338ca;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent-foreground: #18181b;
+	--sidebar-border: #e4e4e7;
+
+	--scrim: rgba(24, 24, 24, 0.42);
+	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
+	--dot-grid: radial-gradient(circle, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+	--scanline: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(0, 0, 0, 0.025) 2px, rgba(0, 0, 0, 0.025) 3px);
+	--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
+	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
+
+	--primary: var(--accent);
+	--primary-fg: var(--bg);
+	--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-ui: var(--font-body);
+	--sidebar-ring: var(--focus);
+
+	--radius-lg: 10px;
+	--radius: 7px;
+	--radius-sm: 5px;
+	--radius-pill: 9999px;
+	--label-case: uppercase;
+	--control-case: none;
+	--label-track: 0.08em;
+	--control-track: normal;
+	--leading-body: 1.5;
+	--head-weight: 600;
+	--font-features: 'cv11' 1, 'ss01' 1;
+	--control-hover-bg: var(--ink);
+	--control-hover-fg: var(--bg);
+}
+
+/* Paper is light. A dark iris block under `@media print` would put the dark
+ * palette on paper, the one place the style must not follow the theme. The
+ * gradients go to `none` for the same reason `tokens.css` does it: ink is
+ * not spent on a texture. */
+@media print {
+	:root[data-cm-style='iris'],
+	:root[data-cm-style='iris'][data-theme='dark'],
+	:root[data-cm-style='iris'][data-theme='light'],
+	[data-cm-style='iris'][data-cm-theme='dark'],
+	[data-cm-style='iris'][data-cm-theme='light'] {
+		--bg: #ffffff;
+		--bg-2: #fafafa;
+		--bg-3: #f4f4f5;
+		--panel: #ffffff;
+		--panel-nested: #fafafa;
+		--surface-raised: #f4f4f5;
+		--header-bg: #ffffff;
+		--footer-bg: #ffffff;
+		--sidebar-background: #fafafa;
+		--sidebar-accent: #f4f4f5;
+
+		--ink: #18181b;
+		--ink-dim: #52525b;
+		--ink-faint: #6f6f78;
+		--selection-bg: rgba(79, 70, 229, 0.18);
+		--selection-color: #1e1b4b;
+
+		--line: #e4e4e7;
+		--line-soft: #efeff1;
+		--line-strong: #d4d4d8;
+		--focus: #4338ca;
+
+		--accent: #4338ca;
+		--accent-dim: #4f46e5;
+		--accent-bright: #3730a3;
+		--accent-glow: rgba(0, 0, 0, 0.06);
+
+		--chroma-ok: #166534;
+		--chroma-ok-soft: rgba(22, 101, 52, 0.1);
+		--chroma-ok-line: rgba(22, 101, 52, 0.28);
+		--chroma-warn: #8a6100;
+		--chroma-warn-soft: rgba(138, 97, 0, 0.08);
+		--chroma-warn-line: rgba(138, 97, 0, 0.28);
+		--chroma-err: #b91c1c;
+		--chroma-err-soft: rgba(185, 28, 28, 0.1);
+		--chroma-err-line: rgba(185, 28, 28, 0.28);
+		--chroma-info: #1d4ed8;
+		--chroma-info-soft: rgba(29, 78, 216, 0.1);
+		--chroma-info-line: rgba(29, 78, 216, 0.28);
+
+		--chart-c1: #18181b;
+		--chart-c2: #52525b;
+		--chart-c3: #71717a;
+		--chart-c4: #4338ca;
+		--chart-c5: #4f46e5;
+
+		--cyan: #1d4ed8;
+		--green: #15803d;
+
+		--sidebar-foreground: #27272a;
+		--sidebar-primary: #4338ca;
+		--sidebar-primary-foreground: #ffffff;
+		--sidebar-accent-foreground: #18181b;
+		--sidebar-border: #e4e4e7;
+
+		--scrim: rgba(24, 24, 24, 0.42);
+		--vignette: none;
+		--dot-grid: none;
+		--scanline: none;
+		--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
+		--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
+
+		--primary: var(--accent);
+		--primary-fg: var(--bg);
+		--font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+		--font-ui: var(--font-body);
+		--sidebar-ring: var(--focus);
+
+		--radius-lg: 10px;
+		--radius: 7px;
+		--radius-sm: 5px;
+		--radius-pill: 9999px;
+		--label-case: uppercase;
+		--control-case: none;
+		--label-track: 0.08em;
+		--control-track: normal;
+		--leading-body: 1.5;
+		--head-weight: 600;
+		--font-features: 'cv11' 1, 'ss01' 1;
+		--control-hover-bg: var(--ink);
+		--control-hover-fg: var(--bg);
+	}
+}
