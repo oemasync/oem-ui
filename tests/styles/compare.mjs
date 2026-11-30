@@ -140,6 +140,55 @@ check('each frame is labelled, so the two are tellable apart', () => {
 	assert(problems.length === 0, problems.join('\n  '));
 });
 
+check('the frames carry their size as a CLASS, never an inline style', () => {
+	// An inline `style=` is a design decision in markup: the library keeps
+	// every value in tokens.css and every rule in a stylesheet, so a frame
+	// sized inline is a value the palette cannot reach and a rule no
+	// stylesheet owns. The class is what the page's <style> block targets.
+	const problems = [];
+	for (const f of families) {
+		const html = read(`dist/compare/${f}/index.html`);
+		const frames = [...html.matchAll(/<iframe\b[^>]*>/g)].map((m) => m[0]);
+		for (const fr of frames) {
+			if (/\sstyle=/.test(fr)) problems.push(`${f}: a frame carries an inline style`);
+			if (!/class="[^"]*\bcm-compare__frame\b[^"]*"/.test(fr)) {
+				problems.push(`${f}: a frame has no cm-compare__frame class`);
+			}
+		}
+	}
+	assert(problems.length === 0, problems.join('\n  '));
+});
+
+check('the frame class is declared, and only from tokens', () => {
+	// The rule may live in components.css or in the page's own <style>
+	// (components.css is edited by many branches at once), but wherever it
+	// lives it must declare the size from the token and hardcode no length.
+	const page = read('src/pages/compare/[...family].astro');
+	const comp = read('src/styles/components.css');
+	const inPage = page.match(/\.cm-compare__frame\s*\{([^}]*)\}/);
+	const inComp = comp.match(/\.cm-compare__frame\s*\{([^}]*)\}/);
+	const body = (inPage && inPage[1]) || (inComp && inComp[1]);
+	assert(body, 'no rule declares .cm-compare__frame, so the class styles nothing');
+	assert(/block-size:\s*var\(--compare-frame-h\)/.test(body),
+		'the frame block-size is not the --compare-frame-h token');
+	assert(/min-block-size:\s*var\(--compare-frame-min-h\)/.test(body),
+		'the frame min-block-size is not the --compare-frame-min-h token');
+	// An ABSOLUTE length in the rule is the thing the token exists to
+	// prevent. A percentage is a relative fill (the frame fills its grid
+	// column), not a design value, so it is not what the token replaces.
+	const raw = [...body.matchAll(/(?:^|[;{\s])(?:block-size|min-block-size|inline-size):\s*([^;]*)/g)]
+		.map((m) => m[1].trim())
+		.filter((v) => !/^var\(--/.test(v) && !/^\d+(\.\d+)?%$/.test(v));
+	assert(raw.length === 0, `the frame rule hardcodes a size: ${raw.join(', ')}`);
+});
+
+check('the frame tokens exist in tokens.css', () => {
+	const tokens = read('src/styles/tokens.css');
+	for (const t of ['--compare-frame-h', '--compare-frame-min-h']) {
+		assert(new RegExp(`^\\s*${t}:`, 'm').test(tokens), `tokens.css does not define ${t}`);
+	}
+});
+
 check('the family list is declared once, and the route and the module agree', () => {
 	// The compare route imports the list; the showcase states it as sizes
 	// (its suite reads the sizes from that file). Two spellings, so this is
