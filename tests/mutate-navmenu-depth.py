@@ -60,7 +60,7 @@ PATTERNS = [
      "window.matchMedia('(hover: hover)').matches", 'suite'),
 
     ('the timer opens even after the pointer has left',
-     JS, "if (bar.__cmNavHoverLast !== trigger || !navFine()) return;",
+     JS, "if (bar.__cmNavHoverLast === trigger &&",
      "if (bar.__cmNavHoverLast === trigger && navFine()) return;",
      'harness'),
 
@@ -197,7 +197,7 @@ PATTERNS = [
 
     ('the template links at nothing the page has',
      ASTRO, '<template id="nav-tpl-product">\n'
-         '\t\t\t\t\t\t\t<a class="cm-navmenu__link" href="#buttons"',
+         '\t\t\t\t\t\t\t<a class="cm-navmenu__link" href="/f/foundation/#buttons"',
      '<template id="nav-tpl-product">\n'
          '\t\t\t\t\t\t\t<a class="cm-navmenu__link" href="#buttons-x"',
      'harness'),

@@ -47,7 +47,7 @@ PATTERNS = [
 
     ('Left stops closing the submenu',
      'src/js/cli-mono.js',
-     'if (closeSubmenu(t.closest(POP_SEL))) e.preventDefault();',
+     'if (closeSubmenu(here)) e.preventDefault();',
      'if (false) e.preventDefault();', 'harness'),
 
     ('Left stops returning focus to the parent row',

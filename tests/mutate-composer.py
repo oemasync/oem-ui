@@ -75,8 +75,8 @@ MUTANTS = [
      '.cm-composer__bar {\n\tdisplay: flex;\n\talign-items: center;',
      'suite', False),
     ('s03 the bar takes the panel fill', 'src/styles/components.css',
-     'background: var(--panel-nested);\n\ttransition: border-color var(--cm-t) var(--cm-ease);',
-     'background: var(--panel);\n\ttransition: border-color var(--cm-t) var(--cm-ease);',
+     'background: var(--panel-nested);\n\tbox-shadow: var(--shadow-1);\n\ttransition: border-color var(--cm-t) var(--cm-ease);',
+     'background: var(--panel);\n\tbox-shadow: var(--shadow-1);\n\ttransition: border-color var(--cm-t) var(--cm-ease);',
      'suite', False),
     # ---- the field: no cap, no skin, the width of what is left ----------
     ('s04 the field is capped at one row', 'src/styles/components.css',
