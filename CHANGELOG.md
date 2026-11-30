@@ -1,6 +1,8 @@
 ## Unreleased — terminal-refined redesign
 
 ### Added
+- Multi-style axis: `data-cm-style="void|iris"` on `<html>`, independent of `data-theme`. `src/js/cli-mono-style-guard.js` (a second FOUC guard, separate from the byte-synced theme guard), `cliMono.getStyle/applyStyle/cycleStyle/styleInitScript`, a `[data-cm-style-toggle]` binder, and `tests/styles.mjs` + `tests/styles/runtime.mjs` wired into `npm test`. A page that declares no `data-cm-styles` is unchanged.
+- The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.
 - New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-width`, `--focus-width-coarse`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
 - `scripts/measure-contrast.mjs` for regenerating the contrast document from `tokens.css`.
 - `tests/verify-data-table.py` browser harness (added to `tests/browser-harnesses.txt`).
@@ -8,6 +10,7 @@
 - Opt-in `.cm-hero__title--caret` modifier for the blinking caret.
 
 ### Changed
+- `tests/verify-status-colour.py` sweeps every style the page names on `<html data-cm-styles>` times every theme: the choice is seeded in `localStorage` under `cm-style` the way a returning visitor's arrives, and `<html data-cm-style>` is asserted to have taken it. Every check name carries the style, so a failure names the style that broke. A page that names no styles still runs once, with byte-identical output to the single-style run.
 - Terminal-refined restyle across components: sheet/drawer/alert panels, calendar, charts, code blocks, dialogs, dropdowns, popovers, tooltips, toasts, hovercards, chat, navigation, search, quiz, auth cards, readme blocks, prose, hero, cards, tiles, term, artwork.
 - Showcase page (`src/pages/[...family].astro`) reorganised into family pages with section heads, family grid on `/`, install snippet, display-size page head.
 - Chart grey ramp `--chart-c2`..`--chart-c5` re-spaced (constant ~1.44 dark / ~1.52 light step) so every series is now >= 3:1 on every surface in both themes.

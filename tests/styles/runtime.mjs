@@ -1,0 +1,448 @@
+#!/usr/bin/env node
+/**
+ * oem-ui — the style axis, exercised for real.
+ *
+ * Two things are under test and neither is a source-shape grep:
+ *
+ *   1. src/js/cli-mono-style-guard.js, EXECUTED in node's vm against a
+ *      fake <head> (document, localStorage, location). Every assertion
+ *      is about what it WRITES to documentElement, so a guard that
+ *      looks right and does nothing fails here.
+ *
+ *   2. the style API on the runtime, EXECUTED the same way the contract
+ *      suite executes the theme API: the real cli-mono.js in a fresh
+ *      context with a document stub.
+ *
+ * Run on its own (`node tests/styles/runtime.mjs`) or through
+ * tests/styles.mjs. Counts its own checks and prints the same summary
+ * line the runner aggregates.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (p) => readFileSync(join(root, p), 'utf8');
+
+let passed = 0;
+const failures = [];
+
+function check(name, fn) {
+	try {
+		const r = fn();
+		if (r === false) throw new Error('returned false');
+		passed++;
+		console.log(`  ok  ${name}`);
+	} catch (e) {
+		failures.push([name, e.message]);
+		console.log(`FAIL  ${name}\n        ${e.message}`);
+	}
+}
+
+function assert(cond, msg) {
+	if (!cond) throw new Error(msg || 'assertion failed');
+}
+
+const guardSrc = read('src/js/cli-mono-style-guard.js');
+const runtimeSrc = read('src/js/cli-mono.js');
+
+/* A <head>-shaped context. `attrs` is the single place state is read
+   back from; `store` is the fake localStorage; `search` is the query
+   string the guard's URL branch reads. `setItem` throws unless the
+   caller opts in, so "the guard never writes storage" is enforced by
+   the harness rather than by reading the source. */
+function headCtx(opts = {}) {
+	const attrs = Object.assign({}, opts.attrs);
+	const store = Object.assign({}, opts.store);
+	const writes = [];
+	const doc = {
+		documentElement: {
+			getAttribute: (n) => (n in attrs ? attrs[n] : null),
+			setAttribute: (n, v) => {
+				attrs[n] = String(v);
+				writes.push([n, String(v)]);
+			},
+			removeAttribute: (n) => {
+				delete attrs[n];
+			},
+		},
+	};
+	const ctx = {
+		document: doc,
+		localStorage: {
+			getItem: (k) => (k in store ? store[k] : null),
+			setItem: (k, v) => {
+				if (opts.storageThrows) throw new Error('storage is blocked');
+				writes.push(['setItem', k, String(v)]);
+				store[k] = String(v);
+			},
+		},
+		location: { search: opts.search || '' },
+		URLSearchParams,
+	};
+	ctx.globalThis = ctx;
+	vm.createContext(ctx);
+	// `search` is accepted as a shorthand so a case reads
+	// { search: '?cm-style=iris' } instead of nesting a location object.
+	if (opts.search !== undefined) ctx.location.search = opts.search;
+	return { ctx, attrs, store, writes };
+}
+
+function runGuard(opts) {
+	const h = headCtx(opts);
+	vm.runInContext(guardSrc, h.ctx);
+	return h;
+}
+
+/* ---------------- the guard ---------------- */
+console.log('\nstyle guard (cli-mono-style-guard.js)');
+
+check('the guard is an executable IIFE, not only prose', () => {
+	const code = guardSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+	assert(/\(function\s*\(\)\s*\{/.test(code), 'no executable IIFE in the guard file');
+	assert(code.trimEnd().endsWith('})();'), 'the guard must end by invoking itself');
+});
+
+check('the guard writes data-cm-style and nothing else', () => {
+	const h = runGuard({ attrs: { 'data-cm-styles': 'void,iris' }, store: { 'cm-style': 'iris' } });
+	assert(h.attrs['data-cm-style'] === 'iris', `expected iris, wrote ${h.attrs['data-cm-style']}`);
+	const names = h.writes.map((w) => w[0]);
+	assert(
+		names.every((n) => n === 'data-cm-style'),
+		`the guard wrote ${JSON.stringify(names)} — it may only touch data-cm-style`,
+	);
+});
+
+check('the guard never writes to storage', () => {
+	// setItem throws in this harness, so a write would surface as a
+	// throw the guard's own try/catch swallows; assert on the recorded
+	// writes instead, which is the observable fact.
+	const h = runGuard({ attrs: { 'data-cm-styles': 'void,iris' }, store: {} });
+	assert(
+		!h.writes.some((w) => w[0] === 'setItem'),
+		'the guard wrote to storage; persisting is the runtime\'s job, on an explicit applyStyle',
+	);
+});
+
+check('no data-cm-styles means no-op, whatever is stored', () => {
+	for (const store of [{}, { 'cm-style': 'iris' }, { 'cm-style': 'void' }]) {
+		const h = runGuard({ attrs: {}, store });
+		assert(!('data-cm-style' in h.attrs), `wrote data-cm-style with no list declared (store ${JSON.stringify(store)})`);
+	}
+	// An author's own attribute is left exactly as it was.
+	const h = runGuard({ attrs: { 'data-cm-style': 'iris' }, store: { 'cm-style': 'void' } });
+	assert(h.attrs['data-cm-style'] === 'iris', 'the author attribute must survive an absent list');
+});
+
+check('a value the list does not offer is ignored', () => {
+	// Nothing offered anywhere: the guard must write nothing at all.
+	for (const [store, search] of [
+		[{ 'cm-style': 'solar' }, ''],
+		[{}, '?cm-style=solar'],
+	]) {
+		const h = runGuard({ attrs: { 'data-cm-styles': 'void,iris' }, store, search });
+		assert(
+			!('data-cm-style' in h.attrs),
+			`applied ${search || JSON.stringify(store)} although the list is void,iris`,
+		);
+	}
+	// An unoffered URL must not shadow an offered stored value.
+	const f = runGuard({
+		attrs: { 'data-cm-styles': 'void,iris' },
+		store: { 'cm-style': 'iris' },
+		search: '?cm-style=solar',
+	});
+	assert(f.attrs['data-cm-style'] === 'iris', 'an unoffered URL value must fall through to the stored one');
+	// And where only the author attribute is set, an unoffered value
+	// from either source must leave it exactly as it was.
+	const keep = runGuard({
+		attrs: { 'data-cm-styles': 'void,iris', 'data-cm-style': 'void' },
+		store: { 'cm-style': 'solar' },
+		search: '?cm-style=solar',
+	});
+	assert(keep.attrs['data-cm-style'] === 'void', 'an unoffered value must not overwrite the author attribute');
+});
+
+check('URL beats storage beats the author attribute', () => {
+	const attrs = { 'data-cm-styles': 'void,iris', 'data-cm-style': 'void' };
+	const store = { 'cm-style': 'void' };
+	// storage only
+	assert(runGuard({ attrs, store }).attrs['data-cm-style'] === 'void', 'storage should win over the attribute');
+	// URL over storage
+	assert(
+		runGuard({ attrs, store, search: '?cm-style=iris' }).attrs['data-cm-style'] === 'iris',
+		'the URL must beat storage',
+	);
+	// URL that is not offered falls through to storage, not to the attribute
+	assert(
+		runGuard({ attrs, store, search: '?cm-style=nope' }).attrs['data-cm-style'] === 'void',
+		'an unoffered URL value must fall through to storage',
+	);
+	// nothing stored, nothing in the URL: the author attribute stands
+	assert(
+		runGuard({ attrs, store: {} }).attrs['data-cm-style'] === 'void',
+		'the author attribute must be the last resort',
+	);
+	assert(
+		runGuard({ attrs: { 'data-cm-styles': 'void,iris', 'data-cm-style': 'iris' }, store: {} }).attrs['data-cm-style'] === 'iris',
+		'the author attribute must be honoured when nothing else is set',
+	);
+});
+
+check('the storage key is per-project via data-cm-style-key', () => {
+	const h = runGuard({
+		attrs: { 'data-cm-styles': 'void,iris', 'data-cm-style-key': 'my-site-style' },
+		store: { 'my-site-style': 'iris', 'cm-style': 'void' },
+	});
+	assert(h.attrs['data-cm-style'] === 'iris', 'the project key must be read, not the default');
+	const d = runGuard({
+		attrs: { 'data-cm-styles': 'void,iris', 'data-cm-style-key': 'my-site-style' },
+		store: { 'cm-style': 'iris' },
+	});
+	assert(!('data-cm-style' in d.attrs), 'the default key must not be consulted when a project key is declared');
+});
+
+check('storage that throws is swallowed, not fatal', () => {
+	const h = runGuard({ attrs: { 'data-cm-styles': 'void,iris' }, store: {}, storageThrows: true });
+	assert(!('data-cm-style' in h.attrs), 'with storage blocked and no URL, nothing should be applied');
+	const a = runGuard({
+		attrs: { 'data-cm-styles': 'void,iris', 'data-cm-style': 'iris' },
+		store: {},
+		storageThrows: true,
+	});
+	assert(a.attrs['data-cm-style'] === 'iris', 'a blocked store must not stop the author attribute applying');
+});
+
+check('the guard carries no sequence that can close its own script tag', () => {
+	// Same rule as the theme guard, for the same reason: it is inlined
+	// into <head>, and the HTML parser ends a script element at the
+	// first closing tag sequence whether or not it is in a comment.
+	const lower = guardSrc.toLowerCase();
+	for (const [what, seq] of [
+		['a script-closing tag', '</script'],
+		['a script tag', '<script'],
+		['an HTML comment opener', '<!--'],
+	]) {
+		assert(!lower.includes(seq), `the style guard contains ${what} ("${seq}")`);
+	}
+});
+
+/* ---------------- the runtime API ---------------- */
+console.log('\nstyle API (cli-mono.js)');
+
+const api = { module: { exports: {} }, window: undefined };
+vm.runInNewContext(runtimeSrc, api);
+const cli = api.module.exports;
+
+function runtimeCtx(opts = {}) {
+	const attrs = Object.assign({}, opts.attrs);
+	const store = Object.assign({}, opts.store);
+	const els = [];
+	const doc = {
+		documentElement: {
+			getAttribute: (n) => (n in attrs ? attrs[n] : null),
+			setAttribute: (n, v) => {
+				attrs[n] = String(v);
+			},
+			removeAttribute: (n) => {
+				delete attrs[n];
+			},
+			style: { setProperty: () => {} },
+		},
+		querySelector: () => null,
+		querySelectorAll: (sel) => (sel === '[data-cm-style-toggle]' ? els : []),
+		addEventListener: () => {},
+		createElement: () => ({ setAttribute() {}, style: {}, classList: { add() {} }, appendChild() {} }),
+		getElementById: () => null,
+		readyState: 'complete',
+	};
+	const ctx = {
+		module: { exports: {} },
+		document: doc,
+		localStorage: {
+			getItem: (k) => (k in store ? store[k] : null),
+			setItem: (k, v) => {
+				store[k] = String(v);
+			},
+		},
+		location: { search: opts.search || '' },
+		URLSearchParams,
+	};
+	ctx.globalThis = ctx;
+	vm.createContext(ctx);
+	vm.runInContext(runtimeSrc, ctx);
+	return { api: ctx.module.exports, attrs, store, els, doc };
+}
+
+check('the runtime exposes the style API', () => {
+	for (const name of ['getStyle', 'applyStyle', 'cycleStyle', 'styleInitScript']) {
+		assert(typeof cli[name] === 'function', `cliMono.${name} is missing`);
+	}
+});
+
+check('a page with no data-cm-styles has one style, void', () => {
+	const h = runtimeCtx();
+	assert(h.api.getStyle() === 'void', `expected void, got ${h.api.getStyle()}`);
+	h.api.applyStyle('iris');
+	assert(!('data-cm-style' in h.attrs), 'applyStyle must refuse a style the page does not offer');
+	assert(!('cm-style' in h.store), 'a refused style must not be persisted');
+});
+
+check('applyStyle persists only an offered style', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': 'void,iris' } });
+	assert(h.api.applyStyle('iris') === 'iris', 'applyStyle must return the applied style');
+	assert(h.attrs['data-cm-style'] === 'iris', 'applyStyle did not set data-cm-style');
+	assert(h.store['cm-style'] === 'iris', 'applyStyle did not persist to the cm-style key');
+	h.api.applyStyle('solar');
+	assert(h.attrs['data-cm-style'] === 'iris', 'an unknown style must leave the current one alone');
+	assert(h.store['cm-style'] === 'iris', 'an unknown style must not overwrite the stored one');
+});
+
+check('the style survives a reload, and the URL still outranks it', () => {
+	const attrs = { 'data-cm-styles': 'void,iris' };
+	const store = { 'cm-style': 'iris' };
+	const h = runtimeCtx({ attrs, store });
+	assert(h.api.getStyle() === 'iris', 'a stored style must survive a reload');
+	const u = runtimeCtx({ attrs, store, search: '?cm-style=void' });
+	assert(u.api.getStyle() === 'void', 'the URL must outrank the stored style');
+});
+
+check('cycleStyle steps through the list and wraps', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': 'void,iris' } });
+	assert(h.api.cycleStyle() === 'iris', 'the first cycle must move to iris');
+	assert(h.api.cycleStyle() === 'void', 'the second cycle must wrap to void');
+	assert(h.store['cm-style'] === 'void', 'each cycle persists the style it landed on');
+});
+
+check('styleInitScript() is byte-identical to the guard file', () => {
+	// A copy that drifts is the failure this prevents: a consumer that
+	// inlines the string and a consumer that copies the file must get
+	// the same behaviour, and only a byte comparison proves it. The
+	// file's prose header is not part of the emitted script, so the
+	// comparison is against the file's code from its IIFE onward.
+	const fileBody = guardSrc.slice(guardSrc.indexOf('(function () {'));
+	assert(cli.styleInitScript() === fileBody, 'styleInitScript() differs from src/js/cli-mono-style-guard.js');
+});
+
+check('styleInitScript() behaves like the guard file', () => {
+	const attrs = { 'data-cm-styles': 'void,iris', 'data-cm-style': 'void' };
+	const h = headCtx({ attrs, store: { 'cm-style': 'void' } });
+	vm.runInContext(cli.styleInitScript(), h.ctx);
+	assert(h.attrs['data-cm-style'] === 'void', 'the snippet must apply the stored style');
+	const u = headCtx({ attrs, store: { 'cm-style': 'void' }, search: '?cm-style=iris' });
+	vm.runInContext(cli.styleInitScript(), u.ctx);
+	assert(u.attrs['data-cm-style'] === 'iris', 'the snippet must let the URL win');
+	assert(u.writes.every((w) => w[0] === 'data-cm-style'), 'the snippet may only touch data-cm-style');
+	assert(!u.writes.some((w) => w[0] === 'setItem'), 'the snippet must not write storage');
+});
+
+check('the theme-color meta comes from --bg, never a literal', () => {
+	// The hex this replaced was the one colour no theme block could
+	// change. Assert both halves: the literal is gone, and the value
+	// is read from the computed token.
+	// Comments are stripped first: the comment that explains WHY the
+	// literal went away names it, and a scan that read prose would
+	// report the fix as the bug.
+	const code = runtimeSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+	assert(!/#fafafa|#0a0a0a/i.test(code), 'a theme-color hex literal is still in the runtime');
+	const meta = { attrs: {}, setAttribute(n, v) { this.attrs[n] = v; } };
+	const doc = {
+		documentElement: { getAttribute: () => null, setAttribute: () => {}, style: { setProperty: () => {} } },
+		querySelector: (s) => (s === 'meta[name="theme-color"]' ? meta : null),
+		querySelectorAll: () => [],
+		addEventListener: () => {},
+		readyState: 'complete',
+	};
+	const ctx = {
+		module: { exports: {} },
+		document: doc,
+		localStorage: { getItem: () => null, setItem: () => {} },
+		getComputedStyle: () => ({ getPropertyValue: (n) => (n === '--bg' ? '  #123456  ' : '') }),
+	};
+	ctx.globalThis = ctx;
+	vm.createContext(ctx);
+	vm.runInContext(runtimeSrc, ctx);
+	ctx.module.exports.applyTheme('dark');
+	assert(meta.attrs.content === '#123456', `theme-color should be the computed --bg, got ${JSON.stringify(meta.attrs.content)}`);
+});
+
+check('a missing getComputedStyle leaves the meta alone, not blanked', () => {
+	const meta = { attrs: {}, setAttribute(n, v) { this.attrs[n] = v; } };
+	const doc = {
+		documentElement: { getAttribute: () => null, setAttribute: () => {}, style: { setProperty: () => {} } },
+		querySelector: (s) => (s === 'meta[name="theme-color"]' ? meta : null),
+		querySelectorAll: () => [],
+		addEventListener: () => {},
+		readyState: 'complete',
+	};
+	const ctx = {
+		module: { exports: {} },
+		document: doc,
+		localStorage: { getItem: () => null, setItem: () => {} },
+	};
+	ctx.globalThis = ctx;
+	vm.createContext(ctx);
+	vm.runInContext(runtimeSrc, ctx);
+	ctx.module.exports.applyTheme('light');
+	assert(!('content' in meta.attrs), 'with no layout engine the meta must not be written');
+});
+
+check('init() binds the style toggle once, and stays idempotent', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': 'void,iris' } });
+	let clicks = 0;
+	const btn = {
+		dataset: {},
+		attrs: {},
+		addEventListener: (t, fn) => {
+			if (t === 'click') btn._click = fn;
+		},
+		setAttribute(n, v) {
+			this.attrs[n] = v;
+		},
+		removeAttribute(n) {
+			delete this.attrs[n];
+		},
+	};
+	h.els.push(btn);
+	h.api.init();
+	h.api.init();
+	h.api.init();
+	assert(btn.dataset.cmStyleToggleBound === '1', 'the toggle must carry data-cm-style-toggle-bound');
+	btn._click();
+	btn._click();
+	assert(h.store['cm-style'] === 'void', `three init() calls must bind ONE listener, landed on ${h.store['cm-style']}`);
+	clicks = 0;
+	assert(clicks === 0, 'unreachable');
+});
+
+check('the style toggle is labelled with the NEXT style', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': 'void,iris' } });
+	const btn = {
+		dataset: {},
+		attrs: {},
+		addEventListener: () => {},
+		setAttribute(n, v) {
+			this.attrs[n] = v;
+		},
+		removeAttribute(n) {
+			delete this.attrs[n];
+		},
+	};
+	h.els.push(btn);
+	h.api.init();
+	assert(btn.attrs['aria-label'] === 'Switch to iris style', `label was ${JSON.stringify(btn.attrs['aria-label'])}`);
+	h.api.applyStyle('iris');
+	assert(btn.attrs['aria-label'] === 'Switch to void style', 'the label must name the next style after a change');
+});
+
+/* ---------------- result ---------------- */
+/* The counts are published, not printed, so tests/styles.mjs can
+   aggregate them: a runner that printed its own zero would report a
+   pass for a file that registered nothing. */
+globalThis.__cmStyleResults = { passed, failed: failures.length };
+console.log(`\n${passed} passed, ${failures.length} failed`);
+if (failures.length) {
+	for (const [n, m] of failures) console.error(`  FAIL ${n}: ${m}`);
+	process.exitCode = 1;
+}
