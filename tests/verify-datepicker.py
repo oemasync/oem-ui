@@ -4,6 +4,7 @@ existing popover + calendar machinery) and the scroll area."""
 import os
 import sys
 from playwright.sync_api import sync_playwright
+from harness_wait import nav_timeout
 
 URL = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('OEM_UI_URL', 'http://192.168.1.68:4321/')
 results = []
@@ -19,8 +20,8 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL, wait_until='networkidle')
-    page.wait_for_function("() => document.documentElement.classList.contains('cm-js')")
+    page.goto(URL, wait_until='networkidle', timeout=nav_timeout())
+    page.wait_for_function("() => document.documentElement.classList.contains('cm-js')", timeout=nav_timeout())
     page.add_style_tag(content='html { scroll-behavior: auto !important; }')
 
     # ------------------------------------------------ specimen shape ----
@@ -165,8 +166,8 @@ with sync_playwright() as pw:
 
     # ------------------------------------------------ 320px -------------
     tiny = browser.new_page(viewport={'width': 320, 'height': 667})
-    tiny.goto(URL, wait_until='networkidle')
-    tiny.wait_for_function("() => document.documentElement.classList.contains('cm-js')")
+    tiny.goto(URL, wait_until='networkidle', timeout=nav_timeout())
+    tiny.wait_for_function("() => document.documentElement.classList.contains('cm-js')", timeout=nav_timeout())
     tiny.add_style_tag(content='html { scroll-behavior: auto !important; }')
     tiny.click('#dp-input')
     tiny.wait_for_timeout(200)
