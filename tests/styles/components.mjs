@@ -149,13 +149,26 @@ check('the toggle sits beside the theme toggle, inside the controls row', () => 
 
 check('the toggle label is a word, not a glyph, and names the next style', () => {
 	const at = headerMarkup.indexOf('data-cm-style-toggle');
-	const chunk = headerMarkup.slice(at, at + 600);
-	assert(/cm-sr-only/.test(chunk), 'no screen-reader prefix');
+	const open = headerMarkup.lastIndexOf('<button', at);
+	const close = headerMarkup.indexOf('</button>', at);
+	assert(open !== -1 && close !== -1, 'the toggle is not a complete <button>');
+	const chunk = headerMarkup.slice(open, close);
+	assert(/data-cm-style-next/.test(chunk), 'no visible next-style node');
+	assert(/cm-header__style-label/.test(chunk), 'the label must carry the token-sized class');
 	assert(/\{nextStyle\}/.test(chunk), 'the label must render the next style');
+	assert(!/cm-sr-only/.test(chunk), 'an aria-label already names the button; a hidden prefix is dead markup');
 });
 
 check('Header.astro hardcodes no site identity', () => {
 	assert(!/omiinaya|mrxlab/.test(headerSrc), 'Header must not hardcode identity');
+});
+
+check('the style label is sized by a token, not an inline literal', () => {
+	const css = read('src/styles/components.css');
+	const rule = css.match(/\.cm-header__style-label\s*\{[^}]*\}/);
+	assert(rule, 'no .cm-header__style-label rule in components.css');
+	assert(/font-size:\s*var\(--text-/.test(rule[0]), `the rule must use a type token: ${rule[0]}`);
+	assert(!/style="[^"]*font-size/.test(headerSrc), 'an inline font-size literal is a rebrand bug');
 });
 
 /* ---------------- built fixtures ---------------- */
@@ -319,6 +332,15 @@ check('the built toggle carries the accessible name the runtime writes', () => {
 	const at = p.indexOf('data-cm-style-toggle');
 	const chunk = p.slice(at - 200, at + 400);
 	assert(/aria-label="Switch to iris style"/.test(chunk), `aria-label was ${JSON.stringify(chunk.slice(0, 200))}`);
+});
+
+check('the built toggle carries the node the runtime keeps current', () => {
+	const p = now('styled');
+	const at = p.indexOf('data-cm-style-toggle');
+	const chunk = p.slice(at, at + 500);
+	assert(/data-cm-style-next/.test(chunk), 'no [data-cm-style-next] for the runtime to write');
+	assert(/>iris</.test(chunk), 'the visible text must ship naming the next style');
+	assert(!/cm-sr-only/.test(chunk), 'a hidden prefix is dead: aria-label names the button');
 });
 
 /* ---------------- result ---------------- */

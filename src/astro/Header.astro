@@ -270,19 +270,19 @@ const currentPath = Astro.url.pathname;
 					</button>
 				)
 			}
-			{/* Beside the theme toggle, and a DIFFERENT class on purpose:
-			    `.cm-header__icon-link` is the glyph-link the extra links
-			    use, and it is 18px wide until the coarse-pointer block
-			    widens it - a control that switches the whole look of the
-			    page cannot be the one that is 18px on a mouse. The
-			    `.cm-icon-btn` the theme toggle wears is 44px at every
-			    pointer, so the two controls in this row match.
+			{/* Beside the theme toggle, and the SAME class on purpose:
+			    `.cm-icon-btn` is 44px at every pointer, so the two
+			    controls in this row match. A second class here would
+			    be a class no stylesheet declares - the suite fails
+			    that by name, and it is right: it builds, ships and
+			    styles nothing.
 
-			    `aria-pressed` and `aria-label` are the RUNTIME's: it
-			    writes them at init and after every change from the
-			    live list on <html>, so the name can never disagree
-			    with what a press will actually do. The label here is
-			    the no-JS name only. */}
+			    `aria-label`, `aria-pressed`, the visible next-style
+			    text and the title are ALL the runtime's. It writes
+			    them from the live list on <html> at init and after
+			    every change, so none of the four can disagree with
+			    what a press will actually do. The label and title
+			    here are the no-JS values only. */}
 			{showStyleToggle && (
 				<button
 					class="cm-icon-btn"
@@ -291,8 +291,7 @@ const currentPath = Astro.url.pathname;
 					aria-label={`Switch to ${nextStyle} style`}
 					title={`Switch to ${nextStyle} style`}
 				>
-					<span class="cm-sr-only">Style: </span>
-					<span aria-hidden="true" style="font-size: 0.7em">{nextStyle}</span>
+					<span class="cm-header__style-label" data-cm-style-next aria-hidden="true">{nextStyle}</span>
 				</button>
 			)}
 			{
