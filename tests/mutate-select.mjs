@@ -84,7 +84,7 @@ const MUTANTS = [
 	[
 		'CLEARANCE DROPPED: the value runs under the wedges',
 		COMP,
-		'\tpadding-right: var(--space-7);',
+		'\tpadding-inline-end: var(--space-7);',
 		'',
 	],
 	[

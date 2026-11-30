@@ -557,6 +557,8 @@ for (const p of pats.flatMap(expand)) {
 		// The object/positional branches already resolved `from` to a
 		// string or a RegExp; a bare identifier that literal() could not
 		// read is null, and is reported as unclassified.
+		// The object branch already decoded a quoted `from:` (its escapes
+		// are real by now); a value literal() cannot read is left as is.
 		const from = fields.from;
 		const label = String(name ?? `(entry ${n})`);
 		// `file: JS` names a module constant; a literal path is used as is.

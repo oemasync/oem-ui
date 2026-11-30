@@ -117,7 +117,7 @@ const MUTATIONS = [
 		// The precondition. With no wrap there is no line to strand
 		// anything at - so every other check in the block becomes vacuous,
 		// which is exactly the state that must fail loudly.
-		from: '\tflex-wrap: wrap;\n\tgap: var(--space-2);\n\tfont-family: var(--font-mono);\n\tfont-size: var(--text-xs);\n\tcolor: var(--ink-faint);\n}',
+		from: '\tflex-wrap: wrap;\n\tgap: var(--space-2);\n\tfont-family: var(--font-mono);\n\tfont-size: var(--text-xs);\n\tcolor: var(--ink-faint);\n\tfont-variant-numeric: tabular-nums;\n}',
 		to: '\tflex-wrap: nowrap;\n\tgap: var(--space-2);\n\tfont-family: var(--font-mono);\n\tfont-size: var(--text-xs);\n\tcolor: var(--ink-faint);\n}',
 		expect: 'the byline is a wrapping row, or the separator case cannot occur',
 	},

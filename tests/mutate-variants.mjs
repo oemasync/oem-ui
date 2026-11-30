@@ -51,7 +51,7 @@ const MUTATIONS = [
 		// here. Drop the prop and it goes dark again.
 		name: 'the header loses its extra link (cm-header__icon-link)',
 		file: 'src/pages/[...family].astro',
-		from: /		extraLinks=\{\[\{ href: 'https:\/\/github.com\/oemasync\/oem-ui', label: 'github' \}\]\}\n/,
+		from: /			extraLinks=\{\[\{ href: SITE\.github, label: 'github' \}\]\}\n/,
 		to: '',
 		expectFail: 'every class the library defines is rendered somewhere on the page',
 	},
@@ -60,7 +60,7 @@ const MUTATIONS = [
 		// the served HTML, so a static specimen is the only way to see it.
 		name: 'the static toast --warn specimen is removed',
 		file: 'src/pages/[...family].astro',
-		from: /<div class="cm-toast cm-toast--warn">[\s\S]*?<\/div>\n\t\t\t\t\t\t<\/span>/,
+		from: /<div class="cm-toast cm-toast--warn"[^>]*>[\s\S]*?data-cm-toast-close[^<]*<\/button>\n\t\t\t\t\t\t\t<\/div>\n\t\t\t\t\t\t<\/span>/,
 		to: '</span>',
 		expectFail: 'every class the library defines is rendered somewhere on the page',
 	},
@@ -79,7 +79,7 @@ const MUTATIONS = [
 		// warn one. Remove the content and the variant renders blank.
 		name: 'the ok status glyph is emptied',
 		file: 'src/styles/components.css',
-		from: ".cm-status--ok .cm-status__value::before { content: '\\25cf\\00a0'; color: var(--ink-dim); }",
+		from: ".cm-status--ok .cm-status__value::before { content: '\\25cf\\00a0'; color: var(--tone, var(--ink-dim)); }",
 		to: ".cm-status--ok .cm-status__value::before { }",
 		expectFail: 'a variant is only called demonstrated if it differs from its base',
 	},
