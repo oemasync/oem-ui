@@ -2253,6 +2253,50 @@ check('no layer hardcodes a raw rem/px spacing value', () => {
 	}
 });
 
+check('components.css states geometry through tokens, not typed lengths', () => {
+	// AGENTS rule 1: a value lives in tokens.css. The spacing scan above
+	// covers margin/padding/gap; these are the geometry literals that
+	// slipped past it, and each is a rebrand bug: retune --focus-width or
+	// the scale and the component keeps the number it was written with.
+	//
+	// Scoped to the declarations the a20 audit introduced, which is what
+	// item 7 of the salvage brief names: the composer's ring, the find
+	// hit's underline, the disclosure action's hairline padding. A
+	// file-wide ban on every outline-offset would rewrite 27 pre-existing
+	// rules outside this lane's scope. Each entry is checked by READING the
+	// rule, so a literal anywhere in the named property fails.
+	const SCOPES = [
+		['.cm-composer__bar:focus-within', 'outline-offset'],
+		['.cm-chart__svg:focus-visible', 'outline-offset'],
+		['.cm-command .cm-command__bar:focus-within', 'outline-offset'],
+		['.cm-findbar__hit', 'text-decoration-thickness'],
+		['.cm-findbar__hit', 'text-underline-offset'],
+		['.cm-tile--warn .cm-tile__val', 'text-decoration-thickness'],
+		['.cm-method--delete', 'text-underline-offset'],
+		['.cm-status-code--err', 'text-underline-offset'],
+	];
+	const bad = [];
+	for (const [sel, prop] of SCOPES) {
+		const body = ruleBodies(compSrc, sel).join('\n');
+		const m = new RegExp(`(?:^|[;\\s])${prop}:\\s*([^;]+)`).exec(body);
+		if (!m) { bad.push(`${sel}: no ${prop}`); continue; }
+		if (/[\d.]/.test(m[1])) bad.push(`${sel} ${prop}: ${m[1].trim()}`);
+	}
+	assert(bad.length === 0,
+		`components.css types a length instead of taking the token: ${bad.join('; ')}`);
+	// `calc(var(--space-N) + 1px)`: the 1px is the hairline a rule sitting
+	// on a border adds to the step. It is --hairline, like every other.
+	const hair = [...compSrc.matchAll(/calc\(var\(--space-\d+\)\s*\+\s*([\d.]+)px\)/g)].map((m) => m[1]);
+	assert(hair.length === 0,
+		`a spacing step is padded with a typed hairline (${hair.join(', ')}px); use var(--hairline)`);
+	// The tokens those rules read must exist, or every declaration above
+	// resolves to nothing at computed-value time and paints no ring at all.
+	const t = read('src/styles/tokens.css');
+	for (const name of ['--focus-width', '--focus-offset', '--hairline', '--underline-offset', '--underline-thickness']) {
+		assert(new RegExp(`\\${name}:`).test(t), `tokens.css does not declare ${name}`);
+	}
+});
+
 check('components consume the scale rather than redefining steps', () => {
 	// A component must not reintroduce a local spacing scale under a
 	// different name; --space-* is the only rhythm the system owns.
@@ -22928,11 +22972,36 @@ check('the workbench specimens are in the showcase and the README', () => {
 				`${sel} declares ${prop}: ${d[prop] ?? '(nothing)'} on a coarse pointer, expected ${TAPV}`);
 		}
 	};
+	// The hit-area extension is a --tap square. Two shapes reach it and both
+	// are legal: a pseudo-element that draws its own box (content + position
+	// + an inset that centres a --tap square on the control), and one that
+	// only grows the box it already has - master's `.cm-chip__x::before`,
+	// whose base rule carries content and position and whose coarse rule is
+	// a ring of --space-3 (20px + 2 x 12px = 44px). The ring form is read
+	// as arithmetic on the spacing scale, so a retune of --tap or of the
+	// scale cannot leave a 28px target behind unnoticed.
+	const HIT_RING = 'calc(var(--space-3) * -1)';
+	// A length token as CSS px: the scale is in rem, --tap is in px, and the
+	// comparison has to be in one unit.
+	const pxOfToken = (name) => {
+		const m = new RegExp(`${name}:\\s*([\\d.]+)(rem|px)`).exec(tokens);
+		return m ? Number(m[1]) * (m[2] === 'rem' ? 16 : 1) : null;
+	};
 	const extends44 = (sel) => {
 		const d = coarseDecls(sel + '::before');
+		if (d.inset === HIT_RING) {
+			// A ring grows the box on BOTH sides, so the side it adds is
+			// half the difference between the floor and the glyph box.
+			const step = pxOfToken('--space-3');
+			const tap = pxOfToken('--tap');
+			const box = pxOfToken('--space-5');
+			assert(step !== null && tap !== null && box !== null && Math.abs(box + 2 * step - tap) < 0.01,
+				`${sel}::before extends by --space-3 (${step}px a side) around a ${box}px box, a ${box === null ? '?' : box + 2 * step}px square - not the ${tap}px --tap floor`);
+			return;
+		}
 		assert(d.content === "''", `${sel}::before has no content on a coarse pointer, so there is no hit-area extension`);
 		assert(d.position === 'absolute', `${sel}::before is not absolutely positioned, so it takes layout space instead of extending the target`);
-		assert(d.inset === HIT, `${sel}::before inset is ${d.inset ?? '(nothing)'}, expected ${HIT} (a --tap square centred on the control)`);
+		assert(d.inset === HIT, `${sel}::before inset is ${d.inset ?? '(nothing)'}, expected ${HIT} (a --tap square centred on the control) or ${HIT_RING} (master's --space-3 ring)`);
 	};
 
 	check('tap: a chip remove button takes a 44px hit square on a coarse pointer, and the filter row makes room for it', () => {
@@ -23248,7 +23317,7 @@ check('the workbench specimens are in the showcase and the README', () => {
 
 	check('a20: the composer frame shows focus with the ring, not a colour step', () => {
 		const f = a20Body(compSrc, '.cm-composer__bar:focus-within');
-		assert(/outline:\s*1px solid var\(--focus\)/.test(f),
+		assert(/outline:\s*var\(--focus-width\) solid var\(--focus\)/.test(f),
 			'the bar rests at --ink-faint (= --focus), so a border colour change alone shows no focus');
 	});
 

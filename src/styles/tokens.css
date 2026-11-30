@@ -239,6 +239,11 @@
 	--cm-slider-track-h: 8px;
 	--cm-slider-thumb-h: 18px;
 	--underline-offset: 0.2em;
+	/* The underline's WEIGHT. A hairline (1px) is the find hit's mark, a
+	   heavier one (2px) is a state word that has to read at a glance; both
+	   come from here so a retune moves every underline together. */
+	--underline-thickness: 1px;
+	--underline-thickness-strong: 2px;
 
 	/* ---- rhythm ------------------------------------------------
 	   THE spacing contract for stacked blocks. The --space-N scale says
@@ -408,12 +413,21 @@
 	   120px so the lattice shows 2 columns at 390px. Kept as a token so
 	   the override is not a literal in components.css. */
 	--media-grid-demo-min: 120px;
+	/* One hairline, added to a spacing step where a rule sits directly on
+	   a border: the disclosure's action button is inset from the summary's
+	   padding box, and the summary's own top border is what the 1px accounts
+	   for. Written as a token so the border width is named once. */
+	--hairline: 1px;
 	/* ---- focus ring geometry --------------------------------------
 	   Widths and offset for the keyboard focus ring. Colours come from
 	   --focus; geometry lives here so it is retuned once. */
 	--focus-width: 1px;
 	--focus-width-coarse: 2px;
 	--focus-offset: 2px;
+	/* A ring drawn INSIDE the control it marks (a field with no border of
+	   its own to offset from) sits one negative focus width in, so the two
+	   numbers cannot drift apart. */
+	--focus-offset-inset: calc(var(--focus-width) * -1);
 	/* ---- caret blink timing ---------------------------------------
 	   The brand caret and any terminal cursor blink on this cadence.
 	   The single reduced-motion block in components.css stops the

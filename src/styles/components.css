@@ -3405,7 +3405,7 @@ button.cm-row--on:hover {
 .cm-method--delete {
 	color: var(--tone, var(--ink));
 	text-decoration: underline;
-	text-underline-offset: 0.2em;
+	text-underline-offset: var(--underline-offset);
 }
 
 /* ---------- endpoint row (cm-endpoint) ----------
@@ -6458,8 +6458,8 @@ button.cm-row > span > svg {
 .cm-tile--err .cm-tile__val {
 	text-decoration: underline;
 	text-decoration-color: var(--tone, currentColor);
-	text-underline-offset: 0.18em;
-	text-decoration-thickness: 2px;
+	text-underline-offset: var(--underline-offset);
+	text-decoration-thickness: var(--underline-thickness-strong);
 }
 /* An empty bucket reads as empty, not as a problem. Without this the
    tile takes its tier from the BUCKET rather than its contents and a
@@ -6900,16 +6900,15 @@ button.cm-link:focus-visible {
 	position: absolute;
 	inset: calc(var(--space-2) * -1);
 }
-/* The enlarged hit square has to be a --tap square on a touch pointer:
-   MEASURED in WebKit at 390 and 320 (audit 2026-11-20), the inherited
-   4px ring left the remove at 28x28, and the square is the only thing
-   that makes a 20px glyph pressable. `position: relative` is on the base
-   rule, so the pseudo-element is sized against the button itself. */
+/* The enlarged hit square is the same 44px on a touch pointer: MEASURED in
+   WebKit at 390 and 320 (audit 2026-11-20), the inherited 4px ring left the
+   remove at 28x28, and the square is the only thing that makes a 20px glyph
+   pressable. `position: relative` is on the base rule, so the pseudo-element
+   is sized against the button itself; the ring is one --space-3, which is
+   the 44px square the floor asks for. */
 @media (pointer: coarse) {
 	.cm-chip__x::before {
-		content: '';
-		position: absolute;
-		inset: calc((100% - var(--tap)) / 2);
+		inset: calc(var(--space-3) * -1);
 	}
 }
 .cm-chip__x:hover { color: var(--ink); }
@@ -7455,8 +7454,8 @@ button.cm-link:focus-visible {
 }
 .cm-disclosure__action {
 	position: absolute;
-	inset-block-start: calc(var(--space-3) + 1px);
-	inset-inline-end: calc(var(--space-4) + 1px);
+	inset-block-start: calc(var(--space-3) + var(--hairline));
+	inset-inline-end: calc(var(--space-4) + var(--hairline));
 }
 .cm-disclosure__body {
 	padding: 0 var(--space-4) var(--space-4);
@@ -7699,8 +7698,8 @@ button.cm-link:focus-visible {
 	border-radius: var(--radius-sm);
 	text-decoration-line: underline;
 	text-decoration-color: var(--ink-faint);
-	text-decoration-thickness: 1px;
-	text-underline-offset: 0.2em;
+	text-decoration-thickness: var(--underline-thickness);
+	text-underline-offset: var(--underline-offset);
 }
 /* The match the reader is ON. Double rule, no fill: it is distinguished by
    the WEIGHT of the mark, not by swapping its colour, so it survives
@@ -7768,7 +7767,7 @@ textarea.cm-code {
 .cm-status-code--err {
 	color: var(--tone, var(--ink));
 	text-decoration: underline;
-	text-underline-offset: 0.2em;
+	text-underline-offset: var(--underline-offset);
 }
 
 /* ---------- the flush disclosure ----------
@@ -8159,8 +8158,8 @@ input.cm-slider:disabled {
 /* The ring is on the bar, not the input: the input has no border of its
    own to offset from, and a ring drawn on it would sit inside the text. */
 .cm-command .cm-command__bar:focus-within {
-	outline: 1px solid var(--focus);
-	outline-offset: -1px;
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset-inset);
 }
 .cm-command .cm-command__input {
 	flex: 1 1 auto;
@@ -10690,8 +10689,8 @@ input.cm-slider:disabled {
 /* The SVG is the interactive element, so it takes a focus ring like
    any other control. tabindex is on the markup, not added here. */
 .cm-chart__svg:focus-visible {
-	outline: 1px solid var(--focus);
-	outline-offset: 2px;
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset);
 }
 .cm-chart__grid {
 	fill: none;
@@ -11288,8 +11287,8 @@ input.cm-slider:disabled {
 	border-color: var(--focus);
 	/* The bar rests at --ink-faint, which IS --focus: a border colour
 	   change alone shows nothing. The ring is the focus indicator. */
-	outline: 1px solid var(--focus);
-	outline-offset: 2px;
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset);
 }
 @media (pointer: coarse) {
 	.cm-composer__bar:focus-within { outline-width: var(--focus-width-coarse); }

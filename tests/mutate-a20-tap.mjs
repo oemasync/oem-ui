@@ -48,8 +48,8 @@ const C = {
 
 const MUTATIONS = [
 	{ name: 'the chip remove goes back to a 28px hit square', file: COMP,
-		from: "\t.cm-chip__x::before {\n\t\tinset: calc((100% - var(--tap)) / 2);\n\t}",
-		to: "\t.cm-chip__x::before {\n\t\tinset: calc(var(--space-3) * -1);\n\t}", expectFail: C.chip },
+		from: "	.cm-chip__x::before {\n		inset: calc(var(--space-3) * -1);\n	}",
+		to: "	.cm-chip__x::before {\n		inset: calc(var(--space-2) * -1);\n	}", expectFail: C.chip },
 	{ name: 'wrapped filter lines go back to a 4px gap', file: COMP,
 		from: "\t\tmin-block-size: var(--tap);\n\t\trow-gap: var(--space-5);\n", to: "\t\tmin-block-size: var(--tap);\n", expectFail: C.chip },
 	{ name: 'the resize handle loses its hit square', file: COMP,
@@ -79,7 +79,7 @@ const MUTATIONS = [
 	{ name: 'the context-menu target goes back to a line of text', file: COMP,
 		from: "\t[data-cm-ctx] {\n\t\tmin-block-size: var(--tap);\n", to: "\t[data-cm-ctx] {\n", expectFail: C.ctx },
 	{ name: 'the context-menu text sticks to the top of its row', file: COMP,
-		from: "\t\talign-content: center;\n\t}\n\n\t/* The platform", to: "\t}\n\n\t/* The platform", expectFail: C.ctx },
+		from: "		min-block-size: var(--tap);\n		align-content: center;\n	}\n}\n\n/* ---------- menubar ----------", to: "		min-block-size: var(--tap);\n	}\n}\n\n/* ---------- menubar ----------", expectFail: C.ctx },
 	{ name: 'the sidebar group label goes back to 32px', file: COMP,
 		from: "\t.cm-sidebar__grouplabel { min-height: var(--tap); }", to: '', expectFail: C.side },
 	{ name: 'the sidebar group action goes back to 32px', file: COMP,
