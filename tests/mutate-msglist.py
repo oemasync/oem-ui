@@ -144,11 +144,10 @@ MUTANTS = [
     ['the last row ships an empty toolbar', ASTRO, BAR,
      '<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions">'
      + TAB * 11 + ADD_REACTION + '</div>',
-     'the action toolbar carries 0 buttons - the contract wants ONE', 'data-message-id="ml8"', 'one', 9],
+     'the action toolbar carries 0 buttons - the contract wants ONE', 'data-message-id="ml8"', 'one'],
     ['the last row gives up its action cell', ASTRO, BAR + '\n',
      '',
-     'action toolbars for message rows - every row but the system note carries one',
-     'data-message-id="ml8"', 'one', 9],
+     'action toolbars for message rows - every row but the system note carries one', 'data-message-id="ml8"', 'one'],
 
     # --- B: one stamp per row, and the gutter is a stamp too ---
     ['the gutter stops going quiet under a meta stamp', CSS,

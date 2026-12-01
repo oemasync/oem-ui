@@ -11,6 +11,7 @@ the WebKit harness caught: the panel pulling focus into itself (so the bar
 was unreachable in one press), an idle bar stealing the arrow keys from the
 page, and the scroll listener bound to an element that never scrolls.
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ['npm', 'run', 'build']
 SUITE = ['node', 'tests/run.mjs']
-URL = 'http://192.168.1.68:4462/'
+URL = os.environ.get('OEM_UI_URL', 'http://127.0.0.1:4471/')
 HARNESS = [sys.executable, 'tests/verify-navmenu.py', URL]
 
 PATTERNS = [
