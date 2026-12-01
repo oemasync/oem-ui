@@ -23038,11 +23038,79 @@ check('without --styles the install is byte-identical to master\'s', () => {
 			const r = spawnSync('bash', [src, target], { encoding: 'utf8' });
 			assert(r.status === 0, `install.sh (${label}) exited ${r.status}: ${r.stderr}`);
 		}
-		// Compare the TREES, not a file list: a file added anywhere is a
-		// difference, and a hand-kept list would not notice a new one.
-		const a = spawnSync('diff', ['-r', join(dir, 'src'), join(dir2, 'src')], { encoding: 'utf8' });
-		assert(a.status === 0,
-			`a default install differs from master's:\n${a.stdout}`);
+		// (a) The FILE LIST is exactly master's. A file added or dropped
+		// without --styles is the regression this half exists for, and it
+		// is the half that does NOT depend on what the branch changed.
+		const list = (d) => spawnSync('find', [d, '-type', 'f'],
+			{ encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean)
+			.map((p) => p.slice(d.length + 1)).sort();
+		const aList = list(join(dir, 'src'));
+		const bList = list(join(dir2, 'src'));
+		assert(aList.length > 0, 'the master install produced no files; the fixture is wrong');
+		assert(JSON.stringify(aList) === JSON.stringify(bList),
+			`a default install's file list differs from master's:\n` +
+			`  only in master: ${aList.filter((f) => !bList.includes(f)).join(', ') || '-'}\n` +
+			`  only in HEAD:   ${bList.filter((f) => !aList.includes(f)).join(', ') || '-'}`);
+
+		// (b) Every installed file is byte-identical to THIS tree's own
+		// source file. The old form compared against MASTER's files, which
+		// failed for any legitimate change to a shipped file - the runtime
+		// this branch edits among them - so it could not be satisfied by a
+		// correct branch and pushed the fix into the test. Comparing
+		// against the current tree keeps the promise ("what --astro ships
+		// is what the library holds, no stale copy") without pinning the
+		// library to an older commit.
+		const srcOf = (rel) => {
+			// `rel` is relative to <target>/src. The css layers land in
+			// src/styles/cli-mono/ but are installed from src/styles/ (and
+			// the iris layers from src/styles/styles/); js and astro keep
+			// their paths.
+			if (rel.startsWith('styles/cli-mono/')) {
+				const leaf = rel.slice('styles/cli-mono/'.length);
+				const direct = join(root, 'src/styles', leaf);
+				if (existsSync(direct)) return direct;
+				return join(root, 'src/styles/styles', leaf);
+			}
+			return join(root, 'src', rel);
+		};
+		for (const rel of bList) {
+			const src = srcOf(rel);
+			assert(existsSync(src),
+				`install.sh wrote ${rel} but the tree has no source for it (${src})`);
+			const a = readFileSync(join(dir2, 'src', rel));
+			const b = readFileSync(src);
+			assert(a.equals(b),
+				`${rel} is not byte-identical to the tree's own ${src}`);
+		}
+
+		// The mutation: --styles leaking into a DEFAULT install. A scratch
+		// copy of install.sh that copies one style file unconditionally is
+		// the exact regression (a) exists to catch, so the new form has to
+		// fail on it. In memory, so the real script is never touched.
+		const leaky = mkdtempSync(join(tmpdir(), 'oemui-leaky-'));
+		const leakDir = mkdtempSync(join(tmpdir(), 'oemui-leakout-'));
+		try {
+			const shim = readFileSync(join(root, 'scripts/install.sh'), 'utf8')
+				.replace('install -m 0644 "$FROM/src/styles/tokens.css"',
+					'install -m 0644 "$FROM/src/styles/styles/iris.css" "$CSS_DIR/iris.css"\n  install -m 0644 "$FROM/src/styles/tokens.css"');
+			assert(shim !== readFileSync(join(root, 'scripts/install.sh'), 'utf8'),
+				'the mutation did not apply; the anchor moved and this proof is vacuous');
+			const shimPath = join(leaky, 'install.sh');
+			writeFileSync(shimPath, shim);
+			// --from, because the shim lives in a scratch dir and the
+			// default source is the checkout the script sits in.
+			const r = spawnSync('bash', [shimPath, leakDir, '--from', root],
+				{ encoding: 'utf8' });
+			assert(r.status === 0, `the leaky install.sh exited ${r.status}: ${r.stderr}`);
+			const leakList = list(join(leakDir, 'src'));
+			assert(JSON.stringify(leakList) !== JSON.stringify(aList),
+				'the leaky install produced master\'s file list; the mutation proves nothing');
+			assert(leakList.includes('styles/cli-mono/iris.css'),
+				`the leaky install did not add iris.css: ${leakList.join(', ')}`);
+		} finally {
+			rmSync(leaky, { recursive: true, force: true });
+			rmSync(leakDir, { recursive: true, force: true });
+		}
 	} finally {
 		rmSync(master, { recursive: true, force: true });
 		rmSync(dir, { recursive: true, force: true });
