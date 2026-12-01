@@ -16882,7 +16882,29 @@ console.log('\ncontract: .cm-msglist (batch 30)');
 		// ONE button in the toolbar. Three is the shape the contract
 		// explicitly refuses, so count them where they render - and the
 		// system note is the only row that carries none.
-		const bars = [...sec.matchAll(/<div class="[^"]*cm-msglist__actions[^"]*"[^>]*>([\s\S]*?)<\/div>/g)];
+		//
+		// The bar's body is taken to its own closing tag by depth, not by
+		// the first `</div>`: a non-greedy match stops at the first nested
+		// close, so an EMPTIED bar still matched and its zero buttons
+		// read as one bar with no controls rather than a bar with none.
+		const bars = [];
+		{
+			const open = /<div class="[^"]*cm-msglist__actions[^"]*"[^>]*>/g;
+			let m;
+			while ((m = open.exec(sec))) {
+				let depth = 1;
+				let i = open.lastIndex;
+				const tag = /<div\b|<\/div>/g;
+				tag.lastIndex = i;
+				let t;
+				while ((t = tag.exec(sec)) && depth > 0) {
+					if (t[0] === '</div>') depth -= 1;
+					else depth += 1;
+				}
+				bars.push([m[0], sec.slice(i, t ? t.index : sec.length)]);
+				open.lastIndex = t ? tag.lastIndex : sec.length;
+			}
+		}
 		const toolbarRows = rows.filter((r) => !/cm-msglist__msg--system\b/.test(r.open));
 		assert(bars.length === toolbarRows.length,
 			`${bars.length} action toolbars for ${toolbarRows.length} message rows - every row but the system note carries one`);
