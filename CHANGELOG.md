@@ -1,6 +1,21 @@
 ## Unreleased — terminal-refined redesign
 
 ### Added
+- `install.sh --styles <list>` distributes a style: the style's
+  `<name>.tokens.css`, `<name>.css` and (when it has one) `<name>.font.css`
+  beside the layers, the `fonts/` directory with its OFL.txt, and the
+  separate `src/js/cli-mono-style-guard.js`. Without the flag an install is
+  byte-identical to before the flag existed, which the suite proves by
+  diffing an install of this script against one of the base commit.
+  `check-design-sync.sh` treats the style surface as optional (ALT, not MAP)
+  and compares it when present; `make-scoped-entry.mjs --style <name>` adds a
+  style to a scoped entry.
+- Compare view: `/compare/<family>/` renders the same family in two styles side by side (two iframes of `/f/<family>/?cm-style=void|iris`, each with its own accessible title, stacked below 760px). The family list is imported from `src/astro/families.ts` rather than restated, and `tests/styles/compare.mjs` asserts from `dist/` that every family has a page and that each carries exactly the two styled frames.
+- `data-cm-style="iris"` — a second style: the Iris dashboard look (zinc neutrals, indigo primary, 10/7/5px radii, Inter) in `src/styles/styles/iris.tokens.css`, with the Inter latin variable face in `src/styles/styles/iris.font.css` and its woff2/OFL under `src/styles/fonts/`. It is selected independently of `data-theme` and nothing loads it yet; `void` stays the default. The file is the plan's five blocks: one theme-independent block for the shape (radius, case, tracking, leading, weight, type scale, measures, motion) and four palette blocks (dark, light, scoped dark, scoped light) plus print, which repeats light. Values are the plan's §1 table, with one recorded exception: light `--chroma-warn` is #854d0e rather than #92400e, because #92400e sits 22.7° from `--chroma-err` #b91c1c and the suite's hue rule (30° apart with a 60/255 channel spread, the rule `tests/run.mjs` grades void by) rejects two states that close; #854d0e is 31.8° away. Measured on the final file, the lowest text ratio in either theme is light `--chroma-info` at 5.21:1 (on `--footer-bg`); light `--ink-faint` is 5.22:1, light `--focus` 5.52:1, light `--chroma-warn` 6.01:1, light `--chroma-ok` 6.74:1, dark `--focus` 5.69:1 and dark `--ink-faint` 6.62:1. `--accent-dim` is the plan's decorative grey (#34343b dark / #d4d4d8 light) and is the only token the document marks `fail`, at 1.30–1.61:1 dark and 1.30–1.48:1 light: it is a hairline and a blockquote rule, so the void entry's "AA-large" claim does not bind iris. `scripts/measure-contrast.mjs` now measures every `src/styles/styles/*.tokens.css` under its own headings, and classifies a style's blocks by position inside `@media print` and by the first selector of a list, so iris reports dark, light, scoped dark, scoped light and print; void's output is byte-identical.
+- `tests/styles/tokens.mjs` — the style-palette contract suite (completeness against void, AA on every text surface, focus at 3:1, chroma on its own tint and 30° apart, print == light, aliases resolved, a seven-mutant proof), runnable alone or via `tests/styles.mjs`.
+- Multi-style: `src/styles/styles/iris.css` (the iris component deltas — decorations hidden, one structural gap, no colour and no specificity) with `tests/styles/delta.mjs` to hold that contract.
+- Multi-style axis: `data-cm-style="void|iris"` on `<html>`, independent of `data-theme`. `src/js/cli-mono-style-guard.js` (a second FOUC guard, separate from the byte-synced theme guard), `cliMono.getStyle/applyStyle/cycleStyle/styleInitScript`, a `[data-cm-style-toggle]` binder, and `tests/styles.mjs` + `tests/styles/runtime.mjs` wired into `npm test`. A page that declares no `data-cm-styles` is unchanged.
+- The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.
 - New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-width`, `--focus-width-coarse`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`, `--underline-thickness`,
 `--underline-thickness-strong`, `--hairline`, `--focus-offset-inset`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
 - `scripts/measure-contrast.mjs` for regenerating the contrast document from `tokens.css`.
@@ -9,6 +24,8 @@
 - Opt-in `.cm-hero__title--caret` modifier for the blinking caret.
 
 ### Changed
+- `tests/verify-status-colour.py` sweeps every style the page names on `<html data-cm-styles>` times every theme: the choice is seeded in `localStorage` under `cm-style` the way a returning visitor's arrives, and `<html data-cm-style>` is asserted to have taken it. Every check name carries the style, so a failure names the style that broke. A page that names no styles still runs once, with byte-identical output to the single-style run.
+- `tests/verify-forced-colors.py` runs its control sweep and its forced sweep for every style the page names times every scheme, seeded and asserted the same way, and a mark the style removes is asserted absent (`STYLE_ABSENT`) instead of skipped. A page that names no styles still runs once, with byte-identical output to the single-style run.
 - Terminal-refined restyle across components: sheet/drawer/alert panels, calendar, charts, code blocks, dialogs, dropdowns, popovers, tooltips, toasts, hovercards, chat, navigation, search, quiz, auth cards, readme blocks, prose, hero, cards, tiles, term, artwork.
 - Showcase page (`src/pages/[...family].astro`) reorganised into family pages with section heads, family grid on `/`, install snippet, display-size page head.
 - Chart grey ramp `--chart-c2`..`--chart-c5` re-spaced (constant ~1.44 dark / ~1.52 light step) so every series is now >= 3:1 on every surface in both themes.
@@ -24,6 +41,8 @@
   context-menu trigger, the command-palette option and the audio transport.
   Small paint stays small where the paint is the point (the resize seam, the
   checkbox mark) - those take a transparent `--tap` hit square instead.
+- The compare view's frames are sized by `.cm-compare__frame` from the new `--compare-frame-h`/`--compare-frame-min-h` tokens instead of an inline `style` on each `<iframe>`. The old inline value was `calc(var(--doc-header-h) * 3)`, about 170px - too short to compare a whole family page - and an inline style is a design decision the library keeps out of markup. The rule sits in the page's own `<style>` block rather than `components.css`, which 17 other worktrees are editing; `tests/styles/compare.mjs` now asserts the frames carry no inline style, that the class is declared, and that its sizes come from tokens.
+- `tests/mutate-logical-props.py` holds its restore snapshot in memory and byte-verifies every restore, so an interrupted sweep can no longer leave a mutant applied; `--skip N` resumes one.
 - Calendar/foundation page overflow at 402px and 320px (swatch value wrap).
 - Hovered list and table rows now carry their descendants' colour, border and background instead of leaving chips, status codes, icons and table actions at their resting paint.
 - Rows containing form controls (checkbox, switch, input, select, disclosure) use a non-inverting hover so native controls keep their own paint; inline code now follows the inverted hover.

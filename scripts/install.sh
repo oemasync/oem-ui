@@ -15,6 +15,23 @@
 #   <target>/src/js/cli-mono.js
 #   <target>/src/js/cli-mono-theme-guard.js
 #
+# --styles <list> additionally installs the named STYLES (a second look:
+# typeface, radii, palette - see src/styles/styles/). For each name it copies
+#
+#   <target>/src/styles/cli-mono/<name>.tokens.css
+#   <target>/src/styles/cli-mono/<name>.css
+#   <target>/src/styles/cli-mono/<name>.font.css      (if the style has one)
+#   <target>/src/styles/cli-mono/fonts/*              (with OFL.txt)
+#   <target>/src/js/cli-mono-style-guard.js
+#
+# The style guard is a SEPARATE file from the theme guard on purpose: the
+# theme guard is byte-synced into consumers and the suite asserts its snippet
+# touches data-theme and nothing else, so style persistence cannot live there.
+#
+# WITHOUT the flag the installed output is byte-identical to a run before
+# styles existed - the flag only ever ADDS files, and the suite diffs two
+# installs to prove it.
+#
 # --astro additionally installs src/astro/ into the target:
 #
 #   <target>/src/astro/*.astro  +  <target>/src/astro/config.ts
@@ -125,6 +142,7 @@ FLAT=0
 PUBLIC=0
 EMBED=""
 EMBED_RENAME=""
+STYLES=""
 
 ASTRO=0
 
@@ -136,13 +154,14 @@ while [ $# -gt 0 ]; do
     --astro) ASTRO=1; shift ;;
     --embed) EMBED="${2:-}"; shift 2 ;;
     --embed-rename) EMBED_RENAME="${2:-}"; shift 2 ;;
+    --styles) STYLES="${2:-}"; shift 2 ;;
     -h|--help) sed -n '2,110p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "unknown flag: $1" ;;
     *) TARGET="$1"; shift ;;
   esac
 done
 
-[ -n "$TARGET" ] || die "usage: install.sh <target-project-dir> [--from <oem-ui-path>] [--flat | --public | --astro | --embed <dir> | --embed-rename <dir>]"
+[ -n "$TARGET" ] || die "usage: install.sh <target-project-dir> [--from <oem-ui-path>] [--flat | --public | --astro | --embed <dir> | --embed-rename <dir>] [--styles <list>]"
 [ -n "$EMBED" ] && [ -n "$EMBED_RENAME" ] && die "--embed and --embed-rename are alternatives, not a pair"
 
 # Default source: the checkout this script lives in, resolved through any
@@ -320,6 +339,79 @@ if [ "${#JS_DESTS[@]}" -gt 0 ]; then
   done
 fi
 
+# --styles <list>: the second LOOK, installed beside the layers it overrides.
+#
+# A style is three optional files plus the fonts they name, and it is
+# INDEPENDENT of the theme: `data-cm-style` never writes `data-theme`.
+# Without this flag not one of them is copied, which is what keeps a
+# default install byte-identical to the pre-styles output.
+#
+# The style guard is installed ONCE, beside the first runtime, not once per
+# style: it is one file that reads `data-cm-styles`, and a second copy would
+# be a shadow the drift checker has to chase.
+if [ -n "$STYLES" ]; then
+  [ -d "$FROM/src/js" ] || die "this checkout has no src/js"
+  [ -f "$FROM/src/js/cli-mono-style-guard.js" ] \
+    || die "this checkout has no src/js/cli-mono-style-guard.js"
+  style_js=""
+  if [ "${#JS_DESTS[@]}" -gt 0 ]; then
+    style_js="$(dirname "${JS_DESTS[0]}")/cli-mono-style-guard.js"
+  elif [ "$PUBLIC" -eq 1 ]; then
+    style_js="$TARGET/public/cli-mono-style-guard.js"
+  else
+    style_js="$TARGET/src/js/cli-mono-style-guard.js"
+  fi
+  mkdir -p "$(dirname "$style_js")"
+  install -m 0644 "$FROM/src/js/cli-mono-style-guard.js" "$style_js"
+  say "style-guard    -> $style_js"
+
+  # A missing style is a hard error, not a skip: the operator asked for a
+  # named look by name, and an installer that quietly ships two of three
+  # files produces a consumer whose iris page renders half void.
+  IFS=',' read -r -a style_names <<< "$STYLES"
+  for name in "${style_names[@]}"; do
+    name="$(printf '%s' "$name" | tr -d '[:space:]')"
+    [ -n "$name" ] || continue
+    case "$name" in
+      */*|..*) die "--styles takes a style NAME, not a path: $name" ;;
+    esac
+    [ -f "$FROM/src/styles/styles/$name.css" ] \
+      || die "no such style: $name (expected $FROM/src/styles/styles/$name.css)"
+    # Each leaf is spelled out rather than looped over a variable: the
+    # installer-layout suite asserts every install source starts $FROM/, and
+    # a computed $FROM/src/styles/styles/$leaf is not a literal it can see.
+    # The .font.css line is the optional one - it is skipped when the style
+    # has no @font-face, which is why it is a separate conditional.
+    for CSS_DIR in ${CSS_DIRS[@]+"${CSS_DIRS[@]}"}; do
+      install -m 0644 "$FROM/src/styles/styles/$name.tokens.css" "$CSS_DIR/$name.tokens.css"
+      say "$(printf '%-14s' "$name.tokens.css") -> $CSS_DIR/$name.tokens.css"
+      install -m 0644 "$FROM/src/styles/styles/$name.css" "$CSS_DIR/$name.css"
+      say "$(printf '%-14s' "$name.css") -> $CSS_DIR/$name.css"
+      if [ -f "$FROM/src/styles/styles/$name.font.css" ]; then
+        install -m 0644 "$FROM/src/styles/styles/$name.font.css" "$CSS_DIR/$name.font.css"
+        say "$(printf '%-14s' "$name.font.css") -> $CSS_DIR/$name.font.css"
+      fi
+    done
+    # The font FILES, once per target, in the styles dir the CSS expects.
+    # OFL.txt travels with them: a redistributed typeface without its
+    # licence is a licence violation, not an oversight.
+    if [ -d "$FROM/src/styles/fonts" ]; then
+      for CSS_DIR in ${CSS_DIRS[@]+"${CSS_DIRS[@]}"}; do
+        mkdir -p "$CSS_DIR/fonts"
+        # The two files S2 ships, named. A style that adds a third font
+        # file is a library change, and the suite's source list is the
+        # record of what may be installed.
+        for f in OFL.txt inter-latin-wght-normal.woff2; do
+          [ -f "$FROM/src/styles/fonts/$f" ] || continue
+          install -m 0644 "$FROM/src/styles/fonts/$f" "$CSS_DIR/fonts/$f"
+          say "$(printf '%-14s' "fonts/$f") -> $CSS_DIR/fonts/$f"
+        done
+      done
+    fi
+  done
+  unset IFS
+fi
+
 # --astro: the COMPONENTS. Additive, so it composes with every layout above
 # rather than being a seventh competing shape.
 #
@@ -388,6 +480,12 @@ if [ -n "$EMBED" ] || [ -n "$EMBED_RENAME" ]; then
   printf '  <link rel="stylesheet" href="%s/tokens.css" />\n' "$DIR"
   printf '  <link rel="stylesheet" href="%s/base.css" />\n' "$DIR"
   printf '  <link rel="stylesheet" href="%s/components.css" />\n' "$DIR"
+  if [ -n "$STYLES" ]; then
+    for name in ${STYLES//,/ }; do
+      printf '  <link rel="stylesheet" href="%s/%s.tokens.css" />\n' "$DIR" "$name"
+      printf '  <link rel="stylesheet" href="%s/%s.css" />\n' "$DIR" "$name"
+    done
+  fi
   printf '  <script src="%s/%s"></script>\n' "$DIR" "$(basename "$JS_DEST")"
   printf '  and FIRST in <head>, before any stylesheet:\n'
   printf '  <script src="%s/%s"></script>\n' "$DIR" "$(basename "$GUARD_DEST")"
@@ -398,9 +496,18 @@ elif [ "$FLAT" -eq 1 ]; then
   printf '  <link rel="stylesheet" href="/cli-mono/tokens.css" />\n'
   printf '  <link rel="stylesheet" href="/cli-mono/base.css" />\n'
   printf '  <link rel="stylesheet" href="/cli-mono/components.css" />\n'
+  if [ -n "$STYLES" ]; then
+    for name in ${STYLES//,/ }; do
+      printf '  <link rel="stylesheet" href="/cli-mono/%s.tokens.css" />\n' "$name"
+      printf '  <link rel="stylesheet" href="/cli-mono/%s.css" />\n' "$name"
+    done
+  fi
   printf '  <script src="/cli-mono.js"></script>\n'
   printf '  and FIRST in <head>, before any stylesheet:\n'
   printf '  <script src="/cli-mono-theme-guard.js"></script>\n'
+  if [ -n "$STYLES" ]; then
+    printf '  then the style guard: <script src="/cli-mono-style-guard.js"></script>\n'
+  fi
 else
   # Print the paths this run ACTUALLY wrote. The old hard-coded src/ hint
   # was handed to a web/ consumer by the bare `fix:` line and read as if
@@ -412,6 +519,12 @@ else
     printf '  <link rel="stylesheet" href="/%s/tokens.css" />\n' "$rel"
     printf '  <link rel="stylesheet" href="/%s/base.css" />\n' "$rel"
     printf '  <link rel="stylesheet" href="/%s/components.css" />\n' "$rel"
+    if [ -n "$STYLES" ]; then
+      for name in ${STYLES//,/ }; do
+        printf '  <link rel="stylesheet" href="/%s/%s.tokens.css" />\n' "$rel" "$name"
+        printf '  <link rel="stylesheet" href="/%s/%s.css" />\n' "$rel" "$name"
+      done
+    fi
   done
   for f in ${JS_DESTS[@]+"${JS_DESTS[@]}"}; do
     printf '  <script src="/%s"></script>\n' "${f#"$TARGET"/}"
