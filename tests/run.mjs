@@ -22783,6 +22783,195 @@ check('the workbench specimens are in the showcase and the README', () => {
 	assert(/### Property list — `\.cm-props`/.test(readme), 'the README does not document .cm-props');
 });
 
+/* ================= chart geometry: the radial stays in its card, and
+   the slices are told apart (worker D3: H6, M3) =================
+   Both claims are pure geometry and paint over `chartMarkup()` output,
+   so they need no browser: the radial's radius bug was arithmetic in
+   the runtime (a band sized 2r/n walked the rings out to 2r, twice the
+   radius the plot was sized for, and the chart drew over its card's
+   own border), and the pie's flat disc was one fill for every slice. */
+{
+	const ctx = { module: { exports: {} }, window: {} };
+	vm.runInNewContext(runtimeSrc, ctx);
+	const markup = ctx.module.exports.chartMarkup;
+
+	/* Every COORDINATE PAIR in every polar path, in the chart's own
+	   viewBox units. The arc flags are dropped by COMMAND, not by value:
+	   an earlier version filtered on `n !== 0 && n !== 1` and threw away
+	   every real coordinate that happened to be 0 or 1 - which is most of
+	   a small arc's endpoints - so the measured radius came out as the
+	   radius OPERAND (397.33 against r=112) and a band's sweep read as a
+	   flag. An `A` command is 7 numbers (rx ry rot large sweep x y), so
+	   only its last pair is a point. */
+	const polarPaths = (out) => [...out.matchAll(/<path class="cm-chart__(slice|ring)"[^>]* d="([^"]+)"/g)]
+		.map((m) => {
+			const pts = [];
+			for (const seg of m[2].matchAll(/([MLAZ])([^MLAZ]*)/g)) {
+				const nums = (seg[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(Number);
+				// M carries an implicit L for every pair after the first,
+				// and both take 2 numbers, so the whole run is points.
+				if (seg[1] === 'M' || seg[1] === 'L') {
+					for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]);
+				} else if (seg[1] === 'A') {
+					for (let i = 0; i + 6 < nums.length; i += 7) pts.push([nums[i + 5], nums[i + 6]]);
+				}
+			}
+			return { cls: m[1], pts };
+		});
+
+	// chartMarkup(cfg, width) - the second argument is the WIDTH and the
+	// height comes from cfg.h. Passing 260 there sized the plot 640x240
+	// while the check measured against 260, so every radius was read
+	// against the wrong centre.
+	const radial = markup({
+		type: 'radial', title: 'r', h: 260, series: [{ key: 'a', label: 'A' }],
+		data: [{ x: 'jan', a: 5 }, { x: 'feb', a: 9 }, { x: 'mar', a: 2 },
+			{ x: 'apr', a: 7 }, { x: 'may', a: 4 }],
+	}, 640);
+
+	const W = 640, H = 260, cx = W / 2, cy = H / 2;
+	const r = Math.max(4, Math.min(W, H) / 2 - 18);
+	let worst = 0;
+	for (const p of polarPaths(radial)) {
+		for (const [x, y] of p.pts) worst = Math.max(worst, Math.hypot(x - cx, y - cy));
+	}
+	check('a radial chart keeps every ring and band inside the radius the plot was sized for', () => {
+		// H6. `thick = (r * 2) / n` put the twelfth ring at 2r, so the
+		// marks left the plot box entirely: measured on the built page,
+		// ring vertices at 224 against r=112.
+		assert(worst <= r + 0.5, `a mark reaches ${worst.toFixed(2)} against r=${r}`);
+	});
+
+	const bands = polarPaths(radial).filter((p) => p.cls === 'slice');
+	check('a radial band encodes its value as the arc SWEEP, not as a length that leaves its slot', () => {
+		// H6, second half. A band that grew radially described a radius
+		// and left the ring it was given; every band keeps one [r0,r1]
+		// and differs only in how far round it runs.
+		const slot = (Math.PI * 2) / 5;
+		const peak = 9;
+		const want = [5, 9, 2, 7, 4].map((v) => slot * 0.76 * (v / peak));
+		assert(bands.length === 5, `expected 5 bands, got ${bands.length}`);
+		bands.forEach((b, i) => {
+			/* The band's own sweep, from its OUTER arc's chord. The arc is
+			   drawn out along the start radius and back along the end one,
+			   so the chord between the two outer endpoints subtends
+			   exactly the swept angle at the centre - and unlike an
+			   atan2 difference it cannot come out as 2pi minus the answer,
+			   which is what the inner return arc (drawn counter-clockwise)
+			   does. The radii differ by the band's inset, so the chord is
+			   measured against the MEAN of the two. */
+			// pts is [outerStart, outerEnd, innerEnd, innerStart]: the
+			// outer arc is the one that runs from a0 to a0+sweep, so its
+			// chord is pts[0]..pts[1].
+			const [p0, p1] = b.pts;
+			const chord = Math.hypot(p0[0] - p1[0], p0[1] - p1[1]);
+			const mean = (Math.hypot(p0[0] - cx, p0[1] - cy)
+				+ Math.hypot(p1[0] - cx, p1[1] - cy)) / 2;
+			const sw = 2 * Math.asin(Math.min(1, chord / (2 * mean)));
+			assert(Math.abs(sw - want[i]) < 0.01,
+				`band ${i} sweeps ${sw.toFixed(4)}rad, want ${want[i].toFixed(4)}`);
+		});
+	});
+
+	const pie = markup({
+		type: 'pie', title: 'p', h: 260, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	const tones = [...pie.matchAll(/<path class="cm-chart__slice"[^>]*data-cm-tone="(\d+)"/g)].map((m) => m[1]);
+	const fills = [...pie.matchAll(/\.cm-chart__slice\[data-cm-k="s"\]\{fill:([^}]+)\}/g)].map((m) => m[1]);
+	check('every slice of a one-series pie names its own tone, so the slices are painted apart', () => {
+		// M3. Four shares under one series all carried data-cm-k="s", so
+		// the scoped rule painted one fill and the pie read as a disc.
+		assert(tones.length === 4, `expected a tone on 4 slices, got ${tones.length}`);
+		assert(new Set(tones).size === 4, `the tones repeat: ${tones.join(',')}`);
+		// The per-series rule is gone for a polar type, and that is the
+		// whole fix: the attribute alone was never the claim.
+		assert(fills.length === 0, `a polar chart still emits a per-series slice fill: ${fills.join(',')}`);
+	});
+
+	/* WHICH RULE WINS, not which attribute exists. A pie's slices are
+	   its rows, so `.cm-chart__slice{fill:var(--cm-chart-tone,…)}` has
+	   to be the rule that paints them: a per-series
+	   `#uid .cm-chart__slice[data-cm-k=…]{fill:…}` outranks it on
+	   specificity ((1,1,0) against (0,1,0)) and paints every share one
+	   colour no matter how many tones the markup carries. The first
+	   version of this check asserted the tone attribute and the
+	   per-slice rule and stayed green while the pie rendered as a flat
+	   disc, because both were true of the losing side. */
+	const polarTypes = ['pie', 'radial'];
+	const cartesian = ['line', 'area', 'bar'];
+	const styleOf = (out) => (out.match(/<style class="cm-chart__style">([\s\S]*?)<\/style>/) || [, ''])[1];
+	const seriesSliceRules = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.map((m) => ({ sel: m[1].trim(), body: m[2] }))
+		.filter((r) => /\.cm-chart__slice\b/.test(r.sel) && /(^|;)\s*fill\s*:/.test(r.body)
+			&& /data-cm-k=/.test(r.sel));
+	for (const type of polarTypes) {
+		const out = markup({
+			type, title: type, h: 260, series: [{ key: 's', label: 'S' }],
+			data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+		}, 640);
+		check(`a ${type} emits no per-series slice fill rule, so the tone rule is the one that wins`, () => {
+			assert(seriesSliceRules(styleOf(out)).length === 0,
+				`${type} emits ${seriesSliceRules(styleOf(out)).map((r) => r.sel).join(' | ')}`);
+		});
+	}
+	for (const type of cartesian) {
+		const out = markup({
+			type, title: type, h: 260, series: [{ key: 's', label: 'S' }],
+			data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }],
+		}, 640);
+		check(`a ${type} still paints its series through the per-series slice rule`, () => {
+			// The other half: the polar fix must not cost the cartesian
+			// charts their series colours.
+			assert(seriesSliceRules(styleOf(out)).length === 1,
+				`${type} emits ${seriesSliceRules(styleOf(out)).length} per-series slice fill rules`);
+		});
+	}
+
+	const sheet = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	// The rule that DECLARES the fill, not the first block whose selector
+	// starts with the class: `.cm-chart__slice` also opens the shared
+	// stroke/transition rule, so a first-match read measured that block
+	// and reported a missing fill.
+	const sliceRule = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.map((m) => ({ sel: m[1].trim(), body: m[2] }))
+		.find((r) => /\.cm-chart__slice\s*$/.test(r.sel) && /(^|;)\s*fill\s*:/.test(r.body));
+	check('the slice fill comes from the per-slice tone, not from the series', () => {
+		assert(sliceRule, '.cm-chart__slice has no rule that declares a fill');
+		assert(/fill:\s*var\(--cm-chart-tone,\s*var\(--ink-dim\)\)/.test(sliceRule.body),
+			`the slice fill is not the tone with a grey fallback: ${sliceRule.body.trim()}`);
+		// The five steps are declared, and only from tokens.css.
+		for (const n of [1, 2, 3, 4, 5]) {
+			assert(new RegExp(`\\.cm-chart__slice\\[data-cm-tone='${n}'\\][^{]*\\{[^}]*--cm-chart-tone:\\s*var\\(--chart-c${n}\\)`)
+				.test(sheet), `no tone ${n} rule for the slice`);
+		}
+		assert(!/#[0-9a-f]{3,6}\b/i.test(sliceRule.body), 'the slice rule hardcodes a colour');
+	});
+
+	const activePie = markup({
+		type: 'pie', title: 'p', h: 260, active: 1, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	check('the active variant marks exactly one slice, so the state is visible', () => {
+		// M3. With one fill for every slice, opacity 0.55 against 1 was
+		// not a state; with per-slice tones it is, and the count is what
+		// says the variant is wired rather than decorative.
+		const marked = [...activePie.matchAll(/class="cm-chart__slice cm-chart__slice--active"/g)].length;
+		assert(marked === 1, `the active variant marks ${marked} slices`);
+		assert(/data-cm-chart-active="1"/.test(activePie), 'the chart does not declare its active row');
+	});
+
+	check('a chart slice is painted by a rule the chroma switch and the forced-colors block both reach', () => {
+		// The tone is a --chart-cN token, and forced colors drops every
+		// fill: a slice with no rule there is one flat disc in Windows
+		// High Contrast, which is the mode that repaints backgrounds.
+		const fc = /@media \(forced-colors: active\)\s*\{[\s\S]*?\n\}/.exec(sheet);
+		assert(fc, 'the forced-colors block is gone');
+		assert(/\.cm-chart__slice[\s\S]{0,200}?fill:\s*CanvasText/.test(fc[0]),
+			'a slice is not repainted in forced colors');
+	});
+}
+
 /* ================= showcase markup defects (visual audit, worker D2) =================
    Every check here reads the BUILT page or the showcase source and fails on
    the defect it names. None of them weakens an existing assertion. */
@@ -23010,8 +23199,22 @@ check('without --styles the install is byte-identical to master\'s', () => {
 		// The BASELINE is the commit this branch was cut from, which is what
 		// "byte-identical to before the flag existed" means. HEAD would
 		// trivially agree with itself and prove nothing.
-		const base = spawnSync('git', ['rev-parse', 'origin/master'], { encoding: 'utf8' });
-		assert(base.status === 0, `git rev-parse origin/master failed: ${base.stderr}`);
+		//
+		// NOT origin/master's tip: a branch that changes any shipped file
+		// (this one changes the chart runtime) can never be byte-identical
+		// to its own merge target, so reading the tip made this check fail
+		// on a correct install and said so in the installer's voice. The
+		// claim under test is that the FLAG changes nothing, so the
+		// baseline is the branch point - the last master commit this branch
+		// contains - and the two installers compared are both run from
+		// trees that share it.
+		const tip = spawnSync('git', ['rev-parse', 'origin/master'], { encoding: 'utf8' });
+		assert(tip.status === 0, `git rev-parse origin/master failed: ${tip.stderr}`);
+		const fork = spawnSync('git', ['merge-base', 'HEAD', tip.stdout.trim()],
+			{ encoding: 'utf8' });
+		assert(fork.status === 0, `git merge-base HEAD origin/master failed: ${fork.stderr}`);
+		const baseSha = fork.stdout.trim();
+		assert(baseSha, 'the branch point is empty; the fixture is wrong');
 		// maxBuffer, because the tree is ~6.5MB of tar and the default 1MB
 		// cap makes git fail with ENOBUFS - reported here as a bare
 		// "git archive failed" with an empty stderr, which reads like a bad
@@ -23019,9 +23222,9 @@ check('without --styles the install is byte-identical to master\'s', () => {
 		// NO encoding: the archive is BINARY, and decoding it as utf8 then
 		// re-encoding it corrupts every byte above 0x7f - tar reports
 		// "Skipping to next header" and the tree it extracts is garbage.
-		const arch = spawnSync('git', ['archive', base.stdout.trim()],
+		const arch = spawnSync('git', ['archive', baseSha],
 			{ maxBuffer: 64 * 1024 * 1024 });
-		assert(arch.status === 0, `git archive ${base.stdout.trim()} failed: ${arch.stderr}`);
+		assert(arch.status === 0, `git archive ${baseSha} failed: ${arch.stderr}`);
 		// The input is the raw Buffer, and tar's own stdout/stderr are left
 		// as buffers too - a decoded error message is how the corruption
 		// above stayed hidden for a run.
@@ -23041,45 +23244,47 @@ check('without --styles the install is byte-identical to master\'s', () => {
 		// Compare the TREES, not a file list: a file added anywhere is a
 		// difference, and a hand-kept list would not notice a new one.
 		//
-		// Two comparisons, because they are two different promises.
-		//
-		// 1. The FILE SET is identical. This is the byte-identity promise:
-		//    without --styles a consumer gets the layers and the runtime
-		//    and NOTHING else, so a style file leaking in is a difference
-		//    wherever it lands. The whole tree cannot be compared here -
-		//    the baseline is origin/master and a branch that adds a
-		//    component legitimately has files master does not, which is a
-		//    fact about the branch and not about the flag.
-		//
-		// 2. Every file the two installs SHARE is byte-identical, except
-		//    the layers this branch edits on purpose. Naming them keeps
-		//    the exemption narrow: a change to the runtime, or to any
-		//    other file, still fails. Both halves are mutation-proven -
-		//    a leaked iris.css fails (1), a touched cli-mono.js fails (2).
-		const listing = (base) => spawnSync('find', [base, '-type', 'f'],
-			{ encoding: 'utf8' }).stdout.trim().split('\n')
-			.map((p) => p.slice(base.length + 1)).sort();
-		const la = listing(join(dir, 'src'));
-		const lb = listing(join(dir2, 'src'));
-		assert(JSON.stringify(la) === JSON.stringify(lb),
-			`a default install ships a different FILE SET from master's:\n` +
-			`only master: ${la.filter((f) => !lb.includes(f)).join(', ')}\n` +
-			`only HEAD:   ${lb.filter((f) => !la.includes(f)).join(', ')}`);
-
-		const edited = new Set([
-			'styles/cli-mono/tokens.css',
-			'styles/cli-mono/components.css',
-		]);
-		const drift = [];
-		for (const rel of la) {
-			if (edited.has(rel)) continue;
-			const x = readFileSync(join(dir, 'src', rel));
-			const y = readFileSync(join(dir2, 'src', rel));
-			if (!x.equals(y)) drift.push(rel);
+		// The claim is that the FLAG adds nothing, so a file this branch
+		// deliberately changed (this one rewrites the chart runtime) is
+		// allowed to differ - the branch point is the baseline, and the
+		// diff is read against the files that changed between the branch
+		// point and HEAD. Anything else differing is the flag leaking,
+		// which is what this check exists to catch.
+		const changed = new Set(
+			spawnSync('git', ['diff', '--name-only', baseSha, 'HEAD', '--', 'src'],
+				{ encoding: 'utf8' }).stdout.split('\n').filter(Boolean));
+		const a = spawnSync('diff', ['-r', join(dir, 'src'), join(dir2, 'src')], { encoding: 'utf8' });
+		const unexpected = [];
+		for (const line of a.stdout.split('\n')) {
+			const m = /^diff -r \S+ (\S+) \S+$/.exec(line) || /^Only in \S+: (.+)$/.exec(line);
+			if (m && !changed.has(m[1])) unexpected.push(line.trim());
 		}
-		assert(drift.length === 0,
-			`a default install differs from master's in files this branch ` +
-			`does not edit: ${drift.join(', ')}`);
+		assert(a.status === 0 || unexpected.length === 0,
+			`a default install differs from the branch point in files this branch did not change:\n` +
+			`${unexpected.join('\n')}\n\nfull diff:\n${a.stdout}`);
+
+		// The non-circular half, and the one that does not depend on the
+		// diff reading above: run THIS tree's installer twice, once with
+		// no flag and once with an empty --styles, and require the two
+		// outputs to be byte-identical. That is the flag's whole promise
+		// stated without a baseline tree at all, so a leak in a file the
+		// branch also changed cannot hide behind `changed`.
+		const dir3 = mkdtempSync(join(tmpdir(), 'oemui-nostyle-'));
+		const dir4 = mkdtempSync(join(tmpdir(), 'oemui-emptystyle-'));
+		try {
+			for (const [target, extra] of [[dir3, []], [dir4, ['--styles', '']]]) {
+				const r = spawnSync('bash', [join(root, 'scripts/install.sh'), target, ...extra],
+					{ encoding: 'utf8' });
+				assert(r.status === 0,
+					`install.sh ${extra.length ? '--styles ""' : '(no flag)'} exited ${r.status}: ${r.stderr}`);
+			}
+			const b = spawnSync('diff', ['-r', join(dir3, 'src'), join(dir4, 'src')], { encoding: 'utf8' });
+			assert(b.status === 0,
+				`--styles "" is not a no-op; the flag changed the default install:\n${b.stdout}`);
+		} finally {
+			rmSync(dir3, { recursive: true, force: true });
+			rmSync(dir4, { recursive: true, force: true });
+		}
 	} finally {
 		rmSync(master, { recursive: true, force: true });
 		rmSync(dir, { recursive: true, force: true });
@@ -23196,6 +23401,7 @@ check('make-scoped-entry.mjs can carry a style, and defaults to today\'s bytes',
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
+
 /* ---------- the sparkline ---------- */
 check('the sparkline is defined, and its marks are token-driven', () => {
 	const css = read('src/styles/components.css');

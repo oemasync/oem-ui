@@ -1,5 +1,4 @@
-/* ============================================================
-   cli-mono — component layer
+/* =====================================================   cli-mono — component layer
    Requires tokens.css + base.css.
 
    Every component is a plain, prefixed class (.cm-*). No build
@@ -10428,6 +10427,34 @@ input.cm-slider:disabled {
 	stroke-width: 1;
 	transition: opacity var(--cm-t) var(--cm-ease);
 }
+/* A pie's rows are its CATEGORIES, so a slice is painted from its
+   own tone and not from its series: one series over four shares
+   painted one flat disc, and the seam was the only thing between
+   them. The runtime writes `data-cm-tone` (1..5) per slice, and the
+   value comes off the SAME `--chart-cN` ramp the series colours use,
+   so the ramp is still the only place a colour lives.
+
+   `--cm-chart-tone`, NOT `--tone`: that one is the status-colour
+   channel, where a `:where()` setter and a grey fallback are what
+   let `data-cm-chroma="off"` win. A second family of setters on it
+   would be a weight the off switch cannot beat. The radial's ring
+   takes the same attribute, and keeps the recessive track fill it
+   always had. */
+.cm-chart__slice,
+.cm-chart__ring {
+	--cm-chart-tone: var(--ink-dim);
+}
+.cm-chart__slice[data-cm-tone='1'],
+.cm-chart__ring[data-cm-tone='1'] { --cm-chart-tone: var(--chart-c1); }
+.cm-chart__slice[data-cm-tone='2'],
+.cm-chart__ring[data-cm-tone='2'] { --cm-chart-tone: var(--chart-c2); }
+.cm-chart__slice[data-cm-tone='3'],
+.cm-chart__ring[data-cm-tone='3'] { --cm-chart-tone: var(--chart-c3); }
+.cm-chart__slice[data-cm-tone='4'],
+.cm-chart__ring[data-cm-tone='4'] { --cm-chart-tone: var(--chart-c4); }
+.cm-chart__slice[data-cm-tone='5'],
+.cm-chart__ring[data-cm-tone='5'] { --cm-chart-tone: var(--chart-c5); }
+.cm-chart__slice { fill: var(--cm-chart-tone, var(--ink-dim)); }
 .cm-chart__ring {
 	fill: var(--line-soft);
 	stroke: none;
@@ -10438,11 +10465,22 @@ input.cm-slider:disabled {
 }
 /* The hover affordance for a slice is OPACITY, never a radius and
    never a growth: a slice that swells on hover is the one mark in
-   this library whose geometry would stop describing its value. */
+   this library whose geometry would stop describing its value.
+
+   The RESTING `active` variant is the same affordance with no
+   pointer: the named slice sits at full opacity while the others
+   are dimmed, so a screenshot reads as a focal pie. It could not
+   be told from the plain pie before, because every slice painted
+   the same colour and the only difference was 0.55 against 1 on
+   one flat fill - invisible. With per-slice tones the same state
+   is a visible difference, and the sweep is unchanged. */
 .cm-chart__slice--active { opacity: 1; }
 .cm-chart[data-cm-chart-type='pie'] .cm-chart__slice,
 .cm-chart[data-cm-chart-type='radial'] .cm-chart__slice { opacity: 0.55; }
 .cm-chart[data-cm-chart-state='active'] .cm-chart__slice--active { opacity: 1; }
+/* The resting highlight needs no hover: `active` on the markup is
+   the state, so the slice is at full opacity from first paint. */
+.cm-chart[data-cm-chart-active] .cm-chart__slice--active { opacity: 1; }
 .cm-chart__marker {
 	fill: var(--panel);
 	stroke-width: 2;
@@ -13428,9 +13466,14 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
    text on the plain canvas, which is worse than no rule at all.
 
    Not covered, on purpose, because each needs a design answer and not a
-   repaint: a chart tells its series apart by grey level alone, so every
-   series is one colour here; and the slider's filled portion is a
-   gradient, which the mode also drops (the thumb still shows the value). */
+   repaint: the slider's filled portion is a gradient, which the mode also
+   drops (the thumb still shows the value).
+
+   A chart IS covered, and by the rules below: its slices and bars are
+   fills, so in this mode they would be one flat disc with hairlines
+   between them. Each mark takes `CanvasText`, and the 1px seam the
+   surface colour used to be is `Canvas` here - the mode's own
+   background - so the seam survives as the gap it always was. */
 @media (prefers-reduced-motion: reduce) {
 /* Every animation in the system is listed here, not next to its own
 	   rule. A guard that lives beside one component silently leaves the next
@@ -13519,6 +13562,31 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-spark__line { stroke: CanvasText !important; }
 	.cm-spark__dot { stroke: CanvasText !important; }
 	.cm-spark__area { fill: Canvas !important; }
+	/* A chart's marks are FILLS, and a fill is the whole of what a bar
+	   or a slice says, so the mode has to repaint them: CanvasText for
+	   the mark, `forced-color-adjust: none` so the UA does not force
+	   the fill a second time, and a Canvas seam so two adjacent slices
+	   stay two slices. The pie's resting highlight is OPACITY, which
+	   the mode does not drop, so the active slice is still the bright
+	   one. The track behind a radial band goes the other way - it is
+	   the empty part of the slot, so it is the page colour. */
+	.cm-chart__bar,
+	.cm-chart__slice,
+	.cm-chart__radar {
+		forced-color-adjust: none;
+		fill: CanvasText !important;
+		stroke: Canvas !important;
+	}
+	.cm-chart__ring {
+		forced-color-adjust: none;
+		fill: Canvas !important;
+	}
+	.cm-chart__line,
+	.cm-chart__marker,
+	.cm-chart__cursor {
+		forced-color-adjust: none;
+		stroke: CanvasText !important;
+	}
 
 	.cm-tabs__tab[aria-selected='true'],
 	.cm-seg__opt[aria-pressed='true'],
