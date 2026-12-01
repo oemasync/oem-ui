@@ -18342,7 +18342,6 @@ console.log('\ncontract: typeset (the markdown styling system)');
 			if (gradRule) break;
 		}
 		assert(gradRule, 'no background-clip gate holds the .cm-grad-text rule');
-		assert(gradRule, 'the gated .cm-grad-text rule is missing');
 		const body = gradRule[1];
 		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
 		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');

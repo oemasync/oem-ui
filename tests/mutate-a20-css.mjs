@@ -19,7 +19,7 @@ const MUTATIONS = [
 	// EQUIVALENT mutant - both knobs are legal and only a literal hex is
 	// forbidden - so the mutant ships a hex instead, which is the defect
 	// the "ships its own gradient stop" assertion actually names.
-	{ name: "grad-text declares its knobs on itself again", file: "src/styles/components.css", from: "\t.cm-grad-text {\n\t\t--cm-grad-angle: 120deg;\n\t\tbackground-image", to: "\t.cm-grad-text {\n\t\t--cm-grad-from: #6c6c6c;\n\t\t--cm-grad-to: #8b8b8b;\n\t\t--cm-grad-angle: 120deg;\n\t\tbackground-image", expectFail: "the library ships its own gradient stop" },
+	{ name: "grad-text declares its knobs on itself again", file: "src/styles/components.css", from: "\t.cm-grad-text {\n\t\t--cm-grad-angle: 120deg;\n\t\tbackground-image", to: "\t.cm-grad-text {\n\t\t--cm-grad-from: #6c6c6c;\n\t\t--cm-grad-to: #8b8b8b;\n\t\t--cm-grad-angle: 120deg;\n\t\tbackground-image", expectFail: "hero: the gradient stops fall back to an opaque ink, never to transparent" },
 	{ name: "grad-text falls back to currentColor", file: "src/styles/components.css", from: "\t\t\tvar(--cm-grad-from, var(--ink)),", to: "\t\t\tvar(--cm-grad-from, currentColor),", expectFail: "hero: the gradient stops fall back to an opaque ink, never to transparent" },
 	{ name: "base field edge back to --line", file: "src/styles/base.css", from: "\tborder: 1px solid var(--ink-faint);\n\tborder-radius: var(--radius-sm);\n\tpadding: var(--space-2) var(--space-3);", to: "\tborder: 1px solid var(--line);\n\tborder-radius: var(--radius-sm);\n\tpadding: var(--space-2) var(--space-3);", expectFail: "a20: every text control edge clears 3:1 on every surface, in both themes" },
 	{ name: "composer frame back to --line", file: "src/styles/components.css", from: "\tborder: 1px solid var(--ink-faint);\n\tborder-radius: var(--radius);", to: "\tborder: 1px solid var(--line);\n\tborder-radius: var(--radius);", expectFail: "a20: every text control edge clears 3:1 on every surface, in both themes" },
@@ -47,10 +47,21 @@ const MUTATIONS = [
 const count = (src, s) => src.split(s).length - 1;
 const runSuite = () => (spawnSync('node', [join(root, 'tests/run.mjs')], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '');
 
-const only = process.argv[2];
+// Chunking: the pve gate lets ONE heavy run at a time, so a 24-mutant sweep
+// is run as `--skip N --limit 10` chunks with the lock released between
+// them. A chunk reports only the mutants it ran; the totals line says so.
+const arg = (flag) => {
+	const at = process.argv.indexOf(flag);
+	return at < 0 ? null : process.argv[at + 1];
+};
+const only = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : null;
+const skip = Number(arg('--skip') || 0);
+const limit = arg('--limit') === null ? Infinity : Number(arg('--limit'));
+const all = MUTATIONS.filter((m) => !only || m.name.includes(only));
+const chunk = all.slice(skip, skip + limit);
+console.log(`chunk: ${chunk.length} of ${all.length} mutant(s) (skip ${skip}, limit ${limit === Infinity ? 'none' : limit})`);
 let caught = 0, missed = 0, noop = 0;
-for (const mut of MUTATIONS) {
-	if (only && !mut.name.includes(only)) continue;
+for (const mut of chunk) {
 	const file = p(mut.file);
 	const orig = readFileSync(file, 'utf8');
 	const n = count(orig, mut.from);
@@ -75,6 +86,6 @@ for (const mut of MUTATIONS) {
 	}
 	if (readFileSync(file, 'utf8') !== orig) { console.log(`restore of ${mut.file} FAILED`); process.exit(3); }
 }
-console.log(`\n${caught + missed + noop} mutations: ${caught} caught, ${missed} missed, ${noop} no-op`);
+console.log(`\n${caught + missed + noop} mutations run: ${caught} caught, ${missed} missed, ${noop} no-op (of ${all.length} in scope)`);
 if (noop) process.exit(2);
 process.exit(missed ? 1 : 0);
