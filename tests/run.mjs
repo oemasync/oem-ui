@@ -23222,8 +23222,23 @@ check('the sparkline is defined, and its marks are token-driven', () => {
 	assert(/stroke-width:\s*var\(--spark-dot\)/.test(dot[0]),
 		'.cm-spark__dot does not take its width from --spark-dot');
 	assert(/stroke-linecap:\s*round/.test(dot[0]), '.cm-spark__dot has no round cap');
+	// A filled dot is the ellipse again: `fill` on a zero-length line paints
+	// nothing, and on a circle it fills the stretched radius.
+	assert(/fill:\s*none/.test(dot[0]), '.cm-spark__dot is filled - a fill is the ellipse');
 	assert(/vector-effect:\s*non-scaling-stroke/.test(dot[0]),
 		'.cm-spark__dot scales its width with the cell');
+	// The MARKUP has to match the rule: a zero-length <line> with a round
+	// cap is the only form that stays round under preserveAspectRatio="none".
+	// A <circle r> would be an ellipse (~9.6x3.2px in a 300px cell), and a
+	// <line> with x1==x2 but a butt cap would paint nothing at all.
+	const comp = read('src/astro/Sparkline.astro');
+	const dotEl = /<(line|circle)[^>]*class="cm-spark__dot"[^>]*>/.exec(comp);
+	assert(dotEl, 'Sparkline.astro renders no cm-spark__dot mark');
+	assert(dotEl[1] === 'line', `the dot is a <${dotEl[1]}> - a radius is an ellipse under preserveAspectRatio="none"`);
+	const xs = [...dotEl[0].matchAll(/\bx([12])=\{([^}]+)\}/g)].map((m) => m[2].trim());
+	const ys = [...dotEl[0].matchAll(/\by([12])=\{([^}]+)\}/g)].map((m) => m[2].trim());
+	assert(xs.length === 2 && xs[0] === xs[1], 'the dot line does not start and end at the same x');
+	assert(ys.length === 2 && ys[0] === ys[1], 'the dot line does not start and end at the same y');
 });
 check('the sparkline component computes its own scale', () => {
 	const src = read('src/astro/Sparkline.astro');
@@ -23264,6 +23279,10 @@ check('the sparkline has a text alternative, and the label is required', () => {
 		'the empty state has no accessible name carrying the summary');
 	assert(!/class="cm-spark__label" role="img"/.test(src),
 		'the empty text span is a second named image');
+	// ...and it is hidden outright, not merely unnamed: a bare "no data"
+	// in the accessibility tree is a second, competing statement.
+	assert(/class="cm-spark__label" aria-hidden="true"/.test(src),
+		'the empty text span is not hidden from the reader');
 	assert(/<line[\s\S]*?class="cm-spark__line"/.test(empty[0]),
 		'the empty state renders no hairline');
 	assert(/aria-hidden="true"/.test(empty[0]),
@@ -23282,5 +23301,13 @@ check('the showcase renders the sparkline', () => {
 	for (const s of sparks) {
 		assert(/label="/.test(s), `a specimen sparkline has no label: ${s.slice(0, 80)}`);
 		assert(/summary="/.test(s), `a specimen sparkline has no summary: ${s.slice(0, 80)}`);
+	}
+	// A label names DATA, never the palette: "retries, muted" tells a reader
+	// what colour the row is, which is not what a chart is for.
+	for (const s of sparks) {
+		const label = /label="([^"]*)"/.exec(s);
+		assert(label, 'a specimen sparkline has no label to read');
+		assert(!/\b(muted|dim|normal|subtle|quiet)\b/.test(label[1]),
+			`a specimen sparkline label names a style, not data: ${label[1]}`);
 	}
 });
