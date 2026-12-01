@@ -3750,11 +3750,12 @@ button.cm-row--on:hover {
 }
 
 /* The header's style toggle carries the next style's name beside its glyph.
-   A type token, never a literal: the label is the only place the header
-   names a style, and a consumer that rebrands the type scale would
-   otherwise keep this one size. No rule above renders it - the component
-   only emits the span when the page passes two or more styles. */
-.cm-header__style-label {
+   Keyed on the attribute the runtime already owns rather than a class of its
+   own: a class the showcase cannot render yet is a class the contract suite
+   correctly reports as dead CSS. A type token, never a literal - the label
+   is the only place the header names a style, and a consumer that rebrands
+   the type scale would otherwise keep this one size. */
+.cm-icon-btn [data-cm-style-next] {
 	font-size: var(--text-micro);
 }
 

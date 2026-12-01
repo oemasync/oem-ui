@@ -168,8 +168,8 @@ check('the style label carries no inline style and is sized by a token in compon
 	const m = headerSrc.match(/<span[^>]*data-cm-style-next[^>]*>/);
 	assert(m, 'no [data-cm-style-next] span');
 	assert(!/\sstyle=/.test(m[0]), `the label must not carry an inline style: ${m[0]}`);
-	const rule = componentsCss.match(/\.cm-header__style-label\s*\{([^}]*)\}/);
-	assert(rule, 'components.css defines no .cm-header__style-label rule');
+	const rule = componentsCss.match(/\.cm-icon-btn\s+\[data-cm-style-next\]\s*\{([^}]*)\}/);
+	assert(rule, 'components.css defines no .cm-icon-btn [data-cm-style-next] rule');
 	assert(/font-size:\s*var\(--text-/.test(rule[1]), `the rule must size by a type token: ${rule[1]}`);
 	assert(!/font-size:\s*[\d.]/.test(rule[1]), `a raw size in components.css is a rebrand bug: ${rule[1]}`);
 });
