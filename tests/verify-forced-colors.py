@@ -307,7 +307,16 @@ def stable_shot(page, frame):
 	the only wait that is right on a busy box and a fast one alike. A picture
 	that never settles returns its last difference, and the control refuses
 	the case on it.
+
+	The per-action ceiling is raised off Playwright's 30 s default, the way
+	measure-builder-webkit.py raises its own: the element screenshot scrolls
+	into view and waits for the element to be STABLE first, and on a box at
+	load 20x its core count that wait alone outlasts 30 s. The verdict is
+	unaffected - a specimen that never settles still returns its last
+	difference and the control still refuses the case - but the harness stops
+	reporting an overloaded host as a broken product.
 	"""
+	page.set_default_timeout(120000)
 	a = frame.screenshot(animations='disabled', caret='hide')
 	n = 0
 	for _ in range(12):
