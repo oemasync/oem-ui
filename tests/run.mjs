@@ -2079,7 +2079,22 @@ check('every text-bearing component is floored on mobile', () => {
 	// A floor in base.css loses the cascade to components.css, which
 	// loads later. The micro-labels are defined in the component layer, so
 	// the floor must exist there too or they render at ~10.5px on a phone.
-	const floored = comp.slice(comp.indexOf('/* ============ mobile type floor'));
+	const floored = (() => {
+		// The floor is ONE media block. Slicing to the end of the file swept
+		// in every later rule that happens to mention the same selector, so
+		// a component dropped from the floor still tested present.
+		const i = comp.indexOf('/* ============ mobile type floor');
+		if (i === -1) return '';
+		const body = comp.slice(i);
+		const open = body.indexOf('@media');
+		if (open === -1) return '';
+		let depth = 0;
+		for (let j = body.indexOf('{', open); j < body.length; j++) {
+			if (body[j] === '{') depth++;
+			else if (body[j] === '}' && --depth === 0) return body.slice(open, j + 1);
+		}
+		return '';
+	})();
 	const must = [
 		'.cm-status__label',
 		'.cm-list-head',
@@ -2097,7 +2112,11 @@ check('every text-bearing component is floored on mobile', () => {
 		'.cm-codebar__bar',
 	];
 	for (const sel of must) {
-		assert(floored.includes(sel), `${sel} is not in the mobile type-floor block`);
+		// Match a SELECTOR, not a mention: `.cm-copy` also appears in a
+		// comment inside this block, so a substring test passes on a
+		// component that was actually dropped from the floor.
+		const re = new RegExp('(^|[\\s,>])' + sel.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '(?=[\\s,{:]|$)', 'm');
+		assert(re.test(floored), `${sel} is not in the mobile type-floor block`);
 	}
 	// Containers must be floored too: a child that declares its own
 	// font-size inherits nothing from a floored parent.
