@@ -342,7 +342,16 @@ def stable_shot(page, frame):
 	the only wait that is right on a busy box and a fast one alike. A picture
 	that never settles returns its last difference, and the control refuses
 	the case on it.
+
+	The per-action ceiling is raised off Playwright's 30 s default, the way
+	measure-builder-webkit.py raises its own: the element screenshot scrolls
+	into view and waits for the element to be STABLE first, and on a box at
+	load 20x its core count that wait alone outlasts 30 s. The verdict is
+	unaffected - a specimen that never settles still returns its last
+	difference and the control still refuses the case - but the harness stops
+	reporting an overloaded host as a broken product.
 	"""
+	page.set_default_timeout(120000)
 	a = frame.screenshot(animations='disabled', caret='hide')
 	n = 0
 	for _ in range(12):
@@ -577,21 +586,21 @@ def sweep(browser, forced, scheme, style=None):
 					best.setdefault(name, None)
 				elif best.get(name) is None or got[1] - got[0] > best[name][1] - best[name][0]:
 					best[name] = got
-	# The system-colour cases are not a flip: they read the computed
-	# paint and compare it to the platform's own value for the keyword.
-	# Kept in their own dict: the flip cases compare tuples of pixels.
-	# A system colour is a property of the SHEET, not of one width, so
-	# the FIRST failure is kept: a mark that loses its system colour at
-	# 390px has lost it, and a later width that passes must not clear it.
-	for name, sel, want in SYSTEM:
-		got = system_case(page, sel, want)
-		if got is None:
-			sysbest.setdefault(name, None)
-		elif name not in sysbest:
-			sysbest[name] = got
-		elif sysbest[name] is not None and sysbest[name][0] and not got[0]:
-			# A pass at one width never clears a failure at another.
-			sysbest[name] = got
+		# The system-colour cases are not a flip: they read the computed
+		# paint and compare it to the platform's own value for the keyword.
+		# Kept in their own dict: the flip cases compare tuples of pixels.
+		# A system colour is a property of the SHEET, not of one width, so
+		# the FIRST failure is kept: a mark that loses its system colour at
+		# 390px has lost it, and a later width that passes must not clear it.
+		for name, sel, want in SYSTEM:
+			got = system_case(page, sel, want)
+			if got is None:
+				sysbest.setdefault(name, None)
+			elif name not in sysbest:
+				sysbest[name] = got
+			elif sysbest[name] is not None and sysbest[name][0] and not got[0]:
+				# A pass at one width never clears a failure at another.
+				sysbest[name] = got
 		# Posed as well as at rest, for the reason the states are: a hover
 		# rule that outranks the selection takes the text colour with it.
 		for probe, prefix, pose in ((False, 'reads: ', None), (True, 'reads with content: ', None),
@@ -608,7 +617,6 @@ def sweep(browser, forced, scheme, style=None):
 		ctx.close()
 	best.update(sysbest)
 	return best
-
 
 PLAN = (
 	('state', STATE, None),
