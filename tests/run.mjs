@@ -18322,7 +18322,28 @@ console.log('\ncontract: typeset (the markdown styling system)');
 	});
 
 	check('hero: the gradient stops fall back to an opaque ink, never to transparent', () => {
-		const body = ruleBody('.cm-grad-text') || '';
+		// The GATED rule, not the first `.cm-grad-text {` in the file. The
+		// file's own `ruleBody` returns the first match, which is a
+		// different rule entirely - so every assertion below was reading
+		// a body that does not paint the gradient, and a mutant that
+		// declared the stops on the real rule changed nothing they saw.
+		// There are TWO background-clip gates (shimmer and the gradient
+		// primitive); take the one that actually holds `.cm-grad-text`.
+		let gradRule = null;
+		for (const m of heroCss.matchAll(/@supports \(\(background-clip: text\)[\s\S]*?\{/g)) {
+			const open = m.index + m[0].length - 1;
+			let depth = 0, close = -1;
+			for (let i = open; i < heroCss.length; i++) {
+				if (heroCss[i] === '{') depth++;
+				else if (heroCss[i] === '}' && --depth === 0) { close = i; break; }
+			}
+			if (close < 0) continue;
+			gradRule = /\.cm-grad-text \{([^}]*)\}/.exec(heroCss.slice(open, close));
+			if (gradRule) break;
+		}
+		assert(gradRule, 'no background-clip gate holds the .cm-grad-text rule');
+		assert(gradRule, 'the gated .cm-grad-text rule is missing');
+		const body = gradRule[1];
 		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
 		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');
 		// The COLOUR stops must degrade to something that renders.
@@ -23180,6 +23201,10 @@ check('the workbench specimens are in the showcase and the README', () => {
 			['slider track (moz)', a20Body(compSrc, 'input.cm-slider::-moz-range-track'), 'border'],
 			['.cm-chip--set', a20Body(compSrc, '.cm-chip--set'), 'border-color'],
 			['.cm-inline rest underline', a20Body(compSrc, '.cm-inline'), 'border-bottom'],
+			// The accent tag's edge has to be the 3:1 token AND a colour a
+			// reader can see: --accent-dim MEASURES 3.31:1 on the worst
+			// surface, so it clears 1.4.11 while being a rebrand of the
+			// edge back to the accent ramp. Pin the token by name.
 			['.cm-tag--accent', a20Body(compSrc, '.cm-tag--accent'), 'border-color'],
 			// The wrapper's own rule is (0,2,1) and outranks both the base
 			// field block and `.cm-select`, so a 3:1 token on those two
@@ -23203,6 +23228,12 @@ check('the workbench specimens are in the showcase and the README', () => {
 			}
 		}
 		assert(bad.length === 0, `control boundaries under WCAG 1.4.11 3:1: ${bad.join('; ')}`);
+		// 3:1 is the floor, not the design: the accent tag's edge is the
+		// same grey as every other control edge. --accent-dim MEASURES
+		// 3.31:1 on the worst surface, so a mutant that swaps the token
+		// for the ramp still clears the ratio above and reads as a pass.
+		assert(/border-color:\s*var\(--ink-faint\)/.test(a20Body(compSrc, '.cm-tag--accent')),
+			'the accent tag edge is back on the accent ramp; every control edge is --ink-faint');
 	});
 
 	check('a20: the base field block steps aside for .cm-inline__input, which keeps the 16px floor', () => {

@@ -122,8 +122,8 @@ const MUTATIONS = [
 		// its job.
 		name: 'the term loses its own colour in a whole-row kv',
 		file: COMP,
-		from: '.cm-kv--link dt { color: var(--ink-faint); }',
-		to: '.cm-kv--link dt { }',
+		from: '.cm-kv--link dt { color: var(--ink-faint); min-width: 0; }',
+		to: '.cm-kv--link dt { min-width: 0; }',
 		expectFail: 'the term in a whole-row kv keeps its own colour',
 		skipBuild: true,
 	},
@@ -194,8 +194,8 @@ const MUTATIONS = [
 		// least want the harness silently reporting a broken test.
 		name: 'the consumer re-declares .cm-kv__* under the reserved prefix',
 		file: PORT,
-		from: /^\.project__stack \{/m,
-		to: '.cm-kv__pair { display: block; }\n.cm-kv__term { color: var(--ink-faint); }\n.project__stack {',
+		from: /^a \{/m,
+		to: '.cm-kv__pair { display: block; }\n.cm-kv__term { color: var(--ink-faint); }\na {',
 		expectFail: 'the .cm- prefix is reserved',
 		skipBuild: true,
 	},
@@ -205,8 +205,8 @@ const MUTATIONS = [
 		// library class.
 		name: 'the consumer re-ships its own copy of the whole-row kv link',
 		file: PORT,
-		from: /^\.project__stack \{/m,
-		to: '.kv-links .cm-kv--link { display: block; }\n.project__stack {',
+		from: /^a \{/m,
+		to: '.kv-links .cm-kv--link { display: block; }\na {',
 		expectFail: 'it must use the library class',
 		skipBuild: true,
 	},
