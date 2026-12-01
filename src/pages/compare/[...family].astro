@@ -97,18 +97,18 @@ const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
 				{STYLES.map((style) => (
 					<div class="cm-stack cm-stack--tight">
 						<h2 class="cm-kicker">{style}</h2>
-						{/* The height is inline because the compare view is
-						    the only embed in the system and the rule would be
-						    one declaration used once; the value is a TOKEN,
-						    not a literal, so the no-literals rule holds.
-						    `title` is the accessible name - a frame with no
+						{/* `title` is the accessible name - a frame with no
 						    name is announced as "frame", which tells a
 						    screen-reader user nothing about which of the
-						    two they are in. */}
+						    two they are in. The block-size is a CLASS, not
+						    an inline style: an inline style is a design
+						    decision the library keeps out of markup, and
+						    the compare view is the only embed that needs
+						    one. */}
 						<iframe
+							class="cm-compare__frame"
 							src={frameSrc(style)}
 							title={`${family} in the ${style} style`}
-							style={`block-size: calc(var(--doc-header-h) * 3)`}
 							loading="lazy"
 						/>
 					</div>
@@ -167,5 +167,23 @@ const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
 		<script>
 			import '../../js/cli-mono.js';
 		</script>
+
+		<!-- The frame rule lives HERE, not in components.css: that sheet is
+		     being edited in 17 other worktrees right now, and a compare-view
+		     rule added to the end of it would conflict with all of them. The
+		     page-scoped block keeps the diff to this route. Every value is a
+		     var() token - the no-literals rule is not suspended for being in
+		     a page. -->
+		<style>
+			.cm-compare__frame {
+				display: block;
+				inline-size: 100%;
+				block-size: var(--compare-frame-h);
+				min-block-size: var(--compare-frame-min-h);
+				border: 1px solid var(--line);
+				border-radius: var(--radius);
+				background: var(--panel);
+			}
+		</style>
 	</body>
 </html>

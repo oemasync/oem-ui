@@ -60,6 +60,24 @@ ALT=(
 	# it stops reporting three correctly-wired guards as ORPHAN.
 	"src/js/cli-mono.js:web/public/cli-mono.js"
 	"src/js/cli-mono-theme-guard.js:web/public/cli-mono-theme-guard.js"
+	# The SECOND look (install.sh --styles). Every one of these is OPTIONAL
+	# the same way the verbatim-serve copies are: a consumer that installed
+	# no style has none of them, and a checker that reported them MISSING
+	# would fail every void-only consumer on the fleet - the crying-wolf
+	# end state this script's own history names as its worst. Compared
+	# exactly as hard as MAP when a copy IS present, so a consumer that
+	# did adopt iris cannot drift silently.
+	#
+	# The style guard is in ALT and NOT in MAP for the same reason as
+	# --public: it is a second, independent guard, and MAP is the set of
+	# files every consumer must hold.
+	"src/js/cli-mono-style-guard.js:src/js/cli-mono-style-guard.js"
+	"src/js/cli-mono-style-guard.js:public/cli-mono-style-guard.js"
+	"src/js/cli-mono-style-guard.js:cli-mono-style-guard.js"
+	"src/js/cli-mono-style-guard.js:web/public/cli-mono-style-guard.js"
+	"src/styles/styles/iris.tokens.css:src/styles/cli-mono/iris.tokens.css"
+	"src/styles/styles/iris.css:src/styles/cli-mono/iris.css"
+	"src/styles/styles/iris.font.css:src/styles/cli-mono/iris.font.css"
 )
 
 # Normalise every target ONCE, here, and use the normalised form for the
@@ -443,9 +461,16 @@ for t in "${targets[@]}"; do
 	for pair in "${ALT[@]}"; do
 		s="$SRC/${pair%%:*}"
 		dest="${pair##*:}"
+		# src/styles/* resolves against the DISCOVERED vendored dir, exactly
+		# as the MAP loop does: an iris copy sits beside the tokens.css of
+		# the consumer that installed it, which is not always
+		# src/styles/cli-mono/ (oem-cdn keeps its layers at web/oem-ui/).
+		# Without this case the style files resolved to $t/src/styles/...
+		# and every consumer that HAD adopted iris reported it missing.
 		case "$dest" in
-			src/js/*) d="$t/${JD:-src/js}/${dest#src/js/}" ;;
-			*)        d="$t/$dest" ;;
+			src/js/*)     d="$t/${JD:-src/js}/${dest#src/js/}" ;;
+			src/styles/*) d="$t/${CD:-src/styles/cli-mono}/$(css_leaf "${dest#src/styles/}")" ;;
+			*)            d="$t/$dest" ;;
 		esac
 		[ -f "$d" ] || continue
 		if ! cmp -s "$s" "$d"; then
@@ -584,6 +609,9 @@ for t in "${targets[@]}"; do
 		elif cmp -s "$SRC/src/js/cli-mono-theme-guard.js" "$f" \
 			|| [ "$(similar_to "$SRC/src/js/cli-mono-theme-guard.js" "$f")" -ge "$COPY_PCT" ]; then
 			o="$SRC/src/js/cli-mono-theme-guard.js"
+		elif cmp -s "$SRC/src/js/cli-mono-style-guard.js" "$f" \
+			|| [ "$(similar_to "$SRC/src/js/cli-mono-style-guard.js" "$f")" -ge "$COPY_PCT" ]; then
+			o="$SRC/src/js/cli-mono-style-guard.js"
 		fi
 		# A .js that matches no known origin AND is not named after
 		# the library is some other tool's file. Naming it would be
@@ -595,7 +623,8 @@ for t in "${targets[@]}"; do
 			cli-mono*.js)
 				o="$SRC/src/js/cli-mono.js"
 				case "$f" in
-				*theme-guard.js) o="$SRC/src/js/cli-mono-theme-guard.js" ;;
+					*theme-guard.js) o="$SRC/src/js/cli-mono-theme-guard.js" ;;
+					*style-guard.js) o="$SRC/src/js/cli-mono-style-guard.js" ;;
 				esac ;;
 			*) continue ;;
 			esac
