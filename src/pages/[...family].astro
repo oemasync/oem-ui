@@ -44,6 +44,11 @@ import Callout from '../astro/Callout.astro';
 import Diff from '../astro/Diff.astro';
 import Trace from '../astro/Trace.astro';
 import TraceStep from '../astro/TraceStep.astro';
+// The family list, imported rather than restated. `getStaticPaths` is
+// compiled into its own chunk and cannot see this component's body scope,
+// so the names have to come from a module - and a module is also the only
+// way the compare route and this one can share one list instead of two.
+import { NAV_GROUP_SIZES, FAMILIES } from '../astro/families';
 
 /* One route renders both the whole page and each family of it.
  *
@@ -59,8 +64,8 @@ import TraceStep from '../astro/TraceStep.astro';
  * both. Nothing is duplicated between the routes, because a route that
  * restated the specimens would be a second copy of the component library -
  * and the suite's 56 reads of this file are what keep a second copy honest.
- * The family list and the boundary sizes come from NAV_GROUP_SIZES further
- * down, so the route list cannot drift from the rail.
+ * The family list and the boundary sizes come from `src/astro/families.ts`,
+ * so the route list cannot drift from the rail - or from the compare view.
  *
  * A query param was the first attempt and is inert: a static build prerenders
  * once, so `?family=x` cannot change what was already written to disk. Two
@@ -87,33 +92,23 @@ const SECTION_ORDER = [
 	'forms', 'datepicker', 'scrollarea', 'charts', 'utilities', 'chat', 'guildrail', 'composer', 'dropdown-depth', 'navmenu', 'scroller', 'msglist', 'attachment', 'dropzone', 'shortcuts', 'quiz', 'search', 'auth', 'readme',
 ] as const;
 
-/* The rail's groups, written as SLICES of SECTION_ORDER rather than as a
-   second list of names. A restated list is a second ledger, and two
-   ledgers drift - the suite already fails when the index and the document
-   disagree, and it should not have to be taught a third spelling of the
-   same list. A boundary can only be wrong about WHERE a group ends, and
-   that is checkable in one line (the slices must concatenate back to
-   SECTION_ORDER, which the suite asserts).
+/* The rail's groups come from `families.ts` (imported above) rather than
+   being restated here. They are written there as SLICES of SECTION_ORDER
+   rather than as a second list of names, because a restated list is a
+   second ledger and two ledgers drift - the suite fails when the index and
+   the document disagree, and it should not have to be taught a third
+   spelling of the same list. A boundary can only be wrong about WHERE a
+   group ends, and that is checkable in one line (the slices must
+   concatenate back to SECTION_ORDER, which the suite asserts).
 
    Twelve groups would have been arbitrary at this size; nine keeps the
    longest group short enough to scan, which is the only thing grouping is
    for. The labels name the KIND of thing in the slice - a reader looking
    for the chart helpers should not have to know they were filed under
    "utilities". */
-const NAV_GROUP_SIZES: [string, number][] = [
-	["foundation", 5],
-	["surfaces", 11],
-	["tables", 6],
-	["panels", 6],
-	["content", 9],
-	["prose", 10],
-	["layout", 7],
-	["composed", 10],
-	["reference", 4],
-];
 
 /* Short descriptions for the family cards on the whole-page build. Kept as a
-   map next to NAV_GROUP_SIZES so a new family that forgets its entry fails
+   map next to the group list so a new family that forgets its entry fails
    the build instead of rendering an empty card. */
 const FAMILY_CARD_DESC: Record<string, string> = {
 	foundation: 'tokens, type, spacing, colour, motion',
@@ -134,15 +129,9 @@ const FAMILY_CARD_DESC: Record<string, string> = {
 
 export function getStaticPaths() {
 	/* getStaticPaths is compiled into its own chunk and cannot see the
-	   component body's scope, so the family names appear here as plain
-	   strings. They are deliberately written without sizes, so that the
-	   suite's group-sum check - which counts [name, size] pairs - still
-	   reads the one authoritative list below rather than this one. The
-	   suite asserts these two agree, which is the anti-drift guard. */
-	const FAMILIES = [
-		'foundation', 'surfaces', 'tables', 'panels', 'content',
-		'prose', 'layout', 'composed', 'reference',
-	];
+	   component body's scope, so the family names come from the imported
+	   module. That is the single source: the compare route reads the same
+	   list, so a family cannot be routable here and absent there. */
 	const paths = [{ params: { family: undefined }, props: { family: null as string | null } }];
 	for (const label of FAMILIES) {
 		paths.push({ params: { family: `f/${label}` }, props: { family: label } });

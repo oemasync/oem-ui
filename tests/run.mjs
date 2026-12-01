@@ -17830,13 +17830,21 @@ check('every rail row resolves in the document it is rendered in', () => {
 
 check('the family routes derive from the one group list, not a restated one', () => {
 	const page = read('src/pages/[...family].astro');
-	// The route file names the families twice: once in getStaticPaths (which
-	// cannot see component scope) and once as sizes in NAV_GROUP_SIZES. Two
-	// lists drift, so the suite requires them to agree exactly.
-	const routes = [...page.matchAll(/^\s*'([a-z]+)',?\s*$/gm)].map((m) => m[1]);
-	const sizes = [...page.matchAll(/\["([\w-]+)",\s*\d+\]/g)].map((m) => m[1]);
-	assert(sizes.length >= 2, 'NAV_GROUP_SIZES is gone');
-	const inRoutes = FAMILY_LIST.filter((f) => page.includes(`'${f}'`));
+	// The route file must IMPORT the list, not declare it. A restated list
+	// here - as plain strings in getStaticPaths, or as [name, size] pairs -
+	// is the second ledger this check exists to prevent, so the assertion
+	// is on the absence of a declaration and the presence of the import.
+	assert(/import\s*\{[^}]*\bFAMILIES\b[^}]*\}\s*from\s*'\.\.\/astro\/families'/.test(page),
+		'the showcase does not import FAMILIES from astro/families');
+	assert(!/const\s+FAMILIES\s*=/.test(page),
+		'the showcase declares its own FAMILIES - a second list that can drift from the module');
+	assert(!/const\s+NAV_GROUP_SIZES\s*=/.test(page),
+		'the showcase declares its own NAV_GROUP_SIZES - a second list that can drift from the module');
+	// And the module still carries the sizes the rail is built from.
+	const mod = read('src/astro/families.ts');
+	const sizes = [...mod.matchAll(/\[\s*'([\w-]+)',\s*\d+\s*\]/g)].map((m) => m[1]);
+	assert(sizes.length >= 2, 'families.ts declares no [name, size] pairs');
+	const inRoutes = FAMILY_LIST.filter((f) => page.includes(`'${f}'`) || mod.includes(`'${f}'`));
 	assert(inRoutes.length === FAMILY_LIST.length, 'a family in the suite list is not routable');
 	for (const f of sizes) {
 		assert(inRoutes.includes(f), `${f} is a rail group but has no route, so its rows cannot resolve`);
