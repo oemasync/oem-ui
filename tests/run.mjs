@@ -16869,7 +16869,10 @@ console.log('\ncontract: .cm-msglist (batch 30)');
 		// Modifiers render where they belong, not as a stray class.
 		assert(/class="[^"]*\bcm-msglist__day\b[^"]*"[^>]*role="separator"[^>]*>[\s\S]{0,200}?cm-msglist__daylabel/.test(sec),
 			'the day divider is not the contract\'s separator carrying a __daylabel');
-		assert(/class="[^"]*\bcm-msglist__unread\b[^"]*"[^>]*role="separator"[^>]*>[\s\S]{0,200}?cm-msglist__unreadlabel/.test(sec),
+		// The label must carry WORDS, not merely exist: a divider whose
+		// label renders as an empty span is the rule-alone shape this
+		// check is named for, and the element-only test passed it.
+		assert(/class="[^"]*\bcm-msglist__unread\b[^"]*"[^>]*role="separator"[^>]*>[\s\S]{0,200}?cm-msglist__unreadlabel[^>]*>\s*[^<\s][^<]*</.test(sec),
 			'the unread divider must carry its label as text, not as a rule alone');
 		assert(/class="[^"]*cm-msglist__msg--mention[^"]*"/.test(sec), 'no mention row in the specimen');
 		assert(/class="[^"]*cm-msglist__msg--system[^"]*"/.test(sec), 'no system row in the specimen');

@@ -144,7 +144,7 @@ MUTANTS = [
     ['the last row ships an empty toolbar', ASTRO, BAR,
      '<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions">'
      + TAB * 11 + ADD_REACTION + '</div>',
-     'the action toolbar carries 0 buttons - the contract wants ONE', 'data-message-id="ml8"', 'one'],
+     'an action toolbar renders 0 buttons - every named control needs a real button', 'data-message-id="ml8"', 'one'],
     ['the last row gives up its action cell', ASTRO, BAR + '\n',
      '',
      'action toolbars for message rows - every row but the system note carries one', 'data-message-id="ml8"', 'one'],
@@ -287,7 +287,7 @@ MUTANTS = [
      "the day divider is not the contract's separator carrying a __daylabel", None, 'one'],
     ['the unread divider keeps the rule and loses the words', ASTRO,
      '<div class="cm-msglist__unread" role="separator"><span class="cm-msglist__unreadlabel">2 new messages</span></div>',
-     '<div class="cm-msglist__unread" role="separator"><span class="cm-msglist__unreadlabel">2</span></div>',
+     '<div class="cm-msglist__unread" role="separator"><span class="cm-msglist__unreadlabel"></span></div>',
      'the unread divider must carry its label as text, not as a rule alone', None, 'one'],
     ['the nav index drops the section', ASTRO,
      "'scroller', 'msglist', 'attachment',",
