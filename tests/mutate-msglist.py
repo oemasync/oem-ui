@@ -143,7 +143,7 @@ MUTANTS = [
      None, 'one'],
     ['the last row ships an empty toolbar', ASTRO, BAR,
      '<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions">'
-     + TAB * 11 + ADD_REACTION + '</div>',
+     + TAB * 11 + ADD_REACTION + '\n' + TAB * 10 + '</div>',
      'an action toolbar renders 0 buttons - every named control needs a real button', 'data-message-id="ml8"', 'one'],
     ['the last row gives up its action cell', ASTRO, BAR + '\n',
      '',
