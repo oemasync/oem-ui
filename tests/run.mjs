@@ -3459,7 +3459,10 @@ check('the showcase declares one section index, and the nav is built from it', (
 			'the grouped rail derives its rows from a slice without checking that the slices cover every section');
 		// The sizes must actually sum to the index, or the runtime guard is
 		// the only thing standing between a typo and an unreachable section.
-		const sizes = [...page.matchAll(/\["[\w-]+",\s*(\d+)\]/g)].map((m) => Number(m[1]));
+		// They are read from families.ts, where the rail's groups are now
+		// declared, rather than from this page - the same sum, one source.
+		const mod = read('src/astro/families.ts');
+		const sizes = [...mod.matchAll(/\[\s*['\"][\w-]+['\"],\s*(\d+)\s*\]/g)].map((m) => Number(m[1]));
 		const total = sizes.reduce((a, b) => a + b, 0);
 		const count = decl[1].split(',').map((x) => x.trim().replace(/^['\"]|['\"].*$/g, '')).filter(Boolean).length;
 		assert(sizes.length >= 2, `the grouped rail lists ${sizes.length} group(s); grouping one group is not grouping`);
