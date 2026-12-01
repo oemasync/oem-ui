@@ -189,7 +189,7 @@ for row in MUTANTS:
         if not build():
             rc, out, dead = -1, 'build broke under the mutation', True
         else:
-            rc, out = run_check(SUITE_CMD, timeout=300)
+            rc, out = run_check(SUITE_CMD, timeout=1800)
             dead = (rc != 0) or ('FAIL' in out) or ('not ok' in out)
         (killed if dead else survived).append(
             (name, 'BUILD BROKE' if 'build broke' in out else

@@ -57,9 +57,15 @@ MUTANTS = [
     ('the late-markup observer forgets the bar', 'src/js/cli-mono.js',
      "'[data-cm-navmenu], [data-cm-progress], .cm-readbar, .cm-prose-table'",
      "'[data-cm-navmenu], .cm-readbar, .cm-prose-table'", 'suite'),
+    # Every live bar, not just the hand-written one: three <Progress>
+    # components render data-cm-progress too, so dropping only the
+    # specimen left the check satisfied.
     ('the showcase stops shipping a live bar', 'src/pages/[...family].astro',
      '<div class="cm-progress" data-cm-progress style="--cm-progress:0%"',
      '<div class="cm-progress" style="--cm-progress:0%"', 'suite'),
+    ('the showcase stops shipping a live bar (the components)', 'src/pages/[...family].astro',
+     '<Progress value={33} label="Loading" />\n\t\t\t\t\t<Progress value={66} label="Saving" />\n\t\t\t\t\t<Progress value={100} label="Done" />',
+     '', 'suite'),
     ('the fill loses the property it draws from', 'src/styles/components.css',
      'transform: translateX(calc(var(--cm-progress, 0%) - 100%));',
      'transform: translateX(calc(50% - 100%));', 'suite'),
@@ -157,7 +163,7 @@ for row in MUTANTS:
         if not build():
             rc, out, dead = -1, 'build broke under the mutation', True
         else:
-            rc, out = run_check(SUITE_CMD, timeout=300)
+            rc, out = run_check(SUITE_CMD, timeout=1800)
             dead = (rc != 0) or ('FAIL' in out) or ('not ok' in out)
         (killed if dead else survived).append(
             (name, 'BUILD BROKE' if 'build broke' in out else
