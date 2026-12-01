@@ -3442,7 +3442,7 @@ button.cm-row--on:hover {
 	padding: 0.1em 0.45em;
 	border: 1px solid var(--line);
 	font-family: var(--font-mono);
-	font-size: 0.72em;
+	font-size: max(var(--min-font), 0.72em);
 	font-weight: 600;
 	line-height: 1.4;
 	letter-spacing: 0.04em;

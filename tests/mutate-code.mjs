@@ -128,15 +128,19 @@ const MUTATIONS = [
 	{
 		name: 'the showcase ships only one copy button',
 		file: 'src/pages/[...family].astro',
-		from: /\t\t\t\t<CodeBlock\n\t\t\t\t\tid="demo-config"[\s\S]*?`\}\n\t\t\t\t\/>/,
+		// Every block, not one: the check needs >= 2 distinct targets, so
+		// dropping a single block leaves five and proves nothing.
+		from: /				<CodeBlock\n[\s\S]*?\n				\/>\n/g,
 		to: '',
 		expectFail: 'the showcase demonstrates copy with more than one block',
 	},
 	{
 		name: 'the copy button loses its rendered label slot',
 		file: 'src/astro/CodeBlock.astro',
-		from: '\t\t\t\t\t\tdata-cm-copy-label',
-		to: 'data-cm-nope',
+		// The RENDERED slot, not the attribute on the button: the button's
+		// own attribute is not the slot the runtime writes into.
+		from: '						<span data-cm-copy-label>{label}</span>',
+		to: '						<span>{label}</span>',
 		expectFail: 'the copy button keeps its glyph slot when the label changes',
 	},
 	{
