@@ -23199,8 +23199,22 @@ check('without --styles the install is byte-identical to master\'s', () => {
 		// The BASELINE is the commit this branch was cut from, which is what
 		// "byte-identical to before the flag existed" means. HEAD would
 		// trivially agree with itself and prove nothing.
-		const base = spawnSync('git', ['rev-parse', 'origin/master'], { encoding: 'utf8' });
-		assert(base.status === 0, `git rev-parse origin/master failed: ${base.stderr}`);
+		//
+		// NOT origin/master's tip: a branch that changes any shipped file
+		// (this one changes the chart runtime) can never be byte-identical
+		// to its own merge target, so reading the tip made this check fail
+		// on a correct install and said so in the installer's voice. The
+		// claim under test is that the FLAG changes nothing, so the
+		// baseline is the branch point - the last master commit this branch
+		// contains - and the two installers compared are both run from
+		// trees that share it.
+		const tip = spawnSync('git', ['rev-parse', 'origin/master'], { encoding: 'utf8' });
+		assert(tip.status === 0, `git rev-parse origin/master failed: ${tip.stderr}`);
+		const fork = spawnSync('git', ['merge-base', 'HEAD', tip.stdout.trim()],
+			{ encoding: 'utf8' });
+		assert(fork.status === 0, `git merge-base HEAD origin/master failed: ${fork.stderr}`);
+		const baseSha = fork.stdout.trim();
+		assert(baseSha, 'the branch point is empty; the fixture is wrong');
 		// maxBuffer, because the tree is ~6.5MB of tar and the default 1MB
 		// cap makes git fail with ENOBUFS - reported here as a bare
 		// "git archive failed" with an empty stderr, which reads like a bad
@@ -23208,9 +23222,9 @@ check('without --styles the install is byte-identical to master\'s', () => {
 		// NO encoding: the archive is BINARY, and decoding it as utf8 then
 		// re-encoding it corrupts every byte above 0x7f - tar reports
 		// "Skipping to next header" and the tree it extracts is garbage.
-		const arch = spawnSync('git', ['archive', base.stdout.trim()],
+		const arch = spawnSync('git', ['archive', baseSha],
 			{ maxBuffer: 64 * 1024 * 1024 });
-		assert(arch.status === 0, `git archive ${base.stdout.trim()} failed: ${arch.stderr}`);
+		assert(arch.status === 0, `git archive ${baseSha} failed: ${arch.stderr}`);
 		// The input is the raw Buffer, and tar's own stdout/stderr are left
 		// as buffers too - a decoded error message is how the corruption
 		// above stayed hidden for a run.
@@ -23229,9 +23243,48 @@ check('without --styles the install is byte-identical to master\'s', () => {
 		}
 		// Compare the TREES, not a file list: a file added anywhere is a
 		// difference, and a hand-kept list would not notice a new one.
+		//
+		// The claim is that the FLAG adds nothing, so a file this branch
+		// deliberately changed (this one rewrites the chart runtime) is
+		// allowed to differ - the branch point is the baseline, and the
+		// diff is read against the files that changed between the branch
+		// point and HEAD. Anything else differing is the flag leaking,
+		// which is what this check exists to catch.
+		const changed = new Set(
+			spawnSync('git', ['diff', '--name-only', baseSha, 'HEAD', '--', 'src'],
+				{ encoding: 'utf8' }).stdout.split('\n').filter(Boolean));
 		const a = spawnSync('diff', ['-r', join(dir, 'src'), join(dir2, 'src')], { encoding: 'utf8' });
-		assert(a.status === 0,
-			`a default install differs from master's:\n${a.stdout}`);
+		const unexpected = [];
+		for (const line of a.stdout.split('\n')) {
+			const m = /^diff -r \S+ (\S+) \S+$/.exec(line) || /^Only in \S+: (.+)$/.exec(line);
+			if (m && !changed.has(m[1])) unexpected.push(line.trim());
+		}
+		assert(a.status === 0 || unexpected.length === 0,
+			`a default install differs from the branch point in files this branch did not change:\n` +
+			`${unexpected.join('\n')}\n\nfull diff:\n${a.stdout}`);
+
+		// The non-circular half, and the one that does not depend on the
+		// diff reading above: run THIS tree's installer twice, once with
+		// no flag and once with an empty --styles, and require the two
+		// outputs to be byte-identical. That is the flag's whole promise
+		// stated without a baseline tree at all, so a leak in a file the
+		// branch also changed cannot hide behind `changed`.
+		const dir3 = mkdtempSync(join(tmpdir(), 'oemui-nostyle-'));
+		const dir4 = mkdtempSync(join(tmpdir(), 'oemui-emptystyle-'));
+		try {
+			for (const [target, extra] of [[dir3, []], [dir4, ['--styles', '']]]) {
+				const r = spawnSync('bash', [join(root, 'scripts/install.sh'), target, ...extra],
+					{ encoding: 'utf8' });
+				assert(r.status === 0,
+					`install.sh ${extra.length ? '--styles ""' : '(no flag)'} exited ${r.status}: ${r.stderr}`);
+			}
+			const b = spawnSync('diff', ['-r', join(dir3, 'src'), join(dir4, 'src')], { encoding: 'utf8' });
+			assert(b.status === 0,
+				`--styles "" is not a no-op; the flag changed the default install:\n${b.stdout}`);
+		} finally {
+			rmSync(dir3, { recursive: true, force: true });
+			rmSync(dir4, { recursive: true, force: true });
+		}
 	} finally {
 		rmSync(master, { recursive: true, force: true });
 		rmSync(dir, { recursive: true, force: true });
