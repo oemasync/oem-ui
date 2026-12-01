@@ -2088,6 +2088,13 @@ check('every text-bearing component is floored on mobile', () => {
 		'.cm-row__idx',
 		'.cm-row__meta',
 		'.cm-footer__status',
+		// Named, not derived: the exhaustive scan below only flags a rule
+		// that declares a literal under 12px, and every entry here is
+		// floored with max() — so a component silently dropped from the
+		// floor leaves nothing under the threshold to catch. `.cm-copy`
+		// was exactly that gap.
+		'.cm-copy',
+		'.cm-codebar__bar',
 	];
 	for (const sel of must) {
 		assert(floored.includes(sel), `${sel} is not in the mobile type-floor block`);
@@ -8505,7 +8512,13 @@ check('the copy button keeps its glyph slot when the label changes', () => {
 	const buttons = built.match(/<button[^>]*data-cm-copy\b[\s\S]*?<\/button>/g) || [];
 	assert(buttons.length > 0, 'the built page has no copy button at all');
 	for (const b of buttons) {
-		assert(/data-cm-copy-label/.test(b),
+		// The runtime resolves the slot with btn.querySelector, which only
+		// sees DESCENDANTS. The button's own data-cm-copy-label attribute is
+		// invisible to that call, so testing the whole element passes on a
+		// button whose rendered slot was deleted — which is exactly the
+		// mutant this check exists to catch.
+		const inner = b.replace(/^<button[^>]*>/, '').replace(/<\/button>$/, '');
+		assert(/<[a-z][^>]*data-cm-copy-label/.test(inner),
 			'a rendered copy button has no [data-cm-copy-label] slot, so the '
 			+ 'runtime textContent write will destroy the glyph it reserves');
 	}
