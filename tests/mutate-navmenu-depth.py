@@ -186,9 +186,11 @@ PATTERNS = [
      ASTRO, 'data-cm-navmenu-content="#nav-tpl-reference"',
      'data-cm-navmenu-content="#nav-tpl-none"', 'suite+harness'),
 
+    # The shared viewport, not the subpanel: the string without its id
+    # matches both panels, and the harness requires exactly one.
     ('the panel stops declaring itself the viewport',
-     ASTRO, 'popover data-cm-viewport data-state="closed"',
-     'popover data-state="closed"', 'suite+harness'),
+     ASTRO, 'id="nav-viewport" popover data-cm-viewport data-state="closed"',
+     'id="nav-viewport" popover data-state="closed"', 'suite+harness'),
 
     ('the vertical bar stops declaring itself vertical',
      ASTRO, 'data-cm-navmenu data-orientation="vertical"',
