@@ -39,9 +39,11 @@
 ### Tooling
 - `tests/preflight-mutations.py` + `tests/preflight_probe.py`: census the Python mutation harnesses for patterns that no longer match the tree, without running them (the probe blocks writes and subprocesses, so a stale harness cannot corrupt `src/`).
 - `tests/preflight-js-mutations.mjs`: the same census for the JS harnesses, reading each `MUTANTS`/`MUTATIONS` table as data (bracket matching, `String.raw`, module `const` resolution, `consumer:` maps, `files:`/`createsFile:`/`indexOf()` shapes) rather than importing the harness.
-- Both derive the repo root from the script path and read `OEM_UI_URL`, so a harness measures its own tree.
-- Repointed every harness that still read the removed `src/pages/index.astro` at `src/pages/[...family].astro`, re-anchored the patterns that no longer matched (logical properties, `--tone` status hues, `min()`/`max()` token floors, moved specimens), and replaced dead `/root/.venvs/mau/bin/python` shebangs with `/usr/bin/env python3`.
+- Both derive the repo root from the script path, so a harness measures its own checkout rather than another worker's tree. They are static censuses and read no `OEM_UI_URL`: they never load a page, so there is no served build to point at.
+- Ported `tests/repair-mutations.py`, `tests/audit-demos.py` and `tests/measure-shell-parity.py` from `origin/b26-chart` (they were absent here), with `OEM_UI_URL` in place of `CM_BASE` and the root derived from the script path.
+- Repointed every harness that still read the removed `src/pages/index.astro` at `src/pages/[...family].astro`, re-anchored the patterns that no longer matched (logical properties, `--tone` status hues, `min()`/`max()` token floors, moved specimens, the runtime's move to `cmWhileConnected`), and replaced dead `/root/.venvs/mau/bin/python` shebangs with the portable `/usr/bin/env python3`.
 - Three presence-only checks in `tests/run.mjs` (section-order nav, the rail media query, `--rail-w`) now assert the real property instead of any mention.
+- The tooltip vw-cap check now reads the non-variant `.cm-tooltip__tip` block instead of joining every tip rule, so a variant's cap can no longer mask a deleted base cap; the floor check names `.cm-copy`/`.cm-codebar__bar`; the copy-slot check requires the slot on a descendant element, which is what the runtime's `querySelector` can actually reach.
 
 ## Unreleased - status colour is on by default
 
