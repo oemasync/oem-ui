@@ -64,7 +64,7 @@ MUTANTS = [
      '<div class="cm-progress" data-cm-progress style="--cm-progress:0%"',
      '<div class="cm-progress" style="--cm-progress:0%"', 'suite'),
     ('the showcase stops shipping a live bar (the components)', 'src/pages/[...family].astro',
-     '<Progress value={33} label="Loading" />\n\t\t\t\t\t<Progress value={66} label="Saving" />\n\t\t\t\t\t<Progress value={100} label="Done" />',
+     '<Progress value={33} label="Loading" />\n\t\t\t\t\t<Progress value={66} label="Saving" />\n\t\t\t\t\t<Progress value={100} label="Done" />\n\t\t\t\t\t<Progress scroll label="Reading progress" />',
      '', 'suite'),
     ('the fill loses the property it draws from', 'src/styles/components.css',
      'transform: translateX(calc(var(--cm-progress, 0%) - 100%));',
