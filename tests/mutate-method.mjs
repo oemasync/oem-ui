@@ -84,9 +84,9 @@ const MUTATIONS = [
 		// destructive one.
 		name: 'DELETE reads dim instead of ink',
 		file: CSS,
-		from: '.cm-method--delete {\n\tcolor: var(--tone, var(--ink));\n\ttext-decoration: underline;',
+		from: '.cm-method--delete {\n	color: var(--tone, var(--ink));\n	text-decoration: underline;',
 		to: '.cm-method--delete {\n	color: var(--ink-dim);\n	text-decoration: underline;',
-		expectFail: 'DELETE must read at full ink with the underline',
+		expectFail: 'DELETE must read in the error tone over full ink, with the underline',
 		skipBuild: true,
 	},
 	{
@@ -117,8 +117,8 @@ const MUTATIONS = [
 		// theme's grey.
 		name: 'the base method paints a raw colour',
 		file: CSS,
-		from: 'text-transform: uppercase;\n	color: var(--ink-dim);\n}',
-		to: 'text-transform: uppercase;\n	color: #888888;\n}',
+		from: 'text-transform: uppercase;\n	color: var(--ink-dim);\n	white-space: nowrap;',
+		to: 'text-transform: uppercase;\n	color: #888888;\n	white-space: nowrap;',
 		expectFail: 'no raw colour in the method badge base',
 		skipBuild: true,
 	},

@@ -133,8 +133,8 @@ const MUTATIONS = [
 		// theme flip would leave the badge in the old theme's grey.
 		name: 'the in badge paints a raw colour',
 		file: CSS,
-		from: 'text-transform: uppercase;\n\tcolor: var(--ink-dim);\n}',
-		to: 'text-transform: uppercase;\n\tcolor: #7a7a7a;\n}',
+		from: 'text-transform: uppercase;\n	color: var(--ink-dim);\n	font-variant-numeric: tabular-nums;',
+		to: 'text-transform: uppercase;\n	color: #7a7a7a;\n	font-variant-numeric: tabular-nums;',
 		expectFail: 'no raw colour in the in badge',
 		skipBuild: true,
 	},
