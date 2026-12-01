@@ -41,7 +41,9 @@ const MUTATIONS = [
 		// source and rebuilding must un-render it.
 		name: 'the media specimen is removed from the showcase',
 		file: 'src/pages/[...family].astro',
-		from: /<figure class="cm-media"[\s\S]*?<\/figure>/,
+		// EVERY specimen: the check asks that the class is rendered
+		// SOMEWHERE, so dropping one of two figures leaves it satisfied.
+		from: /<figure class="cm-media"[\s\S]*?<\/figure>/g,
 		to: '',
 		expectFail: 'every class the library defines is rendered somewhere on the page',
 	},

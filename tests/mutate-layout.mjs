@@ -36,8 +36,10 @@ const MUTANTS = [
 	[
 		'replace the token with a literal ch in the component',
 		'src/styles/components.css',
-		/max-width:\s*var\(--measure\);/,
-		'max-width: 68ch;',
+		// The .cm-lede rule, not the .cm-prose-measure one-liner: the
+		// pattern without a leading tab matched both.
+		/\n	max-width: var\(--measure\);/,
+		'\n	max-width: 68ch;',
 	],
 	[
 		'make the split two-column by default (drop the stack)',
