@@ -285,7 +285,20 @@ READ_JS = """([probe]) => {
 
 PICK = """([sel]) => {
   for (const el of document.querySelectorAll(sel)) {
-    const r = el.getBoundingClientRect();
+    // A zero-length SVG line (the sparkline's last-value dot) has an EMPTY
+    // getBoundingClientRect by definition: its ink is the stroke, not the
+    // box. Ask the browser for the stroked bounds instead, or the mark is
+    // skipped as invisible and the case reports "no visible specimen".
+    let r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) {
+      if (el.namespaceURI === 'http://www.w3.org/2000/svg' && el.getBBox) {
+        const b = el.getBBox();
+        const cs = getComputedStyle(el);
+        const w = parseFloat(cs.strokeWidth) || 0;
+        r = { x: b.x - w / 2, y: b.y - w / 2,
+              width: b.width + w, height: b.height + w };
+      }
+    }
     if (r.width < 1 || r.height < 1) continue;
     if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true, opacityProperty: false })) continue;
     if (el.closest('dialog:not([open]), [popover]:not(:popover-open), [hidden], [inert]')) continue;
