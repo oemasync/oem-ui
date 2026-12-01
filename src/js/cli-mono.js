@@ -6604,7 +6604,23 @@
 	   rule that names it. Here the block also rewrites each fill to
 	   url(#uid-g-key), which is the gradient-id mechanism the gradient
 	   needs and the reason two charts on one page cannot collide. */
-	function chStyle(uid, ser) {
+	/* Which types put a SERIES on the slice mark. A polar chart's
+	   slices are its ROWS - one series over four shares is four
+	   categories, not four series - so a per-series slice fill there
+	   is a rule that outranks `.cm-chart__slice{fill:var(--cm-chart-
+	   tone,…)}` and paints every share one flat colour. MEASURED: the
+	   pie and the donut still rendered as one disc with seams after
+	   the per-slice tones landed, because this rule was emitted for
+	   them and won on specificity ((1,1,0) against (0,1,0)).
+
+	   Emitting the tone INTO this rule instead would make the five
+	   tone setters dead weight for polar charts and leave two places
+	   that decide a slice's colour, so the rule is simply not emitted
+	   for a polar type. The line, the bar, the area, the radar and the
+	   marker rules are untouched: those marks really are one per
+	   series. */
+	var SERIES_SLICE = { line: 1, area: 1, bar: 1, radar: 1 };
+	function chStyle(uid, ser, type) {
 		var out = [];
 		var decls = ser.map(function (s) {
 			return '--cm-chart-' + chIdent(s.key) + ':var(--chart-c' + s.tone + ')';
@@ -6618,7 +6634,9 @@
 			out.push('#' + uid + ' .cm-chart__stop' + sel + '[data-cm-stop="top"]{stop-color:' + v + ';stop-opacity:.42}');
 			out.push('#' + uid + ' .cm-chart__stop' + sel + '[data-cm-stop="base"]{stop-color:' + v + ';stop-opacity:.06}');
 			out.push('#' + uid + ' .cm-chart__bar' + sel + '{fill:' + v + '}');
-			out.push('#' + uid + ' .cm-chart__slice' + sel + '{fill:' + v + '}');
+			if (SERIES_SLICE[type]) {
+				out.push('#' + uid + ' .cm-chart__slice' + sel + '{fill:' + v + '}');
+			}
 			out.push('#' + uid + ' .cm-chart__radar' + sel + '{fill:color-mix(in srgb,' + v + ' 16%,transparent);stroke:' + v + '}');
 			out.push('#' + uid + ' .cm-chart__marker' + sel + '{stroke:' + v + '}');
 			out.push('#' + uid + ' .cm-chart__tip-dot' + sel + ',#' + uid + ' .cm-chart__legend-dot' + sel + '{background:' + v + '}');
@@ -6932,17 +6950,32 @@
 		rows.forEach(function (row) { total += chNum(row[sp.key]); });
 		if (!(total > 0)) return '';
 		/* RTL: the sweep runs the other way, so the first (largest) slice
-	   starts where the last one ended and the order reads from the
-	   mirrored start. Same arcs, same shares, mirrored direction. */
+		   starts where the last one ended and the order reads from the
+		   mirrored start. Same arcs, same shares, mirrored direction. */
 		var pieRtl = chDir(cfg.rtl, cfg.box);
 		var a = pieRtl ? Math.PI / 2 : -Math.PI / 2, s = '';
 		rows.forEach(function (row, i) {
 			var sweep = (chNum(row[sp.key]) / total) * Math.PI * 2;
 			if (pieRtl) sweep = -sweep;
 			var active = cfg.active === i;
+			/* A polar chart's ROWS are its categories, so a slice is
+			   keyed by its index and painted from that index's tone -
+			   the same `--chart-cN` ramp the series colours come from.
+			   Keying it by `data-cm-k` instead painted every slice of
+			   a single-series pie one colour, so four shares read as
+			   one flat disc with seams.
+
+			   `data-cm-tone`, not `--tone` and not a `style=` attribute:
+			   a custom property set here would be an inline style
+			   holding a design decision (the ramp), which this
+			   library forbids, and `--tone` is the status-colour
+			   channel - the chroma switch and the status hues own it.
+			   The attribute is read by the `.cm-chart__slice` rule,
+			   so the colour still lives only in tokens.css. */
 			s += '<path class="cm-chart__slice' + (active ? ' cm-chart__slice--active' : '') +
-				'" data-cm-k="' + chEsc(sp.key) + '" data-cm-slice="' + i + '" d="' +
-				chArc(cx, cy, inner, r, a, a + sweep) + '"/>';
+				'" data-cm-k="' + chEsc(sp.key) + '" data-cm-slice="' + i +
+				'" data-cm-tone="' + (((i % CHART_TONES) + CHART_TONES) % CHART_TONES + 1) +
+				'" d="' + chArc(cx, cy, inner, r, a, a + sweep) + '"/>';
 			a += sweep;
 		});
 		void uid;
@@ -6961,17 +6994,35 @@
 		rows.forEach(function (row) { peak = Math.max(peak, chNum(row[sp.key])); });
 		if (!(peak > 0)) return '';
 		var n = rows.length;
-		var thick = (r * 2) / n;
+		/* The band is the RADIAL extent of one row's slot, so the
+		   outermost band ends exactly on r. The old `thick = 2r/n`
+		   walked the rings out to 2r - twice the radius the plot was
+		   sized for - which is why the chart drew outside its card. */
+		var thick = r / n;
 		var slot = (Math.PI * 2) / n;
 		var s = '<g>';
 		for (var i = 0; i < n; i++) {
 			var r0 = thick * i, r1 = r0 + thick;
 			var c0 = -Math.PI / 2 - slot / 2 + slot * 0.12;
 			var c1 = -Math.PI / 2 + slot / 2 - slot * 0.12;
+			var tone = ((i % CHART_TONES + CHART_TONES) % CHART_TONES) + 1;
 			s += '<path class="cm-chart__ring" d="' + chArc(cx, cy, r0, r1, c0, c1) + '"/>';
-			var len = (thick * 0.86 * chNum(rows[i][sp.key])) / peak;
+			/* The VALUE is the arc's SWEEP, never its radial length: a
+			   band that grew outwards would leave its own slot and
+			   describe a radius instead of a share. Every band keeps
+			   the same [r0, r1] and differs only in how far round it
+			   runs, which is the one thing a radial bar can encode
+			   without leaving the ring it was given. */
+			var sweep = (slot * 0.76) * (chNum(rows[i][sp.key]) / peak);
+			/* chArc is (cx, cy, r0, r1, a0, a1) - the radii come
+			   BEFORE the angles. Passing (r0, r1, c0, c0+sweep) put
+			   the radii in the angle slots and the angles in the radius
+			   slots, so every band was drawn at a radius of ~0.1px
+			   centred on (r0, r1): a speck near the top-left corner
+			   instead of a band in its ring. */
 			s += '<path class="cm-chart__slice" data-cm-k="' + chEsc(sp.key) + '" data-cm-slice="' + i +
-				'" d="' + chArc(cx, cy, r0 + thick * 0.07, r0 + thick * 0.07 + Math.max(1, len), c0, c1) + '"/>';
+				'" data-cm-tone="' + tone + '" d="' +
+				chArc(cx, cy, r0 + thick * 0.07, r1 - thick * 0.07, c0, c0 + Math.max(sweep, 0.02)) + '"/>';
 		}
 		return s + '</g>';
 	}
@@ -7107,7 +7158,7 @@
 			' data-cm-chart-title="' + chEsc(cfg.title || 'chart') + '"' +
 			' data-cm-chart-desc="' + chEsc(cfg.description || cfg.title || 'chart') + '"' +
 			' data-cm-chart-state="idle">' +
-			'<style class="cm-chart__style">' + chStyle(uid, ser) + '</style>' +
+			'<style class="cm-chart__style">' + chStyle(uid, ser, cfg.type || 'line') + '</style>' +
 			'<div class="cm-chart__plot">' + chartPlot(cfg) + '</div>' +
 			(legend ? '<ul class="cm-chart__legend" role="list">' + legend + '</ul>' : '') +
 			'<div class="cm-sr-only" id="' + uid + '-data"><table class="cm-chart__table"><caption>' +
@@ -7356,8 +7407,17 @@
 			if (plot.contains(document.activeElement)) return;
 			active = -1;
 			chShow(box, -1);
+			/* The RESTING highlight (`active` in the markup) is not the
+			   pointer's to clear: the loop dropped the class from every
+			   slice, so leaving the plot erased the author's focal slice
+			   and the chart stopped matching its own description. Only
+			   the HOVER highlight is retired here. */
+			var rest = box.getAttribute('data-cm-chart-active');
+			var keep = rest != null ? Math.round(chNum(rest)) : -1;
 			Array.prototype.forEach.call(plot.querySelectorAll('.cm-chart__slice--active'), function (s) {
 				if (!s.hasAttribute('data-cm-slice')) return;
+				if (Math.round(chNum(s.getAttribute('data-cm-slice'))) === keep) return;
+				s.classList.remove('cm-chart__slice--active');
 			});
 		});
 		var svg0 = plot.querySelector('.cm-chart__svg');

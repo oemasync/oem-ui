@@ -1,5 +1,15 @@
 ## Unreleased — terminal-refined redesign
 
+### Fixed
+- `tests/verify-forced-colors.py`: the system-colour cases (the sparkline
+  line, its last-value dot and its area, each read as a computed paint and
+  compared to the platform's own value for the keyword) sat at one-tab
+  indent, outside the `for width in WIDTHS` loop. They ran once, after
+  `ctx.close()`, against a closed page: `TargetClosedError`, and the harness
+  reported 0 of 1 with no case measured. They belong inside the loop, where
+  the flip and read cases already were, and now run at 1280px and 390px.
+  `verify-forced-colors` reports 101/101 at `OEM_UI_FC_WIDTHS=1280,390`.
+
 ### Added
 - `install.sh --styles <list>` distributes a style: the style's
   `<name>.tokens.css`, `<name>.css` and (when it has one) `<name>.font.css`
