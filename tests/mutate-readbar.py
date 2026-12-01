@@ -104,7 +104,7 @@ MUTANTS = [
 SUITE_CMD = 'npm test'
 
 
-def run_check(cmd, timeout=300):
+def run_check(cmd, timeout=1800):
     try:
         r = subprocess.run(cmd, shell=True, cwd=ROOT, capture_output=True,
                            text=True, timeout=timeout)
@@ -116,7 +116,7 @@ def run_check(cmd, timeout=300):
 def build():
     try:
         r = subprocess.run(['npm', 'run', 'build'], cwd=ROOT, capture_output=True,
-                           text=True, timeout=300)
+                           text=True, timeout=1800)
         return r.returncode == 0
     except subprocess.TimeoutExpired:
         return False

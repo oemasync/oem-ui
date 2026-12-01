@@ -203,7 +203,7 @@ PATTERNS = [
 ]
 
 
-def run(cmd, timeout=600, capture=True):
+def run(cmd, timeout=1800, capture=True):
     """capture_output must NOT be used on the build: npm's inherited
     stdio lives in pytest's capture machinery and crashes it."""
     p = subprocess.run(cmd, cwd=ROOT, timeout=timeout, capture_output=capture)

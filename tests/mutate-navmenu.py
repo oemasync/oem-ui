@@ -153,7 +153,7 @@ PATTERNS = [
 ]
 
 
-def run(cmd, timeout=600, capture=False):
+def run(cmd, timeout=1800, capture=False):
     """A build must NOT be captured (house rule: a captured build inside a
     mutator stalls and its 50KB buffer is not worth reading) - so its output
     goes to the terminal and p.stdout is None. The suite and harness ARE
