@@ -61,11 +61,11 @@ MUTANTS = [
     # time, so dropping only the hand-written specimen leaves the
     # <Progress scroll> bar rendering data-cm-progress and the check
     # stays green. The from-side therefore spans the whole region that
-    # can render a live bar - the specimen, the prose that explains it,
-    # and the component stack - and the to-side keeps the prose.
+    # can render a live bar, and the to-side keeps every wrapper closed
+    # - only the two bars and the now-empty stack go.
     ('the showcase stops shipping a live bar', 'src/pages/[...family].astro',
      '<div class="cm-progress" data-cm-progress style="--cm-progress:0%" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Reading progress">\n\t\t\t\t\t\t\t\t\t<span class="cm-progress__fill"></span>\n\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t\t<p class="cm-lede" style="max-width:36ch; margin:0">\n\t\t\t\t\t\t\t\t\tThis bar tracks reading progress of the current page. It sets\n\t\t\t\t\t\t\t\t\t<code>--cm-progress</code> and <code>aria-valuenow</code> in lockstep,\n\t\t\t\t\t\t\t\t\tand clamps to 0–100 even under rubber-band and when nothing needs to scroll.\n\t\t\t\t\t\t\t\t</p>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t</span>\n\t\t\t\t\t\t<span class="cm-spec__val"><code>page (live)</code></span>\n\t\t\t\t\t</div>\n\t\t\t\t</div>\n\n\t\t\t\t<h3 class="cm-kicker">progress component</h3>\n\t\t\t\t<p class="cm-hint">the same bar, rendered through the Astro wrapper: determinate values and a scroll-driven bar.</p>\n\t\t\t\t<div class="cm-stack">\n\t\t\t\t\t<Progress value={33} label="Loading" />\n\t\t\t\t\t<Progress value={66} label="Saving" />\n\t\t\t\t\t<Progress value={100} label="Done" />\n\t\t\t\t\t<Progress scroll label="Reading progress" />\n\t\t\t\t</div>',
-     '<p class="cm-hint">the same bar, rendered through the Astro wrapper: determinate values and a scroll-driven bar.</p>', 'suite'),
+     '<p class="cm-lede" style="max-width:36ch; margin:0">\n\t\t\t\t\t\t\t\t\tThis bar tracks reading progress of the current page. It sets\n\t\t\t\t\t\t\t\t\t<code>--cm-progress</code> and <code>aria-valuenow</code> in lockstep,\n\t\t\t\t\t\t\t\t\tand clamps to 0–100 even under rubber-band and when nothing needs to scroll.\n\t\t\t\t\t\t\t\t</p>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t</span>\n\t\t\t\t\t\t<span class="cm-spec__val"><code>page (live)</code></span>\n\t\t\t\t\t</div>\n\t\t\t\t</div>\n\n\t\t\t\t<h3 class="cm-kicker">progress component</h3>\n\t\t\t\t<p class="cm-hint">the same bar, rendered through the Astro wrapper: determinate values and a scroll-driven bar.</p>\n\t\t\t\t<div class="cm-stack">\n\t\t\t\t</div>', 'suite'),
     ('the fill loses the property it draws from', 'src/styles/components.css',
      'transform: translateX(calc(var(--cm-progress, 0%) - 100%));',
      'transform: translateX(calc(50% - 100%));', 'suite'),
