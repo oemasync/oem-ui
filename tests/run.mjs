@@ -10,7 +10,7 @@
  * checks execute the actual cli-mono.js runtime against a minimal fake DOM so a
  * regression in the theme logic fails the build.
  */
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, appendFileSync, statSync, rmSync, readdirSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, appendFileSync, statSync, rmSync, readdirSync, renameSync, cpSync } from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -3459,7 +3459,10 @@ check('the showcase declares one section index, and the nav is built from it', (
 			'the grouped rail derives its rows from a slice without checking that the slices cover every section');
 		// The sizes must actually sum to the index, or the runtime guard is
 		// the only thing standing between a typo and an unreachable section.
-		const sizes = [...page.matchAll(/\["[\w-]+",\s*(\d+)\]/g)].map((m) => Number(m[1]));
+		// They are read from families.ts, where the rail's groups are now
+		// declared, rather than from this page - the same sum, one source.
+		const mod = read('src/astro/families.ts');
+		const sizes = [...mod.matchAll(/\[\s*['\"][\w-]+['\"],\s*(\d+)\s*\]/g)].map((m) => Number(m[1]));
 		const total = sizes.reduce((a, b) => a + b, 0);
 		const count = decl[1].split(',').map((x) => x.trim().replace(/^['\"]|['\"].*$/g, '')).filter(Boolean).length;
 		assert(sizes.length >= 2, `the grouped rail lists ${sizes.length} group(s); grouping one group is not grouping`);
@@ -11142,7 +11145,11 @@ check('SectionHead: the action slot renders the control, and the title keeps its
 	// rpm hand-writes this block 18 times with a button in it. Without a
 	// demonstrated action, the slot is an untested branch and the component
 	// does not cover the shape that motivated it.
-	assert(/class="cm-head-row__action"><span><button[^>]*class="cm-btn/.test(built),
+	// The whitespace between the slot's <span> and its <button> is \s* rather
+	// than nothing: compressHTML:false (M6) now ships the newline the source
+	// contains, and a check that demanded byte-adjacency would fail on correct
+	// markup. The substance asserted is unchanged - a real .cm-btn in the slot.
+	assert(/class="cm-head-row__action"><span>\s*<button[^>]*class="cm-btn/.test(built),
 		'the action slot never renders a control on the built page');
 	// A section title beside an action must not push the action under
 	// itself: the action is pushed to the far end with margin-left:auto.
@@ -17826,13 +17833,21 @@ check('every rail row resolves in the document it is rendered in', () => {
 
 check('the family routes derive from the one group list, not a restated one', () => {
 	const page = read('src/pages/[...family].astro');
-	// The route file names the families twice: once in getStaticPaths (which
-	// cannot see component scope) and once as sizes in NAV_GROUP_SIZES. Two
-	// lists drift, so the suite requires them to agree exactly.
-	const routes = [...page.matchAll(/^\s*'([a-z]+)',?\s*$/gm)].map((m) => m[1]);
-	const sizes = [...page.matchAll(/\["([\w-]+)",\s*\d+\]/g)].map((m) => m[1]);
-	assert(sizes.length >= 2, 'NAV_GROUP_SIZES is gone');
-	const inRoutes = FAMILY_LIST.filter((f) => page.includes(`'${f}'`));
+	// The route file must IMPORT the list, not declare it. A restated list
+	// here - as plain strings in getStaticPaths, or as [name, size] pairs -
+	// is the second ledger this check exists to prevent, so the assertion
+	// is on the absence of a declaration and the presence of the import.
+	assert(/import\s*\{[^}]*\bFAMILIES\b[^}]*\}\s*from\s*'\.\.\/astro\/families'/.test(page),
+		'the showcase does not import FAMILIES from astro/families');
+	assert(!/const\s+FAMILIES\s*=/.test(page),
+		'the showcase declares its own FAMILIES - a second list that can drift from the module');
+	assert(!/const\s+NAV_GROUP_SIZES\s*=/.test(page),
+		'the showcase declares its own NAV_GROUP_SIZES - a second list that can drift from the module');
+	// And the module still carries the sizes the rail is built from.
+	const mod = read('src/astro/families.ts');
+	const sizes = [...mod.matchAll(/\[\s*'([\w-]+)',\s*\d+\s*\]/g)].map((m) => m[1]);
+	assert(sizes.length >= 2, 'families.ts declares no [name, size] pairs');
+	const inRoutes = FAMILY_LIST.filter((f) => page.includes(`'${f}'`) || mod.includes(`'${f}'`));
 	assert(inRoutes.length === FAMILY_LIST.length, 'a family in the suite list is not routable');
 	for (const f of sizes) {
 		assert(inRoutes.includes(f), `${f} is a rail group but has no route, so its rows cannot resolve`);
@@ -22245,7 +22260,12 @@ check('the built page renders <Param> in both modes with the right marks', () =>
 	// wrapper equivalent, not merely similar). Count instead: with the
 	// wrapper specimen present there must be TWO occurrences of the full
 	// id/required/string/path/desc sequence, not one.
-	const idRows = (built.match(/cm-param__name">id<span class="cm-param__req">\*<\/span><\/span><span class="cm-param__type">string<\/span><span class="cm-param__in">path<\/span>/g) || []).length;
+	// `\s*` across the source's newlines, never a wildcard: compressHTML:false
+	// (M6) ships the .astro indentation the wrapper's template contains, so
+	// the spans are no longer byte-adjacent - but only whitespace may sit
+	// between them. A gap that could match arbitrary markup would let one row
+	// be counted as two, or a row be matched across its neighbours.
+	const idRows = (built.match(/cm-param__name">\s*id\s*<span class="cm-param__req">\*<\/span>\s*<\/span>\s*<span class="cm-param__type">string<\/span>\s*<span class="cm-param__in">path<\/span>/g) || []).length;
 	assert(idRows === 2,
 		`expected 2 rendered "id" parameter rows (the hand-built one and the <Param> wrapper's), got ${idRows} - the wrapper's name-mode specimen never reached the DOM, or no longer matches the hand-built row it is proven equivalent to`);
 	// Status mode: the err-tier specimen's text is unique to the wrapper
@@ -22350,7 +22370,9 @@ check('the built page renders <Tree> with root attrs on only the outer ul, and t
 	assert(ariaLabelCount === 1,
 		`expected exactly 1 aria-label in the wrapper's rendered subtree, got ${ariaLabelCount} - a nested <ul> is repeating the root's own label`);
 	// The closed "tests/" branch must carry no `open` attribute at all.
-	const testsIdx = rendered.indexOf('tests/</summary>');
+	// `\s*` after the label: compressHTML:false (M6) ships the newline the
+	// source contains between `tests/` and `</summary>`.
+	const testsIdx = rendered.search(/tests\/\s*<\/summary>/);
 	assert(testsIdx !== -1, 'the wrapper specimen never rendered its "tests/" branch');
 	const testsDetailsStart = rendered.lastIndexOf('<details class="cm-disclosure"', testsIdx);
 	const betweenTestsDetailsAndSummary = rendered.slice(testsDetailsStart, testsIdx);
@@ -22358,7 +22380,11 @@ check('the built page renders <Tree> with root attrs on only the outer ul, and t
 		'the wrapper\'s closed "tests/" branch carries an open attribute - a branch given no open prop must default to closed, matching the platform default');
 	// The href-less "LICENSE" leaf must fall back to href="#", not render
 	// without an href (which would be a dead, unfocusable row).
-	assert(/<a class="cm-tree__row" href="#">LICENSE<\/a>/.test(rendered),
+	// `\s*` for the source's newline+indent: compressHTML:false (M6) ships the
+	// whitespace the .astro file contains between the anchor and its label.
+	// Whitespace only - a wildcard here could match past this leaf into a
+	// later one and report a fallback that never happened.
+	assert(/<a class="cm-tree__row" href="#">\s*LICENSE\s*<\/a>/.test(rendered),
 		'the wrapper\'s href-less "LICENSE" leaf did not fall back to href="#" - it rendered either with no href at all, or with the wrong one');
 });
 
@@ -22692,13 +22718,17 @@ check('the built page renders <Diff> identically through the wrapper: every op, 
 	const at = built.indexOf('id="diff"');
 	assert(at > 0, 'the built page has no #diff section');
 	const sec = built.slice(at, built.indexOf('</section>', at));
-	assert(/<li class="cm-diff__row" data-op="create" aria-label="create: new field"><span class="cm-diff__op">create<\/span><span class="cm-diff__val">new field: <code>api_key<\/code><\/span><\/li>/.test(sec),
+	// `\s*` where the source has a newline: compressHTML:false (M6) now ships
+	// it. The substance is unchanged - the same tags in the same order with the
+	// same classes and the same text, which is what "identically through the
+	// wrapper" means.
+	assert(/<li class="cm-diff__row" data-op="create" aria-label="create: new field">\s*<span class="cm-diff__op">create<\/span>\s*<span class="cm-diff__val">\s*new field: <code>api_key<\/code>\s*<\/span>\s*<\/li>/.test(sec),
 		'the built create row does not match the pre-wrapper markup exactly');
-	assert(/<li class="cm-diff__row" data-op="update" aria-label="update: url base"><span class="cm-diff__op">update<\/span><span class="cm-diff__val">url base: <del class="cm-diff__del">http:\/\/old<\/del> → <ins class="cm-diff__ins">https:\/\/new<\/ins><\/span><\/li>/.test(sec),
+	assert(/<li class="cm-diff__row" data-op="update" aria-label="update: url base">\s*<span class="cm-diff__op">update<\/span>\s*<span class="cm-diff__val">\s*url base: <del class="cm-diff__del">http:\/\/old<\/del> → <ins class="cm-diff__ins">https:\/\/new<\/ins>\s*<\/span>\s*<\/li>/.test(sec),
 		'the built update row does not match the pre-wrapper markup exactly');
-	assert(/<li class="cm-diff__row" data-op="delete" aria-label="delete: legacy_port"><span class="cm-diff__op">delete<\/span><span class="cm-diff__val">legacy_port<\/span><\/li>/.test(sec),
+	assert(/<li class="cm-diff__row" data-op="delete" aria-label="delete: legacy_port">\s*<span class="cm-diff__op">delete<\/span>\s*<span class="cm-diff__val">\s*legacy_port\s*<\/span>\s*<\/li>/.test(sec),
 		'the built delete row does not match the pre-wrapper markup exactly');
-	assert(/<details><summary>3 unchanged<\/summary>/.test(sec),
+	assert(/<details>\s*<summary>\s*3 unchanged\s*<\/summary>/.test(sec),
 		'the built fold summary does not read "3 unchanged"');
 	const sameInFold = (sec.slice(sec.indexOf('<details>')).match(/data-op="same"/g) || []).length;
 	assert(sameInFold === 3, `expected 3 same rows inside the fold, found ${sameInFold}`);
@@ -22751,4 +22781,381 @@ check('the workbench specimens are in the showcase and the README', () => {
 	const readme = read('README.md');
 	assert(/### Dense workbench — `\.cm-dense`/.test(readme), 'the README does not document .cm-dense');
 	assert(/### Property list — `\.cm-props`/.test(readme), 'the README does not document .cm-props');
+});
+
+/* ================= showcase markup defects (visual audit, worker D2) =================
+   Every check here reads the BUILT page or the showcase source and fails on
+   the defect it names. None of them weakens an existing assertion. */
+
+check('H3: the check/radio/toolbar/inline-edit specimens are inside the selection section', () => {
+	// These four blocks sat between `</section>` and the next `{shows(...)}`
+	// gate, so they rendered on EVERY /f/* route with no section around them.
+	const page = read('src/pages/[...family].astro');
+	const sel = page.indexOf('<section id="selection"');
+	const stack = page.indexOf('<section id="stack"');
+	assert(sel > 0 && stack > sel, 'the selection and stack sections are gone or reordered');
+	const between = page.slice(sel, stack);
+	for (const k of ['check row', 'radio row', 'action toolbar', 'inline edit']) {
+		assert(between.includes(`>${k}<`), `the "${k}" specimen is not inside the selection section`);
+	}
+	// And the gate: nothing ungated may sit between the two sections.
+	const close = between.indexOf('</section>');
+	assert(close > 0, 'the selection section is never closed');
+	const after = between.slice(close);
+	assert(!/<h3 class="cm-kicker">/.test(after),
+		'a specimen sits after the selection section closes, outside any shows() gate');
+});
+
+check('M1: the sidebar demo uses no sticky toolbar and no nested <main>', () => {
+	const page = read('src/pages/[...family].astro');
+	const sb = page.slice(page.indexOf('<section id="sidebar"'), page.indexOf('<section id="crumbs"'));
+	assert(!/class="cm-toolbar"/.test(sb),
+		'the sidebar trigger bar reuses .cm-toolbar, which is position:sticky and covers the heading');
+	assert(/cm-sidebar__inset/.test(sb), 'the sidebar inset lost its styling hook');
+	// Comments are stripped first: the note that EXPLAINS why this is a div
+	// contains the string "<main>", and a check that cannot tell a comment
+	// from a tag would fail on its own documentation.
+	const sbMarkup = sb.replace(/<!--[\s\S]*?-->/g, '');
+	assert(!/<main\b/.test(sbMarkup), 'the sidebar demo nests a <main>, so the page has two main landmarks');
+	// The built page must agree: one main, comments stripped.
+	const built = builtHtml().replace(/<!--[\s\S]*?-->/g, '');
+	assert((built.match(/<main\b/g) || []).length === 1,
+		'the built page does not have exactly one <main> landmark');
+});
+
+check('M2: the grouped-rail fixture is bounded and does not restate page tokens', () => {
+	const page = read('src/pages/[...family].astro');
+	const at = page.indexOf('data-cm-grouped-rail-fixture');
+	assert(at > 0, 'the grouped-rail fixture is gone');
+	const tag = page.slice(page.lastIndexOf('<div', at), page.indexOf('>', at) + 1);
+	assert(/height:auto/.test(tag),
+		'the fixture does not neutralise .cm-header--rail{height:100vh}, so the demo is 100vh tall');
+	assert(/max-height:/.test(tag), 'the fixture has no max-height, so the demo is unbounded');
+	assert(/--rail-w:/.test(tag) && /--gutter:/.test(tag),
+		'the fixture does not re-declare the two rail tokens it consumes, so it inherits the page measure');
+});
+
+check('M6: the built page has no word/inline-tag joins left', () => {
+	// The compressor used to eat the whitespace between a word and an inline
+	// tag: 'set in <code>rem</code>' shipped as 'set in<code>rem</code>'.
+	// compressHTML:false is the fix; this is the proof, on the built page.
+	const built = builtHtml();
+	assert(built, 'dist/index.html is missing — run `npm run build` before the contract tests');
+	const noVerbatim = built.replace(/<(pre|script|style|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+	const INLINE = 'kbd|code|strong|em|b|i|small|sup|sub|mark|del|ins|abbr|cite|q|time|var|samp|u|s';
+	const a = (noVerbatim.match(new RegExp('\\w<(?:' + INLINE + ')\\b[^>]*>', 'g')) || []).length;
+	const b = (noVerbatim.match(new RegExp('</(?:' + INLINE + ')\\b[^>]*>\\w', 'g')) || []).length;
+	assert(a === 0 && b === 0,
+		`${a + b} word/inline joins survive in dist/index.html (${a} before a tag, ${b} after) — ` +
+		'the whitespace between a word and an inline tag is being stripped');
+	// And the config that prevents it must still be off.
+	assert(/compressHTML:\s*false/.test(read('astro.config.mjs')),
+		'compressHTML is not false in astro.config.mjs, so the built page will regress');
+});
+
+check('M8/M9: no list row carries the section class, and #tiles is a real section', () => {
+	const page = read('src/pages/[...family].astro');
+	// A row with .cm-section increments the section counter, so the numbered
+	// headings skip and repeat.
+	const bad = [...page.matchAll(/<li class="[^"]*\bcm-section\b[^"]*"/g)];
+	assert(bad.length === 0,
+		`${bad.length} <li> element(s) carry .cm-section, which increments the section counter: ` +
+		bad.slice(0, 3).map((m) => m[0]).join(' | '));
+	// #tiles shipped with no class at all, so it had no number and no divider.
+	assert(/<section id="tiles" class="cm-section cm-section--pad">/.test(page),
+		'#tiles is not a .cm-section.cm-section--pad, so it renders unstyled and unnumbered');
+	assert(/<SectionHead title="Tiles & inline navigation" \/>/.test(page),
+		'#tiles still carries a literal &amp; in its title, which renders as "&amp;"');
+});
+
+check('M10/L5: the wrapping row is a real row, and the hero chips are in a row', () => {
+	const page = read('src/pages/[...family].astro');
+	// L5: .cm-card__body is `flex-direction: column`, so `cm-row--wrap` on it
+	// had nothing to wrap and the chips rendered as a centred column.
+	assert(!/class="cm-card__body cm-row cm-row--wrap"/.test(page),
+		'the wrap demo is still on .cm-card__body, which is a column flex container');
+	assert(/class="cm-row cm-row--wrap"/.test(page),
+		'the wrap demo is not on a .cm-row, so flex-wrap has a row to wrap');
+	// M10: chips in a row must be in a wrapping flex row, never a bare column.
+	// `.cm-hero__actions` is `display:flex; flex-wrap:wrap`, so the three
+	// gradient-token chips inside the SECOND one are a row. Find the instance
+	// that carries chips rather than the hero's own two buttons.
+	const rows = [...page.matchAll(/<div class="cm-hero__actions">([\s\S]*?)<\/div>/g)];
+	assert(rows.length >= 2, 'the hero action rows are gone');
+	const chipRow = rows.find((m) => (m[1].match(/class="cm-chip"/g) || []).length >= 3);
+	assert(chipRow,
+		'the gradient chips are not inside a .cm-hero__actions row, so they stretch to the column width');
+});
+
+check('M12: the terminal log <pre> has no newline between its lines', () => {
+	const built = builtHtml();
+	assert(built, 'dist/index.html is missing — run `npm run build` before the contract tests');
+	// Read the BUILT page, comments stripped: the note that explains the fix
+	// contains newlines inside a literal `<pre>` example, and the source slice
+	// would match that comment rather than the log.
+	const markup = built.replace(/<!--[\s\S]*?-->/g, '');
+	const at = markup.indexOf('data-cm-term-body');
+	assert(at > 0, 'the follow-mode terminal body is gone');
+	const open = markup.indexOf('<pre>', at);
+	const close = markup.indexOf('</pre>', at);
+	assert(open > 0 && close > open, 'the follow-mode terminal has no <pre> body');
+	const pre = markup.slice(open, close);
+	// A newline inside <pre> is a rendered blank line; `.cm-term__line` is
+	// display:block and supplies the break itself.
+	assert(!/\n/.test(pre),
+		'the log <pre> contains a newline, so every log row is followed by a blank line');
+	assert((pre.match(/cm-term__line/g) || []).length >= 5,
+		'the log <pre> lost its rows');
+});
+
+check('M13/M14: no [object Object] and no literal &lt;Alert&gt; in the built page', () => {
+	const built = builtHtml();
+	assert(built, 'dist/index.html is missing — run `npm run build` before the contract tests');
+	assert(!/\[object Object\]/.test(built),
+		'dist/index.html renders "[object Object]" — an Astro expression reached a text child');
+	// Comments are stripped first: the note explaining this fix quotes the
+	// entity it fixed, and the check must not fail on its own documentation.
+	const markup = built.replace(/<!--[\s\S]*?-->/g, '');
+	assert(!/&amp;lt;Alert&amp;gt;/.test(markup),
+		'dist/index.html renders a literal "&lt;Alert&gt;" — a JSX entity was double-escaped');
+	// Outside a <code> block a literal entity is visible to the reader, and
+	// that is exactly what the audit flagged: the component's name belongs in
+	// <code>, not in prose.
+	const prose = markup.replace(/<code>[\s\S]*?<\/code>/g, '');
+	assert(!/&lt;Alert&gt;/.test(prose),
+		'a literal "&lt;Alert&gt;" is visible outside a <code> block');
+	assert(!/&amp;lt;/.test(prose),
+		'a double-escaped entity is visible outside a <code> block');
+	// And the name IS shown, once, inside a <code> block - the specimen is
+	// the proof that the wrapper renders, so the fix must not delete it.
+	assert(/<code>&lt;Alert&gt;<\/code>/.test(markup),
+		'the callout no longer names the component in a <code> block');
+});
+
+/* ============ the style distribution (multi-style S7) ============ */
+//
+// A style is a second LOOK, independent of the theme, and it reaches a
+// consumer only through `install.sh --styles`. These checks are about the
+// DISTRIBUTION, not the look: the palette itself is graded by
+// tests/styles/*.mjs.
+//
+// The one that matters most is the byte-identity check. Every other style
+// test would pass an installer that always copied the style files, and that
+// installer would silently change what a void-only consumer ships - which is
+// the single promise the whole axis rests on.
+check('--styles installs a style beside the layers, and the fonts with it', () => {
+const inst = read('scripts/install.sh');
+assert(/--styles\) STYLES=/.test(inst), 'install.sh has no --styles flag');
+// The style FIXTURE is written here, not borrowed from
+// src/styles/styles/: the only style on this branch is iris.css (the
+// deltas), while iris.tokens.css and the fonts arrive with the palette
+// slice. A test that read the real files would go red on whichever
+// slice is not merged yet, which is a fact about the branch order and
+// not about the installer.
+const dir = mkdtempSync(join(tmpdir(), 'oemui-styles-'));
+const from = mkdtempSync(join(tmpdir(), 'oemui-stylesrc-'));
+try {
+	mkdirSync(join(from, 'src/styles/styles'), { recursive: true });
+	mkdirSync(join(from, 'src/styles/fonts'), { recursive: true });
+	mkdirSync(join(from, 'src/js'), { recursive: true });
+	// The layers and the runtime the installer always writes, copied
+	// from the library so the fixture is the real shape. Listed by
+	// directory rather than by name: naming each file meant a new
+	// library file failed this test as a missing fixture file, which is
+	// a fact about the library and not about the installer.
+	cpSync(join(root, 'src/styles'), join(from, 'src/styles'), { recursive: true });
+	cpSync(join(root, 'src/js'), join(from, 'src/js'), { recursive: true });
+	writeFileSync(join(from, 'src/styles/styles/iris.tokens.css'), ':root[data-cm-style=\'iris\'] { --bg: #09090b; }\n');
+	writeFileSync(join(from, 'src/styles/styles/iris.font.css'), '@font-face { font-family: Inter; }\n');
+	writeFileSync(join(from, 'src/styles/fonts/OFL.txt'), 'OFL\n');
+	writeFileSync(join(from, 'src/styles/fonts/inter-latin-wght-normal.woff2'), 'x');
+	writeFileSync(join(from, 'src/js/cli-mono-style-guard.js'),
+		readFileSync(join(root, 'src/js/cli-mono-style-guard.js'), 'utf8'));
+		const r = spawnSync('bash',
+			[join(root, 'scripts/install.sh'), dir, '--from', from, '--styles', 'iris'],
+			{ encoding: 'utf8' });
+		assert(r.status === 0, `install.sh --styles iris exited ${r.status}: ${r.stderr}`);
+		// The three style files, where the layers are.
+		for (const f of ['iris.tokens.css', 'iris.css']) {
+			const p = join(dir, 'src/styles/cli-mono', f);
+			assert(existsSync(p), `--styles did not install src/styles/cli-mono/${f}`);
+			assert(readFileSync(p, 'utf8').trim().length > 0,
+				`--styles installed an empty ${f}`);
+		}
+		// And the SEPARATE style guard. Not the theme guard: the suite
+		// asserts that one may only touch data-theme.
+		const sg = join(dir, 'src/js/cli-mono-style-guard.js');
+		assert(existsSync(sg), '--styles did not install src/js/cli-mono-style-guard.js');
+		assert(readFileSync(sg, 'utf8') ===
+			readFileSync(join(root, 'src/js/cli-mono-style-guard.js'), 'utf8'),
+			'the installed style guard is not the library\'s bytes');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+		rmSync(from, { recursive: true, force: true });
+	}
+});
+check('without --styles the install is byte-identical to master\'s', () => {
+	// THE promise. An installer that always shipped the style files would
+	// pass every other check here while changing what a void-only consumer
+	// gets, so the comparison is against a pristine master tree rather than
+	// against a second run of this script - two runs of the same code agree
+	// on a wrong answer.
+	const master = mkdtempSync(join(tmpdir(), 'oemui-master-'));
+	// TWO target dirs, one per installer. Running both installers into
+	// one dir made the second run discover the first run's output and
+	// the diff compared a tree against itself plus the leftovers.
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-plain-'));
+	const dir2 = mkdtempSync(join(tmpdir(), 'oemui-plain2-'));
+	try {
+		// The BASELINE is the commit this branch was cut from, which is what
+		// "byte-identical to before the flag existed" means. HEAD would
+		// trivially agree with itself and prove nothing.
+		const base = spawnSync('git', ['rev-parse', 'origin/master'], { encoding: 'utf8' });
+		assert(base.status === 0, `git rev-parse origin/master failed: ${base.stderr}`);
+		// maxBuffer, because the tree is ~6.5MB of tar and the default 1MB
+		// cap makes git fail with ENOBUFS - reported here as a bare
+		// "git archive failed" with an empty stderr, which reads like a bad
+		// ref rather than a small buffer.
+		// NO encoding: the archive is BINARY, and decoding it as utf8 then
+		// re-encoding it corrupts every byte above 0x7f - tar reports
+		// "Skipping to next header" and the tree it extracts is garbage.
+		const arch = spawnSync('git', ['archive', base.stdout.trim()],
+			{ maxBuffer: 64 * 1024 * 1024 });
+		assert(arch.status === 0, `git archive ${base.stdout.trim()} failed: ${arch.stderr}`);
+		// The input is the raw Buffer, and tar's own stdout/stderr are left
+		// as buffers too - a decoded error message is how the corruption
+		// above stayed hidden for a run.
+		const untar = spawnSync('tar', ['-x', '-C', master], { input: arch.stdout });
+		assert(untar.status === 0,
+			`tar -x failed: ${(untar.stderr || Buffer.alloc(0)).toString()}`);
+		assert(existsSync(join(master, 'scripts/install.sh')),
+			'the archived master tree has no scripts/install.sh; the fixture is wrong');
+
+		for (const [src, target, label] of [
+			[join(master, 'scripts/install.sh'), dir, 'master'],
+			[join(root, 'scripts/install.sh'), dir2, 'HEAD'],
+		]) {
+			const r = spawnSync('bash', [src, target], { encoding: 'utf8' });
+			assert(r.status === 0, `install.sh (${label}) exited ${r.status}: ${r.stderr}`);
+		}
+		// Compare the TREES, not a file list: a file added anywhere is a
+		// difference, and a hand-kept list would not notice a new one.
+		const a = spawnSync('diff', ['-r', join(dir, 'src'), join(dir2, 'src')], { encoding: 'utf8' });
+		assert(a.status === 0,
+			`a default install differs from master's:\n${a.stdout}`);
+	} finally {
+		rmSync(master, { recursive: true, force: true });
+		rmSync(dir, { recursive: true, force: true });
+		rmSync(dir2, { recursive: true, force: true });
+	}
+});
+check('--styles names a style that must exist, and refuses a path', () => {
+	// A silent skip is the failure this rules out: the operator asked for
+	// iris by name, and a consumer that got tokens.css and no iris.css
+	// renders void and reports success.
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-badstyle-'));
+	try {
+		const missing = spawnSync('bash',
+			[join(root, 'scripts/install.sh'), dir, '--styles', 'nosuchstyle'],
+			{ encoding: 'utf8' });
+		assert(missing.status !== 0, '--styles nosuchstyle exited 0; a missing style must fail');
+		assert(/no such style/.test(missing.stderr || missing.stdout),
+			`the failure does not name the style: ${missing.stderr || missing.stdout}`);
+		const pathy = spawnSync('bash',
+			[join(root, 'scripts/install.sh'), dir, '--styles', '../etc'],
+			{ encoding: 'utf8' });
+		assert(pathy.status !== 0, '--styles ../etc exited 0; a path must be refused');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+check('the sync check treats the style surface as optional, and compares it when present', () => {
+	// Two halves, and both are needed. A checker that ignored the style
+	// files entirely would pass the first; one that demanded them would
+	// fail every void-only consumer on the fleet, which is the crying-wolf
+	// end state this script's own history names as its worst.
+	const sync = read('scripts/check-design-sync.sh');
+	assert(/src\/js\/cli-mono-style-guard\.js:src\/js\/cli-mono-style-guard\.js/.test(sync),
+		'the style guard is not in ALT; a consumer that installed it would be flagged ORPHAN');
+	assert(/iris\.tokens\.css:src\/styles\/cli-mono\/iris\.tokens\.css/.test(sync),
+		'the iris files are not in ALT');
+	// NOT in MAP: MAP is the set every consumer must hold.
+	const map = sync.slice(sync.indexOf('MAP=('), sync.indexOf('ALT=('));
+	assert(!/style-guard|iris\./.test(map),
+		'a style file is in MAP, so every void-only consumer would be reported MISSING');
+
+	// A local SOURCE tree, for the same reason as the installer test: the
+	// palette slice is not on this branch, so borrowing the library's own
+	// src/styles/styles/ would make this test a report on branch order.
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-stylecheck-'));
+	const from = mkdtempSync(join(tmpdir(), 'oemui-stylechecksrc-'));
+	try {
+	mkdirSync(join(from, 'src/styles/styles'), { recursive: true });
+	mkdirSync(join(from, 'src/styles/fonts'), { recursive: true });
+	mkdirSync(join(from, 'src/js'), { recursive: true });
+	cpSync(join(root, 'src/styles'), join(from, 'src/styles'), { recursive: true });
+	cpSync(join(root, 'src/js'), join(from, 'src/js'), { recursive: true });
+	writeFileSync(join(from, 'src/styles/styles/iris.tokens.css'),
+		":root[data-cm-style='iris'] { --bg: #09090b; }\n");
+	writeFileSync(join(from, 'src/styles/styles/iris.css'),
+		":where([data-cm-style='iris']) .cm-kicker::before { content: none; }\n");
+	writeFileSync(join(from, 'src/js/cli-mono-style-guard.js'),
+		readFileSync(join(root, 'src/js/cli-mono-style-guard.js'), 'utf8'));
+	const inst = spawnSync('bash',
+		[join(root, 'scripts/install.sh'), dir, '--from', from, '--styles', 'iris'],
+		{ encoding: 'utf8' });
+		assert(inst.status === 0, `installer exited ${inst.status}: ${inst.stderr}`);
+		// Wire it, or the checker grades the WIRING instead of the files.
+		mkdirSync(join(dir, 'src/pages'), { recursive: true });
+		writeFileSync(join(dir, 'src/styles/site.css'),
+			"@import './cli-mono/tokens.css';\n@import './cli-mono/base.css';\n" +
+			"@import './cli-mono/components.css';\n@import './cli-mono/iris.tokens.css';\n" +
+			"@import './cli-mono/iris.css';\n");
+		writeFileSync(join(dir, 'src/pages/index.astro'),
+			'<html data-cm-styles="void,iris" data-cm-style="iris">\n' +
+			'<head><script src="/src/js/cli-mono-style-guard.js"></script></head>\n' +
+			'<body></body></html>\n');
+		const run = () => spawnSync('bash', [join(root, 'scripts/check-design-sync.sh'), dir],
+			{ encoding: 'utf8', env: { ...process.env, OEM_UI_SRC: from } });
+		const clean = run();
+		assert(clean.status === 0,
+			`a consumer that installed iris must be clean, got ${clean.status}: ${clean.stdout.trim()}`);
+		assert(!/ORPHAN/.test(clean.stdout),
+			`the style guard was reported ORPHAN on a path ALT owns: ${clean.stdout.trim()}`);
+
+		// And it must still FIRE: a drifted style file is drift.
+		writeFileSync(join(dir, 'src/styles/cli-mono/iris.css'), '/* drift */\n');
+		const stale = run();
+		assert(stale.status === 1, `a stale iris.css must fail, got ${stale.status}`);
+		assert(/STALE\s+src\/styles\/cli-mono\/iris\.css/.test(stale.stdout),
+			`expected STALE src/styles/cli-mono/iris.css, got: ${stale.stdout.trim()}`);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+		rmSync(from, { recursive: true, force: true });
+	}
+});
+check('make-scoped-entry.mjs can carry a style, and defaults to today\'s bytes', () => {
+	// The generator's --check is byte-exact, so the default path is its own
+	// regression test: a change that altered the default emit would fail
+	// every consumer's --check. Asserted here too, against master's output,
+	// because a self-consistent generator can drift both sides together.
+	const gen = read('scripts/make-scoped-entry.mjs');
+	assert(/--style/.test(gen), 'make-scoped-entry.mjs has no --style flag');
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-scoped-'));
+	try {
+		mkdirSync(join(dir, 'a'), { recursive: true });
+		writeFileSync(join(dir, 'a/components.css'), '/* x */\n');
+		const args = ['--components', 'a/components.css'];
+		const now = spawnSync('node', [join(root, 'scripts/make-scoped-entry.mjs'), '--out', join(dir, 'now.css'), ...args],
+			{ encoding: 'utf8' });
+		assert(now.status === 0, `generator exited ${now.status}: ${now.stderr}`);
+		// The style is optional: with no --style the emit must not mention it.
+		const css = readFileSync(join(dir, 'now.css'), 'utf8');
+		assert(!/data-cm-style/.test(css),
+			'a scoped entry with no --style declares style selectors; the default emit changed');
+		assert(!/iris\.tokens\.css/.test(css),
+			'a scoped entry with no --style imports a style file; the default emit changed');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });

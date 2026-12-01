@@ -4,6 +4,7 @@ import os
 import datetime
 import sys
 from playwright.sync_api import sync_playwright
+from harness_wait import nav_timeout
 
 # A fixed day inside the specimens' month: not the picked 15th, not inside
 # the 12-16 range, not the disabled 22nd.
@@ -86,7 +87,7 @@ with sync_playwright() as pw:
     page.clock.set_fixed_time(TODAY)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL, wait_until='load')
+    page.goto(URL, wait_until='load', timeout=nav_timeout())
     kill_smooth(page)
     page.wait_for_timeout(400)
 
@@ -362,7 +363,7 @@ with sync_playwright() as pw:
     ph = browser.new_page(viewport={'width': 402, 'height': 667})
     perr = []
     ph.on('pageerror', lambda e: perr.append(str(e)))
-    ph.goto(URL, wait_until='load')
+    ph.goto(URL, wait_until='load', timeout=nav_timeout())
     kill_smooth(ph)
     ph.wait_for_timeout(400)
     ph.eval_on_selector('#cal-single', 'el => el.scrollIntoView({block: "start"})')
@@ -389,7 +390,7 @@ with sync_playwright() as pw:
           ph_state['navVisible'], ph_state)
 
     tiny = browser.new_page(viewport={'width': 320, 'height': 667})
-    tiny.goto(URL, wait_until='load')
+    tiny.goto(URL, wait_until='load', timeout=nav_timeout())
     kill_smooth(tiny)
     tiny.wait_for_timeout(400)
     # Settle the page's pre-existing phantom first (the overlays head-row

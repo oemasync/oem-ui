@@ -14,7 +14,8 @@
  *     renders the same style twice, which is the one failure the page
  *     exists to prevent and the quietest one to ship;
  *   - a second copy of the family list is a second ledger: add a family
- *     to the rail and the compare route silently stops covering it.
+ *     to the rail and the compare route silently stops covering it. One
+ *     declaration, in astro/families.ts, is what both routes import.
  *
  * Everything is read from `dist/`, so this measures what a reader
  * actually receives, not what the source intended. Run on its own
@@ -140,23 +141,84 @@ check('each frame is labelled, so the two are tellable apart', () => {
 	assert(problems.length === 0, problems.join('\n  '));
 });
 
-check('the family list is declared once, and the route and the module agree', () => {
-	// The compare route imports the list; the showcase states it as sizes
-	// (its suite reads the sizes from that file). Two spellings, so this is
-	// the check that holds them together: a family added to one and not the
-	// other is a family with no compare page, or a compare page for a
-	// family the rail does not link.
+check('the frames carry their size as a CLASS, never an inline style', () => {
+	// An inline `style=` is a design decision in markup: the library keeps
+	// every value in tokens.css and every rule in a stylesheet, so a frame
+	// sized inline is a value the palette cannot reach and a rule no
+	// stylesheet owns. The class is what the page's <style> block targets.
+	const problems = [];
+	for (const f of families) {
+		const html = read(`dist/compare/${f}/index.html`);
+		const frames = [...html.matchAll(/<iframe\b[^>]*>/g)].map((m) => m[0]);
+		for (const fr of frames) {
+			if (/\sstyle=/.test(fr)) problems.push(`${f}: a frame carries an inline style`);
+			if (!/class="[^"]*\bcm-compare__frame\b[^"]*"/.test(fr)) {
+				problems.push(`${f}: a frame has no cm-compare__frame class`);
+			}
+		}
+	}
+	assert(problems.length === 0, problems.join('\n  '));
+});
+
+check('the frame class is declared, and only from tokens', () => {
+	// The rule may live in components.css or in the page's own <style>
+	// (components.css is edited by many branches at once), but wherever it
+	// lives it must declare the size from the token and hardcode no length.
+	const page = read('src/pages/compare/[...family].astro');
+	const comp = read('src/styles/components.css');
+	const inPage = page.match(/\.cm-compare__frame\s*\{([^}]*)\}/);
+	const inComp = comp.match(/\.cm-compare__frame\s*\{([^}]*)\}/);
+	const body = (inPage && inPage[1]) || (inComp && inComp[1]);
+	assert(body, 'no rule declares .cm-compare__frame, so the class styles nothing');
+	assert(/block-size:\s*var\(--compare-frame-h\)/.test(body),
+		'the frame block-size is not the --compare-frame-h token');
+	assert(/min-block-size:\s*var\(--compare-frame-min-h\)/.test(body),
+		'the frame min-block-size is not the --compare-frame-min-h token');
+	// An ABSOLUTE length in the rule is the thing the token exists to
+	// prevent. A percentage is a relative fill (the frame fills its grid
+	// column), not a design value, so it is not what the token replaces.
+	const raw = [...body.matchAll(/(?:^|[;{\s])(?:block-size|min-block-size|inline-size):\s*([^;]*)/g)]
+		.map((m) => m[1].trim())
+		.filter((v) => !/^var\(--/.test(v) && !/^\d+(\.\d+)?%$/.test(v));
+	assert(raw.length === 0, `the frame rule hardcodes a size: ${raw.join(', ')}`);
+});
+
+check('the frame tokens exist in tokens.css', () => {
+	const tokens = read('src/styles/tokens.css');
+	for (const t of ['--compare-frame-h', '--compare-frame-min-h']) {
+		assert(new RegExp(`^\\s*${t}:`, 'm').test(tokens), `tokens.css does not define ${t}`);
+	}
+});
+
+check('the family list has exactly ONE source, and both routes read it', () => {
+	// There is one declaration, in astro/families.ts, and both routes import
+	// it. Two spellings - a restated list in either route - is the second
+	// ledger that drifts the moment a family is added to the rail, so this
+	// asserts the absence of a declaration rather than the agreement of two.
 	const showcase = read('src/pages/[...family].astro');
 	const compare = read('src/pages/compare/[...family].astro');
 	assert(/from '\.\.\/\.\.\/astro\/families'/.test(compare), 'the compare route no longer imports the family list');
+	assert(/from '\.\.\/astro\/families'/.test(showcase), 'the showcase no longer imports the family list');
 
-	const inModule = families;
-	const inShowcase = [...showcase.matchAll(/\[['"]([\w-]+)['"],\s*\d+\]/g)].map((m) => m[1]);
-	assert(inShowcase.length >= 2, `only ${inShowcase.length} rail groups parsed — the regex or the route is wrong`);
-	const onlyModule = inModule.filter((f) => !inShowcase.includes(f));
-	const onlyShowcase = inShowcase.filter((f) => !inModule.includes(f));
-	assert(onlyModule.length === 0 && onlyShowcase.length === 0,
-		`the module and the showcase disagree: only-module ${onlyModule.join(', ') || '-'}, only-showcase ${onlyShowcase.join(', ') || '-'}`);
+	// Neither route may declare the list itself, in either spelling.
+	const restated = [
+		['the showcase', showcase, /const\s+NAV_GROUP_SIZES\s*=/],
+		['the showcase', showcase, /const\s+FAMILIES\s*=/],
+		['the compare route', compare, /const\s+NAV_GROUP_SIZES\s*=/],
+		['the compare route', compare, /const\s+FAMILIES\s*=/],
+	];
+	for (const [who, src, re] of restated) {
+		assert(!re.test(src), `${who} restates the family list instead of importing it`);
+	}
+
+	// And the one module is the only file under src/astro that declares it,
+	// which is the guard against a THIRD copy appearing beside the two.
+	const dir = join(root, 'src/astro');
+	const holders = readdirSync(dir)
+		.filter((f) => f.endsWith('.ts') || f.endsWith('.js'))
+		.filter((f) => /\['foundation',\s*\d+\]/.test(read(`src/astro/${f}`)));
+	assert(holders.length === 1 && holders[0] === 'families.ts',
+		`the family list is declared in ${holders.length} file(s): ${holders.join(', ') || '-'}`);
 });
 
 check('the compare pages do not restate the family list either', () => {
