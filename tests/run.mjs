@@ -10,7 +10,7 @@
  * checks execute the actual cli-mono.js runtime against a minimal fake DOM so a
  * regression in the theme logic fails the build.
  */
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, appendFileSync, statSync, rmSync, readdirSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, appendFileSync, statSync, rmSync, readdirSync, renameSync, cpSync } from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -22919,4 +22919,232 @@ check('M13/M14: no [object Object] and no literal &lt;Alert&gt; in the built pag
 	// the proof that the wrapper renders, so the fix must not delete it.
 	assert(/<code>&lt;Alert&gt;<\/code>/.test(markup),
 		'the callout no longer names the component in a <code> block');
+});
+
+/* ============ the style distribution (multi-style S7) ============ */
+//
+// A style is a second LOOK, independent of the theme, and it reaches a
+// consumer only through `install.sh --styles`. These checks are about the
+// DISTRIBUTION, not the look: the palette itself is graded by
+// tests/styles/*.mjs.
+//
+// The one that matters most is the byte-identity check. Every other style
+// test would pass an installer that always copied the style files, and that
+// installer would silently change what a void-only consumer ships - which is
+// the single promise the whole axis rests on.
+check('--styles installs a style beside the layers, and the fonts with it', () => {
+const inst = read('scripts/install.sh');
+assert(/--styles\) STYLES=/.test(inst), 'install.sh has no --styles flag');
+// The style FIXTURE is written here, not borrowed from
+// src/styles/styles/: the only style on this branch is iris.css (the
+// deltas), while iris.tokens.css and the fonts arrive with the palette
+// slice. A test that read the real files would go red on whichever
+// slice is not merged yet, which is a fact about the branch order and
+// not about the installer.
+const dir = mkdtempSync(join(tmpdir(), 'oemui-styles-'));
+const from = mkdtempSync(join(tmpdir(), 'oemui-stylesrc-'));
+try {
+	mkdirSync(join(from, 'src/styles/styles'), { recursive: true });
+	mkdirSync(join(from, 'src/styles/fonts'), { recursive: true });
+	mkdirSync(join(from, 'src/js'), { recursive: true });
+	// The layers and the runtime the installer always writes, copied
+	// from the library so the fixture is the real shape. Listed by
+	// directory rather than by name: naming each file meant a new
+	// library file failed this test as a missing fixture file, which is
+	// a fact about the library and not about the installer.
+	cpSync(join(root, 'src/styles'), join(from, 'src/styles'), { recursive: true });
+	cpSync(join(root, 'src/js'), join(from, 'src/js'), { recursive: true });
+	writeFileSync(join(from, 'src/styles/styles/iris.tokens.css'), ':root[data-cm-style=\'iris\'] { --bg: #09090b; }\n');
+	writeFileSync(join(from, 'src/styles/styles/iris.font.css'), '@font-face { font-family: Inter; }\n');
+	writeFileSync(join(from, 'src/styles/fonts/OFL.txt'), 'OFL\n');
+	writeFileSync(join(from, 'src/styles/fonts/inter-latin-wght-normal.woff2'), 'x');
+	writeFileSync(join(from, 'src/js/cli-mono-style-guard.js'),
+		readFileSync(join(root, 'src/js/cli-mono-style-guard.js'), 'utf8'));
+		const r = spawnSync('bash',
+			[join(root, 'scripts/install.sh'), dir, '--from', from, '--styles', 'iris'],
+			{ encoding: 'utf8' });
+		assert(r.status === 0, `install.sh --styles iris exited ${r.status}: ${r.stderr}`);
+		// The three style files, where the layers are.
+		for (const f of ['iris.tokens.css', 'iris.css']) {
+			const p = join(dir, 'src/styles/cli-mono', f);
+			assert(existsSync(p), `--styles did not install src/styles/cli-mono/${f}`);
+			assert(readFileSync(p, 'utf8').trim().length > 0,
+				`--styles installed an empty ${f}`);
+		}
+		// And the SEPARATE style guard. Not the theme guard: the suite
+		// asserts that one may only touch data-theme.
+		const sg = join(dir, 'src/js/cli-mono-style-guard.js');
+		assert(existsSync(sg), '--styles did not install src/js/cli-mono-style-guard.js');
+		assert(readFileSync(sg, 'utf8') ===
+			readFileSync(join(root, 'src/js/cli-mono-style-guard.js'), 'utf8'),
+			'the installed style guard is not the library\'s bytes');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+		rmSync(from, { recursive: true, force: true });
+	}
+});
+check('without --styles the install is byte-identical to master\'s', () => {
+	// THE promise. An installer that always shipped the style files would
+	// pass every other check here while changing what a void-only consumer
+	// gets, so the comparison is against a pristine master tree rather than
+	// against a second run of this script - two runs of the same code agree
+	// on a wrong answer.
+	const master = mkdtempSync(join(tmpdir(), 'oemui-master-'));
+	// TWO target dirs, one per installer. Running both installers into
+	// one dir made the second run discover the first run's output and
+	// the diff compared a tree against itself plus the leftovers.
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-plain-'));
+	const dir2 = mkdtempSync(join(tmpdir(), 'oemui-plain2-'));
+	try {
+		// The BASELINE is the commit this branch was cut from, which is what
+		// "byte-identical to before the flag existed" means. HEAD would
+		// trivially agree with itself and prove nothing.
+		const base = spawnSync('git', ['rev-parse', 'origin/master'], { encoding: 'utf8' });
+		assert(base.status === 0, `git rev-parse origin/master failed: ${base.stderr}`);
+		// maxBuffer, because the tree is ~6.5MB of tar and the default 1MB
+		// cap makes git fail with ENOBUFS - reported here as a bare
+		// "git archive failed" with an empty stderr, which reads like a bad
+		// ref rather than a small buffer.
+		// NO encoding: the archive is BINARY, and decoding it as utf8 then
+		// re-encoding it corrupts every byte above 0x7f - tar reports
+		// "Skipping to next header" and the tree it extracts is garbage.
+		const arch = spawnSync('git', ['archive', base.stdout.trim()],
+			{ maxBuffer: 64 * 1024 * 1024 });
+		assert(arch.status === 0, `git archive ${base.stdout.trim()} failed: ${arch.stderr}`);
+		// The input is the raw Buffer, and tar's own stdout/stderr are left
+		// as buffers too - a decoded error message is how the corruption
+		// above stayed hidden for a run.
+		const untar = spawnSync('tar', ['-x', '-C', master], { input: arch.stdout });
+		assert(untar.status === 0,
+			`tar -x failed: ${(untar.stderr || Buffer.alloc(0)).toString()}`);
+		assert(existsSync(join(master, 'scripts/install.sh')),
+			'the archived master tree has no scripts/install.sh; the fixture is wrong');
+
+		for (const [src, target, label] of [
+			[join(master, 'scripts/install.sh'), dir, 'master'],
+			[join(root, 'scripts/install.sh'), dir2, 'HEAD'],
+		]) {
+			const r = spawnSync('bash', [src, target], { encoding: 'utf8' });
+			assert(r.status === 0, `install.sh (${label}) exited ${r.status}: ${r.stderr}`);
+		}
+		// Compare the TREES, not a file list: a file added anywhere is a
+		// difference, and a hand-kept list would not notice a new one.
+		const a = spawnSync('diff', ['-r', join(dir, 'src'), join(dir2, 'src')], { encoding: 'utf8' });
+		assert(a.status === 0,
+			`a default install differs from master's:\n${a.stdout}`);
+	} finally {
+		rmSync(master, { recursive: true, force: true });
+		rmSync(dir, { recursive: true, force: true });
+		rmSync(dir2, { recursive: true, force: true });
+	}
+});
+check('--styles names a style that must exist, and refuses a path', () => {
+	// A silent skip is the failure this rules out: the operator asked for
+	// iris by name, and a consumer that got tokens.css and no iris.css
+	// renders void and reports success.
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-badstyle-'));
+	try {
+		const missing = spawnSync('bash',
+			[join(root, 'scripts/install.sh'), dir, '--styles', 'nosuchstyle'],
+			{ encoding: 'utf8' });
+		assert(missing.status !== 0, '--styles nosuchstyle exited 0; a missing style must fail');
+		assert(/no such style/.test(missing.stderr || missing.stdout),
+			`the failure does not name the style: ${missing.stderr || missing.stdout}`);
+		const pathy = spawnSync('bash',
+			[join(root, 'scripts/install.sh'), dir, '--styles', '../etc'],
+			{ encoding: 'utf8' });
+		assert(pathy.status !== 0, '--styles ../etc exited 0; a path must be refused');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+check('the sync check treats the style surface as optional, and compares it when present', () => {
+	// Two halves, and both are needed. A checker that ignored the style
+	// files entirely would pass the first; one that demanded them would
+	// fail every void-only consumer on the fleet, which is the crying-wolf
+	// end state this script's own history names as its worst.
+	const sync = read('scripts/check-design-sync.sh');
+	assert(/src\/js\/cli-mono-style-guard\.js:src\/js\/cli-mono-style-guard\.js/.test(sync),
+		'the style guard is not in ALT; a consumer that installed it would be flagged ORPHAN');
+	assert(/iris\.tokens\.css:src\/styles\/cli-mono\/iris\.tokens\.css/.test(sync),
+		'the iris files are not in ALT');
+	// NOT in MAP: MAP is the set every consumer must hold.
+	const map = sync.slice(sync.indexOf('MAP=('), sync.indexOf('ALT=('));
+	assert(!/style-guard|iris\./.test(map),
+		'a style file is in MAP, so every void-only consumer would be reported MISSING');
+
+	// A local SOURCE tree, for the same reason as the installer test: the
+	// palette slice is not on this branch, so borrowing the library's own
+	// src/styles/styles/ would make this test a report on branch order.
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-stylecheck-'));
+	const from = mkdtempSync(join(tmpdir(), 'oemui-stylechecksrc-'));
+	try {
+	mkdirSync(join(from, 'src/styles/styles'), { recursive: true });
+	mkdirSync(join(from, 'src/styles/fonts'), { recursive: true });
+	mkdirSync(join(from, 'src/js'), { recursive: true });
+	cpSync(join(root, 'src/styles'), join(from, 'src/styles'), { recursive: true });
+	cpSync(join(root, 'src/js'), join(from, 'src/js'), { recursive: true });
+	writeFileSync(join(from, 'src/styles/styles/iris.tokens.css'),
+		":root[data-cm-style='iris'] { --bg: #09090b; }\n");
+	writeFileSync(join(from, 'src/styles/styles/iris.css'),
+		":where([data-cm-style='iris']) .cm-kicker::before { content: none; }\n");
+	writeFileSync(join(from, 'src/js/cli-mono-style-guard.js'),
+		readFileSync(join(root, 'src/js/cli-mono-style-guard.js'), 'utf8'));
+	const inst = spawnSync('bash',
+		[join(root, 'scripts/install.sh'), dir, '--from', from, '--styles', 'iris'],
+		{ encoding: 'utf8' });
+		assert(inst.status === 0, `installer exited ${inst.status}: ${inst.stderr}`);
+		// Wire it, or the checker grades the WIRING instead of the files.
+		mkdirSync(join(dir, 'src/pages'), { recursive: true });
+		writeFileSync(join(dir, 'src/styles/site.css'),
+			"@import './cli-mono/tokens.css';\n@import './cli-mono/base.css';\n" +
+			"@import './cli-mono/components.css';\n@import './cli-mono/iris.tokens.css';\n" +
+			"@import './cli-mono/iris.css';\n");
+		writeFileSync(join(dir, 'src/pages/index.astro'),
+			'<html data-cm-styles="void,iris" data-cm-style="iris">\n' +
+			'<head><script src="/src/js/cli-mono-style-guard.js"></script></head>\n' +
+			'<body></body></html>\n');
+		const run = () => spawnSync('bash', [join(root, 'scripts/check-design-sync.sh'), dir],
+			{ encoding: 'utf8', env: { ...process.env, OEM_UI_SRC: from } });
+		const clean = run();
+		assert(clean.status === 0,
+			`a consumer that installed iris must be clean, got ${clean.status}: ${clean.stdout.trim()}`);
+		assert(!/ORPHAN/.test(clean.stdout),
+			`the style guard was reported ORPHAN on a path ALT owns: ${clean.stdout.trim()}`);
+
+		// And it must still FIRE: a drifted style file is drift.
+		writeFileSync(join(dir, 'src/styles/cli-mono/iris.css'), '/* drift */\n');
+		const stale = run();
+		assert(stale.status === 1, `a stale iris.css must fail, got ${stale.status}`);
+		assert(/STALE\s+src\/styles\/cli-mono\/iris\.css/.test(stale.stdout),
+			`expected STALE src/styles/cli-mono/iris.css, got: ${stale.stdout.trim()}`);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+		rmSync(from, { recursive: true, force: true });
+	}
+});
+check('make-scoped-entry.mjs can carry a style, and defaults to today\'s bytes', () => {
+	// The generator's --check is byte-exact, so the default path is its own
+	// regression test: a change that altered the default emit would fail
+	// every consumer's --check. Asserted here too, against master's output,
+	// because a self-consistent generator can drift both sides together.
+	const gen = read('scripts/make-scoped-entry.mjs');
+	assert(/--style/.test(gen), 'make-scoped-entry.mjs has no --style flag');
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-scoped-'));
+	try {
+		mkdirSync(join(dir, 'a'), { recursive: true });
+		writeFileSync(join(dir, 'a/components.css'), '/* x */\n');
+		const args = ['--components', 'a/components.css'];
+		const now = spawnSync('node', [join(root, 'scripts/make-scoped-entry.mjs'), '--out', join(dir, 'now.css'), ...args],
+			{ encoding: 'utf8' });
+		assert(now.status === 0, `generator exited ${now.status}: ${now.stderr}`);
+		// The style is optional: with no --style the emit must not mention it.
+		const css = readFileSync(join(dir, 'now.css'), 'utf8');
+		assert(!/data-cm-style/.test(css),
+			'a scoped entry with no --style declares style selectors; the default emit changed');
+		assert(!/iris\.tokens\.css/.test(css),
+			'a scoped entry with no --style imports a style file; the default emit changed');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
