@@ -103,6 +103,7 @@ check('the iris links are in the plan order: tokens, font, page sheet, delta', (
 
 /* ---------------- source: Header.astro ---------------- */
 const headerSrc = read('src/astro/Header.astro');
+const componentsCss = read('src/styles/components.css');
 /* Comments stripped: the frontmatter documents `data-cm-style-toggle` in
    prose, so the first occurrence in the raw file is documentation, not
    markup. Every position check below is about the emitted element. */
@@ -163,11 +164,14 @@ check('Header.astro hardcodes no site identity', () => {
 	assert(!/omiinaya|mrxlab/.test(headerSrc), 'Header must not hardcode identity');
 });
 
-check('the style label is sized by a token, not an inline literal', () => {
-	const m = headerSrc.match(/style="([^"]*font-size[^"]*)"/);
-	assert(m, 'no inline font-size on the style label');
-	assert(/var\(--text-/.test(m[1]), `the inline size must be a token reference: ${m[1]}`);
-	assert(!/font-size:\s*[\d.]/.test(m[1]), `a raw number in markup is a rebrand bug: ${m[1]}`);
+check('the style label carries no inline style and is sized by a token in components.css', () => {
+	const m = headerSrc.match(/<span[^>]*data-cm-style-next[^>]*>/);
+	assert(m, 'no [data-cm-style-next] span');
+	assert(!/\sstyle=/.test(m[0]), `the label must not carry an inline style: ${m[0]}`);
+	const rule = componentsCss.match(/\.cm-header__style-label\s*\{([^}]*)\}/);
+	assert(rule, 'components.css defines no .cm-header__style-label rule');
+	assert(/font-size:\s*var\(--text-/.test(rule[1]), `the rule must size by a type token: ${rule[1]}`);
+	assert(!/font-size:\s*[\d.]/.test(rule[1]), `a raw size in components.css is a rebrand bug: ${rule[1]}`);
 });
 
 /* ---------------- built fixtures ---------------- */

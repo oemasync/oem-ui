@@ -3749,6 +3749,15 @@ button.cm-row--on:hover {
 	.cm-header__icon-link { width: var(--tap); height: var(--tap); }
 }
 
+/* The header's style toggle carries the next style's name beside its glyph.
+   A type token, never a literal: the label is the only place the header
+   names a style, and a consumer that rebrands the type scale would
+   otherwise keep this one size. No rule above renders it - the component
+   only emits the span when the page passes two or more styles. */
+.cm-header__style-label {
+	font-size: var(--text-micro);
+}
+
 /* ---- .cm-icon-btn--bare: a glyph on a surface that already has one ----
 
    Driven by two live consumers. dev-blog (log.oem.ngo) and oem-links

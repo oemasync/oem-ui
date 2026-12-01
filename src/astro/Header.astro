@@ -291,14 +291,12 @@ const currentPath = Astro.url.pathname;
 					aria-label={`Switch to ${nextStyle} style`}
 					title={`Switch to ${nextStyle} style`}
 				>
-					{/* The size is a TOKEN reference, not a literal: AGENTS
-					    rule 1 forbids a raw value in markup, and `var(--text-micro)`
-					    is the token itself. It is inline rather than a scoped
-					    rule because the label only exists when the toggle
-					    renders - a rule in the component's <style> block
-					    would move that block in EVERY page, which is the
-					    byte-identical contract this component ships under. */}
-					<span class="cm-header__style-label" data-cm-style-next aria-hidden="true" style="font-size: var(--text-micro)">{nextStyle}</span>
+					{/* The size lives in components.css (.cm-header__style-label),
+					    not here: AGENTS rule 1 forbids a raw value in markup,
+					    and a rule in this component's <style> block would move
+					    that block in EVERY page, breaking the byte-identical
+					    contract the no-prop output ships under. */}
+					<span class="cm-header__style-label" data-cm-style-next aria-hidden="true">{nextStyle}</span>
 				</button>
 			)}
 			{
