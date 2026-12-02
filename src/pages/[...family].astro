@@ -44,6 +44,11 @@ import Callout from '../astro/Callout.astro';
 import Diff from '../astro/Diff.astro';
 import Trace from '../astro/Trace.astro';
 import TraceStep from '../astro/TraceStep.astro';
+// The family list, imported rather than restated. `getStaticPaths` is
+// compiled into its own chunk and cannot see this component's body scope,
+// so the names have to come from a module - and a module is also the only
+// way the compare route and this one can share one list instead of two.
+import { NAV_GROUP_SIZES, FAMILIES } from '../astro/families';
 
 /* One route renders both the whole page and each family of it.
  *
@@ -59,8 +64,8 @@ import TraceStep from '../astro/TraceStep.astro';
  * both. Nothing is duplicated between the routes, because a route that
  * restated the specimens would be a second copy of the component library -
  * and the suite's 56 reads of this file are what keep a second copy honest.
- * The family list and the boundary sizes come from NAV_GROUP_SIZES further
- * down, so the route list cannot drift from the rail.
+ * The family list and the boundary sizes come from `src/astro/families.ts`,
+ * so the route list cannot drift from the rail - or from the compare view.
  *
  * A query param was the first attempt and is inert: a static build prerenders
  * once, so `?family=x` cannot change what was already written to disk. Two
@@ -87,33 +92,23 @@ const SECTION_ORDER = [
 	'forms', 'datepicker', 'scrollarea', 'charts', 'utilities', 'chat', 'guildrail', 'composer', 'dropdown-depth', 'navmenu', 'scroller', 'msglist', 'attachment', 'dropzone', 'shortcuts', 'quiz', 'search', 'auth', 'readme',
 ] as const;
 
-/* The rail's groups, written as SLICES of SECTION_ORDER rather than as a
-   second list of names. A restated list is a second ledger, and two
-   ledgers drift - the suite already fails when the index and the document
-   disagree, and it should not have to be taught a third spelling of the
-   same list. A boundary can only be wrong about WHERE a group ends, and
-   that is checkable in one line (the slices must concatenate back to
-   SECTION_ORDER, which the suite asserts).
+/* The rail's groups come from `families.ts` (imported above) rather than
+   being restated here. They are written there as SLICES of SECTION_ORDER
+   rather than as a second list of names, because a restated list is a
+   second ledger and two ledgers drift - the suite fails when the index and
+   the document disagree, and it should not have to be taught a third
+   spelling of the same list. A boundary can only be wrong about WHERE a
+   group ends, and that is checkable in one line (the slices must
+   concatenate back to SECTION_ORDER, which the suite asserts).
 
    Twelve groups would have been arbitrary at this size; nine keeps the
    longest group short enough to scan, which is the only thing grouping is
    for. The labels name the KIND of thing in the slice - a reader looking
    for the chart helpers should not have to know they were filed under
    "utilities". */
-const NAV_GROUP_SIZES: [string, number][] = [
-	["foundation", 5],
-	["surfaces", 11],
-	["tables", 6],
-	["panels", 6],
-	["content", 9],
-	["prose", 10],
-	["layout", 7],
-	["composed", 10],
-	["reference", 4],
-];
 
 /* Short descriptions for the family cards on the whole-page build. Kept as a
-   map next to NAV_GROUP_SIZES so a new family that forgets its entry fails
+   map next to the group list so a new family that forgets its entry fails
    the build instead of rendering an empty card. */
 const FAMILY_CARD_DESC: Record<string, string> = {
 	foundation: 'tokens, type, spacing, colour, motion',
@@ -134,15 +129,9 @@ const FAMILY_CARD_DESC: Record<string, string> = {
 
 export function getStaticPaths() {
 	/* getStaticPaths is compiled into its own chunk and cannot see the
-	   component body's scope, so the family names appear here as plain
-	   strings. They are deliberately written without sizes, so that the
-	   suite's group-sum check - which counts [name, size] pairs - still
-	   reads the one authoritative list below rather than this one. The
-	   suite asserts these two agree, which is the anti-drift guard. */
-	const FAMILIES = [
-		'foundation', 'surfaces', 'tables', 'panels', 'content',
-		'prose', 'layout', 'composed', 'reference',
-	];
+	   component body's scope, so the family names come from the imported
+	   module. That is the single source: the compare route reads the same
+	   list, so a family cannot be routable here and absent there. */
 	const paths = [{ params: { family: undefined }, props: { family: null as string | null } }];
 	for (const label of FAMILIES) {
 		paths.push({ params: { family: `f/${label}` }, props: { family: label } });
@@ -839,40 +828,47 @@ Two states, two different questions. <code>active</code> marks the page you are 
 					<div class="cm-spec__row">
 						<span class="cm-spec__label"><code>nested list</code></span>
 						<span class="cm-spec__sample" style="display:block;width:15rem;position:relative;overflow:hidden">
-												<!-- The specimen must be a REAL rail. The geometry is declared
-												     under `.cm-header--rail`, so a fixture that merely
-												     *nests* the shape renders the old 14px inline links and
-												     demonstrates nothing: measured at 1280x900, the first
-												     version of this row measured min-height `auto`,
-												     display `block` and height 14.3px while the paragraph
-												     beside it claimed the rail geometry was visible.
-												     `.cm-header--rail` is `position: fixed` at desktop, so
-												     the rail-specific fixed positioning is neutralised
-												     here and the class is kept - the SELECTOR is the
-												     thing being demonstrated, not the position. -->
-												<div class="cm-header cm-header--rail" data-cm-grouped-rail-fixture
-												     style="position:static;width:100%;border-right:0;inset:auto">
-													<div class="cm-header__nav">
-														<div class="cm-header__links">
-															<div class="cm-header__group">
-																<span class="cm-header__group-label">hosting</span>
-																<div class="cm-header__links">
-																	<a href="#nav" class="cm-header__link" aria-current="page">proxy hosts</a>
-																	<a href="#nav" class="cm-header__link">streams</a>
-																	<a href="#nav" class="cm-header__link">databases</a>
-																</div>
-															</div>
-															<div class="cm-header__group">
-																<span class="cm-header__group-label">delivery</span>
-																<div class="cm-header__links">
-																	<a href="#nav" class="cm-header__link">webhooks</a>
-																	<a href="#nav" class="cm-header__link">logs</a>
-																</div>
-															</div>
-														</div>
-													</div>
-												</div>
-											</span>
+							<!-- The specimen must be a REAL rail. The geometry is declared
+							     under `.cm-header--rail`, so a fixture that merely
+							     *nests* the shape renders the old 14px inline links and
+							     demonstrates nothing: measured at 1280x900, the first
+							     version of this row measured min-height `auto`,
+							     display `block` and height 14.3px while the paragraph
+							     beside it claimed the rail geometry was visible.
+							     `.cm-header--rail` is `position: fixed` and `height: 100vh`
+							     at desktop, so both are neutralised HERE, on the fixture:
+							     the SELECTOR is the thing being demonstrated, not the
+							     viewport-sized box. The rail's own `max-width: none` is
+							     re-constrained too, because the inherited
+							     `max-width: var(--maxw)` is what let the 15rem well's
+							     child measure the page's full measure instead of the well.
+							     `data-cm-chroma` is not the lever here - the rail reads
+							     `--rail-w` and `--gutter` off the page root, so the fixture
+							     re-declares the two it consumes rather than letting a
+							     specimen restate the page's tokens. -->
+							     <div class="cm-header cm-header--rail" data-cm-grouped-rail-fixture
+							     style="position:static;width:100%;max-width:100%;height:auto;max-height:15rem;overflow:auto;border-right:0;inset:auto;--rail-w:15rem;--gutter:var(--space-3)">
+							     <div class="cm-header__nav">
+							     <div class="cm-header__links">
+							     <div class="cm-header__group">
+							     <span class="cm-header__group-label">hosting</span>
+							     <div class="cm-header__links">
+							     <a href="#nav" class="cm-header__link" aria-current="page">proxy hosts</a>
+							     <a href="#nav" class="cm-header__link">streams</a>
+							     <a href="#nav" class="cm-header__link">databases</a>
+							     </div>
+							     </div>
+							     <div class="cm-header__group">
+							     <span class="cm-header__group-label">delivery</span>
+							     <div class="cm-header__links">
+							     <a href="#nav" class="cm-header__link">webhooks</a>
+							     <a href="#nav" class="cm-header__link">logs</a>
+							     </div>
+							     </div>
+							     </div>
+							     </div>
+							     </div>
+							     </span>
 						<span class="cm-spec__val"><code>the shape rpm ships</code></span>
 					</div>
 				</div>
@@ -1013,7 +1009,12 @@ Two states, two different questions. <code>active</code> marks the page you are 
 				<SectionHead title="sidebar">
 shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is on, what it collapses to, and whether it is a sheet yet &mdash; and every one of those facts is an <em>attribute</em>, so opening is one <code>setAttribute</code> and the CSS does the rest. The scope (<code>data-cm-sidebar</code>) owns the five knobs the docs carry as props: <code>data-side</code>, <code>data-variant</code>, <code>data-collapsible</code>, plus open state and its phone-sized twin. On the desktop the <strong>rail</strong> on the panel's edge clicks to collapse (icon mode: labels step aside, <code>aria-label</code> keeps the name) and drags to resize; at 402px the same panel becomes a <strong>sheet</strong> over a scrim, which is why the trigger starts itself with <code>aria-expanded</code> off the viewport. <code>&#8984;B</code> / <code>Ctrl+B</code> is wired through one delegated keydown, the same path <code>&#8984;K</code> already takes. Groups and submenus are <strong>disclosures</strong> &mdash; the platform's job, not a popover's &mdash; so this component never re-enters the placement machinery it does not own.
 				</SectionHead>
-				<div class="cm-toolbar">
+				<!-- The trigger bar is NOT `.cm-toolbar`: that class is the
+				     action bar that sticks to the bottom of a scrolling list
+				     (`position: sticky; bottom: 0`), so borrowing it here
+				     parked a second sticky bar over the section heading and
+				     the top of the specimen. This is a plain flex row. -->
+				<div style="display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;margin-bottom:var(--space-4)">
 					<button type="button" class="cm-btn" data-cm-sidebar-trigger
 							aria-controls="sidebar-demo" aria-expanded="true">toggle sidebar</button>
 					<span class="cm-kbd-group"><kbd class="cm-kbd">&#8984;</kbd>+<kbd class="cm-kbd">B</kbd></span>
@@ -1108,6 +1109,10 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 						<div class="cm-sidebar__rail" data-cm-sidebar-rail aria-hidden="true"></div>
 					</aside>
 					<div class="cm-sidebar__scrim" data-cm-sidebar-scrim></div>
+					<!-- A DIV, not a <main>: the page already has one main
+					     landmark (the shell) and a second one nested inside
+					     a section is a landmark a screen reader announces
+					     twice. `.cm-sidebar__inset` is the styling hook. -->
 					<div class="cm-sidebar__inset">
 						<div class="cm-card">
 							<p>The inset is the content the sidebar makes room for. At the desktop it sits in the flex
@@ -1460,7 +1465,18 @@ What a surface shows before it has data, and after it fails. Status is carried b
 
 					<h3 class="cm-kicker">alert component</h3>
 					<p class="cm-hint">the same banner, rendered through the Astro wrapper.</p>
-					<Alert variant="ok" title="saved" text="Rendered via &lt;Alert&gt; so consumers do not hand-write the mark and body." />
+					<!-- The component name is an EXPRESSION, not an HTML entity:
+					     Astro escapes a JSX text child once, so `&lt;Alert&gt;` in
+					     the attribute reached the page as a literal "&lt;Alert&gt;".
+					     `{'<Alert>'}` is a string the renderer escapes exactly
+					     once, which is what a reader must see.
+					     It rides the SLOT, not `text`: `text` is a string prop and
+					     escapes its markup, so a <code> span cannot survive it.
+					     The <p> keeps the class the text prop would have applied,
+					     so this banner is styled like every other one. -->
+					<Alert variant="ok" title="saved">
+						<p class="cm-alert__text">Rendered via <code>&lt;Alert&gt;</code> so consumers do not hand-write the mark and body.</p>
+					</Alert>
 
 					<h3 class="cm-kicker">chip component</h3>
 					<p class="cm-hint">the same status label, rendered through the Astro wrapper.</p>
@@ -2068,21 +2084,21 @@ Each row is one modifier against its own base, so the difference is the thing be
 A selected row takes a left rule and a faint tint rather than an outline: an outline competes with the row's own border, and the weight belongs on one edge so a column of them scans as a column.
 				</SectionHead>
 				<div style="display:grid;gap:var(--space-3);max-width:34rem">
-					<div class="cm-section cm-section--pad">
+					<div class="cm-card__body cm-surface cm-surface--flat">
 						<div class="cm-row__body">
 							<span class="cm-dot cm-dot--on" aria-hidden="true"></span>
 							<span class="cm-row__title">app.example.com</span>
 						</div>
 						<p class="cm-head__sub">live &mdash; filled dot</p>
 					</div>
-					<div class="cm-section cm-section--pad">
+					<div class="cm-card__body cm-surface cm-surface--flat">
 						<div class="cm-row__body">
 							<span class="cm-dot" aria-hidden="true"></span>
 							<span class="cm-row__title">old.example.com</span>
 						</div>
 						<p class="cm-head__sub">disabled &mdash; hollow dot</p>
 					</div>
-					<div class="cm-section cm-section--pad cm-section--on">
+					<div class="cm-card__body cm-surface cm-surface--flat cm-section--on">
 						<div class="cm-row__body">
 							<span class="cm-dot cm-dot--on" aria-hidden="true"></span>
 							<span class="cm-row__title">selected.example.com</span>
@@ -2090,6 +2106,7 @@ A selected row takes a left rule and a faint tint rather than an outline: an out
 						<p class="cm-head__sub">selected &mdash; left rule + tint</p>
 					</div>
 				</div>
+
 				<h3 class="cm-kicker">check row</h3>
 				<p class="cm-head__sub">
 					The box is drawn by the base layer, so the control needs no
@@ -2218,13 +2235,13 @@ A vertical run of records. The stack is opt-in rather than baked into the list, 
 					<div>
 						<p class="cm-row__meta" style="margin-bottom:var(--space-3)">stacked</p>
 						<ul class="cm-rows cm-stack">
-							<li class="cm-row cm-section cm-section--pad">
+							<li class="cm-row">
 								<span class="cm-row__body">
 									<span class="cm-row__title">app.example.com</span>
 									<span class="cm-row__meta">/health</span>
 								</span>
 							</li>
-							<li class="cm-row cm-section cm-section--pad">
+							<li class="cm-row">
 								<span class="cm-row__body">
 									<span class="cm-row__title">cdn.example.com</span>
 									<span class="cm-row__meta">/assets</span>
@@ -2316,11 +2333,19 @@ A vertical run of records. The stack is opt-in rather than baked into the list, 
 							</div>
 							<div>
 								<p class="cm-row__meta" style="margin-bottom:var(--space-3)">a row that wraps, and a control group that stacks</p>
-								<div class="cm-card__body cm-row cm-row--wrap">
-									<span class="cm-chip">one</span>
-									<span class="cm-chip">two</span>
-									<span class="cm-chip">three</span>
-									<span class="cm-chip">four</span>
+								<!-- The wrap is demonstrated on a `.cm-row`, not on a
+								     `.cm-card__body`: that class is a COLUMN flex container,
+								     so `flex-wrap: wrap` had nothing to wrap and the four
+								     chips rendered as a centred column 544px tall. -->
+								<div style="max-width:34rem">
+									<ul class="cm-rows">
+										<li class="cm-row cm-row--wrap">
+											<span class="cm-chip">one</span>
+											<span class="cm-chip">two</span>
+											<span class="cm-chip">three</span>
+											<span class="cm-chip">four</span>
+										</li>
+									</ul>
 								</div>
 								<div class="cm-btn-group cm-btn-group--stack cm-push" style="margin-top:var(--space-3)">
 									<button class="cm-btn cm-btn--sm cm-btn--primary">Save</button>
@@ -4308,6 +4333,11 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 									<span class="cm-term__status" aria-live="polite">Following tail</span>
 								</div>
 								<div class="cm-term__body cm-term__body--following" data-cm-term-body tabindex="0" role="region" aria-label="pipeline.log">
+								<!-- No whitespace between the line spans: inside a
+								     <pre> a newline is a rendered blank line, so the
+								     pretty-printed source put an empty line between
+								     every log row. `.cm-term__line` is `display: block`
+								     and supplies the break itself. -->
 									<pre><span class="cm-term__line cm-term__line--info">[INFO] Starting pipeline run #4821</span
 										><span class="cm-term__line cm-term__line--debug">[DEBUG] Loading configuration from /etc/app/config.yaml</span
 										><span class="cm-term__line cm-term__line--info">[INFO] Connected to database (latency: 12ms)</span
@@ -4315,7 +4345,6 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 										><span class="cm-term__line cm-term__line--error">[ERROR] Failed to fetch artwork for media_id=92847: timeout after 5s</span
 										><span class="cm-term__line cm-term__line--info">[INFO] Processing 1,847 library items...</span
 										><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 500/1847 (27%)</span
-										><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 1000/1847 (54%)</span
 										><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 1000/1847 (54%)</span
 										><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 1500/1847 (81%)</span
 										><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 1847/1847 (100%)</span
@@ -4696,8 +4725,8 @@ A card is a unit of content with a title, so <code>.cm-cards</code> is a grid an
 			     rule renders the way it reads. -->
 
 			{shows('content') && (
-			<section id="tiles">
-				<SectionHead title="Tiles &amp; inline navigation" />
+			<section id="tiles" class="cm-section cm-section--pad">
+				<SectionHead title="Tiles & inline navigation" />
 				<p class="cm-lede">
 					A tile is a bucket count with its bound under it. The tier is a
 					<b>glyph</b>, not a tint, and it is a modifier that defaults to
@@ -5516,7 +5545,7 @@ A markdown renderer emits <code>&lt;figure&gt;</code>, <code>&lt;figcaption&gt;<
 			{shows('layout') && (
 			<section id="surface-paint" class="cm-section cm-section--pad">
 				<SectionHead title="surface">
-					<code>.cm-surface</code> paints a subtree that has no <code>&lt;body&gt;</code> of its own. Every other <code>.cm-*</code> class is padding and colour <em>within</em> a surface; this one is the paint. It exists for a SCOPED adoption - one that cannot import <code>base.css</code>, because that file is bare-element rules and unlayered CSS outranks every <code>@layer</code> in a Vite build - which is what left two first-party apps hand-writing <code>style={{background:'var(--bg)', color:'var(--ink)'}}</code> at each root.
+					<code>.cm-surface</code> paints a subtree that has no <code>&lt;body&gt;</code> of its own. Every other <code>.cm-*</code> class is padding and colour <em>within</em> a surface; this one is the paint. It exists for a SCOPED adoption - one that cannot import <code>base.css</code>, because that file is bare-element rules and unlayered CSS outranks every <code>@layer</code> in a Vite build - which is what left two first-party apps hand-writing an inline <code>style</code> object at each root.
 				</SectionHead>
 
 				<!-- The specimen is an ISLAND, and deliberately so. Nested

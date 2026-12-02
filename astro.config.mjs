@@ -24,4 +24,12 @@ export default defineConfig({
 	// means "connection refused" from a phone or laptop. The npm scripts
 	// also pass --host 0.0.0.0 for older Astro versions that ignore this.
 	server: { host: true },
+	// Astro's HTML compression drops the whitespace between an inline tag
+	// and the text beside it, so `Sizes are set in <code>rem</code>` shipped
+	// as `set in<code>rem</code>`: 86 word/inline joins on the home page
+	// alone, every one of them a missing space a reader sees as one word.
+	// The compressor has no "keep one space" mode, and the source cannot
+	// opt out per paragraph, so the showcase turns it off and ships the
+	// whitespace the .astro files actually contain.
+	compressHTML: false,
 });
