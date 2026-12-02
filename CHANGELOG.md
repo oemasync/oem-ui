@@ -1,17 +1,5 @@
 ## Unreleased — terminal-refined redesign
 
-### Fixed
-- Chart geometry and paint (`src/js/cli-mono.js`, the `.cm-chart*` rules): a radial chart's rings were sized `thick = 2r/n`, so twelve bands walked out to `2r` — twice the radius the plot was sized for — and the chart drew outside its own card (measured on the built page: ring vertices at 224 against `r=112`). A band is one row's radial SLOT, so `thick = r/n` and the outermost band ends exactly on `r`; the value is now the arc's SWEEP rather than a radial length, so a band never leaves the ring it was given. A pie or donut with one series painted every slice with that series' colour, so four shares read as one flat disc and a panel-coloured wedge read as a hole: each slice now carries `data-cm-tone` (1–5) off the same `--chart-cN` ramp and `.cm-chart__slice` paints `var(--cm-chart-tone, …)`. The per-series slice fill the runtime scoped by `data-cm-k` was still emitted for the polar types, where a slice is a ROW and not a series, and outranked the tone rule on specificity — so a one-series pie or donut went on painting as one disc after the tones landed. That rule is now emitted only for the types whose slices are one per series (`line`, `area`, `bar`, `radar`); the tone rule is the only one left for a polar slice. The resting `active` variant was invisible for the same reason (0.55 against 1 of one grey); with per-slice tones it reads, and `pointerleave` no longer erases the author's focal slice. Chart marks are fills, so the forced-colors block repaints them (`CanvasText` mark, `Canvas` seam, `forced-color-adjust: none`).
-- `tests/verify-chart.py` measures the two claims in the engine: every ring and slice inside the radius the plot was sized for, a polar chart laid out inside its card, adjacent slices carrying different fills, and the active variant marking exactly one slice. The radius is measured by walking the path `d` **by command** (`M`/`L` take 2 numbers, `A` takes 7 with the endpoint last, `Z` takes 0): pairing the raw number run as `(x,y)` read an `A`'s radius operand as a point, so a correct ring at `r=112` measured a vertex at 490–525 and the check failed on good output. `tests/run.mjs` pins the same invariants over `chartMarkup()` with no browser, including which rule WINS for a polar slice (no per-series slice fill rule is emitted) rather than that the tone attribute exists.
-- `tests/verify-forced-colors.py`: the system-colour cases (the sparkline
-  line, its last-value dot and its area, each read as a computed paint and
-  compared to the platform's own value for the keyword) sat at one-tab
-  indent, outside the `for width in WIDTHS` loop. They ran once, after
-  `ctx.close()`, against a closed page: `TargetClosedError`, and the harness
-  reported 0 of 1 with no case measured. They belong inside the loop, where
-  the flip and read cases already were, and now run at 1280px and 390px.
-  `verify-forced-colors` reports 101/101 at `OEM_UI_FC_WIDTHS=1280,390`.
-
 ### Added
 - `install.sh --styles <list>` distributes a style: the style's
   `<name>.tokens.css`, `<name>.css` and (when it has one) `<name>.font.css`

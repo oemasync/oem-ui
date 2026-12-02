@@ -1,4 +1,5 @@
-/* =====================================================   cli-mono — component layer
+/* ============================================================
+   cli-mono — component layer
    Requires tokens.css + base.css.
 
    Every component is a plain, prefixed class (.cm-*). No build
