@@ -157,7 +157,7 @@ const MUTATIONS = [
 		name: 'the records showcase section is unlinked from the nav',
 		file: 'src/pages/[...family].astro',
 		from: "	'code', 'overlays', 'records'",
-		to: "	'code', 'overlays',",
+		to: "	'code', 'overlays'",
 		expectFail: 'the records section is not in the section index the nav is built from',
 	},
 	{

@@ -25,7 +25,7 @@ if os.environ.get('PLAYWRIGHT_BROWSERS_PATH') and not os.path.isdir(
         os.environ['PLAYWRIGHT_BROWSERS_PATH']):
     del os.environ['PLAYWRIGHT_BROWSERS_PATH']
 
-BASE = os.environ.get('CM_BASE', 'http://192.168.1.68:4321/')
+BASE = os.environ.get('OEM_UI_URL') or os.environ.get('CM_BASE', 'http://127.0.0.1:4321/')
 passed = failed = 0
 
 
