@@ -121,13 +121,13 @@ const MUTATIONS = [
 		expectFail: 'the showcase does not import Sparkline',
 	},
 	{
-		// The muted specimen's label names data, not a style. "retries,
+		// The muted specimen's label names data, not a style. "timeouts,
 		// muted" describes the palette, which is not what a reader of a
 		// chart needs to know.
 		name: 'the muted specimen label names a style again',
 		file: SHOW,
-		from: 'values={[9, 14, 11, 22, 19, 27]} tone="muted" label="retries, last 6 samples"',
-		to: 'values={[9, 14, 11, 22, 19, 27]} tone="muted" label="retries, muted"',
+		from: 'values={[9, 14, 11, 22, 19, 27]} tone="muted" label="timeouts, last 6 samples"',
+		to: 'values={[9, 14, 11, 22, 19, 27]} tone="muted" label="timeouts, muted"',
 		expectFail: 'a specimen sparkline label names a style, not data',
 	},
 ];
