@@ -69,8 +69,8 @@ mutation(
 mutation(
     "discovery: comparison hardcodes the src/ prefix",
     SCRIPT,
-    '\t\t\tsrc/styles/*) d="$t/${CD:-src/styles/cli-mono}/$(css_leaf "${dest#src/styles/}")" ;;',
-    '\t\t\tsrc/styles/*) d="$t/src/styles/cli-mono/$(css_leaf "${dest#src/styles/}")" ;;',
+    '\t\t\tsrc/js/*)     d="$t/${JD:-src/js}/${dest#src/js/}" ;;\n\t\t\tsrc/styles/*) d="$t/${CD:-src/styles/cli-mono}/$(css_leaf "${dest#src/styles/}")" ;;',
+    '\t\t\tsrc/js/*)     d="$t/${JD:-src/js}/${dest#src/js/}" ;;\n\t\t\tsrc/styles/*) d="$t/src/styles/cli-mono/$(css_leaf "${dest#src/styles/}")" ;;',
     expect_named="nested (web/src): a byte-identical consumer",
 )
 

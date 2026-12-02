@@ -528,13 +528,16 @@ for (const p of pats.flatMap(expand)) {
 				// `s.slice(0, s.indexOf('(function'))` truncates at a marker:
 				// the pattern is that marker, and the mutation deletes
 				// everything from it on.
+				// The harness takes the FIRST <script is:inline and the
+				// first </script> after it, so which inline script comes
+				// first is the whole edit and a second one is not a hazard.
 				from: raw.replaceScript
 					? '/<script is:inline/'
 					: (raw.from ?? raw.old ?? raw.find
 						?? firstReplaceArg(raw.apply ?? '') ?? firstIndexOfArg(raw.apply ?? '') ?? ''),
 				// `all: true` says the mutation applies to EVERY match, so a
 				// second hit in the other theme is expected, not a trap.
-				all: /\ball\s*:\s*true/.test(e.text),
+				all: /\ball\s*:\s*true/.test(e.text) || !!raw.replaceScript,
 				// (raw is the objectFields result for THIS entry; `fields`
 				// is still the previous entry here.)
 			};
