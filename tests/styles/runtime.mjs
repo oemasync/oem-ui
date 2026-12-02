@@ -403,6 +403,7 @@ check('init() binds the style toggle once, and stays idempotent', () => {
 		removeAttribute(n) {
 			delete this.attrs[n];
 		},
+		querySelector: () => null,
 	};
 	h.els.push(btn);
 	h.api.init();
@@ -428,12 +429,74 @@ check('the style toggle is labelled with the NEXT style', () => {
 		removeAttribute(n) {
 			delete this.attrs[n];
 		},
+		// A bare toggle: no [data-cm-style-next] node to keep current.
+		querySelector: () => null,
 	};
 	h.els.push(btn);
 	h.api.init();
 	assert(btn.attrs['aria-label'] === 'Switch to iris style', `label was ${JSON.stringify(btn.attrs['aria-label'])}`);
 	h.api.applyStyle('iris');
 	assert(btn.attrs['aria-label'] === 'Switch to void style', 'the label must name the next style after a change');
+});
+
+/* The label, the VISIBLE text and the tooltip are three views of one
+   fact, and the middle one is the one a sighted reader acts on. A
+   runtime that updates only aria-label renames the button for a screen
+   reader while the page still shows the style it just left, so the
+   button reads "iris" and switches to void. All three are asserted
+   after a real cycleStyle(), not only at init. */
+check('the style toggle updates its text and title, not only aria-label', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': 'void,iris' } });
+	const next = { textContent: 'iris' };
+	const btn = {
+		dataset: {},
+		attrs: {},
+		addEventListener: () => {},
+		setAttribute(n, v) {
+			this.attrs[n] = v;
+		},
+		removeAttribute(n) {
+			delete this.attrs[n];
+		},
+		querySelector(sel) {
+			return sel === '[data-cm-style-next]' ? next : null;
+		},
+	};
+	h.els.push(btn);
+	h.api.init();
+	assert(next.textContent === 'iris', `the visible text must name the next style, was ${JSON.stringify(next.textContent)}`);
+	assert(btn.attrs.title === 'Switch to iris style', `title was ${JSON.stringify(btn.attrs.title)}`);
+	h.api.cycleStyle();
+	assert(h.api.getStyle() === 'iris', `cycleStyle must land on iris, got ${h.api.getStyle()}`);
+	assert(next.textContent === 'void', `after a press the text must name void, was ${JSON.stringify(next.textContent)}`);
+	assert(btn.attrs.title === 'Switch to void style', `after a press the title was ${JSON.stringify(btn.attrs.title)}`);
+	assert(
+		btn.attrs['aria-label'] === 'Switch to void style',
+		`after a press the label was ${JSON.stringify(btn.attrs['aria-label'])}`,
+	);
+});
+
+/* A consumer's toggle may be a bare glyph with no text node at all.
+   Writing one would be a regression dressed as a fix, so the text is
+   only touched when it exists - and the title still updates. */
+check('a toggle with no text node still gets its title updated', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': 'void,iris' } });
+	const btn = {
+		dataset: {},
+		attrs: {},
+		addEventListener: () => {},
+		setAttribute(n, v) {
+			this.attrs[n] = v;
+		},
+		removeAttribute(n) {
+			delete this.attrs[n];
+		},
+		querySelector: () => null,
+	};
+	h.els.push(btn);
+	h.api.init();
+	h.api.cycleStyle();
+	assert(btn.attrs.title === 'Switch to void style', `title was ${JSON.stringify(btn.attrs.title)}`);
 });
 
 /* ---------------- result ---------------- */

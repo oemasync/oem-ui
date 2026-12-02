@@ -89,6 +89,19 @@ interface Props {
 	 * does nothing when pressed - for a thumb and for a screen reader.
 	 */
 	groups?: { label: string; links: Link[] }[];
+	/**
+	 * The styles this page offers, in cycle order: `['void', 'iris']`.
+	 * With two or more, the header renders a style toggle beside the
+	 * theme toggle; with fewer it renders nothing, so a page with one
+	 * style is byte-identical to one written before the axis existed.
+	 *
+	 * The BUTTON ships no label of its own beyond the next style's name:
+	 * the runtime sets `aria-label` ("Switch to iris style") and
+	 * `aria-pressed` on every `[data-cm-style-toggle]` at init and after
+	 * each change, so the accessible name is never a build-time guess
+	 * that goes stale the moment the visitor switches.
+	 */
+	styles?: string[];
 }
 
 const {
@@ -99,7 +112,23 @@ const {
 	extraLinks = [],
 	rail = false,
 	groups = [],
+	styles = [],
 } = Astro.props;
+
+/* One style is not a switch. The list is normalised the same way the
+   guard and the runtime normalise `data-cm-styles`, so a trailing comma
+   in a page's declaration cannot produce a phantom style here. */
+const styleList = styles.map((s) => String(s).trim()).filter(Boolean);
+const showStyleToggle = styleList.length > 1;
+/* The label names the style the button switches TO, which is the next
+   entry after the one the page declares as current. The runtime
+   overwrites both this and the aria-label on init, so this is the
+   no-JS name and the pre-hydration name, not the authority. */
+const currentStyle = styleList[0] ?? 'void';
+const nextStyle =
+	styleList.length > 1
+		? styleList[(styleList.indexOf(currentStyle) + 1) % styleList.length]
+		: '';
 
 /* A link can be current in two ways, and conflating them is a real bug.
    `active` is a statement about WHERE YOU ARE (one link, the current page);
@@ -244,6 +273,36 @@ const currentPath = Astro.url.pathname;
 					</button>
 				)
 			}
+			{/* Beside the theme toggle, and the SAME class on purpose:
+			    `.cm-icon-btn` is 44px at every pointer, so the two
+			    controls in this row match. A second class here would
+			    be a class no stylesheet declares - the suite fails
+			    that by name, and it is right: it builds, ships and
+			    styles nothing.
+
+			    `aria-label`, `aria-pressed`, the visible next-style
+			    text and the title are ALL the runtime's. It writes
+			    them from the live list on <html> at init and after
+			    every change, so none of the four can disagree with
+			    what a press will actually do. The label and title
+			    here are the no-JS values only. */}
+			{showStyleToggle && (
+				<button
+					class="cm-icon-btn"
+					type="button"
+					data-cm-style-toggle
+					aria-label={`Switch to ${nextStyle} style`}
+					title={`Switch to ${nextStyle} style`}
+				>
+					{/* The size lives in components.css (`.cm-icon-btn
+					    [data-cm-style-next]`), not here: AGENTS rule 1
+					    forbids a raw value in markup, and a rule in this
+					    component's <style> block would move that block in
+					    EVERY page, breaking the byte-identical contract
+					    the no-prop output ships under. */}
+					<span class="cm-header__style-label" data-cm-style-next aria-hidden="true">{nextStyle}</span>
+				</button>
+			)}
 			{
 				extraLinks.map((l) => (
 					<a
