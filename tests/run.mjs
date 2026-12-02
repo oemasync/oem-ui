@@ -10,7 +10,7 @@
  * checks execute the actual cli-mono.js runtime against a minimal fake DOM so a
  * regression in the theme logic fails the build.
  */
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, appendFileSync, statSync, rmSync, readdirSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, appendFileSync, statSync, rmSync, readdirSync, renameSync, cpSync } from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -816,7 +816,7 @@ console.log('\nastro components');
 // scripts/install.sh now installs whatever is IN the directory, so the
 // list has to be derived the other way round or the two drift apart again:
 // this check fails when a component exists on disk but is not claimed here.
-const astroFiles = ['Head.astro', 'Header.astro', 'HeaderLink.astro', 'Footer.astro', 'PageHead.astro', 'PostHead.astro', 'PostRow.astro', 'StatusStrip.astro', 'Card.astro', 'CodeBlock.astro', 'Meter.astro', 'Stat.astro', 'SectionHead.astro', 'TimelineItem.astro', 'DataTable.astro', 'Alert.astro', 'Avatar.astro', 'Chip.astro', 'Kbd.astro', 'Crumbs.astro', 'Progress.astro', 'Pager.astro', 'Dialog.astro', 'Tabs.astro', 'Back.astro', 'Search.astro', 'Field.astro', 'Kv.astro', 'State.astro', 'Project.astro', 'Endpoint.astro', 'Param.astro', 'Tree.astro', 'Callout.astro', 'Diff.astro', 'Trace.astro', 'TraceStep.astro', 'config.ts', 'current.ts'];
+const astroFiles = ['Head.astro', 'Header.astro', 'HeaderLink.astro', 'Footer.astro', 'PageHead.astro', 'PostHead.astro', 'PostRow.astro', 'StatusStrip.astro', 'Card.astro', 'CodeBlock.astro', 'Meter.astro', 'Sparkline.astro', 'Stat.astro', 'SectionHead.astro', 'TimelineItem.astro', 'DataTable.astro', 'Alert.astro', 'Avatar.astro', 'Chip.astro', 'Kbd.astro', 'Crumbs.astro', 'Progress.astro', 'Pager.astro', 'Dialog.astro', 'Tabs.astro', 'Back.astro', 'Search.astro', 'Field.astro', 'Kv.astro', 'State.astro', 'Project.astro', 'Endpoint.astro', 'Param.astro', 'Tree.astro', 'Callout.astro', 'Diff.astro', 'Trace.astro', 'TraceStep.astro', 'config.ts', 'current.ts', 'families.ts'];
 for (const f of astroFiles) {
 	check(`ships src/astro/${f}`, () => {
 		// Assert the file is ON DISK, not merely named in this list. A list
@@ -3423,8 +3423,6 @@ const showcaseIndex = (() => {
 	return m[1].split(',').map((x) => x.trim().replace(/^['"]|['"].*$/g, '')).filter(Boolean);
 })();
 
-
-
 // The rail is a scroll-spy: it highlights whichever section you are in, so
 // the nav order and the DOM order are the SAME list stated twice. Shipped
 // broken once already — the nav said `lists -> ... -> layout -> forms`
@@ -3459,7 +3457,10 @@ check('the showcase declares one section index, and the nav is built from it', (
 			'the grouped rail derives its rows from a slice without checking that the slices cover every section');
 		// The sizes must actually sum to the index, or the runtime guard is
 		// the only thing standing between a typo and an unreachable section.
-		const sizes = [...page.matchAll(/\["[\w-]+",\s*(\d+)\]/g)].map((m) => Number(m[1]));
+		// They are read from families.ts, where the rail's groups are now
+		// declared, rather than from this page - the same sum, one source.
+		const mod = read('src/astro/families.ts');
+		const sizes = [...mod.matchAll(/\[\s*['\"][\w-]+['\"],\s*(\d+)\s*\]/g)].map((m) => Number(m[1]));
 		const total = sizes.reduce((a, b) => a + b, 0);
 		const count = decl[1].split(',').map((x) => x.trim().replace(/^['\"]|['\"].*$/g, '')).filter(Boolean).length;
 		assert(sizes.length >= 2, `the grouped rail lists ${sizes.length} group(s); grouping one group is not grouping`);
@@ -9040,7 +9041,6 @@ check('shadcn-parity: the drawn shortcut, the toast vocabulary, the sticky chrom
 		assert(html.includes('data-cm-validate-mode="blur"'), 'the blur-mode form is gone');
 	});
 
-
 check('a variant is only called demonstrated if it differs from its base', () => {
 	// The trap this closes: `.cm-tag--accent { color: var(--ink) }` beside
 	// `.cm-tag { color: var(--ink-dim) }` LOOKS like a variant, ships to
@@ -9212,7 +9212,6 @@ check('a variant is only called demonstrated if it differs from its base', () =>
 		assert(!/\.cm-(attach|quiz)[^{]*\{[^}]*border-radius/.test(css),
 			'sharp corners only - no radius in attachment/quiz');
 	});
-
 
 /* --- shadcn parity: the message scroller --- */
 check('shadcn-parity: message scroller mirrors their state contract', () => {
@@ -11142,7 +11141,11 @@ check('SectionHead: the action slot renders the control, and the title keeps its
 	// rpm hand-writes this block 18 times with a button in it. Without a
 	// demonstrated action, the slot is an untested branch and the component
 	// does not cover the shape that motivated it.
-	assert(/class="cm-head-row__action"><span><button[^>]*class="cm-btn/.test(built),
+	// The whitespace between the slot's <span> and its <button> is \s* rather
+	// than nothing: compressHTML:false (M6) now ships the newline the source
+	// contains, and a check that demanded byte-adjacency would fail on correct
+	// markup. The substance asserted is unchanged - a real .cm-btn in the slot.
+	assert(/class="cm-head-row__action"><span>\s*<button[^>]*class="cm-btn/.test(built),
 		'the action slot never renders a control on the built page');
 	// A section title beside an action must not push the action under
 	// itself: the action is pushed to the far end with margin-left:auto.
@@ -11168,7 +11171,6 @@ check('SectionHead: the slot renders the caller markup, and does not escape it',
 	const src = read('src/astro/SectionHead.astro');
 	assert(!/omiinaya|mrxlab/.test(src), 'SectionHead must not hardcode site identity');
 });
-
 
 /* ---------- the side sheet is a modifier, not a second component ---------- */
 
@@ -14282,7 +14284,6 @@ check('the scoped entry and the library tokens cannot drift apart', () => {
 	});
 }
 
-
 // ---------- shadcn-parity: outline button + range slider ----------
 check("the outline button variant exists and inverts on hover", () => {
 	const css = read("src/styles/components.css");
@@ -14361,7 +14362,6 @@ check("the input group collapses to one hairline", () => {
 	assert(!/\.cm-input-group[^{]*\{[^}]*margin-left: -/.test(css),
 		"the seam must be a collapsed border, never a negative margin");
 });
-
 
 // ---------- shadcn-parity: OTP input + command palette ----------
 {
@@ -14508,7 +14508,6 @@ check("the input group collapses to one hairline", () => {
 			'a connector keyed to .cm-step:not(:last-child) can never match - target the li');
 	});
 }
-
 
 // ---------- shadcn-parity: popover + combobox ----------
 {
@@ -15070,7 +15069,6 @@ check('shadcn-parity: dropdown depth carries the documented item kinds', () => {
 	}
 });
 
-
 /* --- generated scoped entries: the fleet check that can see them ------ */
 /*
  * MAP and ALT name the files a CONSUMER copies. Nothing in the checker
@@ -15209,7 +15207,6 @@ check('the scoped-entry generator emits EVERY z token, not a sample', () => {
 	}
 	rmSync(dir, { recursive: true, force: true });
 });
-
 
 /* --- batch 19: data table depth -------------------------------------- */
 /*
@@ -15703,7 +15700,6 @@ check('the sidebar specimen: registered, opted in, every affordance the JS route
 	assert(subs >= 1 && subs === (html.match(/aria-controls="sb-sub-/g) || []).length,
 		'every submenu trigger must carry data-cm-sidebar-sub and own its list');
 });
-
 
 /* ---------- shadcn-parity: batch 21 - select / tabs / accordion depth ----------
    The gap was "'class exists' without documented behaviour": these checks
@@ -17826,13 +17822,21 @@ check('every rail row resolves in the document it is rendered in', () => {
 
 check('the family routes derive from the one group list, not a restated one', () => {
 	const page = read('src/pages/[...family].astro');
-	// The route file names the families twice: once in getStaticPaths (which
-	// cannot see component scope) and once as sizes in NAV_GROUP_SIZES. Two
-	// lists drift, so the suite requires them to agree exactly.
-	const routes = [...page.matchAll(/^\s*'([a-z]+)',?\s*$/gm)].map((m) => m[1]);
-	const sizes = [...page.matchAll(/\["([\w-]+)",\s*\d+\]/g)].map((m) => m[1]);
-	assert(sizes.length >= 2, 'NAV_GROUP_SIZES is gone');
-	const inRoutes = FAMILY_LIST.filter((f) => page.includes(`'${f}'`));
+	// The route file must IMPORT the list, not declare it. A restated list
+	// here - as plain strings in getStaticPaths, or as [name, size] pairs -
+	// is the second ledger this check exists to prevent, so the assertion
+	// is on the absence of a declaration and the presence of the import.
+	assert(/import\s*\{[^}]*\bFAMILIES\b[^}]*\}\s*from\s*'\.\.\/astro\/families'/.test(page),
+		'the showcase does not import FAMILIES from astro/families');
+	assert(!/const\s+FAMILIES\s*=/.test(page),
+		'the showcase declares its own FAMILIES - a second list that can drift from the module');
+	assert(!/const\s+NAV_GROUP_SIZES\s*=/.test(page),
+		'the showcase declares its own NAV_GROUP_SIZES - a second list that can drift from the module');
+	// And the module still carries the sizes the rail is built from.
+	const mod = read('src/astro/families.ts');
+	const sizes = [...mod.matchAll(/\[\s*'([\w-]+)',\s*\d+\s*\]/g)].map((m) => m[1]);
+	assert(sizes.length >= 2, 'families.ts declares no [name, size] pairs');
+	const inRoutes = FAMILY_LIST.filter((f) => page.includes(`'${f}'`) || mod.includes(`'${f}'`));
 	assert(inRoutes.length === FAMILY_LIST.length, 'a family in the suite list is not routable');
 	for (const f of sizes) {
 		assert(inRoutes.includes(f), `${f} is a rail group but has no route, so its rows cannot resolve`);
@@ -18231,7 +18235,7 @@ console.log('\ncontract: typeset (the markdown styling system)');
 			+ 'gate exists to prevent');
 	});
 
-	check('hero: the gradient stops fall back to currentColor, never to transparent', () => {
+	check('hero: the gradient stops fall back to an opaque ink, never to transparent', () => {
 		const body = ruleBody('.cm-grad-text') || '';
 		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
 		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');
@@ -18241,11 +18245,20 @@ console.log('\ncontract: typeset (the markdown styling system)');
 		// The ANGLE is not a colour and has its own correct default - it is
 		// not a stop, and holding it to the colour rule would push the
 		// real failure (a transparent colour) out of the test's reach.
-		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*([^)]+)\)/g)) {
-			assert(m[2].trim() === 'currentColor',
+		// A fallback is either a nested `var(...)` or one bare token, and the
+		// lazy tail has to allow both: `[^)]+` stopped at the first `)` -
+		// inside `var(--ink)` - and compared the truncated `var(--ink`, and a
+		// plain `[\s\S]*?\)\)` cannot tell `var(--ink))` from the real close.
+		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*((?:var\([^)]*\)|[^,)]*))\)/g)) {
+			// The fallback is a REAL colour, and it has to be: the clip paints
+			// the glyphs with the gradient and sets `color: transparent`, so the
+			// element's own currentColor is transparent - a20 measured both hero
+			// specimens painting two rgba(0,0,0,0) stops, i.e. no text at all.
+			// `--ink` is the theme's opaque ink, so an unset stop is flat text.
+			assert(m[2].trim() === 'var(--ink)',
 				`${m[1]} falls back to \`${m[2].trim()}\`; a colour stop must degrade to `
-				+ 'currentColor, because a missing stop must never be the difference between '
-				+ 'readable and invisible');
+				+ 'var(--ink), because currentColor is transparent under the clip and a '
+				+ 'missing stop must never be the difference between readable and invisible');
 		}
 		assert(/var\(\s*--cm-grad-angle\s*,/.test(body), 'the angle has no fallback');
 		// The library is zero-chroma, so it must not ship a stop of its own.
@@ -18347,7 +18360,6 @@ console.log('\ncontract: typeset (the markdown styling system)');
 		assert(/consumer/i.test(sec), 'the hero section does not say who owns the colour');
 	});
 }
-
 
 /* ================= the scoped prose contract =================
    `.cm-prose` declares only `color` and `font-size` in components.css. Every
@@ -20265,7 +20277,6 @@ check('batch 41: a binding that carries an ACTION is also clickable, because a p
 	assert(f.link.clicks === 0 && f.mod.clicks === 0,
 		'a click on the scope fired a chord binding, or the handler recursed into el.click()');
 });
-
 
 // ---------- print mode (batch 42) ----------
 console.log('\nprint mode');
@@ -22245,7 +22256,12 @@ check('the built page renders <Param> in both modes with the right marks', () =>
 	// wrapper equivalent, not merely similar). Count instead: with the
 	// wrapper specimen present there must be TWO occurrences of the full
 	// id/required/string/path/desc sequence, not one.
-	const idRows = (built.match(/cm-param__name">id<span class="cm-param__req">\*<\/span><\/span><span class="cm-param__type">string<\/span><span class="cm-param__in">path<\/span>/g) || []).length;
+	// `\s*` across the source's newlines, never a wildcard: compressHTML:false
+	// (M6) ships the .astro indentation the wrapper's template contains, so
+	// the spans are no longer byte-adjacent - but only whitespace may sit
+	// between them. A gap that could match arbitrary markup would let one row
+	// be counted as two, or a row be matched across its neighbours.
+	const idRows = (built.match(/cm-param__name">\s*id\s*<span class="cm-param__req">\*<\/span>\s*<\/span>\s*<span class="cm-param__type">string<\/span>\s*<span class="cm-param__in">path<\/span>/g) || []).length;
 	assert(idRows === 2,
 		`expected 2 rendered "id" parameter rows (the hand-built one and the <Param> wrapper's), got ${idRows} - the wrapper's name-mode specimen never reached the DOM, or no longer matches the hand-built row it is proven equivalent to`);
 	// Status mode: the err-tier specimen's text is unique to the wrapper
@@ -22350,7 +22366,9 @@ check('the built page renders <Tree> with root attrs on only the outer ul, and t
 	assert(ariaLabelCount === 1,
 		`expected exactly 1 aria-label in the wrapper's rendered subtree, got ${ariaLabelCount} - a nested <ul> is repeating the root's own label`);
 	// The closed "tests/" branch must carry no `open` attribute at all.
-	const testsIdx = rendered.indexOf('tests/</summary>');
+	// `\s*` after the label: compressHTML:false (M6) ships the newline the
+	// source contains between `tests/` and `</summary>`.
+	const testsIdx = rendered.search(/tests\/\s*<\/summary>/);
 	assert(testsIdx !== -1, 'the wrapper specimen never rendered its "tests/" branch');
 	const testsDetailsStart = rendered.lastIndexOf('<details class="cm-disclosure"', testsIdx);
 	const betweenTestsDetailsAndSummary = rendered.slice(testsDetailsStart, testsIdx);
@@ -22358,7 +22376,11 @@ check('the built page renders <Tree> with root attrs on only the outer ul, and t
 		'the wrapper\'s closed "tests/" branch carries an open attribute - a branch given no open prop must default to closed, matching the platform default');
 	// The href-less "LICENSE" leaf must fall back to href="#", not render
 	// without an href (which would be a dead, unfocusable row).
-	assert(/<a class="cm-tree__row" href="#">LICENSE<\/a>/.test(rendered),
+	// `\s*` for the source's newline+indent: compressHTML:false (M6) ships the
+	// whitespace the .astro file contains between the anchor and its label.
+	// Whitespace only - a wildcard here could match past this leaf into a
+	// later one and report a fallback that never happened.
+	assert(/<a class="cm-tree__row" href="#">\s*LICENSE\s*<\/a>/.test(rendered),
 		'the wrapper\'s href-less "LICENSE" leaf did not fall back to href="#" - it rendered either with no href at all, or with the wrong one');
 });
 
@@ -22692,13 +22714,17 @@ check('the built page renders <Diff> identically through the wrapper: every op, 
 	const at = built.indexOf('id="diff"');
 	assert(at > 0, 'the built page has no #diff section');
 	const sec = built.slice(at, built.indexOf('</section>', at));
-	assert(/<li class="cm-diff__row" data-op="create" aria-label="create: new field"><span class="cm-diff__op">create<\/span><span class="cm-diff__val">new field: <code>api_key<\/code><\/span><\/li>/.test(sec),
+	// `\s*` where the source has a newline: compressHTML:false (M6) now ships
+	// it. The substance is unchanged - the same tags in the same order with the
+	// same classes and the same text, which is what "identically through the
+	// wrapper" means.
+	assert(/<li class="cm-diff__row" data-op="create" aria-label="create: new field">\s*<span class="cm-diff__op">create<\/span>\s*<span class="cm-diff__val">\s*new field: <code>api_key<\/code>\s*<\/span>\s*<\/li>/.test(sec),
 		'the built create row does not match the pre-wrapper markup exactly');
-	assert(/<li class="cm-diff__row" data-op="update" aria-label="update: url base"><span class="cm-diff__op">update<\/span><span class="cm-diff__val">url base: <del class="cm-diff__del">http:\/\/old<\/del> → <ins class="cm-diff__ins">https:\/\/new<\/ins><\/span><\/li>/.test(sec),
+	assert(/<li class="cm-diff__row" data-op="update" aria-label="update: url base">\s*<span class="cm-diff__op">update<\/span>\s*<span class="cm-diff__val">\s*url base: <del class="cm-diff__del">http:\/\/old<\/del> → <ins class="cm-diff__ins">https:\/\/new<\/ins>\s*<\/span>\s*<\/li>/.test(sec),
 		'the built update row does not match the pre-wrapper markup exactly');
-	assert(/<li class="cm-diff__row" data-op="delete" aria-label="delete: legacy_port"><span class="cm-diff__op">delete<\/span><span class="cm-diff__val">legacy_port<\/span><\/li>/.test(sec),
+	assert(/<li class="cm-diff__row" data-op="delete" aria-label="delete: legacy_port">\s*<span class="cm-diff__op">delete<\/span>\s*<span class="cm-diff__val">\s*legacy_port\s*<\/span>\s*<\/li>/.test(sec),
 		'the built delete row does not match the pre-wrapper markup exactly');
-	assert(/<details><summary>3 unchanged<\/summary>/.test(sec),
+	assert(/<details>\s*<summary>\s*3 unchanged\s*<\/summary>/.test(sec),
 		'the built fold summary does not read "3 unchanged"');
 	const sameInFold = (sec.slice(sec.indexOf('<details>')).match(/data-op="same"/g) || []).length;
 	assert(sameInFold === 3, `expected 3 same rows inside the fold, found ${sameInFold}`);
@@ -22751,4 +22777,1013 @@ check('the workbench specimens are in the showcase and the README', () => {
 	const readme = read('README.md');
 	assert(/### Dense workbench — `\.cm-dense`/.test(readme), 'the README does not document .cm-dense');
 	assert(/### Property list — `\.cm-props`/.test(readme), 'the README does not document .cm-props');
+});
+
+/* ---------- visual audit D1: the CSS component defects ----------
+   Every check below is a SOURCE check for a defect that was only visible
+   in a rendered page (WebKit, 1440x900 and 390x844, both themes). Each
+   one names the measured symptom in its failure message, so a regression
+   says what broke rather than which line moved. */
+
+check('D1 H1: the gradient headline keeps its gate and its fallbacks, and declares no stops', () => {
+	const css = read('src/styles/components.css');
+	// `ruleBodies` cannot reach inside an @supports block: its regex reads
+	// the INNER rule as the at-rule's body, so the selector never appears
+	// and a rule that only exists inside a gate reads as absent. That is a
+	// silent wrong answer, so the gated body comes from the at-rule walker.
+	const body = allAtRuleBodies(css, '@supports ((background-clip: text) or (-webkit-background-clip: text))');
+	assert(body, '.cm-grad-text has no rule of its own');
+	// The defect: the stops fell back to currentColor while the same rule
+	// set color: transparent, so the fallback was transparent by
+	// construction and the headline painted nothing.
+	assert(!/var\(--cm-grad-from,\s*currentColor\)/.test(body),
+		'the leading stop falls back to currentColor, which this rule sets to transparent - the headline paints nothing');
+	assert(!/var\(--cm-grad-to,\s*currentColor\)/.test(body),
+		'the trailing stop falls back to currentColor, which this rule sets to transparent');
+	assert(/var\(--cm-grad-from,\s*var\(--ink\)\)/.test(body),
+		'the leading stop does not fall back to --ink, so a missing stop is invisible text');
+	assert(/var\(--cm-grad-to,\s*var\(--ink\)\)/.test(body),
+		'the trailing stop does not fall back to --ink');
+	// ...and the element declares NO stop of its own. A declaration here
+	// would beat the inherited value, so the documented shape - the stops
+	// set on the PARENT (README, and the hero specimen in the showcase) -
+	// would paint flat ink instead of a gradient. The var() fallback is
+	// what covers an unset stop; a declaration is not needed for that and
+	// breaks the parent-set case. Only the gradient rule is read: the
+	// shimmer gate contributes its own body to `allAtRuleBodies`, and a
+	// needle that far away would make this assertion pass or fail on the
+	// wrong component.
+	const grad = /\.cm-grad-text\s*\{([\s\S]*?)\n	\}/.exec(body);
+	assert(grad, '.cm-grad-text has no rule of its own inside the gate');
+	assert(!/--cm-grad-(from|to|angle)\s*:/.test(grad[1]),
+		'the element must not override the stops or angle a parent sets');
+	// The gate stays: without the clip the rule's own `color: transparent`
+	// is invisible text, and the stop sign has to land after the gate.
+	assert(/@supports[^{]*background-clip[^{]*\{\s*\.cm-grad-text/.test(css),
+		'.cm-grad-text is not behind an @supports gate, so an engine without background-clip paints it transparent');
+	const none = ruleBodies(css, '.cm-grad-text--none').join('\n');
+	assert(/background-image:\s*none/.test(none), '.cm-grad-text--none no longer clears the gradient');
+	assert(/color:\s*inherit/.test(none), '.cm-grad-text--none leaves the text transparent');
+});
+
+check('D1 H2: a closed preview dialog or lightbox is in flow, not over the page', () => {
+	const css = read('src/styles/components.css');
+	const dialog = ruleBodies(css, 'dialog.cm-dialog--spec:not([open])').join('\n');
+	// POSITION is the root cause, not size: the UA sheet is
+	// `position: fixed`, so the box is out of flow and `height: 100%`
+	// resolves against the page. A `height: auto` on a fixed box still
+	// floats over the prose after it, which is exactly what shipped.
+	assert(/position:\s*static/.test(dialog),
+		'a closed .cm-dialog--spec is not position: static, so the UA fixed positioning floats it over the prose');
+	assert(/height:\s*auto/.test(dialog),
+		'a closed .cm-dialog--spec keeps height:100%, so the sheet preview fills the containing block instead of its own content');
+	assert(!/height:\s*100%/.test(dialog),
+		'a closed .cm-dialog--spec is height:100% - the sheet fills the containing block instead of its own content');
+	const lb = ruleBodies(css, 'dialog.cm-lightbox--spec:not([open])').join('\n');
+	// The live specimen in the showcase carries no inline style, so the
+	// property has to come from here or the UA `position: absolute` wins.
+	assert(/position:\s*static/.test(lb),
+		'a closed .cm-lightbox--spec is not position: static, so the UA absolute positioning floats it over the page');
+	assert(/width:\s*100%/.test(lb) && !/width:\s*100vw/.test(lb),
+		'a closed .cm-lightbox--spec keeps 100vw, so the preview covers the page rather than sitting in it');
+	assert(/height:\s*auto/.test(lb) && !/height:\s*100vh/.test(lb),
+		'a closed .cm-lightbox--spec keeps 100vh - the preview is the viewport, not a frame');
+	assert(/max-width:\s*22rem/.test(lb), 'the lightbox preview lost its column cap');
+	// The live dialog keeps every UA rule; only the specimen class is overridden.
+	assert(/\.cm-lightbox\s*\{[^}]*100vw/.test(css), '.cm-lightbox itself lost 100vw, so a real viewer is no longer full-viewport');
+});
+
+check('D1 H4: the guide resets grid-row on a phone and the now-line is out of flow', () => {
+	const css = read('src/styles/components.css');
+	// Mobile: resetting only grid-column leaves the desktop row number in
+	// force, so every program of a channel returns to the row its label
+	// claimed and the agenda collapses.
+	const mobile = allAtRuleBodies(css, '@media (max-width: 640px)');
+	const reset = /\.cm-guide__channel-label,\s*\.cm-guide__program\s*\{([^}]*)\}/.exec(mobile);
+	assert(reset, 'the mobile guide no longer resets the channel label and program together');
+	assert(/grid-column:\s*1/.test(reset[1]), 'the mobile guide does not reset grid-column to 1');
+	assert(/grid-row:\s*auto/.test(reset[1]),
+		'the mobile guide does not reset grid-row, so programs land on the desktop row their label claimed');
+	// The now-line is a MARKER: auto-placed it became a grid item and
+	// generated an empty row of its own under the last channel.
+	const now = ruleBodies(css, '.cm-guide__now-line').join('\n');
+	assert(/position:\s*absolute/.test(now),
+		'.cm-guide__now-line is in flow, so it generates a grid row of its own (an empty 40px row on desktop)');
+	assert(!/position:\s*sticky/.test(now), '.cm-guide__now-line is sticky again, which auto-places it as a grid item');
+});
+
+check('D1 H5: a table action icon is sized by the component', () => {
+	const css = read('src/styles/components.css');
+	const svg = ruleBodies(css, '.cm-table__action svg').join('\n');
+	assert(svg, '.cm-table__action svg has no rule');
+	assert(/width:\s*1em/.test(svg) && /height:\s*1em/.test(svg),
+		'.cm-table__action svg has no size, so a 24-viewBox <svg> MEASURED 0x0 in the resolved flex row');
+});
+
+check('D1 H7: trace text is inset from the icon geometry, not a fixed step', () => {
+	const css = read('src/styles/components.css');
+	const item = ruleBodies(css, '.cm-trace__item').join('\n');
+	// The inset must clear the icon's FAR edge: the icon starts one step in
+	// and is --trace-icon wide, so the text needs --space-1 + --trace-icon
+	// + a gap. A formula that adds the icon size to the icon's own start
+	// (or omits the start) leaves the marker over the first ink.
+	assert(/padding-inline-start:\s*calc\(var\(--trace-icon\)\s*\+\s*var\(--space-1\)\s*\+\s*var\(--space-2\)\)/.test(item),
+		'the trace text inset does not clear the icon\'s far edge (icon start + icon size + gap), so the marker covers the first ink');
+	// The icon size is a TOKEN, not a literal re-declared on the item: a
+	// consumer that retypes the marker must move the text with it.
+	const tokens = read('src/styles/tokens.css');
+	assert(/^\s*--trace-icon:\s*var\(--space-7\)/m.test(tokens),
+		'--trace-icon is not declared in tokens.css, so every var() that names it is invalid and the text inset collapses');
+	const icon = ruleBodies(css, '.cm-trace__icon').join('\n');
+	assert(/width:\s*var\(--trace-icon/.test(icon) && /height:\s*var\(--trace-icon/.test(icon),
+		'.cm-trace__icon does not size from --trace-icon, so the text inset and the icon can disagree');
+	assert(/inset-inline-start:\s*var\(--space-1\)/.test(icon),
+		'the icon is not one step in from the item edge, so the text inset and the icon disagree');
+	const rail = ruleBodies(css, '.cm-trace__item::before').join('\n');
+	assert(/inset-inline-start:\s*calc\(var\(--space-1\)\s*\+\s*\(var\(--trace-icon\)\s*\/\s*2\)\)/.test(rail),
+		'the rail is not centred on the icon, so the connector and the marker drift apart');
+});
+
+check('D1 M4: the "me" bubble obeys the row alignment', () => {
+	const css = read('src/styles/components.css');
+	const rule = ruleBodies(css, '.cm-msg--end .cm-msg__body > .cm-bubble').join('\n');
+	assert(rule, 'there is no rule making the end row\'s bubble obey align-items');
+	assert(/align-self:\s*flex-end/.test(rule),
+		'.cm-bubble stays align-self: flex-start, which beats the container and leaves the "me" bubble hard left');
+});
+
+check('D1 M5: the unread badge hangs off the corner, derived from its own size', () => {
+	const css = read('src/styles/components.css');
+	const badge = ruleBodies(css, '.cm-guildrail__badge').join('\n');
+	// The defect: a flat quarter-step inset while the badge is --space-4
+	// tall, so the badge sat ON the monogram (MEASURED 17.3px of "AR").
+	// The fix must not reintroduce that by a percentage: an inset
+	// percentage resolves against the CONTAINING BLOCK (the 44px item),
+	// so `-50%` is -22px and the badge leaves the item entirely - over
+	// the item above, and clipped by the rail for the first one.
+	assert(!/inset-(block|inline)-(start|end):\s*calc\(-50%/.test(badge),
+		'the badge offset is a percentage of the containing block (-50% of the 44px item), not of the badge - it leaves the item');
+	assert(/inset-block-start:\s*calc\(0px - var\(--space-1\)\)/.test(badge),
+		'the badge does not sit one rail gap above the item, so its top does not clear the previous item');
+	assert(/inset-inline-end:\s*calc\(0px - var\(--space-2\)\)/.test(badge),
+		'the badge does not clear the item by --space-2 on the trailing edge');
+	assert(/max-inline-size:\s*var\(--tap\)/.test(badge),
+		'a two-digit count is not width-bounded, so it can break the 44px square');
+	// The rail is the clip rect (overflow-y: auto), so the first item's
+	// badge needs the rail to keep padding above the first item.
+	const rail = ruleBodies(css, '.cm-guildrail').join('\n');
+	assert(/padding-block-start:\s*var\(--space-2\)/.test(rail),
+		'the rail clips the first badge at its top edge - it needs padding-block-start');
+	assert(/overflow-y:\s*auto/.test(rail), 'the rail is no longer the scroll clip this padding exists for');
+});
+
+check('D1 M7: a hint takes its contrast from a token, never from opacity', () => {
+	const css = read('src/styles/components.css');
+	const hint = ruleBodies(css, '.cm-hint').join('\n');
+	assert(hint, '.cm-hint has no rule');
+	assert(!/opacity:/.test(hint),
+		'.cm-hint uses opacity, which composites against whatever is behind it - the same class measured 5.81:1 on a panel and 2.25:1 on the page');
+	assert(/color:\s*var\(--ink-faint\)/.test(hint),
+		'.cm-hint does not take --ink-faint, the token the suite already holds to 4.5:1 on every surface');
+});
+
+check('D1 M11: a card in a ragged row sizes to its own content', () => {
+	const css = read('src/styles/components.css');
+	const card = ruleBodies(css, '.cm-card').join('\n');
+	assert(/height:\s*100%/.test(card),
+		'.cm-card lost height:100%, so cards in a stretched row no longer share a bottom edge');
+	const cell = ruleBodies(css, '.cm-cards > .cm-card').join('\n');
+	assert(cell && /height:\s*auto/.test(cell),
+		'.cm-card is height:100% inside .cm-cards, so align-items:start cannot make a short card short - it stretches to the row');
+	const row = ruleBodies(css, '.cm-cards').join('\n');
+	assert(/align-items:\s*start/.test(row), '.cm-cards no longer declines to stretch its items');
+});
+
+check('D1 L1: a sortable header button inherits the header typography', () => {
+	const css = read('src/styles/components.css');
+	const btn = ruleBodies(css, 'button.cm-table__sort').join('\n');
+	assert(btn, 'there is no button.cm-table__sort rule');
+	// `font: inherit` does NOT carry text-transform or letter-spacing.
+	assert(/text-transform:\s*inherit/.test(btn),
+		'a sortable header does not inherit text-transform, so it renders lowercase beside an uppercase TH');
+	assert(/letter-spacing:\s*inherit/.test(btn),
+		'a sortable header does not inherit letter-spacing, so it renders untracked beside a tracked TH');
+});
+
+check('D1 L2: the toast close glyph fits its own box', () => {
+	const css = read('src/styles/components.css');
+	const close = ruleBodies(css, '.cm-toast__close').join('\n');
+	assert(close, '.cm-toast__close has no rule');
+	assert(/inline-size:\s*var\(--tap\)/.test(close) && /block-size:\s*var\(--tap\)/.test(close),
+		'the toast close is not a --tap box, so the glyph overflows its own padding');
+	assert(/place-items:\s*center/.test(close), 'the toast close glyph is not centred in its box');
+	assert(/padding:\s*0/.test(close), 'the toast close keeps padding, so the glyph hangs out of its box');
+	const before = ruleBodies(css, '.cm-toast__close::before').join('\n');
+	assert(/inset:\s*0/.test(before),
+		'the toast close hit area reaches past its own box (inset is negative), which is what made the × overflow');
+});
+
+/* ================= chart geometry: the radial stays in its card, and
+   the slices are told apart (worker D3: H6, M3) =================
+   Both claims are pure geometry and paint over `chartMarkup()` output,
+   so they need no browser: the radial's radius bug was arithmetic in
+   the runtime (a band sized 2r/n walked the rings out to 2r, twice the
+   radius the plot was sized for, and the chart drew over its card's
+   own border), and the pie's flat disc was one fill for every slice. */
+{
+	const ctx = { module: { exports: {} }, window: {} };
+	vm.runInNewContext(runtimeSrc, ctx);
+	const markup = ctx.module.exports.chartMarkup;
+
+	/* Every COORDINATE PAIR in every polar path, in the chart's own
+	   viewBox units. The arc flags are dropped by COMMAND, not by value:
+	   an earlier version filtered on `n !== 0 && n !== 1` and threw away
+	   every real coordinate that happened to be 0 or 1 - which is most of
+	   a small arc's endpoints - so the measured radius came out as the
+	   radius OPERAND (397.33 against r=112) and a band's sweep read as a
+	   flag. An `A` command is 7 numbers (rx ry rot large sweep x y), so
+	   only its last pair is a point. */
+	const polarPaths = (out) => [...out.matchAll(/<path class="cm-chart__(slice|ring)"[^>]* d="([^"]+)"/g)]
+		.map((m) => {
+			const pts = [];
+			for (const seg of m[2].matchAll(/([MLAZ])([^MLAZ]*)/g)) {
+				const nums = (seg[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(Number);
+				// M carries an implicit L for every pair after the first,
+				// and both take 2 numbers, so the whole run is points.
+				if (seg[1] === 'M' || seg[1] === 'L') {
+					for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]);
+				} else if (seg[1] === 'A') {
+					for (let i = 0; i + 6 < nums.length; i += 7) pts.push([nums[i + 5], nums[i + 6]]);
+				}
+			}
+			return { cls: m[1], pts };
+		});
+
+	// chartMarkup(cfg, width) - the second argument is the WIDTH and the
+	// height comes from cfg.h. Passing 260 there sized the plot 640x240
+	// while the check measured against 260, so every radius was read
+	// against the wrong centre.
+	const radial = markup({
+		type: 'radial', title: 'r', h: 260, series: [{ key: 'a', label: 'A' }],
+		data: [{ x: 'jan', a: 5 }, { x: 'feb', a: 9 }, { x: 'mar', a: 2 },
+			{ x: 'apr', a: 7 }, { x: 'may', a: 4 }],
+	}, 640);
+
+	const W = 640, H = 260, cx = W / 2, cy = H / 2;
+	const r = Math.max(4, Math.min(W, H) / 2 - 18);
+	let worst = 0;
+	for (const p of polarPaths(radial)) {
+		for (const [x, y] of p.pts) worst = Math.max(worst, Math.hypot(x - cx, y - cy));
+	}
+	check('a radial chart keeps every ring and band inside the radius the plot was sized for', () => {
+		// H6. `thick = (r * 2) / n` put the twelfth ring at 2r, so the
+		// marks left the plot box entirely: measured on the built page,
+		// ring vertices at 224 against r=112.
+		assert(worst <= r + 0.5, `a mark reaches ${worst.toFixed(2)} against r=${r}`);
+	});
+
+	const bands = polarPaths(radial).filter((p) => p.cls === 'slice');
+	check('a radial band encodes its value as the arc SWEEP, not as a length that leaves its slot', () => {
+		// H6, second half. A band that grew radially described a radius
+		// and left the ring it was given; every band keeps one [r0,r1]
+		// and differs only in how far round it runs.
+		const slot = (Math.PI * 2) / 5;
+		const peak = 9;
+		const want = [5, 9, 2, 7, 4].map((v) => slot * 0.76 * (v / peak));
+		assert(bands.length === 5, `expected 5 bands, got ${bands.length}`);
+		bands.forEach((b, i) => {
+			/* The band's own sweep, from its OUTER arc's chord. The arc is
+			   drawn out along the start radius and back along the end one,
+			   so the chord between the two outer endpoints subtends
+			   exactly the swept angle at the centre - and unlike an
+			   atan2 difference it cannot come out as 2pi minus the answer,
+			   which is what the inner return arc (drawn counter-clockwise)
+			   does. The radii differ by the band's inset, so the chord is
+			   measured against the MEAN of the two. */
+			// pts is [outerStart, outerEnd, innerEnd, innerStart]: the
+			// outer arc is the one that runs from a0 to a0+sweep, so its
+			// chord is pts[0]..pts[1].
+			const [p0, p1] = b.pts;
+			const chord = Math.hypot(p0[0] - p1[0], p0[1] - p1[1]);
+			const mean = (Math.hypot(p0[0] - cx, p0[1] - cy)
+				+ Math.hypot(p1[0] - cx, p1[1] - cy)) / 2;
+			const sw = 2 * Math.asin(Math.min(1, chord / (2 * mean)));
+			assert(Math.abs(sw - want[i]) < 0.01,
+				`band ${i} sweeps ${sw.toFixed(4)}rad, want ${want[i].toFixed(4)}`);
+		});
+	});
+
+	const pie = markup({
+		type: 'pie', title: 'p', h: 260, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	const tones = [...pie.matchAll(/<path class="cm-chart__slice"[^>]*data-cm-tone="(\d+)"/g)].map((m) => m[1]);
+	const fills = [...pie.matchAll(/\.cm-chart__slice\[data-cm-k="s"\]\{fill:([^}]+)\}/g)].map((m) => m[1]);
+	check('every slice of a one-series pie names its own tone, so the slices are painted apart', () => {
+		// M3. Four shares under one series all carried data-cm-k="s", so
+		// the scoped rule painted one fill and the pie read as a disc.
+		assert(tones.length === 4, `expected a tone on 4 slices, got ${tones.length}`);
+		assert(new Set(tones).size === 4, `the tones repeat: ${tones.join(',')}`);
+		// The per-series rule is gone for a polar type, and that is the
+		// whole fix: the attribute alone was never the claim.
+		assert(fills.length === 0, `a polar chart still emits a per-series slice fill: ${fills.join(',')}`);
+	});
+
+	/* WHICH RULE WINS, not which attribute exists. A pie's slices are
+	   its rows, so `.cm-chart__slice{fill:var(--cm-chart-tone,…)}` has
+	   to be the rule that paints them: a per-series
+	   `#uid .cm-chart__slice[data-cm-k=…]{fill:…}` outranks it on
+	   specificity ((1,1,0) against (0,1,0)) and paints every share one
+	   colour no matter how many tones the markup carries. The first
+	   version of this check asserted the tone attribute and the
+	   per-slice rule and stayed green while the pie rendered as a flat
+	   disc, because both were true of the losing side. */
+	const polarTypes = ['pie', 'radial'];
+	const cartesian = ['line', 'area', 'bar'];
+	const styleOf = (out) => (out.match(/<style class="cm-chart__style">([\s\S]*?)<\/style>/) || [, ''])[1];
+	const seriesSliceRules = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.map((m) => ({ sel: m[1].trim(), body: m[2] }))
+		.filter((r) => /\.cm-chart__slice\b/.test(r.sel) && /(^|;)\s*fill\s*:/.test(r.body)
+			&& /data-cm-k=/.test(r.sel));
+	for (const type of polarTypes) {
+		const out = markup({
+			type, title: type, h: 260, series: [{ key: 's', label: 'S' }],
+			data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+		}, 640);
+		check(`a ${type} emits no per-series slice fill rule, so the tone rule is the one that wins`, () => {
+			assert(seriesSliceRules(styleOf(out)).length === 0,
+				`${type} emits ${seriesSliceRules(styleOf(out)).map((r) => r.sel).join(' | ')}`);
+		});
+	}
+	for (const type of cartesian) {
+		const out = markup({
+			type, title: type, h: 260, series: [{ key: 's', label: 'S' }],
+			data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }],
+		}, 640);
+		check(`a ${type} still paints its series through the per-series slice rule`, () => {
+			// The other half: the polar fix must not cost the cartesian
+			// charts their series colours.
+			assert(seriesSliceRules(styleOf(out)).length === 1,
+				`${type} emits ${seriesSliceRules(styleOf(out)).length} per-series slice fill rules`);
+		});
+	}
+
+	const sheet = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	// The rule that DECLARES the fill, not the first block whose selector
+	// starts with the class: `.cm-chart__slice` also opens the shared
+	// stroke/transition rule, so a first-match read measured that block
+	// and reported a missing fill.
+	const sliceRule = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.map((m) => ({ sel: m[1].trim(), body: m[2] }))
+		.find((r) => /\.cm-chart__slice\s*$/.test(r.sel) && /(^|;)\s*fill\s*:/.test(r.body));
+	check('the slice fill comes from the per-slice tone, not from the series', () => {
+		assert(sliceRule, '.cm-chart__slice has no rule that declares a fill');
+		assert(/fill:\s*var\(--cm-chart-tone,\s*var\(--ink-dim\)\)/.test(sliceRule.body),
+			`the slice fill is not the tone with a grey fallback: ${sliceRule.body.trim()}`);
+		// The five steps are declared, and only from tokens.css.
+		for (const n of [1, 2, 3, 4, 5]) {
+			assert(new RegExp(`\\.cm-chart__slice\\[data-cm-tone='${n}'\\][^{]*\\{[^}]*--cm-chart-tone:\\s*var\\(--chart-c${n}\\)`)
+				.test(sheet), `no tone ${n} rule for the slice`);
+		}
+		assert(!/#[0-9a-f]{3,6}\b/i.test(sliceRule.body), 'the slice rule hardcodes a colour');
+	});
+
+	const activePie = markup({
+		type: 'pie', title: 'p', h: 260, active: 1, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	check('the active variant marks exactly one slice, so the state is visible', () => {
+		// M3. With one fill for every slice, opacity 0.55 against 1 was
+		// not a state; with per-slice tones it is, and the count is what
+		// says the variant is wired rather than decorative.
+		const marked = [...activePie.matchAll(/class="cm-chart__slice cm-chart__slice--active"/g)].length;
+		assert(marked === 1, `the active variant marks ${marked} slices`);
+		assert(/data-cm-chart-active="1"/.test(activePie), 'the chart does not declare its active row');
+	});
+
+	check('a chart slice is painted by a rule the chroma switch and the forced-colors block both reach', () => {
+		// The tone is a --chart-cN token, and forced colors drops every
+		// fill: a slice with no rule there is one flat disc in Windows
+		// High Contrast, which is the mode that repaints backgrounds.
+		const fc = /@media \(forced-colors: active\)\s*\{[\s\S]*?\n\}/.exec(sheet);
+		assert(fc, 'the forced-colors block is gone');
+		assert(/\.cm-chart__slice[\s\S]{0,200}?fill:\s*CanvasText/.test(fc[0]),
+			'a slice is not repainted in forced colors');
+	});
+}
+
+/* ================= showcase markup defects (visual audit, worker D2) =================
+   Every check here reads the BUILT page or the showcase source and fails on
+   the defect it names. None of them weakens an existing assertion. */
+
+check('H3: the check/radio/toolbar/inline-edit specimens are inside the selection section', () => {
+	// These four blocks sat between `</section>` and the next `{shows(...)}`
+	// gate, so they rendered on EVERY /f/* route with no section around them.
+	const page = read('src/pages/[...family].astro');
+	const sel = page.indexOf('<section id="selection"');
+	const stack = page.indexOf('<section id="stack"');
+	assert(sel > 0 && stack > sel, 'the selection and stack sections are gone or reordered');
+	const between = page.slice(sel, stack);
+	for (const k of ['check row', 'radio row', 'action toolbar', 'inline edit']) {
+		assert(between.includes(`>${k}<`), `the "${k}" specimen is not inside the selection section`);
+	}
+	// And the gate: nothing ungated may sit between the two sections.
+	const close = between.indexOf('</section>');
+	assert(close > 0, 'the selection section is never closed');
+	const after = between.slice(close);
+	assert(!/<h3 class="cm-kicker">/.test(after),
+		'a specimen sits after the selection section closes, outside any shows() gate');
+});
+
+check('M1: the sidebar demo uses no sticky toolbar and no nested <main>', () => {
+	const page = read('src/pages/[...family].astro');
+	const sb = page.slice(page.indexOf('<section id="sidebar"'), page.indexOf('<section id="crumbs"'));
+	assert(!/class="cm-toolbar"/.test(sb),
+		'the sidebar trigger bar reuses .cm-toolbar, which is position:sticky and covers the heading');
+	assert(/cm-sidebar__inset/.test(sb), 'the sidebar inset lost its styling hook');
+	// Comments are stripped first: the note that EXPLAINS why this is a div
+	// contains the string "<main>", and a check that cannot tell a comment
+	// from a tag would fail on its own documentation.
+	const sbMarkup = sb.replace(/<!--[\s\S]*?-->/g, '');
+	assert(!/<main\b/.test(sbMarkup), 'the sidebar demo nests a <main>, so the page has two main landmarks');
+	// The built page must agree: one main, comments stripped.
+	const built = builtHtml().replace(/<!--[\s\S]*?-->/g, '');
+	assert((built.match(/<main\b/g) || []).length === 1,
+		'the built page does not have exactly one <main> landmark');
+});
+
+check('M2: the grouped-rail fixture is bounded and does not restate page tokens', () => {
+	const page = read('src/pages/[...family].astro');
+	const at = page.indexOf('data-cm-grouped-rail-fixture');
+	assert(at > 0, 'the grouped-rail fixture is gone');
+	const tag = page.slice(page.lastIndexOf('<div', at), page.indexOf('>', at) + 1);
+	assert(/height:auto/.test(tag),
+		'the fixture does not neutralise .cm-header--rail{height:100vh}, so the demo is 100vh tall');
+	assert(/max-height:/.test(tag), 'the fixture has no max-height, so the demo is unbounded');
+	assert(/--rail-w:/.test(tag) && /--gutter:/.test(tag),
+		'the fixture does not re-declare the two rail tokens it consumes, so it inherits the page measure');
+});
+
+check('M6: the built page has no word/inline-tag joins left', () => {
+	// The compressor used to eat the whitespace between a word and an inline
+	// tag: 'set in <code>rem</code>' shipped as 'set in<code>rem</code>'.
+	// compressHTML:false is the fix; this is the proof, on the built page.
+	const built = builtHtml();
+	assert(built, 'dist/index.html is missing — run `npm run build` before the contract tests');
+	const noVerbatim = built.replace(/<(pre|script|style|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+	const INLINE = 'kbd|code|strong|em|b|i|small|sup|sub|mark|del|ins|abbr|cite|q|time|var|samp|u|s';
+	const a = (noVerbatim.match(new RegExp('\\w<(?:' + INLINE + ')\\b[^>]*>', 'g')) || []).length;
+	const b = (noVerbatim.match(new RegExp('</(?:' + INLINE + ')\\b[^>]*>\\w', 'g')) || []).length;
+	assert(a === 0 && b === 0,
+		`${a + b} word/inline joins survive in dist/index.html (${a} before a tag, ${b} after) — ` +
+		'the whitespace between a word and an inline tag is being stripped');
+	// And the config that prevents it must still be off.
+	assert(/compressHTML:\s*false/.test(read('astro.config.mjs')),
+		'compressHTML is not false in astro.config.mjs, so the built page will regress');
+});
+
+check('M8/M9: no list row carries the section class, and #tiles is a real section', () => {
+	const page = read('src/pages/[...family].astro');
+	// A row with .cm-section increments the section counter, so the numbered
+	// headings skip and repeat.
+	const bad = [...page.matchAll(/<li class="[^"]*\bcm-section\b[^"]*"/g)];
+	assert(bad.length === 0,
+		`${bad.length} <li> element(s) carry .cm-section, which increments the section counter: ` +
+		bad.slice(0, 3).map((m) => m[0]).join(' | '));
+	// #tiles shipped with no class at all, so it had no number and no divider.
+	assert(/<section id="tiles" class="cm-section cm-section--pad">/.test(page),
+		'#tiles is not a .cm-section.cm-section--pad, so it renders unstyled and unnumbered');
+	assert(/<SectionHead title="Tiles & inline navigation" \/>/.test(page),
+		'#tiles still carries a literal &amp; in its title, which renders as "&amp;"');
+});
+
+check('M10/L5: the wrapping row is a real row, and the hero chips are in a row', () => {
+	const page = read('src/pages/[...family].astro');
+	// L5: .cm-card__body is `flex-direction: column`, so `cm-row--wrap` on it
+	// had nothing to wrap and the chips rendered as a centred column.
+	assert(!/class="cm-card__body cm-row cm-row--wrap"/.test(page),
+		'the wrap demo is still on .cm-card__body, which is a column flex container');
+	assert(/class="cm-row cm-row--wrap"/.test(page),
+		'the wrap demo is not on a .cm-row, so flex-wrap has a row to wrap');
+	// M10: chips in a row must be in a wrapping flex row, never a bare column.
+	// `.cm-hero__actions` is `display:flex; flex-wrap:wrap`, so the three
+	// gradient-token chips inside the SECOND one are a row. Find the instance
+	// that carries chips rather than the hero's own two buttons.
+	const rows = [...page.matchAll(/<div class="cm-hero__actions">([\s\S]*?)<\/div>/g)];
+	assert(rows.length >= 2, 'the hero action rows are gone');
+	const chipRow = rows.find((m) => (m[1].match(/class="cm-chip"/g) || []).length >= 3);
+	assert(chipRow,
+		'the gradient chips are not inside a .cm-hero__actions row, so they stretch to the column width');
+});
+
+check('M12: the terminal log <pre> has no newline between its lines', () => {
+	const built = builtHtml();
+	assert(built, 'dist/index.html is missing — run `npm run build` before the contract tests');
+	// Read the BUILT page, comments stripped: the note that explains the fix
+	// contains newlines inside a literal `<pre>` example, and the source slice
+	// would match that comment rather than the log.
+	const markup = built.replace(/<!--[\s\S]*?-->/g, '');
+	const at = markup.indexOf('data-cm-term-body');
+	assert(at > 0, 'the follow-mode terminal body is gone');
+	const open = markup.indexOf('<pre>', at);
+	const close = markup.indexOf('</pre>', at);
+	assert(open > 0 && close > open, 'the follow-mode terminal has no <pre> body');
+	const pre = markup.slice(open, close);
+	// A newline inside <pre> is a rendered blank line; `.cm-term__line` is
+	// display:block and supplies the break itself.
+	assert(!/\n/.test(pre),
+		'the log <pre> contains a newline, so every log row is followed by a blank line');
+	assert((pre.match(/cm-term__line/g) || []).length >= 5,
+		'the log <pre> lost its rows');
+});
+
+check('M13/M14: no [object Object] and no literal &lt;Alert&gt; in the built page', () => {
+	const built = builtHtml();
+	assert(built, 'dist/index.html is missing — run `npm run build` before the contract tests');
+	assert(!/\[object Object\]/.test(built),
+		'dist/index.html renders "[object Object]" — an Astro expression reached a text child');
+	// Comments are stripped first: the note explaining this fix quotes the
+	// entity it fixed, and the check must not fail on its own documentation.
+	const markup = built.replace(/<!--[\s\S]*?-->/g, '');
+	assert(!/&amp;lt;Alert&amp;gt;/.test(markup),
+		'dist/index.html renders a literal "&lt;Alert&gt;" — a JSX entity was double-escaped');
+	// Outside a <code> block a literal entity is visible to the reader, and
+	// that is exactly what the audit flagged: the component's name belongs in
+	// <code>, not in prose.
+	const prose = markup.replace(/<code>[\s\S]*?<\/code>/g, '');
+	assert(!/&lt;Alert&gt;/.test(prose),
+		'a literal "&lt;Alert&gt;" is visible outside a <code> block');
+	assert(!/&amp;lt;/.test(prose),
+		'a double-escaped entity is visible outside a <code> block');
+	// And the name IS shown, once, inside a <code> block - the specimen is
+	// the proof that the wrapper renders, so the fix must not delete it.
+	assert(/<code>&lt;Alert&gt;<\/code>/.test(markup),
+		'the callout no longer names the component in a <code> block');
+});
+
+/* ============ the style distribution (multi-style S7) ============ */
+//
+// A style is a second LOOK, independent of the theme, and it reaches a
+// consumer only through `install.sh --styles`. These checks are about the
+// DISTRIBUTION, not the look: the palette itself is graded by
+// tests/styles/*.mjs.
+//
+// The one that matters most is the byte-identity check. Every other style
+// test would pass an installer that always copied the style files, and that
+// installer would silently change what a void-only consumer ships - which is
+// the single promise the whole axis rests on.
+check('--styles installs a style beside the layers, and the fonts with it', () => {
+const inst = read('scripts/install.sh');
+assert(/--styles\) STYLES=/.test(inst), 'install.sh has no --styles flag');
+// The style FIXTURE is written here, not borrowed from
+// src/styles/styles/: the only style on this branch is iris.css (the
+// deltas), while iris.tokens.css and the fonts arrive with the palette
+// slice. A test that read the real files would go red on whichever
+// slice is not merged yet, which is a fact about the branch order and
+// not about the installer.
+const dir = mkdtempSync(join(tmpdir(), 'oemui-styles-'));
+const from = mkdtempSync(join(tmpdir(), 'oemui-stylesrc-'));
+try {
+	mkdirSync(join(from, 'src/styles/styles'), { recursive: true });
+	mkdirSync(join(from, 'src/styles/fonts'), { recursive: true });
+	mkdirSync(join(from, 'src/js'), { recursive: true });
+	// The layers and the runtime the installer always writes, copied
+	// from the library so the fixture is the real shape. Listed by
+	// directory rather than by name: naming each file meant a new
+	// library file failed this test as a missing fixture file, which is
+	// a fact about the library and not about the installer.
+	cpSync(join(root, 'src/styles'), join(from, 'src/styles'), { recursive: true });
+	cpSync(join(root, 'src/js'), join(from, 'src/js'), { recursive: true });
+	writeFileSync(join(from, 'src/styles/styles/iris.tokens.css'), ':root[data-cm-style=\'iris\'] { --bg: #09090b; }\n');
+	writeFileSync(join(from, 'src/styles/styles/iris.font.css'), '@font-face { font-family: Inter; }\n');
+	writeFileSync(join(from, 'src/styles/fonts/OFL.txt'), 'OFL\n');
+	writeFileSync(join(from, 'src/styles/fonts/inter-latin-wght-normal.woff2'), 'x');
+	writeFileSync(join(from, 'src/js/cli-mono-style-guard.js'),
+		readFileSync(join(root, 'src/js/cli-mono-style-guard.js'), 'utf8'));
+		const r = spawnSync('bash',
+			[join(root, 'scripts/install.sh'), dir, '--from', from, '--styles', 'iris'],
+			{ encoding: 'utf8' });
+		assert(r.status === 0, `install.sh --styles iris exited ${r.status}: ${r.stderr}`);
+		// The three style files, where the layers are.
+		for (const f of ['iris.tokens.css', 'iris.css']) {
+			const p = join(dir, 'src/styles/cli-mono', f);
+			assert(existsSync(p), `--styles did not install src/styles/cli-mono/${f}`);
+			assert(readFileSync(p, 'utf8').trim().length > 0,
+				`--styles installed an empty ${f}`);
+		}
+		// And the SEPARATE style guard. Not the theme guard: the suite
+		// asserts that one may only touch data-theme.
+		const sg = join(dir, 'src/js/cli-mono-style-guard.js');
+		assert(existsSync(sg), '--styles did not install src/js/cli-mono-style-guard.js');
+		assert(readFileSync(sg, 'utf8') ===
+			readFileSync(join(root, 'src/js/cli-mono-style-guard.js'), 'utf8'),
+			'the installed style guard is not the library\'s bytes');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+		rmSync(from, { recursive: true, force: true });
+	}
+});
+check('without --styles the install is byte-identical to master\'s', () => {
+	// THE promise. An installer that always shipped the style files would
+	// pass every other check here while changing what a void-only consumer
+	// gets, so the comparison is against a pristine master tree rather than
+	// against a second run of this script - two runs of the same code agree
+	// on a wrong answer.
+	const master = mkdtempSync(join(tmpdir(), 'oemui-master-'));
+	// TWO target dirs, one per installer. Running both installers into
+	// one dir made the second run discover the first run's output and
+	// the diff compared a tree against itself plus the leftovers.
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-plain-'));
+	const dir2 = mkdtempSync(join(tmpdir(), 'oemui-plain2-'));
+	try {
+		// The BASELINE is the commit this branch was cut from, which is what
+		// "byte-identical to before the flag existed" means. HEAD would
+		// trivially agree with itself and prove nothing.
+		//
+		// NOT origin/master's tip: a branch that changes any shipped file
+		// (this one changes the chart runtime) can never be byte-identical
+		// to its own merge target, so reading the tip made this check fail
+		// on a correct install and said so in the installer's voice. The
+		// claim under test is that the FLAG changes nothing, so the
+		// baseline is the branch point - the last master commit this branch
+		// contains - and the two installers compared are both run from
+		// trees that share it.
+		const tip = spawnSync('git', ['rev-parse', 'origin/master'], { encoding: 'utf8' });
+		assert(tip.status === 0, `git rev-parse origin/master failed: ${tip.stderr}`);
+		const fork = spawnSync('git', ['merge-base', 'HEAD', tip.stdout.trim()],
+			{ encoding: 'utf8' });
+		assert(fork.status === 0, `git merge-base HEAD origin/master failed: ${fork.stderr}`);
+		const baseSha = fork.stdout.trim();
+		assert(baseSha, 'the branch point is empty; the fixture is wrong');
+		// maxBuffer, because the tree is ~6.5MB of tar and the default 1MB
+		// cap makes git fail with ENOBUFS - reported here as a bare
+		// "git archive failed" with an empty stderr, which reads like a bad
+		// ref rather than a small buffer.
+		// NO encoding: the archive is BINARY, and decoding it as utf8 then
+		// re-encoding it corrupts every byte above 0x7f - tar reports
+		// "Skipping to next header" and the tree it extracts is garbage.
+		const arch = spawnSync('git', ['archive', baseSha],
+			{ maxBuffer: 64 * 1024 * 1024 });
+		assert(arch.status === 0, `git archive ${baseSha} failed: ${arch.stderr}`);
+		// The input is the raw Buffer, and tar's own stdout/stderr are left
+		// as buffers too - a decoded error message is how the corruption
+		// above stayed hidden for a run.
+		const untar = spawnSync('tar', ['-x', '-C', master], { input: arch.stdout });
+		assert(untar.status === 0,
+			`tar -x failed: ${(untar.stderr || Buffer.alloc(0)).toString()}`);
+		assert(existsSync(join(master, 'scripts/install.sh')),
+			'the archived master tree has no scripts/install.sh; the fixture is wrong');
+
+		for (const [src, target, label] of [
+			[join(master, 'scripts/install.sh'), dir, 'master'],
+			[join(root, 'scripts/install.sh'), dir2, 'HEAD'],
+		]) {
+			const r = spawnSync('bash', [src, target], { encoding: 'utf8' });
+			assert(r.status === 0, `install.sh (${label}) exited ${r.status}: ${r.stderr}`);
+		}
+		// (a) The FILE LIST is exactly the branch point's. A file added or
+		// dropped without --styles is the regression this half exists for,
+		// and it is the half that does NOT depend on what the branch
+		// changed. The baseline tree is the branch point (see above), so
+		// `dir` holds master's default install as of the fork.
+		const list = (d) => spawnSync('find', [d, '-type', 'f'],
+			{ encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean)
+			.map((p) => p.slice(d.length + 1)).sort();
+		const aList = list(join(dir, 'src'));
+		const bList = list(join(dir2, 'src'));
+		assert(aList.length > 0, 'the master install produced no files; the fixture is wrong');
+		assert(JSON.stringify(aList) === JSON.stringify(bList),
+			`a default install's file list differs from the branch point's:\n` +
+			`  only in master: ${aList.filter((f) => !bList.includes(f)).join(', ') || '-'}\n` +
+			`  only in HEAD:   ${bList.filter((f) => !aList.includes(f)).join(', ') || '-'}`);
+
+		// (b) Every installed file is byte-identical to THIS tree's own
+		// source file. The old form compared against MASTER's files, which
+		// failed for any legitimate change to a shipped file - the runtime
+		// this branch edits among them - so it could not be satisfied by a
+		// correct branch and pushed the fix into the test. Comparing
+		// against the current tree keeps the promise ("what --astro ships
+		// is what the library holds, no stale copy") without pinning the
+		// library to an older commit.
+		const srcOf = (rel) => {
+			// `rel` is relative to <target>/src. The css layers land in
+			// src/styles/cli-mono/ but are installed from src/styles/ (and
+			// the iris layers from src/styles/styles/); js and astro keep
+			// their paths.
+			if (rel.startsWith('styles/cli-mono/')) {
+				const leaf = rel.slice('styles/cli-mono/'.length);
+				const direct = join(root, 'src/styles', leaf);
+				if (existsSync(direct)) return direct;
+				return join(root, 'src/styles/styles', leaf);
+			}
+			return join(root, 'src', rel);
+		};
+		for (const rel of bList) {
+			const src = srcOf(rel);
+			assert(existsSync(src),
+				`install.sh wrote ${rel} but the tree has no source for it (${src})`);
+			const a = readFileSync(join(dir2, 'src', rel));
+			const b = readFileSync(src);
+			assert(a.equals(b),
+				`${rel} is not byte-identical to the tree's own ${src}`);
+		}
+
+		// (c) The non-circular half, from the distribution slice: run THIS
+		// tree's installer twice, once with no flag and once with an empty
+		// --styles, and require byte-identical output. That is the flag's
+		// whole promise stated without a baseline tree at all, so a leak
+		// cannot hide behind a file this branch also changed.
+		const dir3 = mkdtempSync(join(tmpdir(), 'oemui-nostyle-'));
+		const dir4 = mkdtempSync(join(tmpdir(), 'oemui-emptystyle-'));
+		try {
+			for (const [target, extra] of [[dir3, []], [dir4, ['--styles', '']]]) {
+				const r = spawnSync('bash', [join(root, 'scripts/install.sh'), target, ...extra],
+					{ encoding: 'utf8' });
+				assert(r.status === 0,
+					`install.sh ${extra.length ? '--styles ""' : '(no flag)'} exited ${r.status}: ${r.stderr}`);
+			}
+			const b = spawnSync('diff', ['-r', join(dir3, 'src'), join(dir4, 'src')], { encoding: 'utf8' });
+			assert(b.status === 0,
+				`--styles "" is not a no-op; the flag changed the default install:\n${b.stdout}`);
+		} finally {
+			rmSync(dir3, { recursive: true, force: true });
+			rmSync(dir4, { recursive: true, force: true });
+		}
+
+		// The mutation: --styles leaking into a DEFAULT install. A scratch
+		// copy of install.sh that copies one style file unconditionally is
+		// the exact regression (a) exists to catch, so the new form has to
+		// fail on it. In memory, so the real script is never touched.
+		const leaky = mkdtempSync(join(tmpdir(), 'oemui-leaky-'));
+		const leakDir = mkdtempSync(join(tmpdir(), 'oemui-leakout-'));
+		try {
+			const shim = readFileSync(join(root, 'scripts/install.sh'), 'utf8')
+				.replace('install -m 0644 "$FROM/src/styles/tokens.css"',
+					'install -m 0644 "$FROM/src/styles/styles/iris.css" "$CSS_DIR/iris.css"\n  install -m 0644 "$FROM/src/styles/tokens.css"');
+			assert(shim !== readFileSync(join(root, 'scripts/install.sh'), 'utf8'),
+				'the mutation did not apply; the anchor moved and this proof is vacuous');
+			const shimPath = join(leaky, 'install.sh');
+			writeFileSync(shimPath, shim);
+			// --from, because the shim lives in a scratch dir and the
+			// default source is the checkout the script sits in.
+			const r = spawnSync('bash', [shimPath, leakDir, '--from', root],
+				{ encoding: 'utf8' });
+			assert(r.status === 0, `the leaky install.sh exited ${r.status}: ${r.stderr}`);
+			const leakList = list(join(leakDir, 'src'));
+			assert(JSON.stringify(leakList) !== JSON.stringify(aList),
+				'the leaky install produced master\'s file list; the mutation proves nothing');
+			assert(leakList.includes('styles/cli-mono/iris.css'),
+				`the leaky install did not add iris.css: ${leakList.join(', ')}`);
+		} finally {
+			rmSync(leaky, { recursive: true, force: true });
+			rmSync(leakDir, { recursive: true, force: true });
+		}
+	} finally {
+		rmSync(master, { recursive: true, force: true });
+		rmSync(dir, { recursive: true, force: true });
+		rmSync(dir2, { recursive: true, force: true });
+	}
+});
+check('--styles names a style that must exist, and refuses a path', () => {
+	// A silent skip is the failure this rules out: the operator asked for
+	// iris by name, and a consumer that got tokens.css and no iris.css
+	// renders void and reports success.
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-badstyle-'));
+	try {
+		const missing = spawnSync('bash',
+			[join(root, 'scripts/install.sh'), dir, '--styles', 'nosuchstyle'],
+			{ encoding: 'utf8' });
+		assert(missing.status !== 0, '--styles nosuchstyle exited 0; a missing style must fail');
+		assert(/no such style/.test(missing.stderr || missing.stdout),
+			`the failure does not name the style: ${missing.stderr || missing.stdout}`);
+		const pathy = spawnSync('bash',
+			[join(root, 'scripts/install.sh'), dir, '--styles', '../etc'],
+			{ encoding: 'utf8' });
+		assert(pathy.status !== 0, '--styles ../etc exited 0; a path must be refused');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+check('the sync check treats the style surface as optional, and compares it when present', () => {
+	// Two halves, and both are needed. A checker that ignored the style
+	// files entirely would pass the first; one that demanded them would
+	// fail every void-only consumer on the fleet, which is the crying-wolf
+	// end state this script's own history names as its worst.
+	const sync = read('scripts/check-design-sync.sh');
+	assert(/src\/js\/cli-mono-style-guard\.js:src\/js\/cli-mono-style-guard\.js/.test(sync),
+		'the style guard is not in ALT; a consumer that installed it would be flagged ORPHAN');
+	assert(/iris\.tokens\.css:src\/styles\/cli-mono\/iris\.tokens\.css/.test(sync),
+		'the iris files are not in ALT');
+	// NOT in MAP: MAP is the set every consumer must hold.
+	const map = sync.slice(sync.indexOf('MAP=('), sync.indexOf('ALT=('));
+	assert(!/style-guard|iris\./.test(map),
+		'a style file is in MAP, so every void-only consumer would be reported MISSING');
+
+	// A local SOURCE tree, for the same reason as the installer test: the
+	// palette slice is not on this branch, so borrowing the library's own
+	// src/styles/styles/ would make this test a report on branch order.
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-stylecheck-'));
+	const from = mkdtempSync(join(tmpdir(), 'oemui-stylechecksrc-'));
+	try {
+	mkdirSync(join(from, 'src/styles/styles'), { recursive: true });
+	mkdirSync(join(from, 'src/styles/fonts'), { recursive: true });
+	mkdirSync(join(from, 'src/js'), { recursive: true });
+	cpSync(join(root, 'src/styles'), join(from, 'src/styles'), { recursive: true });
+	cpSync(join(root, 'src/js'), join(from, 'src/js'), { recursive: true });
+	writeFileSync(join(from, 'src/styles/styles/iris.tokens.css'),
+		":root[data-cm-style='iris'] { --bg: #09090b; }\n");
+	writeFileSync(join(from, 'src/styles/styles/iris.css'),
+		":where([data-cm-style='iris']) .cm-kicker::before { content: none; }\n");
+	writeFileSync(join(from, 'src/js/cli-mono-style-guard.js'),
+		readFileSync(join(root, 'src/js/cli-mono-style-guard.js'), 'utf8'));
+	const inst = spawnSync('bash',
+		[join(root, 'scripts/install.sh'), dir, '--from', from, '--styles', 'iris'],
+		{ encoding: 'utf8' });
+		assert(inst.status === 0, `installer exited ${inst.status}: ${inst.stderr}`);
+		// Wire it, or the checker grades the WIRING instead of the files.
+		mkdirSync(join(dir, 'src/pages'), { recursive: true });
+		writeFileSync(join(dir, 'src/styles/site.css'),
+			"@import './cli-mono/tokens.css';\n@import './cli-mono/base.css';\n" +
+			"@import './cli-mono/components.css';\n@import './cli-mono/iris.tokens.css';\n" +
+			"@import './cli-mono/iris.css';\n");
+		writeFileSync(join(dir, 'src/pages/index.astro'),
+			'<html data-cm-styles="void,iris" data-cm-style="iris">\n' +
+			'<head><script src="/src/js/cli-mono-style-guard.js"></script></head>\n' +
+			'<body></body></html>\n');
+		const run = () => spawnSync('bash', [join(root, 'scripts/check-design-sync.sh'), dir],
+			{ encoding: 'utf8', env: { ...process.env, OEM_UI_SRC: from } });
+		const clean = run();
+		assert(clean.status === 0,
+			`a consumer that installed iris must be clean, got ${clean.status}: ${clean.stdout.trim()}`);
+		assert(!/ORPHAN/.test(clean.stdout),
+			`the style guard was reported ORPHAN on a path ALT owns: ${clean.stdout.trim()}`);
+
+		// And it must still FIRE: a drifted style file is drift.
+		writeFileSync(join(dir, 'src/styles/cli-mono/iris.css'), '/* drift */\n');
+		const stale = run();
+		assert(stale.status === 1, `a stale iris.css must fail, got ${stale.status}`);
+		assert(/STALE\s+src\/styles\/cli-mono\/iris\.css/.test(stale.stdout),
+			`expected STALE src/styles/cli-mono/iris.css, got: ${stale.stdout.trim()}`);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+		rmSync(from, { recursive: true, force: true });
+	}
+});
+check('make-scoped-entry.mjs can carry a style, and defaults to today\'s bytes', () => {
+	// The generator's --check is byte-exact, so the default path is its own
+	// regression test: a change that altered the default emit would fail
+	// every consumer's --check. Asserted here too, against master's output,
+	// because a self-consistent generator can drift both sides together.
+	const gen = read('scripts/make-scoped-entry.mjs');
+	assert(/--style/.test(gen), 'make-scoped-entry.mjs has no --style flag');
+	const dir = mkdtempSync(join(tmpdir(), 'oemui-scoped-'));
+	try {
+		mkdirSync(join(dir, 'a'), { recursive: true });
+		writeFileSync(join(dir, 'a/components.css'), '/* x */\n');
+		const args = ['--components', 'a/components.css'];
+		const now = spawnSync('node', [join(root, 'scripts/make-scoped-entry.mjs'), '--out', join(dir, 'now.css'), ...args],
+			{ encoding: 'utf8' });
+		assert(now.status === 0, `generator exited ${now.status}: ${now.stderr}`);
+		// The style is optional: with no --style the emit must not mention it.
+		const css = readFileSync(join(dir, 'now.css'), 'utf8');
+		assert(!/data-cm-style/.test(css),
+			'a scoped entry with no --style declares style selectors; the default emit changed');
+		assert(!/iris\.tokens\.css/.test(css),
+			'a scoped entry with no --style imports a style file; the default emit changed');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+/* ---------- the sparkline ---------- */
+check('the sparkline is defined, and its marks are token-driven', () => {
+	const css = read('src/styles/components.css');
+	const block = css.match(/\.cm-spark \{[\s\S]*?\n\}/);
+	assert(block, 'components.css has no .cm-spark rule');
+	// The series colour comes from the CHART scale, so a sparkline and
+	// the chart it was cut from cannot disagree about the first series.
+	assert(/stroke:\s*var\(--chart-c1\)/.test(css), '.cm-spark__line does not stroke with --chart-c1');
+	assert(!/#[0-9a-f]{3,8}\b/i.test(block[0]), '.cm-spark hardcodes a colour');
+	for (const cls of ['.cm-spark__line', '.cm-spark__area', '.cm-spark__dot', '.cm-spark__svg']) {
+		assert(css.includes(cls), `components.css has no ${cls} rule`);
+	}
+	// The height is a token, not a literal: a sparkline that hardcodes
+	// its height ignores a consumer retuning --spark-h.
+	assert(/height:\s*var\(--spark-h\)/.test(block[0]),
+		'.cm-spark does not take its height from --spark-h');
+	assert(/--spark-h:\s*[\d.]+rem/.test(tokenSrc), '--spark-h is not declared in tokens.css');
+	// The dot is a round-capped STROKE, so its width is a token too. A
+	// literal width here would ignore a consumer retuning it, and a
+	// `fill` would draw an ellipse under preserveAspectRatio="none".
+	assert(/--spark-dot:\s*[\d.]+px/.test(tokenSrc), '--spark-dot is not declared in tokens.css');
+	const dot = css.match(/\.cm-spark__dot \{[\s\S]*?\n\}/);
+	assert(dot, 'components.css has no .cm-spark__dot rule');
+	assert(/stroke-width:\s*var\(--spark-dot\)/.test(dot[0]),
+		'.cm-spark__dot does not take its width from --spark-dot');
+	assert(/stroke-linecap:\s*round/.test(dot[0]), '.cm-spark__dot has no round cap');
+	// A filled dot is the ellipse again: `fill` on a zero-length line paints
+	// nothing, and on a circle it fills the stretched radius.
+	assert(/fill:\s*none/.test(dot[0]), '.cm-spark__dot is filled - a fill is the ellipse');
+	assert(/vector-effect:\s*non-scaling-stroke/.test(dot[0]),
+		'.cm-spark__dot scales its width with the cell');
+	// The MARKUP has to match the rule: a zero-length <line> with a round
+	// cap is the only form that stays round under preserveAspectRatio="none".
+	// A <circle r> would be an ellipse (~9.6x3.2px in a 300px cell), and a
+	// <line> with x1==x2 but a butt cap would paint nothing at all.
+	const comp = read('src/astro/Sparkline.astro');
+	const dotEl = /<(line|circle)[^>]*class="cm-spark__dot"[^>]*>/.exec(comp);
+	assert(dotEl, 'Sparkline.astro renders no cm-spark__dot mark');
+	assert(dotEl[1] === 'line', `the dot is a <${dotEl[1]}> - a radius is an ellipse under preserveAspectRatio="none"`);
+	const xs = [...dotEl[0].matchAll(/\bx([12])=\{([^}]+)\}/g)].map((m) => m[2].trim());
+	const ys = [...dotEl[0].matchAll(/\by([12])=\{([^}]+)\}/g)].map((m) => m[2].trim());
+	assert(xs.length === 2 && xs[0] === xs[1], 'the dot line does not start and end at the same x');
+	assert(ys.length === 2 && ys[0] === ys[1], 'the dot line does not start and end at the same y');
+});
+check('the sparkline component computes its own scale', () => {
+	const src = read('src/astro/Sparkline.astro');
+	// The scale has to be computed: an SVG's coordinate system is the
+	// only thing that can place a point BETWEEN two samples.
+	assert(/Math\.min/.test(src) && /Math\.max/.test(src), 'the component does not compute the series range');
+	assert(/polyline/.test(src), 'the component renders no polyline');
+	// A flat series divides by zero, and a zero-division would draw a
+	// line off the canvas instead of through the middle of it.
+	assert(/span = max - min \|\| 1/.test(src), 'a flat series is not guarded');
+	// An empty series has no shape; drawing a flat line would claim
+	// "steady" for data that does not exist.
+	assert(/hasData/.test(src) && /no data/.test(src), 'the empty case is not handled');
+});
+check('the sparkline has a text alternative, and the label is required', () => {
+	const src = read('src/astro/Sparkline.astro');
+	// A sparkline is a shape with no text in it, so its whole meaning
+	// is the accessible name and the summary. `label` is a REQUIRED
+	// prop (no `?`): a sparkline with no name is an anonymous image.
+	assert(/label:\s*string;/.test(src), 'label is not a required prop');
+	assert(/summary:\s*string;/.test(src), 'summary is not a required prop');
+	// ONE named wrapper: the outer span carries the role and the name,
+	// and the svg inside it is hidden. A role on the svg as well would
+	// announce the figure twice, and a role on the text span would
+	// announce "no data" as a second, competing image.
+	assert(/role="img"/.test(src) && /aria-label=\{`\$\{label\}: \$\{summary\}`\}/.test(src),
+		'the wrapper is not a named image carrying both the label and the summary');
+	assert(/<svg[\s\S]*?aria-hidden="true"/.test(src),
+		'the svg is not hidden from the reader that already has the name');
+	assert(/cm-sr-only/.test(src) && /\{summary\}/.test(src),
+		'the trend in words is not rendered as a visually hidden summary');
+	// The empty state is the SAME form: one named wrapper (name AND
+	// summary in the label), the hairline aria-hidden, and the visible
+	// "no data" text hidden from the reader who already has the name.
+	const empty = /<span class:list=\{emptyCls\}[^>]*>[\s\S]*?<\/span>\s*\)/.exec(src);
+	assert(empty, 'the empty branch is not a single named wrapper');
+	assert(/role="img"/.test(empty[0]) && /aria-label=\{`\$\{label\}: \$\{summary\}`\}/.test(empty[0]),
+		'the empty state has no accessible name carrying the summary');
+	assert(!/class="cm-spark__label" role="img"/.test(src),
+		'the empty text span is a second named image');
+	// ...and it is hidden outright, not merely unnamed: a bare "no data"
+	// in the accessibility tree is a second, competing statement.
+	assert(/class="cm-spark__label" aria-hidden="true"/.test(src),
+		'the empty text span is not hidden from the reader');
+	assert(/<line[\s\S]*?class="cm-spark__line"/.test(empty[0]),
+		'the empty state renders no hairline');
+	assert(/aria-hidden="true"/.test(empty[0]),
+		'the empty state hairline is not hidden from the reader');
+});
+check('the charts spec block has one sparkline row and balanced divs', () => {
+	const page = read('src/pages/[...family].astro');
+	// A merge once nested a second sparkline row inside the keyboard row and
+	// left a stray </div>: the block rendered two sparkline rows and did not
+	// balance. The showcase check below only looks at the NEW section, so it
+	// never saw the charts block.
+	const open = page.indexOf('<div class="cm-spec" data-cm-spec-label="charts">');
+	assert(open >= 0, 'the charts .cm-spec block is missing');
+	const next = page.indexOf('<h3 class="cm-kicker">', open);
+	assert(next > open, 'the charts .cm-spec block is not closed by a heading');
+	const block = page.slice(open, next);
+	const sparks = block.match(/<span class="cm-spec__label">sparkline<\/span>/g) || [];
+	assert(sparks.length === 1, `the charts spec block has ${sparks.length} sparkline rows, expected 1`);
+	const opens = (block.match(/<div\b/g) || []).length;
+	const closes = (block.match(/<\/div>/g) || []).length;
+	assert(opens === closes, `the charts spec block does not balance: ${opens} <div> against ${closes} </div>`);
+});
+check('the showcase renders the sparkline', () => {
+	const page = read('src/pages/[...family].astro');
+	assert(page.includes("import Sparkline from '../astro/Sparkline.astro'"), 'the showcase does not import Sparkline');
+	assert(/<Sparkline\s/.test(page), 'the showcase never renders a Sparkline');
+	// Every specimen is a .cm-spec row with a label, and every rendered
+	// sparkline carries the required label + summary.
+	const sec = /<h3 class="cm-kicker">sparkline<\/h3>[\s\S]*?<div class="cm-spec" data-cm-spec-label="charts">[\s\S]*?<\/div>\s*<\/div>/.exec(page);
+	assert(sec, 'the sparkline specimen is not a labelled .cm-spec in the charts section');
+	const sparks = sec[0].match(/<Sparkline\s[^>]*\/>/g) || [];
+	assert(sparks.length >= 5, `the specimen renders only ${sparks.length} sparklines`);
+	for (const s of sparks) {
+		assert(/label="/.test(s), `a specimen sparkline has no label: ${s.slice(0, 80)}`);
+		assert(/summary="/.test(s), `a specimen sparkline has no summary: ${s.slice(0, 80)}`);
+	}
+	// A label names DATA, never the palette: "retries, muted" tells a reader
+	// what colour the row is, which is not what a chart is for.
+	for (const s of sparks) {
+		const label = /label="([^"]*)"/.exec(s);
+		assert(label, 'a specimen sparkline has no label to read');
+		assert(!/\b(muted|dim|normal|subtle|quiet)\b/.test(label[1]),
+			`a specimen sparkline label names a style, not data: ${label[1]}`);
+	}
 });
