@@ -55,6 +55,7 @@ body {
 	font-family: var(--font-body);
 	font-size: var(--text);
 	line-height: var(--leading-body);
+	font-feature-settings: var(--font-features);
 	-webkit-font-smoothing: antialiased;
 	text-rendering: optimizeLegibility;
 }
@@ -476,7 +477,9 @@ button:focus-visible,
 	color: var(--ink);
 	font-family: var(--font-body);
 	line-height: var(--leading-body);
+	font-feature-settings: var(--font-features);
 }
+:where([data-cm-theme]),
 :where([data-cm-theme]) *,
 :where([data-cm-theme]) *::before,
 :where([data-cm-theme]) *::after {

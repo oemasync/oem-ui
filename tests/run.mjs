@@ -1526,9 +1526,22 @@ check('the page has ONE left rail, shared by chrome and content', () => {
 
 check('the house corner tokens and component declarations stay sharp', () => {
 	const tokens = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
-	for (const name of ['radius', 'radius-sm']) {
+	// All FOUR names, not two: a non-zero --radius-lg or --radius-pill would
+	// round void just as surely as --radius, and the component rules now name
+	// the job rather than a number, so the token is the only place the shape
+	// can still be pinned.
+	for (const name of ['radius', 'radius-sm', 'radius-lg', 'radius-pill']) {
 		assert(new RegExp(`--${name}:\\s*0(?:[a-z]+)?\\s*;`).test(tokens),
 			`--${name} must remain zero (sharp)`);
+	}
+	// ...and the named-void block that answers for a void subtree inside an
+	// iris page must agree, or the same product is square at the root and
+	// rounded one level down.
+	const voidBlock = /:root\[data-cm-style='void'\][^{]*\{([^}]*)\}/.exec(tokens);
+	assert(voidBlock, 'tokens.css has no [data-cm-style=\'void\'] block');
+	for (const name of ['radius', 'radius-sm', 'radius-lg', 'radius-pill']) {
+		assert(new RegExp(`--${name}:\\s*0(?:[a-z]+)?\\s*;`).test(voidBlock[1]),
+			`the void block must keep --${name} zero (sharp)`);
 	}
 	for (const path of ['src/styles/base.css', 'src/styles/components.css']) {
 		const css = read(path).replace(/\/\*[\s\S]*?\*\//g, '');

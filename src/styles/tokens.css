@@ -552,9 +552,12 @@
    added there has to be added here or the void-in-iris subtree drifts.
    `tests/styles/tokens.mjs` holds the two lists equal.
 
-   The selector is (0,1,0) - the same weight as iris's own
-   `:root[data-cm-style='iris']` is (0,2,0), so iris still wins where it
-   should: this block only answers for a subtree that NAMES void. */
+   This block does NOT win by specificity: `:root[data-cm-style='void']` is
+   (0,2,0) and `[data-cm-style='void']` is (0,1,0), against iris's
+   (0,2,0)/(0,1,0) pair. It wins on INHERITANCE - a void subtree is a
+   descendant of the iris root, so the nearer declaration is the one that
+   reaches it, whatever the two roots' weights are. It only answers for a
+   subtree that NAMES void. */
 :root[data-cm-style='void'],
 [data-cm-style='void'] {
 	--radius-lg: 0;

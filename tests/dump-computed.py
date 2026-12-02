@@ -48,7 +48,7 @@ PROPS = [
     "font-family", "font-size", "font-weight", "font-style", "font-variant-numeric",
     "font-feature-settings", "font-kerning", "letter-spacing", "word-spacing",
     "text-transform", "line-height", "text-indent", "text-align", "text-decoration",
-    "text-transform", "white-space", "overflow-wrap", "word-break",
+    "white-space", "overflow-wrap", "word-break",
     "color", "background-color", "background-image", "border-top-color",
     "border-top-width", "border-top-style", "border-top-left-radius",
     "border-top-right-radius", "border-bottom-left-radius", "border-bottom-right-radius",
@@ -132,10 +132,15 @@ def main():
         for width in (390, 1280):
             for theme in ("dark", "light"):
                 page = browser.new_page(viewport={"width": width, "height": 900})
-                # The theme is a document attribute the guard writes; set it
-                # before any script runs so the first paint is the theme.
+                # The theme arrives the way a returning visitor's choice does:
+                # the guard reads localStorage and writes data-theme. An init
+                # script that set the attribute directly would run BEFORE the
+                # parser creates <html>, so documentElement would be null and
+                # the call would throw silently - which is how the first
+                # version of this file measured "light" four times and reported
+                # a dark --bg for every one of them.
                 page.add_init_script(
-                    "document.documentElement.setAttribute('data-theme', %s)"
+                    "try { localStorage.setItem('cm-theme', %s); } catch (e) {}"
                     % json.dumps(theme)
                 )
                 page.goto(URL, wait_until="load")
@@ -157,6 +162,17 @@ def main():
                     " transition: none !important; caret-color: transparent !important; }"
                 )
                 page.wait_for_timeout(400)
+                # A dump of the wrong theme is worse than no dump: it is
+                # byte-comparable and wrong, so the light half of the proof
+                # would pass against a dark page. Fail loudly instead.
+                got = page.evaluate(
+                    "document.documentElement.getAttribute('data-theme') || 'dark'"
+                )
+                if got != theme:
+                    raise SystemExit(
+                        "%d/%s: the page is in the %s theme, not %s"
+                        % (width, theme, got, theme)
+                    )
                 result["%d/%s" % (width, theme)] = collect(page)
                 page.close()
         browser.close()

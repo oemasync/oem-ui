@@ -600,6 +600,58 @@ function runSuite(src, file) {
 
 const irisSrc = readFileSync(join(STYLE_DIR, 'iris.tokens.css'), 'utf8');
 
+/* ================= the void-in-iris block =================
+ * tokens.css's `[data-cm-style='void']` block re-declares every
+ * theme-INDEPENDENT token iris re-values, so a void subtree inside an iris
+ * page keeps void's shape instead of inheriting iris's. That only works while
+ * the two lists are the same list: a name iris adds and the void block does
+ * not is a shape that silently drifts one level down, and a name the void
+ * block adds and iris does not is dead weight that reads as a contract.
+ *
+ * The void block's comment and run.mjs both CLAIM this check exists. This is
+ * it. */
+const irisBlocks = classify(blocksOf(irisSrc), irisSrc.indexOf('@media print'));
+const voidRoot = blocksOf(voidSrc).find((b) => b.sel.trim() === ':root');
+/* Block 1's non-colour names: the shape hooks. Hoisted because two checks read
+   the same list - the void block must restate it, and a component must read it. */
+const IRIS_HOOKS = irisBlocks.independent
+	? Object.keys(irisBlocks.independent.decls).filter((n) => !isColour(irisBlocks.independent.decls[n]))
+	: [];
+
+check('the void-in-iris block re-declares exactly iris block 1, at void values', () => {
+	assert(voidBlocks.independent, "tokens.css has no [data-cm-style='void'] block");
+	assert(irisBlocks.independent, 'iris.tokens.css has no theme-independent block');
+	assert(voidRoot, 'tokens.css has no bare :root block to compare values against');
+	const irisNames = IRIS_HOOKS;
+	const voidNames = Object.keys(voidBlocks.independent.decls);
+	const missing = irisNames.filter((n) => !voidNames.includes(n));
+	const extra = voidNames.filter((n) => !irisNames.includes(n));
+	assert(missing.length === 0,
+		`the void block does not re-declare iris block 1 name(s): ${missing.join(', ')} - a void subtree inside an iris page would inherit iris's shape`);
+	assert(extra.length === 0,
+		`the void block declares name(s) iris block 1 does not: ${extra.join(', ')} - either iris dropped them or the void block is dead weight`);
+	// ...and each one is void's OWN value, not a copy of iris's. A re-declaration
+	// that restates iris's number would pass the name check and still round void.
+	for (const n of irisNames) {
+		assert(voidBlocks.independent.decls[n] === voidRoot.decls[n],
+			`--${n} in the void block is ${voidBlocks.independent.decls[n]}, but :root says ${voidRoot.decls[n]}`);
+	}
+});
+
+check('every hook iris re-values is read by a component', () => {
+	// A declared hook with no `var()` consumer is a value nothing paints - the
+	// failure that shipped twice in slice S4 (--font-features and
+	// --control-track were declared and unread, so iris's stylistic sets and
+	// its control tracking did nothing). The palette cannot see it; only the
+	// consuming sheets can.
+	const base = readFileSync(join(ROOT, 'src/styles/base.css'), 'utf8');
+	const comp = readFileSync(join(ROOT, 'src/styles/components.css'), 'utf8');
+	const consumers = base + '\n' + comp;
+	const unread = IRIS_HOOKS.filter((n) => !consumers.includes(`var(${n})`));
+	assert(unread.length === 0,
+		`hook(s) iris re-values but no component reads: ${unread.join(', ')}`);
+});
+
 check('mutation: a broken iris palette is rejected, and by a named assertion each time', () => {
 	const mutants = [
 		['a text tier loses contrast', (s) => s.replace('--ink-faint: #a1a1aa;', '--ink-faint: #3f3f46;')],
