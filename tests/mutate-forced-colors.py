@@ -119,12 +119,15 @@ def run_one(job):
 		browser = p.chromium.launch()
 		got = h.sweep(browser, forced=True, scheme='dark', style=style)
 		browser.close()
-	# The style assertion and the marks the style removes are checks too: a
-	# mutant that un-hides one is killed by name like any other.
+	# The style assertion, the marks the style removes and the base layer's
+	# background-image assertions are checks too: a mutant that un-hides one
+	# or puts an image back is killed by name like any other.
 	extra = {}
 	if got.style_check is not None:
 		extra[got.style_check[0]] = got.style_check[1]
 	for n, ok, _ in got.absent:
+		extra[n] = ok
+	for n, ok, _ in got.images:
 		extra[n] = ok
 	failed = sorted([n for n in got if not h.differs(got[n], n)] +
 	                [n for n, ok in extra.items() if not ok])
@@ -151,15 +154,16 @@ def main():
 		return 2
 	# The unmutated sheet through the SAME path, first, once per style. The
 	# only cases it may fail are the ones with nothing to measure (a table row
-	# cannot take focus), and a mutant is killed only by a case that passes
-	# here. A style whose guard or deltas have not landed fails here, which is
-	# the sweep refusing to run rather than reporting a verdict.
+	# cannot take focus) and the forced-only image assertions (with forced
+	# colors off the images paint), and a mutant is killed only by a case that
+	# passes here. A style whose guard or deltas have not landed fails here,
+	# which is the sweep refusing to run rather than reporting a verdict.
 	baseline, absent = set(), set()
 	for style in styles:
 		_, _, failed, nothing = run_one(('baseline', css, style))
 		baseline |= set(failed)
 		absent |= set(nothing)
-	real = [n for n in baseline if n not in absent]
+	real = [n for n in baseline if n not in absent and n not in harness().FORCED_ONLY_NAMES]
 	if real:
 		print('the unmutated build already fails: %s' % ', '.join(sorted(real)))
 		return 2
