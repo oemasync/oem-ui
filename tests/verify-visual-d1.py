@@ -81,9 +81,26 @@ GRAD_JS = r"""
 PREVIEW_JS = r"""
 (sel) => {
   const out = [];
+  // The next sibling a closed preview can actually collide with is the next
+  // one RENDERED IN FLOW. The lightbox preview is followed by the live
+  // `.cm-lightbox` (a closed <dialog>, display:none, zero rect at top 0), so a
+  // raw nextElementSibling check compares against a box that is not there;
+  // walk to the next flow sibling instead.
+  const nextFlow = (el) => {
+    let n = el.nextElementSibling;
+    while (n) {
+      const cs = getComputedStyle(n);
+      const r = n.getBoundingClientRect();
+      if (cs.display !== 'none' && cs.position !== 'fixed' && cs.position !== 'absolute' && r.height > 0) {
+        return n;
+      }
+      n = n.nextElementSibling;
+    }
+    return null;
+  };
   for (const el of document.querySelectorAll(sel)) {
     const b = el.getBoundingClientRect();
-    const next = el.nextElementSibling;
+    const next = nextFlow(el);
     const nb = next ? next.getBoundingClientRect() : null;
     const cs = getComputedStyle(el);
     out.push({
