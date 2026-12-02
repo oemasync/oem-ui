@@ -348,6 +348,17 @@ function unquote(node) {
 	return s;
 }
 
+/* Does this column name a FILE? A path is repo-relative or absolute and
+ * has a slash or a known leaf extension. A needle is source text: it has
+ * spaces, quotes, `$`, or a `(` - none of which survive in a path. A bare
+ * identifier is a path when it names a module constant (`file: CSS`). */
+function looksLikePath(s, consts) {
+	if (!s) return false;
+	if (consts && consts[s]) return true;
+	if (/[\s'"`$()]/.test(s)) return false;
+	return /[./]/.test(s) && !s.startsWith(')');
+}
+
 /* `{ name: '…', file: '…', from: '…' }` -> fields, or null. */
 function objectFields(text) {
 	// One pass at depth 0: a key is `name:` at the top level of the entry,
@@ -431,8 +442,15 @@ for (const p of pats.flatMap(expand)) {
 	const DEFAULT_FILE = /file\s*=\s*CSS|file\s*=\s*COMP/.test(src);
 	// A harness that mutates one fixed file (`const TARGET = …/cli-mono.js`)
 	// and whose entries carry no `file:` is judging that file.
+	//
+	// The binding is not always called TARGET: mutate-reachability.mjs names
+	// its single subject `script`, and its table is [name, needle,
+	// replacement] with no file column at all - so the NEEDLE was being read
+	// as the path and all thirteen entries came back NO-FILE. Any module
+	// const whose value is a repo-relative path is a candidate; the first
+	// one that resolves wins.
 	const SOLE_TARGET = (() => {
-		const m = /^const\s+TARGET\s*=\s*([^;]+);/m.exec(src);
+		const m = /^const\s+(?:TARGET|script|SCRIPT)\s*=\s*([^;]+);/m.exec(src);
 		if (!m) return '';
 		const lit = [...m[1].matchAll(/(['"])([^'"]*)\1/g)].pop();
 		if (!lit) return '';
@@ -442,13 +460,18 @@ for (const p of pats.flatMap(expand)) {
 	const found = tableLiteral(src);
 	// `file: JS` names a module constant, not a literal. Resolve the simple
 	// `const NAME = '…'` bindings so the entry can be judged.
+	//
+	// The name pattern used to be [A-Z][A-Z0-9_]*, which silently skipped
+	// every lower-case binding - so `const script = join(root, 'scripts/…')`
+	// and `file: script` read as unresolvable, and thirteen real mutants in
+	// mutate-reachability.mjs were reported stale for want of a name.
 	const consts = {};
 	// `const X = 'a/b'` and `const X = join(root, 'a/b')` both name a path;
 	// the last quoted run of a join()/URL() call is the path part.
 	// A const may be a one-liner, a value on the next line, or a template
 	// literal spanning lines. A template literal runs to its closing
 	// backtick, which may itself contain `;` at line end.
-	for (const m of src.matchAll(/^[ 	]*const\s+([A-Z][A-Z0-9_]*)\s*=\s*(`[\s\S]*?`|[\s\S]*?)\n?\s*;\s*$/gm)) {
+	for (const m of src.matchAll(/^[ 	]*const\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(`[\s\S]*?`|[\s\S]*?)\n?\s*;\s*$/gm)) {
 		const rhs = m[2];
 		// A regex constant (`const NAME = /…/g`) is kept whole: the
 		// harness passes it to .replace, so the probe must see the
@@ -546,14 +569,29 @@ for (const p of pats.flatMap(expand)) {
 			parts.push(body.slice(last));
 			fields = {
 				name: literal(parts[0] || ''),
-				file: unquote(parts[1] || ''),
+				// `[name, file, …]` names its file in column 2. But a table
+				// shaped `[name, needle, replacement]` (mutate-reachability)
+				// has no file column at all, and reading the NEEDLE as a path
+				// is what made all thirteen of its entries NO-FILE. A column
+				// that does not look like a path is not one: fall back to the
+				// harness's single subject.
+				file: looksLikePath(unquote(parts[1] || ''), consts) ? unquote(parts[1] || '') : SOLE_TARGET,
 				// `[name, file, (s) => s.replace(FROM, TO)]` - the pattern
 				// is the first argument, not a column of its own.
 				// `[name, file, [[FROM, TO]], rebuild]` - a list of pairs;
 				// the first pair's first element is the pattern.
-				from: firstReplaceArg(parts[2] ?? '')
-					?? firstPairFirst(parts[2] ?? '')
-					?? firstToken(parts[2] ?? ''),
+				// `[name, needle, replacement]` (no file column) - the
+				// pattern is column 2 and column 3 is the replacement, so
+				// reading column 3 as the pattern judged the replacement's
+				// text against the file instead of the needle.
+				from: looksLikePath(unquote(parts[1] || ''), consts)
+					? (firstReplaceArg(parts[2] ?? '')
+						?? firstPairFirst(parts[2] ?? '')
+						?? firstToken(parts[2] ?? ''))
+					: (unquote(parts[1] || '')
+						?? firstReplaceArg(parts[2] ?? '')
+						?? firstPairFirst(parts[2] ?? '')
+						?? firstToken(parts[2] ?? '')),
 				all: parts.slice(3).some((x) => /['"]all['"]/.test(x)),
 			};
 		}
