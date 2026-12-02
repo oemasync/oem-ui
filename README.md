@@ -4431,7 +4431,7 @@ grey ramp), so it never ships a stop; you set the pair:
   </div>
 </div>
 
-<!-- the two stops, per-theme, declared on the element -->
+<!-- the two stops, per-theme, set on the span or any ancestor -->
 <h2 style="--cm-grad-from:#7a4bd0; --cm-grad-to:#2ea3c7">
   <span class="cm-grad-text">Gradient headline</span>
 </h2>
@@ -4440,10 +4440,10 @@ grey ramp), so it never ships a stop; you set the pair:
 - `--cm-grad-from`, `--cm-grad-to`, `--cm-grad-angle` are the knobs. They
   fall back to `var(--ink)`, so an unset stop is flat ink rather than
   nothing - never `currentColor`, which this rule sets to `transparent`.
-  Declare them on the ELEMENT and they follow `data-theme` for
-  free - one rule, both themes. Do not declare them on the
-  `.cm-grad-text` element itself: a declaration there would override the
-  stops you set on the parent, and the gradient would never paint.
+  Set them on the span or any ancestor and they follow `data-theme` for
+  free - one rule, both themes. The library rule declares none of its own:
+  a declaration on `.cm-grad-text` would override the stops you set on an
+  ancestor, and the gradient would never paint.
 - The two stops are a PAIR. A gradient whose leading stop fails contrast on
   the page is a bug with a smooth edge: the half that passes is the half that
   hides it. Check the leading step, not the trailing one.

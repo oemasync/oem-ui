@@ -33,6 +33,7 @@ the component.
 Usage: verify-visual-d1.py [URL]   (or OEM_UI_URL)
 """
 import os
+import re
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -52,32 +53,6 @@ def check(name, ok, detail=''):
     else:
         fails.append(name)
 
-
-# Rects only, never boxes: a box is the element's border box, which for an
-# inline `<span>` is the whole line, so a box intersection test reports a
-# defect on every page that has an inline element beside anything.
-MEASURE = r"""
-(sel) => {
-  const rect = (el) => {
-    if (!el) return null;
-    const b = el.getBoundingClientRect();
-    return { x: b.x, y: b.y, w: b.width, h: b.height, right: b.right, bottom: b.bottom };
-  };
-  const ink = (el) => {
-    if (!el) return null;
-    const r = document.createRange();
-    r.selectNodeContents(el);
-    const b = r.getBoundingClientRect();
-    return { x: b.x, y: b.y, w: b.width, h: b.height, right: b.right, bottom: b.bottom };
-  };
-  const out = { sel, found: 0, nodes: [] };
-  for (const el of document.querySelectorAll(sel)) {
-    out.found++;
-    out.nodes.push({ box: rect(el), ink: ink(el), text: (el.textContent || '').trim().slice(0, 40) });
-  }
-  return out;
-}
-"""
 
 # (a) the gradient: two stops, both opaque, and different from each other.
 GRAD_JS = r"""
@@ -196,7 +171,14 @@ BADGE_JS = r"""
     const ib = icon ? icon.getBoundingClientRect() : null;
     const bb = badge.getBoundingClientRect();
     const it = item.getBoundingClientRect();
-    const prev = item.previousElementSibling;
+    // Each item is the FIRST child of its own .cm-tooltip wrapper, so
+    // item.previousElementSibling is always null and the old probe measured
+    // nothing (hit(bb, null) is false, so "misses the item above" passed on
+    // any geometry). The previous thing the badge can actually collide with
+    // is the previous .cm-guildrail__item OR the .cm-guildrail__sep, taken in
+    // DOCUMENT ORDER across the whole rail.
+    const sibs = [...rail.querySelectorAll('.cm-guildrail__item, .cm-guildrail__sep')];
+    const prev = sibs[sibs.indexOf(item) - 1] || null;
     const pb = prev ? prev.getBoundingClientRect() : null;
     const hit = (a, b) => !!b && !(a.right <= b.x || a.x >= b.right || a.bottom <= b.y || a.y >= b.bottom);
     const r = (x) => ({ x: x.x, y: x.y, right: x.right, bottom: x.bottom, w: x.width, h: x.height });
@@ -252,9 +234,40 @@ TOAST_JS = r"""
 """
 
 
-def overlaps(a, b):
-    return not (a['right'] <= b['x'] or a['x'] >= b['right']
-                or a['bottom'] <= b['y'] or a['y'] >= b['bottom'])
+# (h) the dialog-head close control is not pulled into the head's top padding.
+#
+# The same `.cm-toast__close` control is reused in `.cm-dialog__head`. The
+# toast's pull (`margin-block-start: calc(0px - var(--space-3))`) is scoped
+# to `.cm-toast` so it cannot leak into a dialog head, which is a
+# baseline-aligned flex row in a --space-4-padded head. This measures the
+# LIVE open dialog: the close box's top must be at or below the head's
+# content-box top, which is exactly what the scoped pull guarantees and the
+# old unconditional pull violated (it lifted the box 12px into the padding).
+DIALOG_JS = r"""
+() => {
+  const out = [];
+  for (const head of document.querySelectorAll('dialog[open] .cm-dialog__head')) {
+    const close = head.querySelector('.cm-toast__close');
+    if (!close) continue;
+    const title = head.querySelector('.cm-dialog__title');
+    const hb = head.getBoundingClientRect();
+    const hcs = getComputedStyle(head);
+    const contentTop = hb.y + parseFloat(hcs.borderTopWidth || 0) + parseFloat(hcs.paddingTop || 0);
+    const cb = close.getBoundingClientRect();
+    const cr = document.createRange(); cr.selectNodeContents(close);
+    const gb = cr.getBoundingClientRect();
+    out.push({
+      label: title ? (title.textContent || '').trim().slice(0, 24) : '(no title)',
+      box: { y: cb.y, bottom: cb.bottom, h: cb.height, w: cb.width },
+      contentTop,
+      glyphCenter: gb.y + gb.height / 2,
+      onScreen: cb.y >= 0 && cb.bottom <= innerHeight + 0.5,
+      scroll: [close.scrollWidth, close.clientWidth],
+    });
+  }
+  return out;
+}
+"""
 
 
 def goto(page, path):
@@ -298,8 +311,14 @@ def run(theme, width, height):
         for g in grads:
             if not (g['parentFrom'] or g['parentTo']):
                 continue
-            stops = [s.strip() for s in g['bg'].replace('linear-gradient(', '').split(',')[1:3]]
-            opaque = [s for s in stops if s and s != 'none' and 'rgba(0, 0, 0, 0)' not in s]
+            # Parse the color functions, not a comma split: the computed
+            # background-image is `linear-gradient(120deg, rgb(122, 75, 208)
+            # 0%, rgb(46, 163, 199) 100%)`, so splitting on "," yields
+            # 'rgb(122' and '75' - and a fully transparent or flat gradient
+            # then reads as "two opaque stops" and passes. The regex keeps
+            # each `rgb(...)`/`rgba(...)` whole.
+            stops = re.findall(r'rgba?\([^)]*\)', g['bg'])
+            opaque = [s for s in stops if s.replace(' ', '') != 'rgba(0,0,0,0)']
             check(f'{tag} (a) gradient "{g["text"]}" paints two stops', len(opaque) == 2,
                   f'background-image is {g["bg"][:80]!r} with from={g["from"]!r} to={g["to"]!r}')
             check(f'{tag} (a) gradient "{g["text"]}" is not one flat colour',
@@ -323,6 +342,20 @@ def run(theme, width, height):
                       s['box']['bottom'] <= s['nextTop'] + 0.5,
                       f'bottom {s["box"]["bottom"]:.1f} > next top {s["nextTop"]:.1f} ({s["nextTag"]})')
 
+        # ---- (b) the dialog-head close control stays out of the head's padding
+        page.click('button[data-cm-open="dlg-demo"]')
+        page.wait_for_timeout(300)
+        dh = page.evaluate(DIALOG_JS)
+        check(f'{tag} (b) a dialog with a head close control renders', len(dh) >= 1, f'found {len(dh)}')
+        for d in dh:
+            check(f'{tag} (b) dialog head close "{d["label"]}" fits its own box',
+                  d['scroll'][0] <= d['scroll'][1], f'scrollWidth {d["scroll"][0]} > clientWidth {d["scroll"][1]}')
+            check(f'{tag} (b) dialog head close "{d["label"]}" stays out of the head top padding (top {d["box"]["y"]:.1f} vs content {d["contentTop"]:.1f})',
+                  d['box']['y'] >= d['contentTop'] - 0.5,
+                  f'close top {d["box"]["y"]:.1f} is above the content top {d["contentTop"]:.1f} - the toast pull is leaking into the dialog head')
+            check(f'{tag} (b) dialog head close "{d["label"]}" is on screen', d['onScreen'],
+                  f'box y={d["box"]["y"]:.1f}')
+
         goto(page, '/f/surfaces/')
         page.wait_for_timeout(400)
         lbs = page.evaluate(PREVIEW_JS, 'dialog.cm-lightbox--spec:not([open])')
@@ -333,6 +366,10 @@ def run(theme, width, height):
             check(f'{tag} (b) lightbox preview is a column frame, not the viewport',
                   s['box']['w'] <= 400 and s['box']['h'] < height,
                   f'{s["box"]["w"]:.0f}x{s["box"]["h"]:.0f} at {width}x{height}')
+            if s['nextTop'] is not None:
+                check(f'{tag} (b) lightbox preview bottom {s["box"]["bottom"]:.0f} is above the next top {s["nextTop"]:.0f}',
+                      s['box']['bottom'] <= s['nextTop'] + 0.5,
+                      f'bottom {s["box"]["bottom"]:.1f} > next top {s["nextTop"]:.1f} ({s["nextTag"]})')
 
         # ---- (c) the guide
         goto(page, '/f/content/')
@@ -380,7 +417,7 @@ def run(theme, width, height):
         bd = page.evaluate(BADGE_JS)
         check(f'{tag} (f) the guildrail renders', bd is not None, 'no .cm-guildrail on the composed page')
         for x in (bd or []):
-            check(f'{tag} (f) badge "{x["badge"] and x["label"]}" misses the monogram',
+            check(f'{tag} (f) badge "{x["label"]}" misses the monogram',
                   not x['overlapIcon'], f'badge {x["badge"]} overlaps icon {x["icon"]}')
             # The badge's containing block is the item's PADDING box (an
             # absolutely positioned child is placed against it), 1px inside

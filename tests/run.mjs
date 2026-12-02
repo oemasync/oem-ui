@@ -22798,8 +22798,8 @@ check('D1 H1: the gradient headline keeps its gate and its fallbacks, and declar
 	// wrong component.
 	const grad = /\.cm-grad-text\s*\{([\s\S]*?)\n	\}/.exec(body);
 	assert(grad, '.cm-grad-text has no rule of its own inside the gate');
-	assert(!/--cm-grad-(from|to)\s*:/.test(grad[1]),
-		'the element must not override stops a parent sets');
+	assert(!/--cm-grad-(from|to|angle)\s*:/.test(grad[1]),
+		'the element must not override the stops or angle a parent sets');
 	// The gate stays: without the clip the rule's own `color: transparent`
 	// is invisible text, and the stop sign has to land after the gate.
 	assert(/@supports[^{]*background-clip[^{]*\{\s*\.cm-grad-text/.test(css),
@@ -22860,7 +22860,7 @@ check('D1 H5: a table action icon is sized by the component', () => {
 	const svg = ruleBodies(css, '.cm-table__action svg').join('\n');
 	assert(svg, '.cm-table__action svg has no rule');
 	assert(/width:\s*1em/.test(svg) && /height:\s*1em/.test(svg),
-		'.cm-table__action svg has no size, so a 24-viewBox <svg> renders at the CSS default 300x150');
+		'.cm-table__action svg has no size, so a 24-viewBox <svg> MEASURED 0x0 in the resolved flex row');
 });
 
 check('D1 H7: trace text is inset from the icon geometry, not a fixed step', () => {
@@ -22906,8 +22906,8 @@ check('D1 M5: the unread badge hangs off the corner, derived from its own size',
 	// the item above, and clipped by the rail for the first one.
 	assert(!/inset-(block|inline)-(start|end):\s*calc\(-50%/.test(badge),
 		'the badge offset is a percentage of the containing block (-50% of the 44px item), not of the badge - it leaves the item');
-	assert(/inset-block-start:\s*calc\(0px - var\(--space-1\) - var\(--space-4\) \/ 2\)/.test(badge),
-		'the badge does not sit in the corner gap (one gap plus half its height above the item)');
+	assert(/inset-block-start:\s*calc\(0px - var\(--space-1\)\)/.test(badge),
+		'the badge does not sit one rail gap above the item, so its top does not clear the previous item');
 	assert(/inset-inline-end:\s*calc\(0px - var\(--space-2\)\)/.test(badge),
 		'the badge does not clear the item by --space-2 on the trailing edge');
 	assert(/max-inline-size:\s*var\(--tap\)/.test(badge),

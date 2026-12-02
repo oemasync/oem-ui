@@ -3099,9 +3099,7 @@ button.cm-row--on:hover {
 	flex: 0 0 auto;
 	/* The container decides an icon's size, and this container never
 	   said: the arrow is a 24-viewBox <svg> with no width, so it MEASURED
-	   0x0 in the resolved flex row - the flex line had already been
-	   resolved, and an auto-sized replaced element in it collapses - and
-	   it was untappable either way.
+	   0x0 in the resolved flex row.
 	   1em tracks the button's own text, like every other icon here. */
 	width: 1em;
 	height: 1em;
@@ -4537,16 +4535,9 @@ dialog.cm-dialog--spec:not([open]) {
 	   painted 20px wide inside a 16px content box (scrollWidth 20 vs
 	   clientWidth 16) and the × hung out of its own padding. The close
 	   control is a 1em glyph in a --tap box, like every other icon
-	   button here, so the hit area is the target and the glyph fits it.
-	   The box is pulled up by --space-3, which is exactly the toast's own
-	   padding-block, so the box's top edge is the toast's content-box top
-	   and its centre lands on the title's first line: MEASURED before the
-	   pull, the glyph centred 11px BELOW the title line at 1440 and 390
-	   alike, because align-items: flex-start aligned the 44px box's top
-	   with the text's. */
+	   button here, so the hit area is the target and the glyph fits it. */
 	inline-size: var(--tap);
 	block-size: var(--tap);
-	margin-block-start: calc(0px - var(--space-3));
 	display: grid;
 	place-items: center;
 	padding: 0;
@@ -4570,6 +4561,14 @@ dialog.cm-dialog--spec:not([open]) {
 	inset: 0;
 }
 .cm-toast__close:hover { color: var(--ink); }
+/* The toast's own padding-block is --space-3, so the close box is pulled
+   up by exactly that to sit flush with the content-box top: MEASURED
+   before the pull, the glyph centred 11px BELOW the title line at 1440
+   and 390 alike, because align-items: flex-start aligned the 44px box's
+   top with the text's. Scoped to the toast: the same close control in a
+   .cm-dialog__head is baseline-aligned in a --space-4-padded head, where
+   this pull would lift it into the head's top padding. */
+.cm-toast .cm-toast__close { margin-block-start: calc(0px - var(--space-3)); }
 .cm-toast--ok { border-inline-start-color: var(--tone, var(--ink-dim)); }
 .cm-toast--warn { border-inline-start-color: var(--tone, var(--ink-faint)); }
 .cm-toast--err { border-inline-start-color: var(--tone, var(--ink)); }
@@ -7762,8 +7761,8 @@ textarea.cm-code {
    faintest grey the palette holds at 4.5:1 or better on every surface in
    both themes, which is the number a hint owes. MEASURED after, computed
    from the shipped hex values: 5.81:1 dark (#8b8b8b on #0a0a0a) and
-   5.18:1 light (#6a6a6a on #fafafa) on the page, 4.67:1 / 4.75:1 over the
-   raised surface. */
+   5.18:1 light (#6a6a6a on #fafafa) on the page, 4.67:1 dark / 5.41:1
+   light over the raised surface. */
 .cm-hint {
 	color: var(--ink-faint);
 	white-space: normal;
@@ -10969,26 +10968,32 @@ input.cm-slider:disabled {
    "3" covered 2px of "OH" - because the offset was a flat quarter-step
    while the badge is 16px tall and up to --tap wide.
 
-   The offset is derived from the badge's OWN block size (--space-4) and the
-   rail's gap (--space-1), and never from a percentage: a percentage inset
+   The offset is derived from the rail's gap (--space-1) alone, and never
+   from a percentage: a percentage inset
    resolves against the CONTAINING BLOCK - the 44px item - so
    `calc(-50% - …)` measured -23px, which put the badge wholly off the item,
    over the item above and, for the first item, clipped by the rail's own
    `overflow-y: auto`.
 
-   Three constraints pin the value, and the two obvious candidates each
-   satisfied only two of them. MEASURED in WebKit at 1440 and 390, both
-   themes, with the badge 16px tall and the item's border 1px:
+   Three constraints pin the value. The arithmetic, with the badge 16px
+   (--space-4) tall, the item's border 1px, and the rail's row-gap 4px
+   (--space-1) between wrappers: an absolutely positioned child is placed
+   from the item's PADDING box, which starts 1px below the border-box top,
+   so a badge at `inset-block-start: X` has its top at 1 + X measured from
+   the border-box top; and the previous item's bottom edge is one gap above
+   this item, at -4px. MEASURED in WebKit at 1440 and 390, both themes:
 
-     * half the badge above the item (`-space-4 / 2`) cleared the monogram
-       but overlapped the item above by 11px;
-     * a full gap above the item (`-space-1 - space-4 / 2`) cleared the item
-       above but overlapped this item's 1px border by 1px;
-     * a full gap above the item's PADDING box - which is where an
-       absolutely positioned child is placed from, 1px inside the border box
-       - clears the monogram (it ends --space-1 before the content edge) and
-       starts exactly at the previous item's bottom edge, so it touches
-       neither. That is `calc(0px - var(--space-1) - var(--space-4) / 2)`.
+     * half the badge above the item (`-space-4 / 2` = -8px) puts the badge
+       top at -7px, overlapping the previous item's bottom (-4px) by 3px;
+     * a full gap plus half the badge (`-space-1 - space-4 / 2` = -12px)
+       puts the badge top at -11px, overlapping the previous item by 7px -
+       the B3 defect that shipped, its 16px body covering the bottom band of
+       the "Studio" square above "Arcade";
+     * one gap above the item (`-space-1` = -4px) puts the badge top at
+       -3px, which is 1px BELOW the previous item's bottom (-4px), so it
+       clears the item above; and its bottom at 13px ends well above the
+       monogram (centred at 22px), so it clears the ink. That is
+       `calc(0px - var(--space-1))`.
 
    The trailing edge is --space-2 outside the padding box, which is --space-1
    clear of the monogram at any count width. The rail keeps --space-2 of
@@ -10996,7 +11001,7 @@ input.cm-slider:disabled {
    rather than cut off by it. */
 .cm-guildrail__badge {
 	position: absolute;
-	inset-block-start: calc(0px - var(--space-1) - var(--space-4) / 2);
+	inset-block-start: calc(0px - var(--space-1));
 	inset-inline-end: calc(0px - var(--space-2));
 	display: inline-grid;
 	place-items: center;
@@ -11984,7 +11989,6 @@ input.cm-slider:disabled {
    element follows `data-theme` for free. */
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
 	.cm-grad-text {
-		--cm-grad-angle: 120deg;
 		background-image: linear-gradient(var(--cm-grad-angle, 120deg),
 			var(--cm-grad-from, var(--ink)),
 			var(--cm-grad-to, var(--ink)));

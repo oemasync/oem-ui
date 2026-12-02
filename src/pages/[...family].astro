@@ -4583,7 +4583,7 @@ A card is a unit of content with a title, so <code>.cm-cards</code> is a grid an
 			     the contract: the library owns the mechanism (the clip,
 			     the transparent colour, the safe fallback) and the
 			     consumer owns the two stops. The second one is
-			     deliberately declared on the ELEMENT, not on :root,
+			     set on an ancestor of the span (the h3), not on :root,
 			     which is how a consumer makes the pair per-theme -
 			     a property resolved on the element follows data-theme
 			     for free, with no second rule and no dark-mode copy.
@@ -4631,7 +4631,7 @@ A card is a unit of content with a title, so <code>.cm-cards</code> is a grid an
 				</p>
 				<div class="cm-hero cm-card">
 					<h3 class="cm-hero__title" style="--cm-grad-from:#7a4bd0;--cm-grad-to:#2ea3c7">
-						<span class="cm-grad-text">Two stops, declared on the element</span>
+						<span class="cm-grad-text">Two stops, set on an ancestor</span>
 					</h3>
 					<p class="cm-lede cm-hero__lede">
 						A property resolved on the element follows
