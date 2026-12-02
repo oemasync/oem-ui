@@ -494,24 +494,24 @@ def dropdown(page, theme):
 # ----------------------------------------------------------------- forced
 # (label, setup JS returning the element, property, pseudo)
 FORCED = [
-    ('toolbar pressed view', "document.querySelector(\".cm-toolbar__view[aria-pressed='true']\")", 'backgroundColor', None),
-    ('combobox active option', "(() => { const o = document.querySelector('.cm-combobox__option'); o.classList.add('is-active'); return o; })()", 'backgroundColor', None),
-    ('command active item', "(() => { const o = document.querySelector('.cm-command .cm-command__item'); o.classList.add('is-active'); return o; })()", 'backgroundColor', None),
-    ('calendar range foot', "document.querySelector(\".cm-cal__day[data-in-range='true']\")", 'borderBottomColor', None),
-    ('stacked meter segment', "document.querySelector('.cm-meter__seg')", 'backgroundColor', None),
-    ('stacked meter seam', "document.querySelector('.cm-meter__seg + .cm-meter__seg')", 'borderLeftColor', None),
-    ('mention selected option', "(() => { const o = document.querySelector('.cm-mention__option'); o.setAttribute('aria-selected', 'true'); return o; })()", 'backgroundColor', None),
-    ('danger bubble second rule', "document.querySelector('.cm-bubble--danger')", 'outlineStyle', None),
-    ('reaction pressed', "document.querySelector(\".cm-msglist__reaction[aria-pressed='true']\")", 'backgroundColor', None),
-    ('reaction mine edge', "document.querySelector('.cm-msglist__reaction--mine')", 'outlineStyle', None),
-    ('navmenu indicator', "document.querySelector('.cm-navmenu__indicator')", 'backgroundColor', '::after'),
-    ('sort direction triangle', "document.querySelector(\"th[aria-sort='ascending'] button.cm-table__sort, th[aria-sort='descending'] button.cm-table__sort\")", 'backgroundColor', '::after'),
-    ('find hit underline', "document.querySelector('.cm-findbar__hit:not(.cm-findbar__hit--current)')", 'textDecorationColor', None),
-    ('find hit current', "document.querySelector('.cm-findbar__hit--current')", 'backgroundColor', None),
-    ('section on', "(() => { const s = document.querySelector('.cm-section--on') || document.querySelector('.cm-section'); s.classList.add('cm-section--on'); return s; })()", 'backgroundColor', None),
-    ('spinner moving side', "document.querySelector('.cm-spinner')", 'borderTopColor', None),
-    ('meter faint fill', "document.querySelector('.cm-meter--faint .cm-meter__fill')", 'outlineStyle', None),
-    ('skeleton edge', "document.querySelector('.cm-skeleton__line')", 'borderTopColor', None),
+    ('toolbar pressed view', "document.querySelector(\".cm-toolbar__view[aria-pressed='true']\")", 'backgroundColor', None, None),
+    ('combobox active option', "(() => { const o = document.querySelector('.cm-combobox__option'); o.classList.add('is-active'); return o; })()", 'backgroundColor', None, None),
+    ('command active item', "(() => { const o = document.querySelector('.cm-command .cm-command__item'); o.classList.add('is-active'); return o; })()", 'backgroundColor', None, None),
+    ('calendar range foot', "document.querySelector(\".cm-cal__day[data-in-range='true']\")", 'borderBlockEndColor', None, None),
+    ('stacked meter segment', "document.querySelector('.cm-meter__seg')", 'backgroundColor', None, None),
+    ('stacked meter seam', "document.querySelector('.cm-meter__seg + .cm-meter__seg')", 'borderLeftColor', None, None),
+    ('mention selected option', "(() => { const o = document.querySelector('.cm-mention__option'); o.setAttribute('aria-selected', 'true'); return o; })()", 'backgroundColor', None, None),
+    ('danger bubble second rule', "document.querySelector('.cm-bubble--danger')", 'outlineStyle', None, None),
+    ('reaction pressed', "document.querySelector(\".cm-msglist__reaction[aria-pressed='true']\")", 'backgroundColor', None, None),
+    ('reaction mine edge', "document.querySelector('.cm-msglist__reaction--mine')", 'outlineStyle', None, None),
+    ('navmenu indicator', "document.querySelector('.cm-navmenu__indicator')", 'backgroundColor', '::after', None),
+    ('sort direction triangle', "document.querySelector(\"th[aria-sort='ascending'] button.cm-table__sort, th[aria-sort='descending'] button.cm-table__sort\")", 'backgroundColor', '::after', None),
+    ('find hit underline', "document.querySelector('.cm-findbar__hit:not(.cm-findbar__hit--current)')", 'textDecorationColor', None, None),
+    ('find hit current', "document.querySelector('.cm-findbar__hit--current')", 'backgroundColor', None, None),
+    ('section on', "(() => { const s = document.querySelector('.cm-section--on') || document.querySelector('.cm-section'); s.classList.add('cm-section--on'); return s; })()", 'backgroundColor', None, None),
+    ('spinner moving side', "document.querySelector('.cm-spinner')", 'borderTopColor', None, None),
+    ('meter faint fill', "document.querySelector('.cm-meter--faint .cm-meter__fill')", 'outlineStyle', None, None),
+    ('skeleton edge', "document.querySelector('.cm-skeleton__line')", 'borderTopColor', None, None),
     # The a20 audit's last three, which the sweep never probed. Forced
     # colors does NOT touch `mask-image`: a fade would survive as
     # system-coloured text dissolving into the canvas, so the a20 rule
@@ -519,33 +519,48 @@ FORCED = [
     # state is an outline COLOUR (the geometry is the same in both modes,
     # only the colour is the state); a preview day is the range's dashed
     # half and shares the range's foot rule.
-    ('scroll-fade mask', "document.querySelector('.cm-scroll-fade-x')", 'maskImage', 'none'),
+    ('scroll-fade mask', "document.querySelector('.cm-scroll-fade-x')", 'maskImage', None, 'none'),
     # The two probes below assert a VALUE, not a difference. A bare
     # off/on difference is satisfied by the UA's own forced-colours
     # repaint, so the a20 rule could be deleted and the probe would
     # still pass; each mutant in mutate-a20-css.mjs is what proves the
     # probe can fail.
-    ('switch checked outline', "(() => { const t = document.querySelector('.cm-switch > input:checked ~ .cm-switch__track'); return t; })()", 'outlineColor', 'Highlight'),
+    ('switch checked outline', "(() => { const t = document.querySelector('.cm-switch > input:checked ~ .cm-switch__track'); return t; })()", 'outlineColor', None, 'Highlight'),
     # No literal in the selector: the probe SETS the attribute, so a day that
     # already carries it is the wrong specimen and a quote inside the JS
     # string is a syntax error the harness reports as a Playwright failure.
-    ('calendar preview foot', "(() => { const d = document.querySelector('.cm-cal__day:not([data-in-range])'); if (!d) return null; d.setAttribute('data-preview', 'true'); return d; })()", 'borderBottomColor', 'CanvasText'),
+    ('calendar preview foot', "(() => { const d = document.querySelector('.cm-cal__day:not([data-in-range])'); if (!d) return null; d.setAttribute('data-preview', 'true'); return d; })()", 'borderBlockEndColor', None, 'CanvasText'),
 ]
 
 
 def forced_values(page, forced):
     configure(page, 1280, 900, forced=forced)
     m = page.evaluate("matchMedia('(forced-colors: active)').matches")
+    # A system colour is not a string the computed style returns: WebKit
+    # resolves `Highlight` to an rgb() triple. Resolve each keyword the
+    # same way, on a throwaway element, so the value probes compare like
+    # with like instead of comparing 'Highlight' to 'rgb(0, 0, 0)'.
+    refs = page.evaluate("""() => {
+      const out = {};
+      for (const kw of ['Highlight', 'CanvasText']) {
+        const d = document.createElement('div');
+        d.style.color = kw;
+        document.body.appendChild(d);
+        out[kw] = getComputedStyle(d).color;
+        d.remove();
+      }
+      return out;
+    }""")
     vals = {}
     for label, js, prop, pseudo, _want in FORCED:
         vals[label] = page.evaluate("""([js, prop, pseudo]) => { const e = eval(js); if (!e) return null;
           return getComputedStyle(e, pseudo || undefined)[prop]; }""", [js, prop, pseudo])
-    return m, vals
+    return m, vals, refs
 
 
 def forced(page, theme):
-    m0, off = forced_values(page, False)
-    m1, on = forced_values(page, True)
+    m0, off, refs0 = forced_values(page, False)
+    m1, on, refs1 = forced_values(page, True)
     configure(page, 1280, 900)
     check('%s forced-colors emulation flips the media query' % theme, (not m0) and m1, (m0, m1))
     for label, _js, _prop, _pseudo, want in FORCED:
@@ -553,8 +568,9 @@ def forced(page, theme):
         # has to produce it. A probe with want=None keeps the weaker
         # off/on difference, which is all a UA-forced colour can show.
         if want is not None:
-            ok = on[label] is not None and on[label].lower() == want.lower()
-            check('%s forced colours: %s is %s' % (theme, label, want), ok, on[label])
+            target = refs1.get(want, want).lower()
+            ok = on[label] is not None and on[label].lower() == target
+            check('%s forced colours: %s is %s' % (theme, label, want), ok, (on[label], target))
         else:
             check('%s forced colours: %s rule matches (computed value changes)' % (theme, label),
                   off[label] is not None and on[label] != off[label], (off[label], on[label]))
