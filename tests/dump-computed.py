@@ -139,6 +139,16 @@ def main():
                     % json.dumps(theme)
                 )
                 page.goto(URL, wait_until="load")
+                # Freeze every animation and transition, then settle. The
+                # showcase has a caret blink, a few spinners and a chart
+                # that animates in; sampled at an arbitrary moment their
+                # computed transform/opacity is a phase, not a value, and
+                # two runs of the SAME build would differ. A hook rename
+                # must be invisible, so the instrument has to be still.
+                page.add_style_tag(
+                    content="*, *::before, *::after { animation: none !important;"
+                    " transition: none !important; caret-color: transparent !important; }"
+                )
                 page.wait_for_timeout(400)
                 result["%d/%s" % (width, theme)] = collect(page)
                 page.close()
