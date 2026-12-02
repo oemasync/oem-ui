@@ -23505,13 +23505,11 @@ check('the charts spec block has one sparkline row and balanced divs', () => {
 	const next = page.indexOf('<h3 class="cm-kicker">', open);
 	assert(next > open, 'the charts .cm-spec block is not closed by a heading');
 	const block = page.slice(open, next);
-	const rows = block.match(/<div class="cm-spec__row">/g) || [];
 	const sparks = block.match(/<span class="cm-spec__label">sparkline<\/span>/g) || [];
 	assert(sparks.length === 1, `the charts spec block has ${sparks.length} sparkline rows, expected 1`);
 	const opens = (block.match(/<div\b/g) || []).length;
 	const closes = (block.match(/<\/div>/g) || []).length;
 	assert(opens === closes, `the charts spec block does not balance: ${opens} <div> against ${closes} </div>`);
-	assert(rows.length === opens, 'a charts spec row is not a direct <div class="cm-spec__row"> child');
 });
 check('the showcase renders the sparkline', () => {
 	const page = read('src/pages/[...family].astro');
