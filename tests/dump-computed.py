@@ -102,7 +102,17 @@ def collect(page):
     if (cm.length === 0) continue;
 
     const cs = getComputedStyle(el);
-    const rec = { tag: el.tagName.toLowerCase(), cls: cm.join(' '), p: {}, t: {} };
+    /* The text is recorded, not graded: a width is a function of the string
+       inside it, so two runs of the SAME build can differ by a few px if a
+       demo renders a clock. Having it here makes that visible as content
+       drift instead of a phantom style diff. */
+    const rec = {
+      tag: el.tagName.toLowerCase(),
+      cls: cm.join(' '),
+      text: (el.textContent || '').trim(),
+      p: {},
+      t: {},
+    };
     for (const p of props) rec.p[p] = cs.getPropertyValue(p);
     for (const t of tokens) rec.t[t] = cs.getPropertyValue(t).trim();
     out[pathOf(el)] = rec;
@@ -160,6 +170,20 @@ def main():
                 page.add_style_tag(
                     content="*, *::before, *::after { animation: none !important;"
                     " transition: none !important; caret-color: transparent !important; }"
+                )
+                # The relative-time demos (`data-cm-ago`) render their text
+                # from a `datetime` baked in at BUILD time, so the string - and
+                # therefore the width of the row title that holds it - depends
+                # on how long ago the build was. Two builds minutes apart
+                # disagree by a few px with byte-identical CSS. Pin both the
+                # text and the clock so the specimen is the same object in
+                # every run; this is content, not style.
+                page.evaluate(
+                    """
+                    for (const t of document.querySelectorAll('[data-cm-ago]')) {
+                      t.textContent = '5m ago';
+                    }
+                    """
                 )
                 page.wait_for_timeout(400)
                 # A dump of the wrong theme is worse than no dump: it is
