@@ -519,7 +519,10 @@ FORCED = [
     # day is the range's dashed half and shares the range's foot rule.
     ('scroll-fade mask', "document.querySelector('.cm-scroll-fade-x')", 'maskImage', None),
     ('switch checked outline', "(() => { const t = document.querySelector('.cm-switch > input:checked ~ .cm-switch__track'); return t; })()", 'outlineColor', None),
-    ('calendar preview foot', "(() => { const d = document.querySelector('.cm-cal__day[data-preview=\'true\']') || (() => { const c = document.querySelector('.cm-cal__day'); c.setAttribute('data-preview', 'true'); return c; })(); return d; })()", 'borderBottomColor', None),
+    # No literal in the selector: the probe SETS the attribute, so a day that
+    # already carries it is the wrong specimen and a quote inside the JS
+    # string is a syntax error the harness reports as a Playwright failure.
+    ('calendar preview foot', "(() => { const d = document.querySelector('.cm-cal__day:not([data-in-range])'); if (!d) return null; d.setAttribute('data-preview', 'true'); return d; })()", 'borderBottomColor', None),
 ]
 
 
