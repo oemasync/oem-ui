@@ -605,15 +605,7 @@ def sweep(browser, forced, scheme, style=None):
 				name = name + (' (%s)' % pose if pose else '')
 				got = run_case(page, kind, sel, flip, pose)
 				if got is None:
-					# setdefault, NOT assignment: a width that cannot measure a
-					# mark must not erase a width that could. The 390px agenda
-					# hides the guide's now-line on purpose (components.css),
-					# so with WIDTHS=1280,390 the 390 pass would overwrite the
-					# 1280 measurement with None and the control would report
-					# "no visible specimen" for a line that is plainly there.
-					# A later width still replaces a None (the elif below), so
-					# this does not lock one in either.
-					best.setdefault(name, None)
+					best[name] = None
 				elif best.get(name) is None or got[1] - got[0] > best[name][1] - best[name][0]:
 					best[name] = got
 			# The base layer's background images, forced sweep only: with forced
