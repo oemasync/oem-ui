@@ -54,8 +54,8 @@ MUTATIONS = [
      "e.target.closest('[data-cm-header]')) return;\n\t\t\tsetOpen(false);",
      "e.target.closest('[data-cm-header]')) return;\n\t\t\t/* left open */;"),
     ('drop the rotate-to-desktop reset', JS,
-     "if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onChange);",
-     "if (typeof mq.addEventListener === 'function') mq.addEventListener('change', function () {});"),
+     "if (typeof mq.addEventListener === 'function') cmWhileConnected(btn, mq, 'change', onChange);",
+     "if (typeof mq.addEventListener === 'function') cmWhileConnected(btn, mq, 'change', function () {});"),
     ('remove aria-expanded from the button', HDR,
      'aria-expanded="false"', 'data-expanded="false"'),
     ('remove aria-controls from the button', HDR,
@@ -65,7 +65,7 @@ MUTATIONS = [
     ('remove the panel id aria-controls points at', HDR,
      'id="cm-header-links"', 'data-panel="cm-header-links"'),
     ('render the burger with nothing behind it', HDR,
-     'links.length > 0 && (\n\t\t\t\t<button\n\t\t\t\t\tclass="cm-icon-btn cm-nav-toggle"',
+     '(links.length + navGroups.length) > 0 && (\n\t\t\t\t<button\n\t\t\t\t\tclass="cm-icon-btn cm-nav-toggle"',
      'true && (\n\t\t\t\t<button\n\t\t\t\t\tclass="cm-icon-btn cm-nav-toggle"'),
     ('unguard the bar transition against reduced motion', CSS,
      '.cm-nav-toggle__bars::before,\n\t.cm-nav-toggle__bars::after,\n\t.cm-nav-toggle__bar { transition: none; }',
@@ -75,9 +75,10 @@ MUTATIONS = [
      '/* NO backdrop-filter on .cm-header, and none on .cm-header__nav either.',
      '.cm-header__nav {\n\tbackdrop-filter: blur(8px);\n\t-webkit-backdrop-filter: blur(8px);\n}\n/* NO backdrop-filter on .cm-header, and none on .cm-header__nav either.'),
     ('make the header background translucent again', TOK,
-     '--header-bg: #0a0a0a;', '--header-bg: rgba(10, 10, 10, 0.92);'),
-    ('stop locking page scroll behind the drawer', JS,
-     "body.style.overflow = 'hidden';", '/* no lock */'),
+     '--header-bg: #0a0a0a;', '--header-bg: rgba(10, 10, 10, 0.92);', 'all'),
+    # The body scroll lock is gone on purpose: the runtime documents that
+    # setting `overflow: hidden` on <body> never worked, so a mutant that
+    # removes it has nothing to remove.
     ('never restore page scroll after closing the drawer', JS,
      "body.style.overflow = '';", '/* no unlock */'),
     ('drop the scroll-spy active state from the mobile panel', CSS,

@@ -199,7 +199,27 @@ def main():
             rows.append([str(label), "unreadable %s" % e])
             continue
         n = body.count(old)
+        # `replace_all` is a real sweep flag, not a count: a `True` in the
+        # tail means "replace every match on purpose", which the harness
+        # then asserts against. Reading it as count='all' called a correct
+        # 4-match replace-all AMBIGUOUS.
         count_all = any(str(v) == "all" for v in entry)
+        replace_all = any(v is True for v in entry)
+        # A row-scoped mutant carries a marker (the `data-message-id` of the
+        # row it may touch) and replaces the FIRST match inside that row's
+        # span. Counting the whole file calls such an anchor AMBIGUOUS when
+        # every row legitimately carries the same markup - measured: two
+        # mutate-msglist.py rows, 9 matches each, both correct. Scope the
+        # count the way the sweep does.
+        marker = next((v for v in entry
+                       if isinstance(v, str) and v.startswith('data-message-id=')),
+                      None)
+        if marker is not None and marker in body:
+            span = body[body.index(marker):]
+            nxt = span.find('data-message-id="', len(marker))
+            if nxt != -1:
+                span = span[:nxt]
+            n = span.count(old)
         # An optional trailing integer is the sweep's own expected count:
         # a legitimately repeated anchor (a rule the runtime emits twice,
         # a variant rendered four times) is checked EXACTLY, which is
@@ -221,7 +241,7 @@ def main():
             # exactly one: an ambiguous pattern silently mutates the wrong
             # site. Measured: mutate-sidebar.py aborted a whole sweep on a
             # pattern that had grown a second occurrence.
-            if count_all:
+            if count_all or replace_all:
                 # a `count='all'` entry asserts a claim satisfied by ANY
                 # occurrence: several matches are the point, not a smell -
                 # but ONE match means the sweep changes almost nothing, which

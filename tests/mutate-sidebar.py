@@ -115,11 +115,11 @@ PATTERNS = [
 
     ('the disclosure flips aria but never hides the content',
      JS, "if (open) panel.setAttribute('hidden', '');",
-     "if (false) panel.setAttribute('hidden', '');", 'harness'),
+     "if (false) panel.setAttribute('hidden', '');", 'harness', 'all'),
 
     ('the disclosure hides but stops telling assistive tech',
      JS, "btn.setAttribute('aria-expanded', open ? 'false' : 'true');",
-     "void open;", 'harness'),
+     "void open;", 'harness', 'all'),
 
     ('the scrim stops closing the sheet',
      JS, "\t\t\t\tscope.setAttribute('data-mobile-open', 'false');\n"

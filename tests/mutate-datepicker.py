@@ -50,7 +50,7 @@ MUTANTS = [
      '\tmax-height: var(--scroll-h, 18rem);', 1),
     ('the scrollarea lets its gesture escape', 'src/styles/components.css',
      '\toverflow-y: auto;\n\toverscroll-behavior: contain;',
-     '\toverflow-y: auto;', 1),
+     '\toverflow-y: auto;', 5),
 ]
 
 
