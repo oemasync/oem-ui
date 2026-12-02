@@ -512,6 +512,14 @@ FORCED = [
     ('spinner moving side', "document.querySelector('.cm-spinner')", 'borderTopColor', None),
     ('meter faint fill', "document.querySelector('.cm-meter--faint .cm-meter__fill')", 'outlineStyle', None),
     ('skeleton edge', "document.querySelector('.cm-skeleton__line')", 'borderTopColor', None),
+    # The a20 audit's last three, which the sweep never probed. A mask is a
+    # background effect the mode drops, so the property read is the mask
+    # itself; the switch's checked state is an outline COLOUR (the geometry
+    # is the same in both modes, only the colour is the state); a preview
+    # day is the range's dashed half and shares the range's foot rule.
+    ('scroll-fade mask', "document.querySelector('.cm-scroll-fade-x')", 'maskImage', None),
+    ('switch checked outline', "(() => { const t = document.querySelector('.cm-switch > input:checked ~ .cm-switch__track'); return t; })()", 'outlineColor', None),
+    ('calendar preview foot', "(() => { const d = document.querySelector('.cm-cal__day[data-preview=\'true\']') || (() => { const c = document.querySelector('.cm-cal__day'); c.setAttribute('data-preview', 'true'); return c; })(); return d; })()", 'borderBottomColor', None),
 ]
 
 

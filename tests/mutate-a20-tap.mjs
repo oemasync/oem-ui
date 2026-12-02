@@ -2,9 +2,9 @@
 /**
  * mutation: the coarse-pointer tap floors (audit 2026-11-20, lane tap)
  *
- * Each mutant takes one floor back out of the `(pointer: coarse)` block at
- * the end of components.css, runs the suite, and requires THAT floor's
- * check in the "a20 tap" block of tests/run.mjs to fail.
+ * Each mutant takes one floor back out of the `(pointer: coarse)` block that
+ * sits beside the component rule it floors, runs the suite, and requires
+ * THAT floor's check in the "a20 tap" block of tests/run.mjs to fail.
  *
  * "Fail" is read strictly: the suite prints `FAIL  <name>` for a failed
  * check, so the match is on the FAIL line, never the name alone.
