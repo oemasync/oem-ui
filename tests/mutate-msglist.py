@@ -141,9 +141,13 @@ MUTANTS = [
      '\n.cm-msglist__actions {\n' + TAB + 'grid-column: auto;\n',
      'the toolbar is not parked on the fourth track, so it would land wherever auto-flow put it',
      None, 'one'],
-    ['the last row ships an empty toolbar', ASTRO, BAR,
+    ['the last row ships an empty toolbar', ASTRO,
      '<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions">'
-     + '\n' + TAB * 11 + ADD_REACTION + '\n' + TAB * 10 + '</div>',
+     + '\n' + TAB * 11 + ADD_REACTION
+     + '\n' + TAB * 11 + '<button type="button" class="cm-icon-btn" aria-label="Reply">↩</button>'
+     + '\n' + TAB * 11 + '<button type="button" class="cm-icon-btn" aria-label="More actions">⋯</button>'
+     + '\n' + TAB * 10 + '</div>',
+     BAR + '</div>',
      'an action toolbar renders 0 buttons - every named control needs a real button', 'data-message-id="ml8"', 'one'],
     ['the last row gives up its action cell', ASTRO, BAR + '\n',
      '',
