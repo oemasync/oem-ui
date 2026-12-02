@@ -139,6 +139,13 @@ def main():
                     % json.dumps(theme)
                 )
                 page.goto(URL, wait_until="load")
+                # The webfonts are a separate request from the document, so
+                # "load" does not mean they are in. A row title measured
+                # before JetBrains Mono lands is measured in the fallback
+                # face and comes out ~10px wider - a difference between two
+                # runs of the SAME build. Wait for the font set, not a
+                # guess at how long the network takes.
+                page.wait_for_function("document.fonts.status === 'loaded'")
                 # Freeze every animation and transition, then settle. The
                 # showcase has a caret blink, a few spinners and a chart
                 # that animates in; sampled at an arbitrary moment their
