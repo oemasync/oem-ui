@@ -106,6 +106,59 @@
 	--radius: 0;
 	--radius-sm: 0;
 
+	/* ---- shape hooks --------------------------------------------
+	   The radius set is four names, not two, because a second LOOK
+	   rounds four different jobs by four different amounts (a
+	   surface, a control, a chip, a capsule). Void is zero in all
+	   four, so the set is invisible here and only the `--radius-lg`
+	   / `--radius-pill` names are new: `--radius` and `--radius-sm`
+	   above already existed and keep their values.
+
+	   A component names the JOB (`border-radius: var(--radius-lg)`),
+	   never a number, so a style retunes the shape by declaring four
+	   tokens instead of editing 26 rules. */
+	--radius-lg: 0;
+	--radius-pill: 0;
+
+	/* ---- case and tracking hooks --------------------------------
+	   A label's case and its tracking are one decision, not two: an
+	   uppercase label is tracked and a sentence-case one is not. Void
+	   is the terminal look - uppercase labels, wide tracking - and a
+	   style that sets `--label-case: none` also sets
+	   `--label-track: 0`.
+
+	   The tracks are MULTIPLIERS, not lengths, so a component writes
+	   `calc(0.18em * var(--label-track))` and void's 1 keeps every
+	   literal tracking in the sheet EXACTLY. A length here would make
+	   that calc a length times a length. */
+	--label-case: uppercase;
+	--control-case: lowercase;
+	--label-track: 1;
+	--control-track: 1;
+
+	/* ---- body and head hooks ------------------------------------
+	   The reading rhythm and the heading weight. Both were literals
+	   in base.css (1.7 and 700) and in the scoped prose mirror, so
+	   a second LOOK could not restate them without forking the
+	   element defaults. */
+	--leading-body: 1.7;
+	--head-weight: 700;
+
+	/* ---- font features hook -------------------------------------
+	   `normal` is the default and is stated so a style can turn on
+	   stylistic sets (`"cv11", "ss01"`) without a second `font-
+	   feature-settings` declaration fighting this one. */
+	--font-features: normal;
+
+	/* ---- the chrome face ---------------------------------------
+	   One face for everything a reader reads as UI, and
+	   `--font-mono` stays for the things that ARE code (a path, a
+	   type name, a diff, a kbd). Void's chrome face IS the mono
+	   face - the terminal look - so this is an alias and not a
+	   second stack: a consumer that retunes `--font-mono` moves
+	   both, which is what void means by "one face". */
+	--font-ui: var(--font-mono);
+
 	/* ---- sidebar -------------------------------------------------
 	   shadcn names these SIDEBAR_WIDTH (16rem) / SIDEBAR_WIDTH_MOBILE
 	   (18rem); the icon mode's collapsed width is ours. Widths are
@@ -465,6 +518,56 @@
 	scrollbar-color: #3a3a3a #0a0a0a;
 }
 
+/* ================= void, named — the same look under an attribute ======
+   A style is chosen by `data-cm-style`, and it is INDEPENDENT of the
+   theme: a page can be `data-cm-style="iris" data-theme="light"` and a
+   subtree inside it can be `data-cm-style="void" data-cm-theme="dark"`.
+
+   Custom properties inherit, so without this block a void subtree inside
+   an iris page would resolve iris's SHAPE - its radii, its case, its
+   tracking, its leading, its type scale, its measures - and paint void's
+   colours with iris's geometry. That is the one failure a palette swap
+   cannot see, because every colour would still be right.
+
+   So every theme-INDEPENDENT token iris re-values is re-declared here at
+   void's value. The list is exactly iris's block 1, name for name: a name
+   added there has to be added here or the void-in-iris subtree drifts.
+   `tests/styles/tokens.mjs` holds the two lists equal.
+
+   The selector is (0,1,0) - the same weight as iris's own
+   `:root[data-cm-style='iris']` is (0,2,0), so iris still wins where it
+   should: this block only answers for a subtree that NAMES void. */
+:root[data-cm-style='void'],
+[data-cm-style='void'] {
+	--radius-lg: 0;
+	--radius: 0;
+	--radius-sm: 0;
+	--radius-pill: 0;
+
+	--font-body: var(--font-mono);
+	--font-ui: var(--font-mono);
+	--font-features: normal;
+	--text: 1rem;
+	--text-sm: 0.875rem;
+	--text-xs: 0.8125rem;
+	--text-micro: 0.75rem;
+	--head-h1: 2rem;
+	--head-h2: var(--text-md);
+	--tracking-tight: -0.04em;
+	--leading-body: 1.7;
+	--head-weight: 700;
+
+	--label-case: uppercase;
+	--control-case: lowercase;
+	--label-track: 1;
+	--control-track: 1;
+
+	--measure: 68ch;
+	--measure-narrow: 34ch;
+	--measure-title: 42ch;
+	--cm-ease: ease;
+}
+
 /* ================= dark — DEFAULT ================= */
 :root,
 :root[data-theme='dark'] {
@@ -563,6 +666,17 @@
 	--sidebar-ring: var(--focus);
 	--selection-color: #ffffff;
 
+	/* ---- primary and control hover (dark) ----
+	   A fill and the foreground that reads on it, as HEX so the suite
+	   can grade the pair. Void's primary IS the ink inversion - there
+	   is no hue to spend - and a control's hover fill is the same
+	   inversion. A second LOOK re-values both without touching a
+	   component rule. */
+	--primary: #e8e8e8;
+	--primary-fg: #0a0a0a;
+	--control-hover-bg: #e8e8e8;
+	--control-hover-fg: #0a0a0a;
+
 	/* terminal vignette */
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
 
@@ -652,6 +766,13 @@
 	--sidebar-ring: var(--focus);
 	--selection-color: #000000;
 
+	/* ---- primary and control hover (light) ----
+	   The same inversion, light: ink on paper. */
+	--primary: #111111;
+	--primary-fg: #fafafa;
+	--control-hover-bg: #111111;
+	--control-hover-fg: #fafafa;
+
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
 	/* ---- texture + rule tokens (light) ---- */
@@ -681,8 +802,13 @@
 
    data-theme is reserved for the document element.
    ============================================================ */
+/* `[data-cm-style='void']` is the same palette under a second name: a
+   VOID subtree inside an iris page must not inherit iris's tokens, and
+   the attribute is what says which look a subtree is. The selectors are
+   added to the lists rather than written again, so the two spellings
+   cannot drift - a value changed here is changed for both. */
 [data-cm-theme='dark'],
-[data-cm-theme='dark'] {
+[data-cm-style='void'][data-cm-theme='dark'] {
 	color-scheme: dark;
 	--bg: #0a0a0a;
 	--bg-2: #101010;
@@ -746,6 +872,12 @@
 	--sidebar-border: #262626;
 	--sidebar-ring: var(--focus);
 	--selection-color: #ffffff;
+
+	/* ---- primary and control hover (scoped dark) ---- */
+	--primary: #e8e8e8;
+	--primary-fg: #0a0a0a;
+	--control-hover-bg: #e8e8e8;
+	--control-hover-fg: #0a0a0a;
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
 
 	/* ---- texture + rule tokens (dark) ---- */
@@ -774,7 +906,7 @@
 }
 
 [data-cm-theme='light'],
-[data-cm-theme='light'] {
+[data-cm-style='void'][data-cm-theme='light'] {
 	color-scheme: light;
 	--bg: #fafafa;
 	--bg-2: #ffffff;
@@ -832,6 +964,12 @@
 	--sidebar-border: #d6d6d6;
 	--sidebar-ring: var(--focus);
 	--selection-color: #000000;
+
+	/* ---- primary and control hover (scoped light) ---- */
+	--primary: #111111;
+	--primary-fg: #fafafa;
+	--control-hover-bg: #111111;
+	--control-hover-fg: #fafafa;
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
 	/* ---- texture + rule tokens (light) ---- */
@@ -875,7 +1013,9 @@
 @media print {
 	:root,
 	:root[data-theme='dark'],
-	:root[data-theme='light'] {
+	:root[data-theme='light'],
+	[data-cm-style='void'][data-cm-theme='dark'],
+	[data-cm-style='void'][data-cm-theme='light'] {
 		color-scheme: light;
 		--bg: #fafafa;
 		--bg-2: #ffffff;

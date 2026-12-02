@@ -215,17 +215,12 @@ const VOID_OTHER = Object.keys(voidBlocks.dark.decls)
  * `--shadow-1/-card` and the three textures are void's own names (they are in
  * `known` below), so listing them here would hide an orphan instead of
  * allowing one. */
-const PENDING_HOOKS = [
-	'--font-ui',
-	'--radius-lg', '--radius-pill',
-	'--label-case', '--control-case', '--label-track', '--control-track',
-	'--leading-body', '--head-weight', '--font-features',
-	'--primary', '--primary-fg',
-	'--control-hover-bg', '--control-hover-fg',
-];
-/* The plan's "asserted to shrink": 14 today, and a fifteenth name is a
- * failure until this number comes down. */
-const PENDING_HOOKS_MAX = 14;
+const PENDING_HOOKS = [];
+/* The plan's "asserted to shrink", and it has: slice S4 landed every hook
+ * in tokens.css with void defaults, so the allowlist is EMPTY and stays
+ * empty. A name added here is a hook that did not land in tokens.css, and
+ * the 14-name list this replaced is the debt that says so. */
+const PENDING_HOOKS_MAX = 0;
 assert(PENDING_HOOKS.length <= PENDING_HOOKS_MAX,
 	`PENDING_HOOKS holds ${PENDING_HOOKS.length} names, over the pinned ${PENDING_HOOKS_MAX}: a new hook has to land in tokens.css, not here`);
 
