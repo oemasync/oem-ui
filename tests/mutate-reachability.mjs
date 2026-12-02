@@ -54,8 +54,8 @@ const MUTANTS = [
 	{
 		name: 'require an import in any file, ignoring extension filters entirely',
 		file: script,
-		from: '\t\tsources=$(find "$t" \\\n\t\t\t\\( -type d \\( -name node_modules',
-		to: '\t\tsources=$(find "$t" -type f 2>/dev/null)\n\t\tsources=$(find "$t" \\\n\t\t\t\\( -type d \\( -name node_modules',
+		from: '		sources=$(find "$t" \\\n			\\( -type d \\( -name node_modules -o -name .git -o -name dist \\\n				-o -name build -o -name target -o -name .astro \\\n				-o -name .next -o -name vendor \\) -prune \\) -o \\\n			\\( -type f \\\n			\\( -name \'*.astro\' -o -name \'*.ts\' -o -name \'*.tsx\' -o -name \'*.js\' -o -name \'*.jsx\' \\\n				-o -name \'*.css\' -o -name \'*.mjs\' -o -name \'*.html\' \\\n				-o -name \'*.py\' \\) \\\n			! -path "*/styles/cli-mono/*" ! -path "$t/$CD/*" \\\n			! -name \'cli-mono.js\' \\\n			! -name \'cli-mono-theme-guard.js\' -print \\) 2>/dev/null)',
+		to: '		sources=$(find "$t" -type f 2>/dev/null)',
 	},
 	{
 		name: 'scan the vendored dir too (a file "imports" itself)',
