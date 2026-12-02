@@ -46,20 +46,23 @@ JS = """
   // be instant, AND the caller is required to prove it measured
   // something before it is allowed to pass.
   document.documentElement.style.scrollBehavior = 'auto';
-  const first = rows[0];
-  first.scrollIntoView({ block: 'center', behavior: 'instant' });
-  // `block: 'center'` is a REQUEST. When the document cannot scroll far
-  // enough to centre the element, the browser clamps - and here it
-  // clamped to put the row's top exactly at the viewport edge (900.5 on
-  // a 900px window), so the row was off-screen and the gap probe
-  // measured nothing. The honesty gate caught it, which is what the gate
-  // is for. Scroll by an explicit amount and clamp it instead.
-  const r0 = first.getBoundingClientRect();
-  if (r0.top < 0 || r0.bottom > window.innerHeight) {
-    window.scrollBy({ top: r0.top - (window.innerHeight - r0.height) / 2, behavior: 'instant' });
-  }
 
+  // Each row is scrolled into view ON ITS OWN, immediately before it is
+  // measured. Scrolling only the first row and then mapping over all of
+  // them read the pre-scroll rects of rows 2..n: they reported the
+  // offsets they had at load, `inView` came back true for rows that were
+  // still below the fold, and elementFromPoint - which resolves against
+  // the viewport - hit the sticky header instead of the row. The failure
+  // it produced ("the gap is a hole, hit DIV.cm-header__links") was
+  // about scroll position, not about the component.
   const out = rows.map((a) => {
+    // `block: 'center'` is a REQUEST: when the document cannot scroll far
+    // enough the browser clamps, and the clamp can leave the row's top on
+    // the viewport edge. Scroll by an explicit, clamped amount instead.
+    const before = a.getBoundingClientRect();
+    if (before.top < 0 || before.bottom > window.innerHeight) {
+      window.scrollBy({ top: before.top - (window.innerHeight - before.height) / 2, behavior: 'instant' });
+    }
     const r = a.getBoundingClientRect();
     const dt = a.querySelector('dt');
     const dd = a.querySelector('dd');

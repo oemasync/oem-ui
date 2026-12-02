@@ -28,6 +28,7 @@ import Stat from '../astro/Stat.astro';
 import TimelineItem from '../astro/TimelineItem.astro';
 import Card from '../astro/Card.astro';
 import Meter from '../astro/Meter.astro';
+import Sparkline from '../astro/Sparkline.astro';
 import CodeBlock from '../astro/CodeBlock.astro';
 import HeaderLink from '../astro/HeaderLink.astro';
 import SectionHead from '../astro/SectionHead.astro';
@@ -4638,7 +4639,7 @@ A card is a unit of content with a title, so <code>.cm-cards</code> is a grid an
 			     the contract: the library owns the mechanism (the clip,
 			     the transparent colour, the safe fallback) and the
 			     consumer owns the two stops. The second one is
-			     deliberately declared on the ELEMENT, not on :root,
+			     set on an ancestor of the span (the h3), not on :root,
 			     which is how a consumer makes the pair per-theme -
 			     a property resolved on the element follows data-theme
 			     for free, with no second rule and no dark-mode copy.
@@ -4686,7 +4687,7 @@ A card is a unit of content with a title, so <code>.cm-cards</code> is a grid an
 				</p>
 				<div class="cm-hero cm-card">
 					<h3 class="cm-hero__title" style="--cm-grad-from:#7a4bd0;--cm-grad-to:#2ea3c7">
-						<span class="cm-grad-text">Two stops, declared on the element</span>
+						<span class="cm-grad-text">Two stops, set on an ancestor</span>
 					</h3>
 					<p class="cm-lede cm-hero__lede">
 						A property resolved on the element follows
@@ -6322,6 +6323,10 @@ A bounded vertical scrollport: the box grows to <code>--scroll-h</code> (14rem
 						<span class="cm-spec__label">keyboard</span>
 						<span class="cm-spec__val">focus the plot, then left/right walk the rows; home/end; escape clears</span>
 					</div>
+					<div class="cm-spec__row">
+						<span class="cm-spec__label">sparkline</span>
+						<span class="cm-spec__val">one series, no axes: a shape for a table cell, points in the markup</span>
+					</div>
 				</div>
 
 				<h3 class="cm-kicker">line and area</h3>
@@ -6395,6 +6400,52 @@ A bounded vertical scrollport: the box grows to <code>--scroll-h</code> (14rem
 					rendered direction.
 				</p>
 				<Fragment set:html={CHARTS.rtl} />
+
+				<h3 class="cm-kicker">sparkline</h3>
+				<p class="cm-head__sub">
+					A chart with the axes, grid, legend and tooltip
+					removed. It lives in a table cell, so it carries a
+					shape and nothing else - and the points arrive in
+					the markup, so a hundred rows cost a hundred shapes
+					and no script. The scale is computed in the
+					component, because an SVG's own coordinate system
+					is the only thing that can place a point between
+					two samples. The accessible name and the trend in
+					words are required props: a shape with no text in it
+					is meaningless to a reader who cannot see it.
+				</p>
+				<div class="cm-spec" data-cm-spec-label="charts">
+					<div class="cm-spec__row">
+						<span class="cm-spec__label">line</span>
+						<span class="cm-spec__sample"><Sparkline values={[412, 380, 402, 350, 300, 288, 310, 240, 260, 220, 198, 210]} label="latency, last 12 samples" summary="latency trending down over the last 12 samples, from 412 to 210" /></span>
+						<span class="cm-spec__val"><code>210ms</code></span>
+					</div>
+					<div class="cm-spec__row">
+						<span class="cm-spec__label">area</span>
+						<span class="cm-spec__sample"><Sparkline values={[12, 18, 15, 30, 28, 44, 40, 62, 58, 74, 70, 88]} variant="area" label="throughput, last 12 samples" summary="throughput trending up over the last 12 samples, from 12 to 88" /></span>
+						<span class="cm-spec__val"><code>88/s</code></span>
+					</div>
+					<div class="cm-spec__row">
+						<span class="cm-spec__label">flat</span>
+						<span class="cm-spec__sample"><Sparkline values={[7, 7, 7, 7, 7, 7]} label="queue depth, last 6 samples" summary="queue depth steady at 7 over the last 6 samples" /></span>
+						<span class="cm-spec__val"><code>7</code></span>
+					</div>
+					<div class="cm-spec__row">
+						<span class="cm-spec__label">dim</span>
+						<span class="cm-spec__sample"><Sparkline values={[30, 42, 38, 60, 55, 71]} tone="dim" label="retries, last 6 samples" summary="retries trending up over the last 6 samples, from 30 to 71" /></span>
+						<span class="cm-spec__val"><code>71</code></span>
+					</div>
+					<div class="cm-spec__row">
+						<span class="cm-spec__label">muted</span>
+						<span class="cm-spec__sample"><Sparkline values={[9, 14, 11, 22, 19, 27]} tone="muted" label="timeouts, last 6 samples" summary="timeouts trending up over the last 6 samples, from 9 to 27" /></span>
+						<span class="cm-spec__val"><code>27</code></span>
+					</div>
+					<div class="cm-spec__row">
+						<span class="cm-spec__label">no data</span>
+						<span class="cm-spec__sample"><Sparkline values={[]} label="errors, last 6 samples" summary="no error samples recorded" /></span>
+						<span class="cm-spec__val"><code>-</code></span>
+					</div>
+				</div>
 
 				<h3 class="cm-kicker">the theme follows the tokens</h3>
 				<p class="cm-head__sub">

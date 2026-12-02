@@ -69,7 +69,7 @@ const MUTATIONS = [
 	{ name: 'the bell goes back to 32x32', file: COMP,
 		from: "\t.cm-bell {\n\t\tmin-inline-size: var(--tap);\n\t\tmin-block-size: var(--tap);\n\t}\n", to: '', expectFail: C.bell },
 	{ name: 'the toast close goes back to the width of its glyph', file: COMP,
-		from: "\t.cm-toast__close {\n\t\tmin-inline-size: var(--tap);\n\t\tjustify-content: center;\n\t}\n", to: '', expectFail: C.close },
+		from: "\tinline-size: var(--tap);\n\tblock-size: var(--tap);\n\tdisplay: grid;\n", to: '', expectFail: C.close },
 	{ name: 'a command option goes back to 39.8px', file: COMP,
 		from: "\t.cm-command .cm-command__item { min-block-size: var(--tap); }\n", to: '', expectFail: C.cmd },
 	{ name: 'the edit-in-place value goes back to 28.8px', file: COMP,

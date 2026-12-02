@@ -157,6 +157,23 @@ MARK = [
 	# above it, 36 after; a first floor of 40 failed a correctly painted dot).
 	('guild rail unread dot', '.cm-guildrail__unread', 24),
 	('spacing specimen bar', '.cm-spec__bar'),
+	# The sparkline's line is the whole of its meaning: a 2px stroke across
+	# the cell. Hidden, the cell keeps its dot (a separate mark), so the
+	# line's own paint is what must move the picture.
+	('sparkline line', '.cm-spark__line'),
+	('sparkline dot', '.cm-spark__dot'),
+]
+# A mark whose paint is its whole meaning must be repainted by the PLATFORM,
+# not merely stay visible. Dropping `stroke: CanvasText` from the sparkline
+# left the line at --chart-c1, which is near-white on the black canvas
+# forced colors paints, so the picture still changed when the line was
+# hidden and the mutant survived a pixel count. The verdict here is the
+# computed paint EQUALING the system colour, which is what the rule is for.
+# (name, selector, (property, system colour keyword))
+SYSTEM = [
+	('sparkline line', '.cm-spark__line', ('stroke', 'CanvasText')),
+	('sparkline dot', '.cm-spark__dot', ('stroke', 'CanvasText')),
+	('sparkline area', '.cm-spark__area', ('fill', 'Canvas')),
 ]
 # A mark's OWN paint, with its children hidden first. The switch track holds
 # the knob, so hiding the track alone always changes the picture (the knob
@@ -268,7 +285,20 @@ READ_JS = """([probe]) => {
 
 PICK = """([sel]) => {
   for (const el of document.querySelectorAll(sel)) {
-    const r = el.getBoundingClientRect();
+    // A zero-length SVG line (the sparkline's last-value dot) has an EMPTY
+    // getBoundingClientRect by definition: its ink is the stroke, not the
+    // box. Ask the browser for the stroked bounds instead, or the mark is
+    // skipped as invisible and the case reports "no visible specimen".
+    let r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) {
+      if (el.namespaceURI === 'http://www.w3.org/2000/svg' && el.getBBox) {
+        const b = el.getBBox();
+        const cs = getComputedStyle(el);
+        const w = parseFloat(cs.strokeWidth) || 0;
+        r = { x: b.x - w / 2, y: b.y - w / 2,
+              width: b.width + w, height: b.height + w };
+      }
+    }
     if (r.width < 1 || r.height < 1) continue;
     if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true, opacityProperty: false })) continue;
     if (el.closest('dialog:not([open]), [popover]:not(:popover-open), [hidden], [inert]')) continue;
@@ -279,6 +309,11 @@ PICK = """([sel]) => {
     // (or by a sibling inside it); a mark is photographed with its parent so
     // the place it SHOULD occupy is in the picture.
     let frame = el.matches('input') ? (el.closest('label') || el.parentElement) : el;
+    // An SVG mark (a sparkline's polyline, a chart's path) has no box of its
+    // own to photograph: a locator screenshot of an SVG child waits for a
+    // stable bounding box that never comes. Its nearest HTML ancestor is the
+    // picture the mark is drawn in.
+    if (frame.namespaceURI === 'http://www.w3.org/2000/svg') frame = el.closest('.cm-spark, .cm-chart') || el.parentElement;
     if (frame === el && el.parentElement && (el.matches('span, div') && r.width * r.height < 40000)) frame = el.parentElement;
     frame.setAttribute('data-fc-frame', '');
     frame.scrollIntoView({ block: 'center', inline: 'nearest' });
@@ -395,6 +430,67 @@ def run_case(page, kind, sel, flip, pose=None):
 	return noise, diff_pixels(before, after)
 
 
+def system_case(page, sel, want):
+	"""The mark's computed paint, or None with nothing to measure.
+
+	Returns (ok, what). A system colour keyword resolves to the platform's
+	own value, so the comparison is against what the browser reports for
+	that keyword on this page, not a hardcoded rgb.
+	"""
+	if not page.evaluate(PICK, [sel]):
+		return None
+	prop, keyword = want
+	# The keyword resolves through `color` in every engine, and
+	# `fill`/`stroke` accept the same <color> keywords, so the probe
+	# reads the platform's own value for it.
+	want_rgb = page.evaluate(
+		"""([keyword]) => {
+			const probe = document.createElement('span');
+			document.body.appendChild(probe);
+			probe.style.color = keyword;
+			const want = getComputedStyle(probe).color;
+			probe.remove();
+			return want;
+		}""",
+		[keyword],
+	)
+	# A consumer's stylesheet loads after this one and may repaint the mark
+	# for its own reasons. The forced-colors rule has to outrank that,
+	# which is what its `!important` is for: without it the sheet's own
+	# source order still wins, so a computed read alone cannot tell the two
+	# apart. The CSSOM can: the parsed rule is asked whether the
+	# declaration that paints the mark carries `!important`. That is the
+	# sheet as the browser loaded it, not the file on disk.
+	important = page.evaluate(
+		"""([sel, prop]) => {
+			for (const sheet of document.styleSheets) {
+				let rules;
+				try { rules = sheet.cssRules; } catch (e) { continue; }
+				for (const rule of rules) {
+					if (rule.type !== CSSRule.MEDIA_RULE) continue;
+					if (!/forced-colors/.test(rule.conditionText || '')) continue;
+					for (const inner of rule.cssRules) {
+						if (inner.type !== CSSRule.STYLE_RULE) continue;
+						if (!inner.selectorText.split(',').some(s => s.trim() === sel)) continue;
+						const t = inner.style.getPropertyValue(prop);
+						if (!t) continue;
+						return inner.style.getPropertyPriority(prop) === 'important';
+					}
+				}
+			}
+			return null;
+		}""",
+		[sel, prop],
+	)
+	got = page.evaluate(
+		"""([sel, prop]) => getComputedStyle(document.querySelector('[data-fc-pick]'))[prop]""",
+		[sel, prop],
+	)
+	if important is not True:
+		return False, '%s has no !important forced-colors declaration' % prop
+	return got == want_rgb, '%s %s, want %s' % (prop, got, want_rgb)
+
+
 def read_case(page, sel, probe, pose):
 	"""The worst text contrast on the surface, or None with nothing to measure."""
 	if not page.evaluate(READ_PICK, [sel]):
@@ -456,6 +552,7 @@ def sweep(browser, forced, scheme, style=None):
 	"""
 	label = scheme if style is None else '%s/%s' % (style, scheme)
 	best = Sweep()
+	sysbest = {}
 	for width in WIDTHS:
 		ctx = browser.new_context(viewport={'width': width, 'height': 900}, reduced_motion='reduce',
 			forced_colors='active' if forced else 'none', color_scheme=scheme)
@@ -486,9 +583,24 @@ def sweep(browser, forced, scheme, style=None):
 				name = name + (' (%s)' % pose if pose else '')
 				got = run_case(page, kind, sel, flip, pose)
 				if got is None:
-					best.setdefault(name, None)
+					best[name] = None
 				elif best.get(name) is None or got[1] - got[0] > best[name][1] - best[name][0]:
 					best[name] = got
+		# The system-colour cases are not a flip: they read the computed
+		# paint and compare it to the platform's own value for the keyword.
+		# Kept in their own dict: the flip cases compare tuples of pixels.
+		# A system colour is a property of the SHEET, not of one width, so
+		# the FIRST failure is kept: a mark that loses its system colour at
+		# 390px has lost it, and a later width that passes must not clear it.
+		for name, sel, want in SYSTEM:
+			got = system_case(page, sel, want)
+			if got is None:
+				sysbest.setdefault(name, None)
+			elif name not in sysbest:
+				sysbest[name] = got
+			elif sysbest[name] is not None and sysbest[name][0] and not got[0]:
+				# A pass at one width never clears a failure at another.
+				sysbest[name] = got
 		# Posed as well as at rest, for the reason the states are: a hover
 		# rule that outranks the selection takes the text colour with it.
 		for probe, prefix, pose in ((False, 'reads: ', None), (True, 'reads with content: ', None),
@@ -503,6 +615,7 @@ def sweep(browser, forced, scheme, style=None):
 				elif best.get(name) is None or got['ratio'] < best[name]['ratio']:
 					best[name] = got
 		ctx.close()
+	best.update(sysbest)
 	return best
 
 
@@ -521,6 +634,8 @@ FLOOR = {m[0]: m[2] for m in MARK + OWN if len(m) > 2}
 def differs(got, name=''):
 	if isinstance(got, dict):
 		return got['ratio'] >= 4.5
+	if isinstance(got, tuple) and got and isinstance(got[0], bool):
+		return got[0]
 	return got is not None and got[1] - got[0] >= FLOOR.get(name, MIN_DIFF)
 
 
@@ -529,6 +644,8 @@ def describe(got):
 		return 'no visible specimen'
 	if isinstance(got, dict):
 		return '%.2f:1 worst, %s %s on %s' % (got['ratio'], got['what'], got['fg'], got['bg'])
+	if isinstance(got, tuple) and got and isinstance(got[0], bool):
+		return 'system colour ok' if got[0] else got[1]
 	return '%d px differ' % got[1]
 
 
@@ -546,8 +663,13 @@ def main():
 			# (a table row cannot take focus) is simply not applicable, and is
 			# dropped here, by the control, before any verdict is read.
 			names = [n for n in control if not (control[n] is None and n.endswith(')'))]
+			# The system-colour cases are only meaningful with forced colors on;
+			# with it off the author colour IS the paint, so they are not part of
+			# the control's "every case measures" contract.
+			sysnames = [n for n, _, _ in SYSTEM]
+			names = [n for n in names if n not in sysnames]
 			skipped = sorted(n for n in control if n not in names)
-			noisy = lambda g: isinstance(g, tuple) and g[0] >= MIN_DIFF
+			noisy = lambda g: isinstance(g, tuple) and len(g) == 2 and isinstance(g[0], int) and g[0] >= MIN_DIFF
 			broken = [n for n in names if not differs(control.get(n), n) or noisy(control[n])]
 			if broken:
 				for n in broken:
@@ -582,11 +704,11 @@ def main():
 						'not painted' if ok else detail))
 			for scheme in SCHEMES:
 				got = sweep(browser, forced=True, scheme=scheme, style=style)
-				for n in names:
+				for n in names + [n for n, _, _ in SYSTEM]:
 					ok = differs(got.get(n), n)
 					failures += 0 if ok else 1
 					print('%s  forced/%-5s %-34s %s' % ('ok  ' if ok else 'FAIL', scheme, n, describe(got.get(n))))
-				total += len(names)
+				total += len(names) + len(SYSTEM)
 		browser.close()
 	print('\n%d/%d forced-colors checks passed' % (total - failures, total))
 	return 1 if failures else 0

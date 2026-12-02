@@ -512,17 +512,24 @@ FORCED = [
     ('spinner moving side', "document.querySelector('.cm-spinner')", 'borderTopColor', None),
     ('meter faint fill', "document.querySelector('.cm-meter--faint .cm-meter__fill')", 'outlineStyle', None),
     ('skeleton edge', "document.querySelector('.cm-skeleton__line')", 'borderTopColor', None),
-    # The a20 audit's last three, which the sweep never probed. A mask is a
-    # background effect the mode drops, so the property read is the mask
-    # itself; the switch's checked state is an outline COLOUR (the geometry
-    # is the same in both modes, only the colour is the state); a preview
-    # day is the range's dashed half and shares the range's foot rule.
-    ('scroll-fade mask', "document.querySelector('.cm-scroll-fade-x')", 'maskImage', None),
-    ('switch checked outline', "(() => { const t = document.querySelector('.cm-switch > input:checked ~ .cm-switch__track'); return t; })()", 'outlineColor', None),
+    # The a20 audit's last three, which the sweep never probed. Forced
+    # colors does NOT touch `mask-image`: a fade would survive as
+    # system-coloured text dissolving into the canvas, so the a20 rule
+    # clears it and the probe reads the mask itself. The switch's checked
+    # state is an outline COLOUR (the geometry is the same in both modes,
+    # only the colour is the state); a preview day is the range's dashed
+    # half and shares the range's foot rule.
+    ('scroll-fade mask', "document.querySelector('.cm-scroll-fade-x')", 'maskImage', 'none'),
+    # The two probes below assert a VALUE, not a difference. A bare
+    # off/on difference is satisfied by the UA's own forced-colours
+    # repaint, so the a20 rule could be deleted and the probe would
+    # still pass; each mutant in mutate-a20-css.mjs is what proves the
+    # probe can fail.
+    ('switch checked outline', "(() => { const t = document.querySelector('.cm-switch > input:checked ~ .cm-switch__track'); return t; })()", 'outlineColor', 'Highlight'),
     # No literal in the selector: the probe SETS the attribute, so a day that
     # already carries it is the wrong specimen and a quote inside the JS
     # string is a syntax error the harness reports as a Playwright failure.
-    ('calendar preview foot', "(() => { const d = document.querySelector('.cm-cal__day:not([data-in-range])'); if (!d) return null; d.setAttribute('data-preview', 'true'); return d; })()", 'borderBottomColor', None),
+    ('calendar preview foot', "(() => { const d = document.querySelector('.cm-cal__day:not([data-in-range])'); if (!d) return null; d.setAttribute('data-preview', 'true'); return d; })()", 'borderBottomColor', 'CanvasText'),
 ]
 
 
@@ -530,7 +537,7 @@ def forced_values(page, forced):
     configure(page, 1280, 900, forced=forced)
     m = page.evaluate("matchMedia('(forced-colors: active)').matches")
     vals = {}
-    for label, js, prop, pseudo in FORCED:
+    for label, js, prop, pseudo, _want in FORCED:
         vals[label] = page.evaluate("""([js, prop, pseudo]) => { const e = eval(js); if (!e) return null;
           return getComputedStyle(e, pseudo || undefined)[prop]; }""", [js, prop, pseudo])
     return m, vals
@@ -541,9 +548,16 @@ def forced(page, theme):
     m1, on = forced_values(page, True)
     configure(page, 1280, 900)
     check('%s forced-colors emulation flips the media query' % theme, (not m0) and m1, (m0, m1))
-    for label, *_ in FORCED:
-        check('%s forced colours: %s rule matches (computed value changes)' % (theme, label),
-              off[label] is not None and on[label] != off[label], (off[label], on[label]))
+    for label, _js, _prop, _pseudo, want in FORCED:
+        # A probe with an expected value asserts THAT value: the a20 rule
+        # has to produce it. A probe with want=None keeps the weaker
+        # off/on difference, which is all a UA-forced colour can show.
+        if want is not None:
+            ok = on[label] is not None and on[label].lower() == want.lower()
+            check('%s forced colours: %s is %s' % (theme, label, want), ok, on[label])
+        else:
+            check('%s forced colours: %s rule matches (computed value changes)' % (theme, label),
+                  off[label] is not None and on[label] != off[label], (off[label], on[label]))
 
 
 with sync_playwright() as p:

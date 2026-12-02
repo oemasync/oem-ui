@@ -17,9 +17,7 @@
 - Multi-style: `src/styles/styles/iris.css` (the iris component deltas — decorations hidden, one structural gap, no colour and no specificity) with `tests/styles/delta.mjs` to hold that contract.
 - Multi-style axis: `data-cm-style="void|iris"` on `<html>`, independent of `data-theme`. `src/js/cli-mono-style-guard.js` (a second FOUC guard, separate from the byte-synced theme guard), `cliMono.getStyle/applyStyle/cycleStyle/styleInitScript`, a `[data-cm-style-toggle]` binder, and `tests/styles.mjs` + `tests/styles/runtime.mjs` wired into `npm test`. A page that declares no `data-cm-styles` is unchanged.
 - The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.
-- New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-width`, `--focus-width-coarse`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`, `--underline-thickness`, `--underline-thickness-strong`,
-`--hairline`, `--focus-offset-inset`, `--focus-offset-inset-coarse`,
-`--focus-offset-inset-strong`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
+- New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-offset-inset`, `--focus-offset-inset-coarse`, `--focus-width`, `--focus-width-coarse`, `--hairline`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--spark-dot`, `--spark-h`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`, `--underline-thickness`, `--underline-thickness-strong`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
 - `scripts/measure-contrast.mjs` for regenerating the contrast document from `tokens.css`.
 - `tests/verify-data-table.py` browser harness (added to `tests/browser-harnesses.txt`).
 - Site pages (`src/pages/[...family].astro`, `src/pages/testing.astro`) carry favicon + OG tags; `src/astro/Head.astro` reads favicon/og image from `SITE` config with prop overrides.
@@ -35,6 +33,17 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
+- Gradient headline (`.cm-grad-text`) painted nothing: the stops fell back to `currentColor` while the same rule sets `color: transparent`, so the "safe" fallback was transparent by construction. The stops now fall back to `var(--ink)`, inside the `@supports` gate that was always the real invariant (without the clip, `color: transparent` is invisible text), and the element declares no stops of its own so the stops a parent sets still win.
+- Closed `<dialog>` sheet previews and the lightbox preview floated over the content instead of sitting in the flow: the root cause was POSITION (the UA sheet is `position: fixed`, the UA dialog is `position: absolute`), so `height: 100%`/`100vw/100vh` resolved against the page. Both specimen rules are now `position: static` with `height: auto`, so a preview is a frame in the column and Dialog.astro's `spec` prop needs no inline style.
+- `.cm-guide` collapsed on phones: the mobile reset only cleared `grid-column`, so the desktop `grid-row` still placed every program on its channel label's row. `grid-row: auto` is reset too, and the now-line is out of flow (`position: absolute`) so it no longer generates an empty fifth row on desktop.
+- `.cm-table__action svg` had no size, so a 24-viewBox arrow MEASURED 0x0 in the resolved flex row. It is now `1em`, tracking the button's text.
+- `.cm-trace__item` inset its text by a fixed step while the marker is `--space-7` wide, so the icon covered the first 12px of every title. The inset, the rail and the marker are all derived from a new `--trace-icon` token.
+- A chat "me" bubble stayed hard left: `.cm-bubble`'s `align-self: flex-start` beats the container's `align-items`, so the bubble ignored `.cm-msg--end`. The end row now says so on the child.
+- The guildrail unread badge covered the monogram it belongs to (17.3px of "AR" at "99+"). Its offset is now one rail gap above the item (`calc(0px - var(--space-1))`), so the badge's top clears the previous item's bottom by 1px - a percentage inset resolves against the 44px item, and a half-badge offset left the badge overlapping the item above - and the rail keeps padding-block-start so the first item's badge is not clipped by the rail's own scroll box.
+- `.cm-hint` used `opacity: 0.5`, which composited against whatever was behind it (MEASURED 3.51:1 on the light page, 2.03:1 / 2.25:1 on `.cm-head__sub`). It now takes `--ink-faint`, already held to 4.5:1 on every surface in both themes (5.81:1 dark / 5.18:1 light on the page).
+- `.cm-card` was `height: 100%` inside `.cm-cards`, whose `align-items: start` gives that percentage no stretched parent to resolve against, so the short-card specimen stretched to the tall card's 804px. The reset is scoped to the grid and is `height: auto`; a consumer who wants matching bottoms opts into `align-items: stretch`, which is the grid's default anyway.
+- A sortable `<th>` button did not inherit `text-transform`/`letter-spacing` (`font: inherit` carries neither), so it rendered lowercase and untracked beside an uppercase, tracked header.
+- The toast close glyph painted 20px wide inside a 16px box and hung out of its own padding. It is now a `--tap` box with the glyph centred and no padding, pulled up by the toast's own padding-block so the × centres on the title line (MEASURED 11px below it before, 1.05px after, at 1440 and 390).
 - Chart geometry and paint (`src/js/cli-mono.js`, the `.cm-chart*` rules): a radial chart's rings were sized `thick = 2r/n`, so twelve bands walked out to `2r` — twice the radius the plot was sized for — and the chart drew outside its own card (measured on the built page: ring vertices at 224 against `r=112`). A band is one row's radial SLOT, so `thick = r/n` and the outermost band ends exactly on `r`; the value is now the arc's SWEEP rather than a radial length, so a band never leaves the ring it was given. A pie or donut with one series painted every slice with that series' colour, so four shares read as one flat disc and a panel-coloured wedge read as a hole: each slice now carries `data-cm-tone` (1–5) off the same `--chart-cN` ramp and `.cm-chart__slice` paints `var(--cm-chart-tone, …)`. The per-series slice fill the runtime scoped by `data-cm-k` was still emitted for the polar types, where a slice is a ROW and not a series, and outranked the tone rule on specificity — so a one-series pie or donut went on painting as one disc after the tones landed. That rule is now emitted only for the types whose slices are one per series (`line`, `area`, `bar`, `radar`); the tone rule is the only one left for a polar slice. The resting `active` variant was invisible for the same reason (0.55 against 1 of one grey); with per-slice tones it reads, and `pointerleave` no longer erases the author's focal slice. Chart marks are fills, so the forced-colors block repaints them (`CanvasText` mark, `Canvas` seam, `forced-color-adjust: none`).
 - `tests/verify-chart.py` measures the two claims in the engine: every ring and slice inside the radius the plot was sized for, a polar chart laid out inside its card, adjacent slices carrying different fills, and the active variant marking exactly one slice. The radius is measured by walking the path `d` **by command** (`M`/`L` take 2 numbers, `A` takes 7 with the endpoint last, `Z` takes 0): pairing the raw number run as `(x,y)` read an `A`'s radius operand as a point, so a correct ring at `r=112` measured a vertex at 490–525 and the check failed on good output. `tests/run.mjs` pins the same invariants over `chartMarkup()` with no browser, including which rule WINS for a polar slice (no per-series slice fill rule is emitted) rather than that the tone attribute exists.
 - The compare view's frames are sized by `.cm-compare__frame` from the new `--compare-frame-h`/`--compare-frame-min-h` tokens instead of an inline `style` on each `<iframe>`. The old inline value was `calc(var(--doc-header-h) * 3)`, about 170px - too short to compare a whole family page - and an inline style is a design decision the library keeps out of markup. The rule sits in the page's own `<style>` block rather than `components.css`, which 17 other worktrees are editing; `tests/styles/compare.mjs` now asserts the frames carry no inline style, that the class is declared, and that its sizes come from tokens.
@@ -64,14 +73,10 @@
   (solid / dashed), so a selected state is no longer a 1.05:1 fill; an invalid
   quiz item marks its choice frames `var(--tone, var(--ink-dim))`;
   `.cm-findbar__hit` carries a 3:1 underline (the wash alone is 1.09:1);
-  `.cm-dropdown__item--danger` keeps its underline on hover and keyboard focus;
-  `.cm-hint` is `--ink-faint` instead of `opacity: 0.5` (MEASURED 2.03-3.51:1).
+  `.cm-dropdown__item--danger` keeps its underline on hover and keyboard focus.
   `.cm-shimmer` hides the glyph fill with `-webkit-text-fill-color` instead of
   `color: transparent`, so `currentColor` stays the ink and the text reads at
-  every frame (the light theme painted 0 ink pixels); `.cm-grad-text` keeps its
-  `@supports` gate and its stops fall back to `var(--ink)` instead of
-  `currentColor` (the clip sets `color: transparent`, so the old fallback
-  painted two rgba(0,0,0,0) stops and no text at all); `.cm-prose table`
+  every frame (the light theme painted 0 ink pixels); `.cm-prose table`
   excludes `.cm-prose-table`, which stays a fixed-layout table inside prose;
   `.cm-term` is `position: relative`, so jump-to-tail sits on its own terminal
   (MEASURED: ~4,900px above it, on the first screen); the invalid
@@ -105,18 +110,20 @@
   `.cm-disclosure-wrap`; the sortable `th` no longer draws a decorative `↕`
   glyph; and every `.cm-spec` holding `role="listitem"` rows is itself
   `role="list"`. Accessibility: coarse-pointer tap floors on the message
-  action and reaction (44px on BOTH axes - MEASURED 28.8 and 36.2), the toast
-  close, the sidebar group label / group action / row action, the table pager,
+  action and reaction (44px on BOTH axes - MEASURED 28.8 and 36.2), the
+  sidebar group label / group action / row action, the table pager,
   the switch, the edit-in-place value, the context-menu trigger, the
   command-palette option and the audio transport, with a transparent `--tap`
   hit square where the paint is the point (the resize seam, the checkbox mark)
   and master's `--space-3` ring kept on the chip remove; focus-ring geometry
   driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`/
-  `--focus-offset-inset(-coarse|-strong)` and underline weight and offset by
-  `--underline-thickness(-strong)`/`--underline-offset`, so no component types
-  a raw `1px`/`2px`/`0.2em` - the forced-colors block included, because that
-  mode repaints colours and leaves geometry alone, so a `var()` length resolves
-  there exactly as it does outside it. `tests/run.mjs` gains the a20 tap, CSS,
+  `--focus-offset-inset(-coarse)` and underline weight and offset by
+  `--underline-thickness(-strong)`/`--underline-offset`, so no ring or underline
+  OFFSET is a typed length - the forced-colors block included, because that mode
+  repaints colours and leaves geometry alone, so a `var()` length resolves there
+  exactly as it does outside it. An outline WIDTH in that block is still written
+  `1px solid CanvasText`: the shorthand is the only way to name a system colour
+  there, and the colour is the part the mode owns. `tests/run.mjs` gains the a20 tap, CSS,
   JS and markup blocks, `tests/verify-a20-{tap,css,js,markup}.py` are new
   browser harnesses listed in `tests/browser-harnesses.txt`, and
   `tests/mutate-a20-*.mjs` takes each fix back out in turn.

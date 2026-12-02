@@ -19,7 +19,7 @@ const MUTATIONS = [
 	// EQUIVALENT mutant - both knobs are legal and only a literal hex is
 	// forbidden - so the mutant ships a hex instead, which is the defect
 	// the "ships its own gradient stop" assertion actually names.
-	{ name: "grad-text declares its knobs on itself again", file: "src/styles/components.css", from: "\t.cm-grad-text {\n\t\t--cm-grad-angle: 120deg;\n\t\tbackground-image", to: "\t.cm-grad-text {\n\t\t--cm-grad-from: #6c6c6c;\n\t\t--cm-grad-to: #8b8b8b;\n\t\t--cm-grad-angle: 120deg;\n\t\tbackground-image", expectFail: "hero: the gradient stops fall back to an opaque ink, never to transparent" },
+	{ name: "grad-text declares its knobs on itself again", file: "src/styles/components.css", from: "\t.cm-grad-text {\n\t\tbackground-image", to: "\t.cm-grad-text {\n\t\t--cm-grad-from: #6c6c6c;\n\t\t--cm-grad-to: #8b8b8b;\n\t\tbackground-image", expectFail: "hero: the gradient stops fall back to an opaque ink, never to transparent" },
 	{ name: "grad-text falls back to currentColor", file: "src/styles/components.css", from: "\t\t\tvar(--cm-grad-from, var(--ink)),", to: "\t\t\tvar(--cm-grad-from, currentColor),", expectFail: "hero: the gradient stops fall back to an opaque ink, never to transparent" },
 	{ name: "base field edge back to --line", file: "src/styles/base.css", from: "\tborder: 1px solid var(--ink-faint);\n\tborder-radius: var(--radius-sm);\n\tpadding: var(--space-2) var(--space-3);", to: "\tborder: 1px solid var(--line);\n\tborder-radius: var(--radius-sm);\n\tpadding: var(--space-2) var(--space-3);", expectFail: "a20: every text control edge clears 3:1 on every surface, in both themes" },
 	{ name: "composer frame back to --line", file: "src/styles/components.css", from: "\tborder: 1px solid var(--ink-faint);\n\tborder-radius: var(--radius);", to: "\tborder: 1px solid var(--line);\n\tborder-radius: var(--radius);", expectFail: "a20: every text control edge clears 3:1 on every surface, in both themes" },
@@ -46,6 +46,12 @@ const MUTATIONS = [
 	// ONE rule back out; the coverage check must name it.
 	{ name: "forced colors: scroll-fade mask rule removed", file: "src/styles/components.css", from: "\t.cm-scroll-fade,\n\t.cm-scroll-fade-x,\n\t.cm-scroll-fade-y { -webkit-mask-image: none !important; mask-image: none !important; }\n", to: "", expectFail: "a20: the forced-colors block covers every state the audit found erased" },
 	{ name: "forced colors: switch checked outline removed", file: "src/styles/components.css", from: "\t.cm-switch > input:checked ~ .cm-switch__track { outline-color: Highlight; }\n", to: "", expectFail: "a20: the forced-colors block covers every state the audit found erased" },
+	// The value probes: each mutant paints the WRONG value rather than
+	// removing the rule, which is the regression a bare off/on
+	// difference cannot see. The run.mjs check below reads the declared
+	// value, so the harness's value assertion has something to agree with.
+	{ name: "forced colors: switch checked outline paints CanvasText", file: "src/styles/components.css", from: "\t.cm-switch > input:checked ~ .cm-switch__track { outline-color: Highlight; }\n", to: "\t.cm-switch > input:checked ~ .cm-switch__track { outline-color: CanvasText; }\n", expectFail: "a20: the forced-colors value probes read what the block declares" },
+	{ name: "forced colors: scroll-fade keeps its mask", file: "src/styles/components.css", from: "\t.cm-scroll-fade,\n\t.cm-scroll-fade-x,\n\t.cm-scroll-fade-y { -webkit-mask-image: none !important; mask-image: none !important; }\n", to: "\t.cm-scroll-fade,\n\t.cm-scroll-fade-x,\n\t.cm-scroll-fade-y { -webkit-mask-image: none !important; }\n", expectFail: "a20: the forced-colors value probes read what the block declares" },
 	{ name: "forced colors: calendar preview foot removed", file: "src/styles/components.css", from: "\t.cm-cal__day[data-in-range='true'],\n\t.cm-cal__day[data-preview='true'] { border-block-end-color: CanvasText !important; }\n", to: "\t.cm-cal__day[data-in-range='true'] { border-block-end-color: CanvasText !important; }\n", expectFail: "a20: the forced-colors block covers every state the audit found erased" },
 	// The tokenisation itself: a typed offset in the forced-colors block is
 	// the rebrand bug the geometry check names.
