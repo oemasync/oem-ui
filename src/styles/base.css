@@ -707,7 +707,7 @@ button {
 input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input),
 textarea:not(.cm-search__input),
 select:not(.cm-search__input) {
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	font-size: max(var(--min-font), 1rem);
 	color: var(--ink);
 	/* `background-color`, NOT the `background` SHORTHAND.
