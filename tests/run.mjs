@@ -2274,6 +2274,13 @@ check('components.css states geometry through tokens, not typed lengths', () => 
 		['.cm-tile--warn .cm-tile__val', 'text-decoration-thickness'],
 		['.cm-method--delete', 'text-underline-offset'],
 		['.cm-status-code--err', 'text-underline-offset'],
+		// The forced-colors block draws its marks with an inset OUTLINE, and
+		// forced colors repaints colours only - the geometry resolves there
+		// exactly as it does outside the mode, so a literal here is the same
+		// rebrand bug as anywhere else.
+		['.cm-meter--faint .cm-meter__fill', 'outline-offset'],
+		['.cm-bubble--danger', 'outline-offset'],
+		['.cm-msglist__reaction--mine', 'outline-offset'],
 	];
 	const bad = [];
 	for (const [sel, prop] of SCOPES) {
@@ -2292,7 +2299,9 @@ check('components.css states geometry through tokens, not typed lengths', () => 
 	// The tokens those rules read must exist, or every declaration above
 	// resolves to nothing at computed-value time and paints no ring at all.
 	const t = read('src/styles/tokens.css');
-	for (const name of ['--focus-width', '--focus-offset', '--hairline', '--underline-offset', '--underline-thickness']) {
+	for (const name of ['--focus-width', '--focus-width-coarse', '--focus-offset', '--focus-offset-inset',
+		'--focus-offset-inset-coarse', '--focus-offset-inset-strong',
+		'--hairline', '--underline-offset', '--underline-thickness']) {
 		assert(new RegExp(`\\${name}:`).test(t), `tokens.css does not declare ${name}`);
 	}
 });
@@ -2799,7 +2808,14 @@ check('forced colors: the blocks paint with system colours only', () => {
 	const bad = [];
 	let seen = 0;
 	for (const { body } of blocks) {
-		assert(!/var\(/.test(body), 'a forced-colors block references a token; the mode discards it, so the rule paints nothing');
+		// var() is banned in COLOUR position only. Forced colors repaints
+		// colours and leaves geometry alone, so an outline-offset may name a
+		// token - the length resolves and the ring is drawn where it says.
+		// A blanket `var()` ban here read as "the mode discards author
+		// values", which is true of colours and false of lengths, and it is
+		// the claim the a20 lane had to withdraw.
+		const noColour = body.replace(/(?:^|[;{])\s*(outline-offset|outline-width|outline-style|border(?:-[a-z]+)*-(?:width|style)|(?:margin|padding|gap|row-gap|column-gap)(?:-[a-z]+)*|inset(?:-[a-z]+)*|width|height|min-inline-size|min-block-size|max-inline-size|max-block-size|block-size|inline-size)\s*:\s*[^;}]*/g, '$1');
+		assert(!/var\(/.test(noColour), 'a forced-colors block references a token in a colour; the mode discards it, so the rule paints nothing');
 		assert(!/#[0-9a-f]{3,8}\b/i.test(body), 'a forced-colors block carries a hex colour; the mode discards it');
 		for (const m of body.matchAll(/(?:^|[;{])\s*((?:background|border|outline|text-decoration)(?:-[a-z]+)*-color|color|background|fill|stroke)\s*:\s*([^;}]+)/g)) {
 			seen++;

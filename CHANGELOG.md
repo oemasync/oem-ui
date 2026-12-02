@@ -16,8 +16,9 @@
 - Multi-style: `src/styles/styles/iris.css` (the iris component deltas — decorations hidden, one structural gap, no colour and no specificity) with `tests/styles/delta.mjs` to hold that contract.
 - Multi-style axis: `data-cm-style="void|iris"` on `<html>`, independent of `data-theme`. `src/js/cli-mono-style-guard.js` (a second FOUC guard, separate from the byte-synced theme guard), `cliMono.getStyle/applyStyle/cycleStyle/styleInitScript`, a `[data-cm-style-toggle]` binder, and `tests/styles.mjs` + `tests/styles/runtime.mjs` wired into `npm test`. A page that declares no `data-cm-styles` is unchanged.
 - The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.
-- New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-width`, `--focus-width-coarse`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`, `--underline-thickness`,
-`--underline-thickness-strong`, `--hairline`, `--focus-offset-inset`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
+- New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-width`, `--focus-width-coarse`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`, `--underline-thickness`, `--underline-thickness-strong`,
+`--hairline`, `--focus-offset-inset`, `--focus-offset-inset-coarse`,
+`--focus-offset-inset-strong`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
 - `scripts/measure-contrast.mjs` for regenerating the contrast document from `tokens.css`.
 - `tests/verify-data-table.py` browser harness (added to `tests/browser-harnesses.txt`).
 - Site pages (`src/pages/[...family].astro`, `src/pages/testing.astro`) carry favicon + OG tags; `src/astro/Head.astro` reads favicon/og image from `SITE` config with prop overrides.
@@ -33,14 +34,6 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
-- Coarse-pointer tap floors for the controls that set their own box and so
-  outranked base.css's element floor: the resize handle, the data-table row
-  and header checkbox, the toolbar filter row and view button, the
-  notification bell, the sidebar group label, group action and row action,
-  the table pager buttons, the switch, the edit-in-place value, the
-  context-menu trigger, the command-palette option and the audio transport.
-  Small paint stays small where the paint is the point (the resize seam, the
-  checkbox mark) - those take a transparent `--tap` hit square instead.
 - The compare view's frames are sized by `.cm-compare__frame` from the new `--compare-frame-h`/`--compare-frame-min-h` tokens instead of an inline `style` on each `<iframe>`. The old inline value was `calc(var(--doc-header-h) * 3)`, about 170px - too short to compare a whole family page - and an inline style is a design decision the library keeps out of markup. The rule sits in the page's own `<style>` block rather than `components.css`, which 17 other worktrees are editing; `tests/styles/compare.mjs` now asserts the frames carry no inline style, that the class is declared, and that its sizes come from tokens.
 - Showcase markup defects from the visual audit: the check-row / radio-row / action-toolbar / inline-edit specimens were sitting between two sections with no `shows()` gate, so they rendered on every `/f/*` route (they are back inside `#selection`); the sidebar demo no longer borrows the sticky `.cm-toolbar` (which parked a second sticky bar over the section heading) and its inset is a `div`, not a second `<main>` landmark; the grouped-rail fixture is bounded (`height:auto; max-height`) instead of 100vh tall and re-declares the two rail tokens it consumes rather than inheriting the page measure; list rows no longer carry `.cm-section` (which incremented the section counter and made the numbering jump and repeat); `#tiles` is a real `.cm-section.cm-section--pad` and its title no longer carries a literal `&amp;`; the density "row that wraps" demo is a real `.cm-row` (`.cm-card__body` is a column flex container, so `flex-wrap` had nothing to wrap and the chips rendered as a centred 544px column); the follow-mode terminal log no longer has a newline between its `<span>` rows inside `<pre>` (each newline rendered a blank line); the surface-paint lede no longer renders `[object Object]`; the `<Alert>` demo no longer renders a literal `&lt;Alert&gt;`.
 - `compressHTML: false` in `astro.config.mjs`: Astro's HTML compression removed the whitespace between a word and an inline tag, so `Sizes are set in <code>rem</code>` shipped as `set in<code>rem</code>` — 79 word/inline joins on the built home page, now 0.
@@ -57,108 +50,80 @@
 - Artwork images carry intrinsic width/height.
 - `#projects` anchor target added to cards.
 - Hero title no longer clips at 390px.
-- a20 audit, CSS: control edges move off `--line` (MEASURED 1.15-1.45:1) to
-  `--ink-faint` (3:1 on every surface, both themes) on base fields,
-  `.cm-select`, the combobox input, quiz input, input-group addon, the composer
-  bar, dropzone, slider track, set chip, inline underline and accent tag; the
-  composer shows focus with the house ring rather than a colour step. Active
-  combobox/command/mention rows draw an `--ink` inline-start edge and calendar
-  range/preview days an `--ink-faint` foot (solid / dashed), so a selected
-  state is no longer a 1.05:1 fill; an invalid quiz item marks its choice
-  frames `var(--tone, var(--ink-dim))`; `.cm-findbar__hit` carries a 3:1
-  underline (the wash alone is 1.09:1); `.cm-dropdown__item--danger` keeps its
-  underline on hover and keyboard focus; `.cm-hint` is `--ink-faint` instead of
-  `opacity: 0.5` (MEASURED 2.03-3.51:1).
-- a20 audit, CSS: `.cm-shimmer` hides the glyph fill with
-  `-webkit-text-fill-color` instead of `color: transparent`, so `currentColor`
-  stays the ink and the text reads at every frame (the light theme painted 0
-  ink pixels); the band mixes toward `--accent-bright`, and a component's own
-  colour inks the sweep.
-- a20 audit, CSS: `.cm-grad-text` keeps its `@supports` gate - an engine without
-  `background-clip` must fall back to plain ink, never to the transparent text
-  the clip needs - and its stops fall back to `var(--ink)` instead of
+- a20 audit follow-up: the 2026-11-20 audit's four lanes (CSS, JS, markup,
+  accessibility) landed as one change. CSS: control edges move off `--line`
+  (MEASURED 1.15-1.45:1) to `--ink-faint` (3:1 on every surface, both themes)
+  on base fields, `.cm-select`, the combobox input, quiz input, input-group
+  addon, the composer bar, dropzone, slider track, set chip, inline underline
+  and accent tag, and the composer shows focus with the house ring rather than
+  a colour step; active combobox/command/mention rows draw an `--ink`
+  inline-start edge and calendar range/preview days an `--ink-faint` foot
+  (solid / dashed), so a selected state is no longer a 1.05:1 fill; an invalid
+  quiz item marks its choice frames `var(--tone, var(--ink-dim))`;
+  `.cm-findbar__hit` carries a 3:1 underline (the wash alone is 1.09:1);
+  `.cm-dropdown__item--danger` keeps its underline on hover and keyboard focus;
+  `.cm-hint` is `--ink-faint` instead of `opacity: 0.5` (MEASURED 2.03-3.51:1).
+  `.cm-shimmer` hides the glyph fill with `-webkit-text-fill-color` instead of
+  `color: transparent`, so `currentColor` stays the ink and the text reads at
+  every frame (the light theme painted 0 ink pixels); `.cm-grad-text` keeps its
+  `@supports` gate and its stops fall back to `var(--ink)` instead of
   `currentColor` (the clip sets `color: transparent`, so the old fallback
-  painted two rgba(0,0,0,0) stops and no text at all).
-- a20 audit, CSS: `.cm-prose table` excludes `.cm-prose-table`, which stays a
-  fixed-layout table inside prose instead of becoming a block scroller.
-- a20 audit, CSS: `.cm-term` is `position: relative`, so jump-to-tail sits on
-  its own terminal (MEASURED: ~4,900px above it, on the first screen) and its
-  z-index is `--z-raised`.
-- a20 audit, CSS: the invalid `ease-linear` transition and the sidebar's timing
-  literals use the motion tokens.
-- a20 audit, CSS: the forced-colors block covers pressed toolbar views, active
+  painted two rgba(0,0,0,0) stops and no text at all); `.cm-prose table`
+  excludes `.cm-prose-table`, which stays a fixed-layout table inside prose;
+  `.cm-term` is `position: relative`, so jump-to-tail sits on its own terminal
+  (MEASURED: ~4,900px above it, on the first screen); the invalid
+  `ease-linear` transition and the sidebar's timing literals use the motion
+  tokens; and the forced-colors block covers pressed toolbar views, active
   combobox/command/mention rows, reactions, find hits, `.cm-section--on`,
-  calendar ranges, meter segments and `--faint`, the navmenu indicator, the sort
-  triangle, the spinner, the danger bubble and skeletons - and every selector in
-  the Highlight rule is in the `:where(...) *` half too, so a selected state's
-  children keep the selection colour (master left `.cm-btn[aria-pressed='true']`
-  painted but not cleared).
-- a20 audit, JS: cm-term follow no longer pauses itself on load and on every
-  `termAppend`: only a scroll that follows the reader's own input disengages it,
-  the jump to the tail is instant, and the body is a scroll box in both states so
-  scrolling back to the bottom re-engages. Guarded on `data-cm-term-bound`.
-- a20 audit, JS: navigation menu - ArrowDown on an open word moves into its
-  panel (the `next` bail-out ran first, so the row could never run); the nested
-  sub-bar inside the `role=menu` panel is `role="group"` with `role="menuitem"`
-  words (was a navigation landmark, axe aria-required-children), so the panel
-  walk reaches them, and the bar no longer re-walks a key the panel took.
-  Guarded on `data-cm-navmenu-bound`.
-- a20 audit, JS: cm-quiz letter shortcuts stand down in text inputs, textareas,
-  selects, contenteditable and mid-composition, so typing an answer no longer
-  ticks a choice. Guarded on `data-cm-quiz-bound`.
-- a20 audit, JS: the data table's "no results" row clears its `hidden`
-  attribute, not only its inline display, so it shows when the filter matches
-  nothing.
-- a20 audit, JS: the search clear button follows the value (`hidden`, plus a
-  `.cm-search__clear[hidden]` rule); `Search.astro` renders it hidden on an empty
-  field and its comment says so.
-- a20 audit, JS: the datepicker opens on the roving day (selected, else today,
-  else the 1st), not "previous month", and Escape on a day closes the panel.
-- a20 audit, JS: the scroller binder guards on `data-cm-scroller-bound` as well
-  as the expando.
-- a20 audit, JS: the command palette list is a focusable `div[role=listbox]` of
-  `div[role=group]`s named by their heading (was `ul`/`li[role=group]`, axe
-  aria-allowed-role and scrollable-region-focusable), and the active row is
-  published on `aria-activedescendant` on the list as well as on the input.
-- a20 audit, markup: the trace step says its state in words
-  (`<span class="cm-sr-only">` inside the title) instead of relying on an
-  aria-hidden glyph, and `TraceStep.astro` owns the word so a step's glyph and
-  its class cannot drift.
-- a20 audit, markup: `<Dialog variant="alert">` is `role="alertdialog"` (the
-  sheet and modal stay `role="dialog"`), `<Tabs>` builds its ids from a
-  per-widget `id` prefix instead of a page-global counter, `<DataTable>` renders
-  sortable headers as real `button.cm-table__sort` controls with `aria-sort` and
-  takes per-row cell content from a function slot, `<Header>`/`<Pager>`/
-  `<Progress>` no longer emit an empty `cm-pagehead__row`, and `<Stat>`/`<Meter>`
-  take a `tone` that reaches `.cm-tone--<tone>`. `<Chip>`'s dead `label` prop is
-  gone: the slot text is the accessible text.
-- a20 audit, markup: `<Kv link>` is a valid `<dl>` - the pair wrapper is the row
-  and the link lives inside the `<dt>`, stretched over the row by its `::after`,
-  so `definition-list`/`dlitem` and the 44px target both hold; the guide is a
-  `role="table"` of `role="row"`s with rowheaders and cells (was a grid promising
-  arrow keys it does not have); a row action is the summary's SIBLING in a
-  `.cm-disclosure-wrap`, not a button nested in the summary
-  (`nested-interactive`); the sortable `th` no longer draws a decorative `↕`
-  glyph; and every `.cm-spec` block that holds `role="listitem"` rows is itself
-  `role="list"`.
+  calendar ranges and previews, the scroll-fade mask, the switch's checked
+  outline, meter segments and `--faint`, the navmenu indicator, the sort
+  triangle, the spinner, the danger bubble and skeletons - with every selector
+  in the Highlight rule in the `:where(...) *` half too, so a selected state's
+  children keep the selection colour (master left
+  `.cm-btn[aria-pressed='true']` painted but not cleared). JS: cm-term follow
+  no longer pauses itself on load and on every `termAppend`; navigation menu
+  ArrowDown on an open word moves into its panel and the nested sub-bar is a
+  `role="group"` of `role="menuitem"`s; cm-quiz letter shortcuts stand down in
+  text inputs, textareas, selects, contenteditable and mid-composition; the
+  data table's "no results" row clears its `hidden` attribute; the search
+  clear button follows the value; the datepicker opens on the roving day and
+  Escape on a day closes the panel; the scroller binder guards on
+  `data-cm-scroller-bound`; and the command palette list is a focusable
+  `div[role=listbox]` of named `div[role=group]`s with the active row on
+  `aria-activedescendant`. Markup: the trace step says its state in words;
+  `<Dialog variant="alert">` is `role="alertdialog"`; `<Tabs>` builds ids from
+  a per-widget prefix; `<DataTable>` renders sortable headers as real
+  `button.cm-table__sort` controls with `aria-sort` and takes per-row cell
+  content from a function slot; `<Header>`/`<Pager>`/`<Progress>` no longer
+  emit an empty `cm-pagehead__row`; `<Stat>`/`<Meter>` take a `tone`;
+  `<Chip>`'s dead `label` prop is gone; `<Kv link>` is a valid `<dl>` with the
+  link inside the `<dt>`, stretched over the row by its `::after`; the guide is
+  a `role="table"` of `role="row"`s; a row action is the summary's SIBLING in a
+  `.cm-disclosure-wrap`; the sortable `th` no longer draws a decorative `↕`
+  glyph; and every `.cm-spec` holding `role="listitem"` rows is itself
+  `role="list"`. Accessibility: coarse-pointer tap floors on the message
+  action and reaction (44px on BOTH axes - MEASURED 28.8 and 36.2), the toast
+  close, the sidebar group label / group action / row action, the table pager,
+  the switch, the edit-in-place value, the context-menu trigger, the
+  command-palette option and the audio transport, with a transparent `--tap`
+  hit square where the paint is the point (the resize seam, the checkbox mark)
+  and master's `--space-3` ring kept on the chip remove; focus-ring geometry
+  driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`/
+  `--focus-offset-inset(-coarse|-strong)` and underline weight and offset by
+  `--underline-thickness(-strong)`/`--underline-offset`, so no component types
+  a raw `1px`/`2px`/`0.2em` - the forced-colors block included, because that
+  mode repaints colours and leaves geometry alone, so a `var()` length resolves
+  there exactly as it does outside it. `tests/run.mjs` gains the a20 tap, CSS,
+  JS and markup blocks, `tests/verify-a20-{tap,css,js,markup}.py` are new
+  browser harnesses listed in `tests/browser-harnesses.txt`, and
+  `tests/mutate-a20-*.mjs` takes each fix back out in turn.
 
 ### Accessibility
-- a20 audit, accessibility: coarse-pointer tap floors - the message action and a
-  message reaction are 44px on BOTH axes (`min-height` was dropped with the
-  three-selector rule they used to share, and the width was the word: MEASURED
-  28.8 and 36.2); the toast close, the sidebar group label / group action / row
-  action, the table pager, the switch, the edit-in-place value, the
-  context-menu trigger, the command-palette option and the audio transport are
-  floored too. Small paint stays small where the paint is the point (the resize
-  seam, the checkbox mark) - those take a transparent `--tap` hit square, and
-  the chip remove keeps master's `--space-3` ring (20px box + 12px each side).
-- a20 audit, accessibility: focus-ring geometry driven by
-  `--focus-width`/`--focus-width-coarse`/`--focus-offset`/
-  `--focus-offset-inset`, and underline weight and offset by
-  `--underline-thickness(-strong)`/`--underline-offset`, so no component types
-  a raw `1px`/`2px`/`0.2em`; the forced-colors block keeps literal system-colour
-  outlines because that mode discards author values and a `var()` there paints
-  nothing.
+- Focus-ring geometry driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`, including coarse-pointer tap floors.
+- Hovered inverted rows keep every descendant readable in both themes and with status colour on or off; forced-colours hover state for selected list rows.
+- Forced-colors handling for states and drawn marks (system colours only).
+- Reduced-motion guards on scanline/caret animations.
+- Screen-reader-silent caret (`content: ' _'` / `''`) and SR-silent bracket labels for `.cm-spec` and `.cm-term` titles.
 
 ## Unreleased - status colour is on by default
 

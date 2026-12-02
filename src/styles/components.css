@@ -13890,7 +13890,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-meter--faint .cm-meter__fill {
 		background-color: Canvas !important;
 		outline: 1px solid CanvasText;
-		outline-offset: -1px;
+		outline-offset: var(--focus-offset-inset);
 	}
 	/* A calendar range is drawn by the day's foot (see .cm-cal__day
 	   [data-in-range]); named here so a later rule that clears the colour
@@ -13909,13 +13909,13 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	   danger rendered as outline. An inset outline survives. */
 	.cm-bubble--danger {
 		outline: 1px solid CanvasText;
-		outline-offset: -2px;
+		outline-offset: var(--focus-offset-inset-coarse);
 	}
 	/* The reader's own reaction is also Highlight above; the doubled edge
 	   is an inset shadow outside this mode, so draw it the same way. */
 	.cm-msglist__reaction--mine {
 		outline: 1px solid CanvasText;
-		outline-offset: -2px;
+		outline-offset: var(--focus-offset-inset-coarse);
 	}
 	/* A placeholder is a fill and a hairline; GrayText says "not content
 	   yet" where CanvasText would draw it as a real empty box. */

@@ -428,6 +428,14 @@
 	   its own to offset from) sits one negative focus width in, so the two
 	   numbers cannot drift apart. */
 	--focus-offset-inset: calc(var(--focus-width) * -1);
+	/* The same inset at the COARSE ring's width, and at twice it: a mark
+	   that has to sit inside a box that is already at the edge (the meter's
+	   hollow variant, danger's second rule, a reader's own reaction) names
+	   one of these rather than typing -2px. Forced colors does NOT discard
+	   author geometry - it repaints colours only - so these resolve there
+	   exactly as they do outside it. */
+	--focus-offset-inset-coarse: calc(var(--focus-width-coarse) * -1);
+	--focus-offset-inset-strong: calc(var(--focus-width-coarse) * -2);
 	/* ---- caret blink timing ---------------------------------------
 	   The brand caret and any terminal cursor blink on this cadence.
 	   The single reduced-motion block in components.css stops the
