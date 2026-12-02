@@ -23494,6 +23494,25 @@ check('the sparkline has a text alternative, and the label is required', () => {
 	assert(/aria-hidden="true"/.test(empty[0]),
 		'the empty state hairline is not hidden from the reader');
 });
+check('the charts spec block has one sparkline row and balanced divs', () => {
+	const page = read('src/pages/[...family].astro');
+	// A merge once nested a second sparkline row inside the keyboard row and
+	// left a stray </div>: the block rendered two sparkline rows and did not
+	// balance. The showcase check below only looks at the NEW section, so it
+	// never saw the charts block.
+	const open = page.indexOf('<div class="cm-spec" data-cm-spec-label="charts">');
+	assert(open >= 0, 'the charts .cm-spec block is missing');
+	const next = page.indexOf('<h3 class="cm-kicker">', open);
+	assert(next > open, 'the charts .cm-spec block is not closed by a heading');
+	const block = page.slice(open, next);
+	const rows = block.match(/<div class="cm-spec__row">/g) || [];
+	const sparks = block.match(/<span class="cm-spec__label">sparkline<\/span>/g) || [];
+	assert(sparks.length === 1, `the charts spec block has ${sparks.length} sparkline rows, expected 1`);
+	const opens = (block.match(/<div\b/g) || []).length;
+	const closes = (block.match(/<\/div>/g) || []).length;
+	assert(opens === closes, `the charts spec block does not balance: ${opens} <div> against ${closes} </div>`);
+	assert(rows.length === opens, 'a charts spec row is not a direct <div class="cm-spec__row"> child');
+});
 check('the showcase renders the sparkline', () => {
 	const page = read('src/pages/[...family].astro');
 	assert(page.includes("import Sparkline from '../astro/Sparkline.astro'"), 'the showcase does not import Sparkline');

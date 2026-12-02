@@ -583,7 +583,7 @@ def sweep(browser, forced, scheme, style=None):
 				name = name + (' (%s)' % pose if pose else '')
 				got = run_case(page, kind, sel, flip, pose)
 				if got is None:
-					best.setdefault(name, None)
+					best[name] = None
 				elif best.get(name) is None or got[1] - got[0] > best[name][1] - best[name][0]:
 					best[name] = got
 		# The system-colour cases are not a flip: they read the computed
@@ -617,6 +617,7 @@ def sweep(browser, forced, scheme, style=None):
 		ctx.close()
 	best.update(sysbest)
 	return best
+
 
 PLAN = (
 	('state', STATE, None),
@@ -693,8 +694,7 @@ def main():
 				assert control.style_check is not None
 				name, ok, detail = control.style_check
 				total += 1
-				failed = 0 if ok else 1
-				failures += failed
+				failures += 0 if ok else 1
 				print('%s  %-34s %s' % ('ok  ' if ok else 'FAIL', name,
 					'the guard applied it' if ok else 'got %r' % (detail,)))
 				for name, ok, detail in control.absent:
@@ -708,7 +708,7 @@ def main():
 					ok = differs(got.get(n), n)
 					failures += 0 if ok else 1
 					print('%s  forced/%-5s %-34s %s' % ('ok  ' if ok else 'FAIL', scheme, n, describe(got.get(n))))
-			total += len(names) + len(SYSTEM)
+				total += len(names) + len(SYSTEM)
 		browser.close()
 	print('\n%d/%d forced-colors checks passed' % (total - failures, total))
 	return 1 if failures else 0
