@@ -23,7 +23,8 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, copyFileSync, rmSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // NOT a mktemp under TMPDIR: the scratch dir is pruned after 24h, and a

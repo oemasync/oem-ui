@@ -6,6 +6,7 @@ stacks the grid), so a phone-only check passes forever. The state the bug
 occurs in is DESKTOP, and that is where the proof has to be taken.
 """
 import http.server, socketserver, threading, functools, os, sys, json
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent / 'dist'

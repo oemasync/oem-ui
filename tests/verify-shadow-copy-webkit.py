@@ -19,6 +19,7 @@ decides.
 """
 import hashlib
 import json
+import pathlib
 import subprocess
 import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
