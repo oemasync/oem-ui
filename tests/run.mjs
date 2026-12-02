@@ -23683,7 +23683,7 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 		// Anchored to the line start: `-webkit-mask-image` contains
 		// `mask-image` as a substring, so an unanchored pattern reads the
 		// prefixed reset and passes with the standard property gone.
-		assert(/^\t*mask-image:\s*none\s*!important/m.test(sf[1]),
+		assert(/(?:^|[\s;{])mask-image:\s*none\s*!important/.test(sf[1]),
 			'the scroll-fade forced-colors rule does not reset mask-image, so the fade survives into High Contrast');
 	});
 }
