@@ -816,7 +816,7 @@ console.log('\nastro components');
 // scripts/install.sh now installs whatever is IN the directory, so the
 // list has to be derived the other way round or the two drift apart again:
 // this check fails when a component exists on disk but is not claimed here.
-const astroFiles = ['Head.astro', 'Header.astro', 'HeaderLink.astro', 'Footer.astro', 'PageHead.astro', 'PostHead.astro', 'PostRow.astro', 'StatusStrip.astro', 'Card.astro', 'CodeBlock.astro', 'Meter.astro', 'Stat.astro', 'SectionHead.astro', 'TimelineItem.astro', 'DataTable.astro', 'Alert.astro', 'Avatar.astro', 'Chip.astro', 'Kbd.astro', 'Crumbs.astro', 'Progress.astro', 'Pager.astro', 'Dialog.astro', 'Tabs.astro', 'Back.astro', 'Search.astro', 'Field.astro', 'Kv.astro', 'State.astro', 'Project.astro', 'Endpoint.astro', 'Param.astro', 'Tree.astro', 'Callout.astro', 'Diff.astro', 'Trace.astro', 'TraceStep.astro', 'config.ts', 'current.ts', 'families.ts'];
+const astroFiles = ['Head.astro', 'Header.astro', 'HeaderLink.astro', 'Footer.astro', 'PageHead.astro', 'PostHead.astro', 'PostRow.astro', 'StatusStrip.astro', 'Card.astro', 'CodeBlock.astro', 'Meter.astro', 'Sparkline.astro', 'Stat.astro', 'SectionHead.astro', 'TimelineItem.astro', 'DataTable.astro', 'Alert.astro', 'Avatar.astro', 'Chip.astro', 'Kbd.astro', 'Crumbs.astro', 'Progress.astro', 'Pager.astro', 'Dialog.astro', 'Tabs.astro', 'Back.astro', 'Search.astro', 'Field.astro', 'Kv.astro', 'State.astro', 'Project.astro', 'Endpoint.astro', 'Param.astro', 'Tree.astro', 'Callout.astro', 'Diff.astro', 'Trace.astro', 'TraceStep.astro', 'config.ts', 'current.ts', 'families.ts'];
 for (const f of astroFiles) {
 	check(`ships src/astro/${f}`, () => {
 		// Assert the file is ON DISK, not merely named in this list. A list
@@ -18241,7 +18241,7 @@ console.log('\ncontract: typeset (the markdown styling system)');
 			+ 'gate exists to prevent');
 	});
 
-	check('hero: the gradient stops fall back to currentColor, never to transparent', () => {
+	check('hero: the gradient stops fall back to an opaque ink, never to transparent', () => {
 		const body = ruleBody('.cm-grad-text') || '';
 		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
 		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');
@@ -18251,11 +18251,20 @@ console.log('\ncontract: typeset (the markdown styling system)');
 		// The ANGLE is not a colour and has its own correct default - it is
 		// not a stop, and holding it to the colour rule would push the
 		// real failure (a transparent colour) out of the test's reach.
-		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*([^)]+)\)/g)) {
-			assert(m[2].trim() === 'currentColor',
+		// A fallback is either a nested `var(...)` or one bare token, and the
+		// lazy tail has to allow both: `[^)]+` stopped at the first `)` -
+		// inside `var(--ink)` - and compared the truncated `var(--ink`, and a
+		// plain `[\s\S]*?\)\)` cannot tell `var(--ink))` from the real close.
+		for (const m of body.matchAll(/var\(\s*(--cm-grad-(?:from|to))\s*,\s*((?:var\([^)]*\)|[^,)]*))\)/g)) {
+			// The fallback is a REAL colour, and it has to be: the clip paints
+			// the glyphs with the gradient and sets `color: transparent`, so the
+			// element's own currentColor is transparent - a20 measured both hero
+			// specimens painting two rgba(0,0,0,0) stops, i.e. no text at all.
+			// `--ink` is the theme's opaque ink, so an unset stop is flat text.
+			assert(m[2].trim() === 'var(--ink)',
 				`${m[1]} falls back to \`${m[2].trim()}\`; a colour stop must degrade to `
-				+ 'currentColor, because a missing stop must never be the difference between '
-				+ 'readable and invisible');
+				+ 'var(--ink), because currentColor is transparent under the clip and a '
+				+ 'missing stop must never be the difference between readable and invisible');
 		}
 		assert(/var\(\s*--cm-grad-angle\s*,/.test(body), 'the angle has no fallback');
 		// The library is zero-chroma, so it must not ship a stop of its own.
@@ -22776,6 +22785,210 @@ check('the workbench specimens are in the showcase and the README', () => {
 	assert(/### Property list — `\.cm-props`/.test(readme), 'the README does not document .cm-props');
 });
 
+/* ---------- visual audit D1: the CSS component defects ----------
+   Every check below is a SOURCE check for a defect that was only visible
+   in a rendered page (WebKit, 1440x900 and 390x844, both themes). Each
+   one names the measured symptom in its failure message, so a regression
+   says what broke rather than which line moved. */
+
+check('D1 H1: the gradient headline keeps its gate and its fallbacks, and declares no stops', () => {
+	const css = read('src/styles/components.css');
+	// `ruleBodies` cannot reach inside an @supports block: its regex reads
+	// the INNER rule as the at-rule's body, so the selector never appears
+	// and a rule that only exists inside a gate reads as absent. That is a
+	// silent wrong answer, so the gated body comes from the at-rule walker.
+	const body = allAtRuleBodies(css, '@supports ((background-clip: text) or (-webkit-background-clip: text))');
+	assert(body, '.cm-grad-text has no rule of its own');
+	// The defect: the stops fell back to currentColor while the same rule
+	// set color: transparent, so the fallback was transparent by
+	// construction and the headline painted nothing.
+	assert(!/var\(--cm-grad-from,\s*currentColor\)/.test(body),
+		'the leading stop falls back to currentColor, which this rule sets to transparent - the headline paints nothing');
+	assert(!/var\(--cm-grad-to,\s*currentColor\)/.test(body),
+		'the trailing stop falls back to currentColor, which this rule sets to transparent');
+	assert(/var\(--cm-grad-from,\s*var\(--ink\)\)/.test(body),
+		'the leading stop does not fall back to --ink, so a missing stop is invisible text');
+	assert(/var\(--cm-grad-to,\s*var\(--ink\)\)/.test(body),
+		'the trailing stop does not fall back to --ink');
+	// ...and the element declares NO stop of its own. A declaration here
+	// would beat the inherited value, so the documented shape - the stops
+	// set on the PARENT (README, and the hero specimen in the showcase) -
+	// would paint flat ink instead of a gradient. The var() fallback is
+	// what covers an unset stop; a declaration is not needed for that and
+	// breaks the parent-set case. Only the gradient rule is read: the
+	// shimmer gate contributes its own body to `allAtRuleBodies`, and a
+	// needle that far away would make this assertion pass or fail on the
+	// wrong component.
+	const grad = /\.cm-grad-text\s*\{([\s\S]*?)\n	\}/.exec(body);
+	assert(grad, '.cm-grad-text has no rule of its own inside the gate');
+	assert(!/--cm-grad-(from|to|angle)\s*:/.test(grad[1]),
+		'the element must not override the stops or angle a parent sets');
+	// The gate stays: without the clip the rule's own `color: transparent`
+	// is invisible text, and the stop sign has to land after the gate.
+	assert(/@supports[^{]*background-clip[^{]*\{\s*\.cm-grad-text/.test(css),
+		'.cm-grad-text is not behind an @supports gate, so an engine without background-clip paints it transparent');
+	const none = ruleBodies(css, '.cm-grad-text--none').join('\n');
+	assert(/background-image:\s*none/.test(none), '.cm-grad-text--none no longer clears the gradient');
+	assert(/color:\s*inherit/.test(none), '.cm-grad-text--none leaves the text transparent');
+});
+
+check('D1 H2: a closed preview dialog or lightbox is in flow, not over the page', () => {
+	const css = read('src/styles/components.css');
+	const dialog = ruleBodies(css, 'dialog.cm-dialog--spec:not([open])').join('\n');
+	// POSITION is the root cause, not size: the UA sheet is
+	// `position: fixed`, so the box is out of flow and `height: 100%`
+	// resolves against the page. A `height: auto` on a fixed box still
+	// floats over the prose after it, which is exactly what shipped.
+	assert(/position:\s*static/.test(dialog),
+		'a closed .cm-dialog--spec is not position: static, so the UA fixed positioning floats it over the prose');
+	assert(/height:\s*auto/.test(dialog),
+		'a closed .cm-dialog--spec keeps height:100%, so the sheet preview fills the containing block instead of its own content');
+	assert(!/height:\s*100%/.test(dialog),
+		'a closed .cm-dialog--spec is height:100% - the sheet fills the containing block instead of its own content');
+	const lb = ruleBodies(css, 'dialog.cm-lightbox--spec:not([open])').join('\n');
+	// The live specimen in the showcase carries no inline style, so the
+	// property has to come from here or the UA `position: absolute` wins.
+	assert(/position:\s*static/.test(lb),
+		'a closed .cm-lightbox--spec is not position: static, so the UA absolute positioning floats it over the page');
+	assert(/width:\s*100%/.test(lb) && !/width:\s*100vw/.test(lb),
+		'a closed .cm-lightbox--spec keeps 100vw, so the preview covers the page rather than sitting in it');
+	assert(/height:\s*auto/.test(lb) && !/height:\s*100vh/.test(lb),
+		'a closed .cm-lightbox--spec keeps 100vh - the preview is the viewport, not a frame');
+	assert(/max-width:\s*22rem/.test(lb), 'the lightbox preview lost its column cap');
+	// The live dialog keeps every UA rule; only the specimen class is overridden.
+	assert(/\.cm-lightbox\s*\{[^}]*100vw/.test(css), '.cm-lightbox itself lost 100vw, so a real viewer is no longer full-viewport');
+});
+
+check('D1 H4: the guide resets grid-row on a phone and the now-line is out of flow', () => {
+	const css = read('src/styles/components.css');
+	// Mobile: resetting only grid-column leaves the desktop row number in
+	// force, so every program of a channel returns to the row its label
+	// claimed and the agenda collapses.
+	const mobile = allAtRuleBodies(css, '@media (max-width: 640px)');
+	const reset = /\.cm-guide__channel-label,\s*\.cm-guide__program\s*\{([^}]*)\}/.exec(mobile);
+	assert(reset, 'the mobile guide no longer resets the channel label and program together');
+	assert(/grid-column:\s*1/.test(reset[1]), 'the mobile guide does not reset grid-column to 1');
+	assert(/grid-row:\s*auto/.test(reset[1]),
+		'the mobile guide does not reset grid-row, so programs land on the desktop row their label claimed');
+	// The now-line is a MARKER: auto-placed it became a grid item and
+	// generated an empty row of its own under the last channel.
+	const now = ruleBodies(css, '.cm-guide__now-line').join('\n');
+	assert(/position:\s*absolute/.test(now),
+		'.cm-guide__now-line is in flow, so it generates a grid row of its own (an empty 40px row on desktop)');
+	assert(!/position:\s*sticky/.test(now), '.cm-guide__now-line is sticky again, which auto-places it as a grid item');
+});
+
+check('D1 H5: a table action icon is sized by the component', () => {
+	const css = read('src/styles/components.css');
+	const svg = ruleBodies(css, '.cm-table__action svg').join('\n');
+	assert(svg, '.cm-table__action svg has no rule');
+	assert(/width:\s*1em/.test(svg) && /height:\s*1em/.test(svg),
+		'.cm-table__action svg has no size, so a 24-viewBox <svg> MEASURED 0x0 in the resolved flex row');
+});
+
+check('D1 H7: trace text is inset from the icon geometry, not a fixed step', () => {
+	const css = read('src/styles/components.css');
+	const item = ruleBodies(css, '.cm-trace__item').join('\n');
+	// The inset must clear the icon's FAR edge: the icon starts one step in
+	// and is --trace-icon wide, so the text needs --space-1 + --trace-icon
+	// + a gap. A formula that adds the icon size to the icon's own start
+	// (or omits the start) leaves the marker over the first ink.
+	assert(/padding-inline-start:\s*calc\(var\(--trace-icon\)\s*\+\s*var\(--space-1\)\s*\+\s*var\(--space-2\)\)/.test(item),
+		'the trace text inset does not clear the icon\'s far edge (icon start + icon size + gap), so the marker covers the first ink');
+	// The icon size is a TOKEN, not a literal re-declared on the item: a
+	// consumer that retypes the marker must move the text with it.
+	const tokens = read('src/styles/tokens.css');
+	assert(/^\s*--trace-icon:\s*var\(--space-7\)/m.test(tokens),
+		'--trace-icon is not declared in tokens.css, so every var() that names it is invalid and the text inset collapses');
+	const icon = ruleBodies(css, '.cm-trace__icon').join('\n');
+	assert(/width:\s*var\(--trace-icon/.test(icon) && /height:\s*var\(--trace-icon/.test(icon),
+		'.cm-trace__icon does not size from --trace-icon, so the text inset and the icon can disagree');
+	assert(/inset-inline-start:\s*var\(--space-1\)/.test(icon),
+		'the icon is not one step in from the item edge, so the text inset and the icon disagree');
+	const rail = ruleBodies(css, '.cm-trace__item::before').join('\n');
+	assert(/inset-inline-start:\s*calc\(var\(--space-1\)\s*\+\s*\(var\(--trace-icon\)\s*\/\s*2\)\)/.test(rail),
+		'the rail is not centred on the icon, so the connector and the marker drift apart');
+});
+
+check('D1 M4: the "me" bubble obeys the row alignment', () => {
+	const css = read('src/styles/components.css');
+	const rule = ruleBodies(css, '.cm-msg--end .cm-msg__body > .cm-bubble').join('\n');
+	assert(rule, 'there is no rule making the end row\'s bubble obey align-items');
+	assert(/align-self:\s*flex-end/.test(rule),
+		'.cm-bubble stays align-self: flex-start, which beats the container and leaves the "me" bubble hard left');
+});
+
+check('D1 M5: the unread badge hangs off the corner, derived from its own size', () => {
+	const css = read('src/styles/components.css');
+	const badge = ruleBodies(css, '.cm-guildrail__badge').join('\n');
+	// The defect: a flat quarter-step inset while the badge is --space-4
+	// tall, so the badge sat ON the monogram (MEASURED 17.3px of "AR").
+	// The fix must not reintroduce that by a percentage: an inset
+	// percentage resolves against the CONTAINING BLOCK (the 44px item),
+	// so `-50%` is -22px and the badge leaves the item entirely - over
+	// the item above, and clipped by the rail for the first one.
+	assert(!/inset-(block|inline)-(start|end):\s*calc\(-50%/.test(badge),
+		'the badge offset is a percentage of the containing block (-50% of the 44px item), not of the badge - it leaves the item');
+	assert(/inset-block-start:\s*calc\(0px - var\(--space-1\)\)/.test(badge),
+		'the badge does not sit one rail gap above the item, so its top does not clear the previous item');
+	assert(/inset-inline-end:\s*calc\(0px - var\(--space-2\)\)/.test(badge),
+		'the badge does not clear the item by --space-2 on the trailing edge');
+	assert(/max-inline-size:\s*var\(--tap\)/.test(badge),
+		'a two-digit count is not width-bounded, so it can break the 44px square');
+	// The rail is the clip rect (overflow-y: auto), so the first item's
+	// badge needs the rail to keep padding above the first item.
+	const rail = ruleBodies(css, '.cm-guildrail').join('\n');
+	assert(/padding-block-start:\s*var\(--space-2\)/.test(rail),
+		'the rail clips the first badge at its top edge - it needs padding-block-start');
+	assert(/overflow-y:\s*auto/.test(rail), 'the rail is no longer the scroll clip this padding exists for');
+});
+
+check('D1 M7: a hint takes its contrast from a token, never from opacity', () => {
+	const css = read('src/styles/components.css');
+	const hint = ruleBodies(css, '.cm-hint').join('\n');
+	assert(hint, '.cm-hint has no rule');
+	assert(!/opacity:/.test(hint),
+		'.cm-hint uses opacity, which composites against whatever is behind it - the same class measured 5.81:1 on a panel and 2.25:1 on the page');
+	assert(/color:\s*var\(--ink-faint\)/.test(hint),
+		'.cm-hint does not take --ink-faint, the token the suite already holds to 4.5:1 on every surface');
+});
+
+check('D1 M11: a card in a ragged row sizes to its own content', () => {
+	const css = read('src/styles/components.css');
+	const card = ruleBodies(css, '.cm-card').join('\n');
+	assert(/height:\s*100%/.test(card),
+		'.cm-card lost height:100%, so cards in a stretched row no longer share a bottom edge');
+	const cell = ruleBodies(css, '.cm-cards > .cm-card').join('\n');
+	assert(cell && /height:\s*auto/.test(cell),
+		'.cm-card is height:100% inside .cm-cards, so align-items:start cannot make a short card short - it stretches to the row');
+	const row = ruleBodies(css, '.cm-cards').join('\n');
+	assert(/align-items:\s*start/.test(row), '.cm-cards no longer declines to stretch its items');
+});
+
+check('D1 L1: a sortable header button inherits the header typography', () => {
+	const css = read('src/styles/components.css');
+	const btn = ruleBodies(css, 'button.cm-table__sort').join('\n');
+	assert(btn, 'there is no button.cm-table__sort rule');
+	// `font: inherit` does NOT carry text-transform or letter-spacing.
+	assert(/text-transform:\s*inherit/.test(btn),
+		'a sortable header does not inherit text-transform, so it renders lowercase beside an uppercase TH');
+	assert(/letter-spacing:\s*inherit/.test(btn),
+		'a sortable header does not inherit letter-spacing, so it renders untracked beside a tracked TH');
+});
+
+check('D1 L2: the toast close glyph fits its own box', () => {
+	const css = read('src/styles/components.css');
+	const close = ruleBodies(css, '.cm-toast__close').join('\n');
+	assert(close, '.cm-toast__close has no rule');
+	assert(/inline-size:\s*var\(--tap\)/.test(close) && /block-size:\s*var\(--tap\)/.test(close),
+		'the toast close is not a --tap box, so the glyph overflows its own padding');
+	assert(/place-items:\s*center/.test(close), 'the toast close glyph is not centred in its box');
+	assert(/padding:\s*0/.test(close), 'the toast close keeps padding, so the glyph hangs out of its box');
+	const before = ruleBodies(css, '.cm-toast__close::before').join('\n');
+	assert(/inset:\s*0/.test(before),
+		'the toast close hit area reaches past its own box (inset is negative), which is what made the × overflow');
+});
+
 /* ================= chart geometry: the radial stays in its card, and
    the slices are told apart (worker D3: H6, M3) =================
    Both claims are pure geometry and paint over `chartMarkup()` output,
@@ -23445,5 +23658,138 @@ check('make-scoped-entry.mjs can carry a style, and defaults to today\'s bytes',
 			'a scoped entry with no --style imports a style file; the default emit changed');
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+/* ---------- the sparkline ---------- */
+check('the sparkline is defined, and its marks are token-driven', () => {
+	const css = read('src/styles/components.css');
+	const block = css.match(/\.cm-spark \{[\s\S]*?\n\}/);
+	assert(block, 'components.css has no .cm-spark rule');
+	// The series colour comes from the CHART scale, so a sparkline and
+	// the chart it was cut from cannot disagree about the first series.
+	assert(/stroke:\s*var\(--chart-c1\)/.test(css), '.cm-spark__line does not stroke with --chart-c1');
+	assert(!/#[0-9a-f]{3,8}\b/i.test(block[0]), '.cm-spark hardcodes a colour');
+	for (const cls of ['.cm-spark__line', '.cm-spark__area', '.cm-spark__dot', '.cm-spark__svg']) {
+		assert(css.includes(cls), `components.css has no ${cls} rule`);
+	}
+	// The height is a token, not a literal: a sparkline that hardcodes
+	// its height ignores a consumer retuning --spark-h.
+	assert(/height:\s*var\(--spark-h\)/.test(block[0]),
+		'.cm-spark does not take its height from --spark-h');
+	assert(/--spark-h:\s*[\d.]+rem/.test(tokenSrc), '--spark-h is not declared in tokens.css');
+	// The dot is a round-capped STROKE, so its width is a token too. A
+	// literal width here would ignore a consumer retuning it, and a
+	// `fill` would draw an ellipse under preserveAspectRatio="none".
+	assert(/--spark-dot:\s*[\d.]+px/.test(tokenSrc), '--spark-dot is not declared in tokens.css');
+	const dot = css.match(/\.cm-spark__dot \{[\s\S]*?\n\}/);
+	assert(dot, 'components.css has no .cm-spark__dot rule');
+	assert(/stroke-width:\s*var\(--spark-dot\)/.test(dot[0]),
+		'.cm-spark__dot does not take its width from --spark-dot');
+	assert(/stroke-linecap:\s*round/.test(dot[0]), '.cm-spark__dot has no round cap');
+	// A filled dot is the ellipse again: `fill` on a zero-length line paints
+	// nothing, and on a circle it fills the stretched radius.
+	assert(/fill:\s*none/.test(dot[0]), '.cm-spark__dot is filled - a fill is the ellipse');
+	assert(/vector-effect:\s*non-scaling-stroke/.test(dot[0]),
+		'.cm-spark__dot scales its width with the cell');
+	// The MARKUP has to match the rule: a zero-length <line> with a round
+	// cap is the only form that stays round under preserveAspectRatio="none".
+	// A <circle r> would be an ellipse (~9.6x3.2px in a 300px cell), and a
+	// <line> with x1==x2 but a butt cap would paint nothing at all.
+	const comp = read('src/astro/Sparkline.astro');
+	const dotEl = /<(line|circle)[^>]*class="cm-spark__dot"[^>]*>/.exec(comp);
+	assert(dotEl, 'Sparkline.astro renders no cm-spark__dot mark');
+	assert(dotEl[1] === 'line', `the dot is a <${dotEl[1]}> - a radius is an ellipse under preserveAspectRatio="none"`);
+	const xs = [...dotEl[0].matchAll(/\bx([12])=\{([^}]+)\}/g)].map((m) => m[2].trim());
+	const ys = [...dotEl[0].matchAll(/\by([12])=\{([^}]+)\}/g)].map((m) => m[2].trim());
+	assert(xs.length === 2 && xs[0] === xs[1], 'the dot line does not start and end at the same x');
+	assert(ys.length === 2 && ys[0] === ys[1], 'the dot line does not start and end at the same y');
+});
+check('the sparkline component computes its own scale', () => {
+	const src = read('src/astro/Sparkline.astro');
+	// The scale has to be computed: an SVG's coordinate system is the
+	// only thing that can place a point BETWEEN two samples.
+	assert(/Math\.min/.test(src) && /Math\.max/.test(src), 'the component does not compute the series range');
+	assert(/polyline/.test(src), 'the component renders no polyline');
+	// A flat series divides by zero, and a zero-division would draw a
+	// line off the canvas instead of through the middle of it.
+	assert(/span = max - min \|\| 1/.test(src), 'a flat series is not guarded');
+	// An empty series has no shape; drawing a flat line would claim
+	// "steady" for data that does not exist.
+	assert(/hasData/.test(src) && /no data/.test(src), 'the empty case is not handled');
+});
+check('the sparkline has a text alternative, and the label is required', () => {
+	const src = read('src/astro/Sparkline.astro');
+	// A sparkline is a shape with no text in it, so its whole meaning
+	// is the accessible name and the summary. `label` is a REQUIRED
+	// prop (no `?`): a sparkline with no name is an anonymous image.
+	assert(/label:\s*string;/.test(src), 'label is not a required prop');
+	assert(/summary:\s*string;/.test(src), 'summary is not a required prop');
+	// ONE named wrapper: the outer span carries the role and the name,
+	// and the svg inside it is hidden. A role on the svg as well would
+	// announce the figure twice, and a role on the text span would
+	// announce "no data" as a second, competing image.
+	assert(/role="img"/.test(src) && /aria-label=\{`\$\{label\}: \$\{summary\}`\}/.test(src),
+		'the wrapper is not a named image carrying both the label and the summary');
+	assert(/<svg[\s\S]*?aria-hidden="true"/.test(src),
+		'the svg is not hidden from the reader that already has the name');
+	assert(/cm-sr-only/.test(src) && /\{summary\}/.test(src),
+		'the trend in words is not rendered as a visually hidden summary');
+	// The empty state is the SAME form: one named wrapper (name AND
+	// summary in the label), the hairline aria-hidden, and the visible
+	// "no data" text hidden from the reader who already has the name.
+	const empty = /<span class:list=\{emptyCls\}[^>]*>[\s\S]*?<\/span>\s*\)/.exec(src);
+	assert(empty, 'the empty branch is not a single named wrapper');
+	assert(/role="img"/.test(empty[0]) && /aria-label=\{`\$\{label\}: \$\{summary\}`\}/.test(empty[0]),
+		'the empty state has no accessible name carrying the summary');
+	assert(!/class="cm-spark__label" role="img"/.test(src),
+		'the empty text span is a second named image');
+	// ...and it is hidden outright, not merely unnamed: a bare "no data"
+	// in the accessibility tree is a second, competing statement.
+	assert(/class="cm-spark__label" aria-hidden="true"/.test(src),
+		'the empty text span is not hidden from the reader');
+	assert(/<line[\s\S]*?class="cm-spark__line"/.test(empty[0]),
+		'the empty state renders no hairline');
+	assert(/aria-hidden="true"/.test(empty[0]),
+		'the empty state hairline is not hidden from the reader');
+});
+check('the charts spec block has one sparkline row and balanced divs', () => {
+	const page = read('src/pages/[...family].astro');
+	// A merge once nested a second sparkline row inside the keyboard row and
+	// left a stray </div>: the block rendered two sparkline rows and did not
+	// balance. The showcase check below only looks at the NEW section, so it
+	// never saw the charts block.
+	const open = page.indexOf('<div class="cm-spec" data-cm-spec-label="charts">');
+	assert(open >= 0, 'the charts .cm-spec block is missing');
+	const next = page.indexOf('<h3 class="cm-kicker">', open);
+	assert(next > open, 'the charts .cm-spec block is not closed by a heading');
+	const block = page.slice(open, next);
+	const sparks = block.match(/<span class="cm-spec__label">sparkline<\/span>/g) || [];
+	assert(sparks.length === 1, `the charts spec block has ${sparks.length} sparkline rows, expected 1`);
+	const opens = (block.match(/<div\b/g) || []).length;
+	const closes = (block.match(/<\/div>/g) || []).length;
+	assert(opens === closes, `the charts spec block does not balance: ${opens} <div> against ${closes} </div>`);
+});
+check('the showcase renders the sparkline', () => {
+	const page = read('src/pages/[...family].astro');
+	assert(page.includes("import Sparkline from '../astro/Sparkline.astro'"), 'the showcase does not import Sparkline');
+	assert(/<Sparkline\s/.test(page), 'the showcase never renders a Sparkline');
+	// Every specimen is a .cm-spec row with a label, and every rendered
+	// sparkline carries the required label + summary.
+	const sec = /<h3 class="cm-kicker">sparkline<\/h3>[\s\S]*?<div class="cm-spec" data-cm-spec-label="charts">[\s\S]*?<\/div>\s*<\/div>/.exec(page);
+	assert(sec, 'the sparkline specimen is not a labelled .cm-spec in the charts section');
+	const sparks = sec[0].match(/<Sparkline\s[^>]*\/>/g) || [];
+	assert(sparks.length >= 5, `the specimen renders only ${sparks.length} sparklines`);
+	for (const s of sparks) {
+		assert(/label="/.test(s), `a specimen sparkline has no label: ${s.slice(0, 80)}`);
+		assert(/summary="/.test(s), `a specimen sparkline has no summary: ${s.slice(0, 80)}`);
+	}
+	// A label names DATA, never the palette: "retries, muted" tells a reader
+	// what colour the row is, which is not what a chart is for.
+	for (const s of sparks) {
+		const label = /label="([^"]*)"/.exec(s);
+		assert(label, 'a specimen sparkline has no label to read');
+		assert(!/\b(muted|dim|normal|subtle|quiet)\b/.test(label[1]),
+			`a specimen sparkline label names a style, not data: ${label[1]}`);
 	}
 });

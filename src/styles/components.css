@@ -2842,6 +2842,11 @@ button.cm-row--on:hover {
    the current time and the scale; the component only renders it. */
 
 .cm-guide {
+	/* The containing block for the now-line, which is a MARKER out of
+	   flow. Without this it resolved against the initial containing
+	   block and painted the line at the guide's own offset from the top
+	   of the document. */
+	position: relative;
 	display: grid;
 	grid-template-columns: 12rem repeat(var(--guide-hours, 24), 6rem);
 	grid-auto-rows: 2.5rem;
@@ -2877,24 +2882,37 @@ button.cm-row--on:hover {
 	color: var(--bg);
 }
 .cm-guide__now-line {
-	position: sticky;
-	top: 0;
+	/* The line is a MARKER, not a cell: auto-placed it became a grid item
+	   and generated a row of its own - MEASURED at 1440, a 40px empty
+	   fifth row under the last channel, in both themes. Out of flow, it
+	   is positioned against the guide's own padding box and adds no
+	   track. */
+	position: absolute;
+	inset-block: 0;
 	inset-inline-start: var(--guide-now-x, 9.5rem);
-	height: 100%;
-	width: 2px;
+	inline-size: 2px;
 	background: var(--ink-dim);
 	pointer-events: none;
 	z-index: 1;
 }
+
 /* Mobile: agenda list — one channel at a time, stacked programs */
 @media (max-width: 640px) {
 	.cm-guide {
 		grid-template-columns: 1fr;
 		grid-auto-rows: auto;
 	}
+	/* `grid-row` is reset too. `--guide-row` is the DESKTOP row number
+	   (1, 2, 3 ...), so a phone that only reset `grid-column` put every
+	   program of a channel back on the row its channel label claimed and
+	   the whole agenda collapsed: MEASURED in WebKit at 390, four
+	   channels and seven programs occupied four 25.8px rows - two
+	   programs overlapped to 0px of visible height and the now-line's
+	   empty fifth row vanished with them. */
 	.cm-guide__channel-label,
 	.cm-guide__program {
 		grid-column: 1;
+		grid-row: auto;
 	}
 	.cm-guide__now-line { display: none; }
 }
@@ -3079,6 +3097,12 @@ button.cm-row--on:hover {
 .cm-table__action svg {
 	color: var(--ink-faint);
 	flex: 0 0 auto;
+	/* The container decides an icon's size, and this container never
+	   said: the arrow is a 24-viewBox <svg> with no width, so it MEASURED
+	   0x0 in the resolved flex row.
+	   1em tracks the button's own text, like every other icon here. */
+	width: 1em;
+	height: 1em;
 	/* The arrow is a hint, not the content: it slides in on hover rather
 	   than shifting the text, so a row of buttons does not jitter. */
 	opacity: 0;
@@ -4422,6 +4446,18 @@ dialog.cm-dialog--spec:not([open]) { display: block; }
    four borders, the shadow a real dialog paints with. */
 dialog.cm-dialog--spec:not([open]) {
 	width: min(24rem, 100%);
+	/* The root cause is POSITION, not size. The UA sheet is
+	   `position: fixed`, so the box is out of flow and sized against the
+	   viewport - MEASURED in WebKit at 1440 and 390 (both themes) each
+	   closed sheet preview floated over the prose that followed it, 900px
+	   tall at 1440 and 844px at 390, and `height: 100%` resolved against
+	   the page. `static` puts the box back in the flow, where `auto` is the
+	   height of its own content, which is what a preview is; `max-height:
+	   none` drops the live sheet's viewport cap. The specimen needs no
+	   inline style, so Dialog.astro's `spec` prop is correct on its own. */
+	position: static;
+	height: auto;
+	max-height: none;
 	border-width: 1px;
 	box-shadow: var(--shadow-card);
 	margin-inline-start: auto;
@@ -4505,24 +4541,44 @@ dialog.cm-dialog--spec:not([open]) {
 	flex: 0 0 auto;
 	align-self: flex-start;
 	position: relative;
-	padding: 0 var(--space-1);
+	/* MEASURED in WebKit, all five specimens, both themes: the glyph
+	   painted 20px wide inside a 16px content box (scrollWidth 20 vs
+	   clientWidth 16) and the × hung out of its own padding. The close
+	   control is a 1em glyph in a --tap box, like every other icon
+	   button here, so the hit area is the target and the glyph fits it. */
+	inline-size: var(--tap);
+	block-size: var(--tap);
+	display: grid;
+	place-items: center;
+	padding: 0;
 	border: 0;
 	background: transparent;
 	color: var(--ink-faint);
 	font-family: var(--font-ui);
 	font-size: max(var(--min-font), var(--text-xs));
-	line-height: 1.2;
+	line-height: 1;
 	cursor: pointer;
 }
 .cm-toast__close::before {
 	content: '';
 	position: absolute;
-	inset: calc(var(--space-1) * -1);
-}
-@media (pointer: coarse) {
-	.cm-toast__close::before { inset: calc(var(--space-4) * -1); }
+	/* The glyph sits in a --tap box now, so the invisible hit area only
+	   has to close the hairline the grid leaves around it - not reach
+	   past the box, which is what made the × overflow its own padding.
+	   There is no `(pointer: coarse)` twin: the box IS the --tap target on
+	   every pointer, so a second block that set the same `inset: 0` was
+	   dead code that read as a live rule. */
+	inset: 0;
 }
 .cm-toast__close:hover { color: var(--ink); }
+/* The toast's own padding-block is --space-3, so the close box is pulled
+   up by exactly that to sit flush with the content-box top: MEASURED
+   before the pull, the glyph centred 11px BELOW the title line at 1440
+   and 390 alike, because align-items: flex-start aligned the 44px box's
+   top with the text's. Scoped to the toast: the same close control in a
+   .cm-dialog__head is baseline-aligned in a --space-4-padded head, where
+   this pull would lift it into the head's top padding. */
+.cm-toast .cm-toast__close { margin-block-start: calc(0px - var(--space-3)); }
 .cm-toast--ok { border-inline-start-color: var(--tone, var(--ink-dim)); }
 .cm-toast--warn { border-inline-start-color: var(--tone, var(--ink-faint)); }
 .cm-toast--err { border-inline-start-color: var(--tone, var(--ink)); }
@@ -5853,6 +5909,19 @@ dialog.cm-dialog--spec:not([open]) {
 	overflow: hidden;
 	box-shadow: var(--shadow-1);
 }
+/* ...except inside `.cm-cards`, which is the one grid that declines to
+   stretch its items (`align-items: start`). A percentage height on an item
+   the grid refused to stretch has no stretched parent to resolve against,
+   so it fell back to the ROW: MEASURED in WebKit at 1440, both themes, the
+   "short card" specimen - whose own copy says it must NOT match its
+   neighbour - rendered 804px tall, exactly the tall card's height. (On a
+   phone the two rows are separate and it was already 204px.) So `height:
+   auto` is what makes a card size to its own content here. A consumer who
+   wants matching bottoms asks for them: `align-items: stretch` is the
+   grid's default anyway, and stretch is what works - it is the refusal to
+   stretch that strands the percentage, so the override is `auto` and the
+   opt-in is `stretch`, not the other way round. */
+.cm-cards > .cm-card { height: auto; }
 /* The accent is a border, not a gradient or a glow: the palette has
    no hue to spend on decoration, and a left rule reads as "this is
    the marked item" in both themes. */
@@ -6209,7 +6278,14 @@ button.cm-table__sort {
 	padding: var(--space-2) var(--space-3);
 	border: 0;
 	background: none;
+	/* `font: inherit` does NOT carry `text-transform` or
+	   `letter-spacing` - measured in WebKit, a sortable "project" header
+	   rendered lowercase and tracked `normal` beside an uppercase,
+	   0.08em "STATUS". The button IS the header, so it takes the header's
+	   three inherited properties explicitly. */
 	font: inherit;
+	text-transform: inherit;
+	letter-spacing: inherit;
 	color: inherit;
 	text-align: inherit;
 	cursor: pointer;
@@ -7684,9 +7760,21 @@ textarea.cm-code {
 }
 
 /* A hint that trails its label: lower contrast, and it wraps to the next
-   line instead of forcing the label to truncate. */
+   line instead of forcing the label to truncate.
+
+   The contrast is a TOKEN, not `opacity: 0.5`: an opacity is a new
+   stacking context and it multiplies whatever is behind the element, so
+   MEASURED the same class read 3.51:1 on the light page and 2.03:1 /
+   2.25:1 on `.cm-head__sub` (half of an already-faint grey) - all under
+   AA - and it made a whole subtree translucent, children included, so no
+   child could be more readable than its parent. `--ink-faint` is the
+   faintest grey the palette holds at 4.5:1 or better on every surface in
+   both themes, which is the number a hint owes. MEASURED after, computed
+   from the shipped hex values: 5.81:1 dark (#8b8b8b on #0a0a0a) and
+   5.18:1 light (#6a6a6a on #fafafa) on the page, 4.67:1 dark / 5.41:1
+   light over the raised surface. */
 .cm-hint {
-	opacity: 0.5;
+	color: var(--ink-faint);
 	white-space: normal;
 }
 
@@ -9237,6 +9325,15 @@ input.cm-slider:disabled {
 .cm-msg__avatar { display: flex; align-items: flex-end; }
 .cm-msg__body { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; min-width: 0; }
 .cm-msg--end .cm-msg__body { align-items: flex-end; }
+/* ...and the bubble has to OBEY that alignment. `.cm-bubble` is
+   `align-self: flex-start` because that is its default side, and a
+   non-auto value beats the container's `align-items` whatever the
+   selector order - so the "me" bubble stayed hard left while its own
+   header and footer flipped right. MEASURED in WebKit at 1440 and 390:
+   the bubble's left edge was the body's left edge, 784px of empty row
+   to its right. The end row says so on the child, which is the only
+   place the child's own value can be overridden. */
+.cm-msg--end .cm-msg__body > .cm-bubble { align-self: flex-end; }
 .cm-msg__header,
 .cm-msg__footer {
 	margin: 0;
@@ -10674,6 +10771,90 @@ input.cm-slider:disabled {
 	.cm-chart__legend { gap: var(--space-1) var(--space-3); }
 }
 
+/* ---------- sparkline: one series, no axes ----------
+   A sparkline is a CHART with everything removed except the shape: no
+   axes, no grid, no labels, no tooltip. It answers one question - "is
+   this going up or down" - inside a table cell that has no room for
+   anything else.
+
+   It is NOT a small .cm-chart. The chart owns a plot, a legend, a
+   table fallback and a runtime; a sparkline in a hundred table rows
+   would carry a hundred of all of that. The whole component is one
+   inline SVG and no JS: the points arrive in the markup.
+
+   The series is drawn in the CHART series scale, not a new colour, so
+   a sparkline and the chart it came from cannot disagree about what
+   the first series looks like. The LINE is the mark that carries the
+   meaning, and --chart-c1 is the darkest step in the light theme and
+   the lightest in the dark one, so it clears 3:1 against every surface
+   it is drawn on in both themes (measured: 12.98:1 dark, 15.98:1
+   light, worst case over --bg / --panel / --panel-nested /
+   --surface-raised). The AREA is a tint, not a second series: it is
+   --accent-glow, the 6% white/black the chart gradient fades to, and
+   a tint is not asked to clear 3:1 because the line above it already
+   carries the value. */
+.cm-spark {
+	display: block;
+	/* The containing block for the visually hidden summary: inside a
+	   table scroller an out-of-flow .cm-sr-only would be positioned
+	   against the scroller and could escape the cell that owns it. */
+	position: relative;
+	width: 100%;
+	height: var(--spark-h);
+	overflow: visible;
+}
+.cm-spark__svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+/* 2px, the same weight as the chart's own line, and non-scaling so the
+   stroke stays 2px when the viewBox is stretched to the cell. A
+   hairline that thins to 1px at a narrow cell is a mark whose weight
+   was never a decision. */
+.cm-spark__line {
+	fill: none;
+	stroke: var(--chart-c1);
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+.cm-spark__area {
+	fill: var(--accent-glow);
+	stroke: none;
+}
+/* The last value is the one a reader looks for, so it gets the same
+   ink as the line and the dot is the only mark that names it. It is a
+   zero-length line with a round cap, NOT a circle with a radius: the
+   viewBox is stretched to the cell, so a radius is an ellipse (about
+   9.6x3.2px in a 300px cell) while a round-capped dot is round at any
+   width. non-scaling-stroke is what keeps the cap this wide. */
+.cm-spark__dot {
+	fill: none;
+	stroke: var(--chart-c1);
+	stroke-width: var(--spark-dot);
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
+}
+.cm-spark--dim .cm-spark__line { stroke: var(--chart-c2); }
+.cm-spark--dim .cm-spark__dot { stroke: var(--chart-c2); }
+/* --chart-c4 is the lightest step that still clears 3:1 on every
+   surface (4.37:1 dark, 4.58:1 light, worst case); --chart-c5 does
+   not (3.03:1 / 3.00:1), so the muted sparkline stops at c4. */
+.cm-spark--muted .cm-spark__line { stroke: var(--chart-c4); }
+.cm-spark--muted .cm-spark__dot { stroke: var(--chart-c4); }
+/* An empty sparkline is a hairline, not a gap: the row keeps its
+   shape and the reader sees "no data" instead of a broken cell. The
+   empty branch renders this line itself (an aria-hidden svg beside
+   the words), so the rule has something to paint. */
+.cm-spark--empty .cm-spark__line { stroke: var(--line); }
+.cm-spark__label {
+	color: var(--ink-faint);
+	font-size: var(--text-micro);
+}
+
 /* ================= the page is ONE surface =================
 
    Measured live on ui.shadcn.com at 1265px, its docs shell is:
@@ -10757,6 +10938,12 @@ input.cm-slider:disabled {
 	   to prevent. */
 	min-block-size: 0;
 	max-block-size: 100%;
+	/* The badge hangs half its own height above the first item, and the
+	   rail is the clip rect (`overflow-y: auto`), so without this the
+	   first badge is cut in half by the top edge. The padding is part of
+	   the scrollable area, so it costs nothing when the rail is scrolled
+	   and the badge is whole when it is not. */
+	padding-block-start: var(--space-2);
 	/* The box is WIDER than the column it sits in, on purpose, and the
 	   negative margin puts the LAYOUT back. box-sizing is border-box, so
 	   the bleed padding is subtracted from the declared width: left on
@@ -10907,11 +11094,48 @@ input.cm-slider:disabled {
    `max-inline-size: --tap` is the contract's "a two-digit count must not
    break the 44px square" read as a WIDTH bound on the badge itself: the
    count may hang outside the corner (it is chrome) but it can never be
-   wider than the target it belongs to. */
+   wider than the target it belongs to.
+
+   MEASURED in WebKit at 1440 and 390, both themes: the badge hung far
+   enough in to sit ON the monogram - "99+" covered 17.3px of "AR" and
+   "3" covered 2px of "OH" - because the offset was a flat quarter-step
+   while the badge is 16px tall and up to --tap wide.
+
+   The offset is derived from the rail's gap (--space-1) alone, and never
+   from a percentage: a percentage inset
+   resolves against the CONTAINING BLOCK - the 44px item - so
+   `calc(-50% - …)` measured -23px, which put the badge wholly off the item,
+   over the item above and, for the first item, clipped by the rail's own
+   `overflow-y: auto`.
+
+   Three constraints pin the value. The arithmetic, with the badge 16px
+   (--space-4) tall, the item's border 1px, and the rail's row-gap 4px
+   (--space-1) between wrappers: an absolutely positioned child is placed
+   from the item's PADDING box, which starts 1px below the border-box top,
+   so a badge at `inset-block-start: X` has its top at 1 + X measured from
+   the border-box top; and the previous item's bottom edge is one gap above
+   this item, at -4px. MEASURED in WebKit at 1440 and 390, both themes:
+
+     * half the badge above the item (`-space-4 / 2` = -8px) puts the badge
+       top at -7px, overlapping the previous item's bottom (-4px) by 3px;
+     * a full gap plus half the badge (`-space-1 - space-4 / 2` = -12px)
+       puts the badge top at -11px, overlapping the previous item by 7px -
+       the B3 defect that shipped, its 16px body covering the bottom band of
+       the "Studio" square above "Arcade";
+     * one gap above the item (`-space-1` = -4px) puts the badge top at
+       -3px, which is 1px BELOW the previous item's bottom (-4px), so it
+       clears the item above; and its bottom at 13px ends well above the
+       monogram (centred at 22px), so it clears the ink. That is
+       `calc(0px - var(--space-1))`.
+
+   The trailing edge is --space-2 outside the padding box, which is --space-1
+   clear of the monogram at any count width. The rail keeps --space-2 of
+   padding-block-start so the first item's badge is inside the clip rect
+   rather than cut off by it. */
 .cm-guildrail__badge {
 	position: absolute;
-	inset-block-start: calc(0px - var(--space-1) / 2);
-	inset-inline-end: calc(0px - var(--space-1) / 2);
+	inset-block-start: calc(0px - var(--space-1));
+	inset-inline-end: calc(0px - var(--space-2));
 	display: inline-grid;
 	place-items: center;
 	min-inline-size: var(--space-4);
@@ -11879,9 +12103,14 @@ input.cm-slider:disabled {
    The library is deliberately zero-chroma (`--accent` is a grey ramp), so
    the STOPS are the consumer's and only the MECHANISM is ours:
    `--cm-grad-from` / `--cm-grad-to` are read with fallbacks, so an unset
-   value degrades to flat currentColor rather than to nothing. That is why
-   the fallback is `currentColor` and not `transparent` - a missing stop
-   must never be the difference between readable and invisible.
+   value degrades to flat ink rather than to nothing. That is why the
+   fallback is `var(--ink)` and not `transparent`, and not `currentColor`
+   either: this rule sets `color: transparent`, so `currentColor` IS
+   transparent and a missing stop would be the difference between readable
+   and invisible. The stops are deliberately NOT declared on the element -
+   a declaration here would override the stops a parent sets, which is the
+   documented way to use this primitive (the README and the showcase both
+   put them on the parent).
 
    The two stops are a PAIR: a gradient whose leading stop fails contrast
    on the page is "a bug with a smooth edge", and the half that passes is
@@ -11893,12 +12122,9 @@ input.cm-slider:disabled {
    element follows `data-theme` for free. */
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
 	.cm-grad-text {
-		--cm-grad-angle: 120deg;
-		--cm-grad-from: currentColor;
-		--cm-grad-to: currentColor;
 		background-image: linear-gradient(var(--cm-grad-angle, 120deg),
-			var(--cm-grad-from, currentColor),
-			var(--cm-grad-to, currentColor));
+			var(--cm-grad-from, var(--ink)),
+			var(--cm-grad-to, var(--ink)));
 		-webkit-background-clip: text;
 		background-clip: text;
 		color: transparent;
@@ -12005,6 +12231,18 @@ input.cm-slider:disabled {
    it can never reach a live viewer. */
 dialog.cm-lightbox--spec:not([open]) {
 	display: block;
+	/* `100vw`/`100vh` belong to a real full-viewport viewer. A specimen
+	   that keeps them is not a frame in the page, it is the page covered:
+	   MEASURED in WebKit at 1440 and 390, both themes, the closed
+	   lightbox preview painted 1440x900 (390x844) over the document and
+	   the prose under it was unreachable. The frame is the content's own
+	   size, capped to the column.
+	   `position: static` is the other half: the UA rule is
+	   `dialog { position: absolute; left: 0; right: 0 }`, so without it
+	   the closed preview is still out of flow and floats over whatever
+	   follows - the specimen in the showcase carries no inline style, so
+	   the property has to be the component's. */
+	position: static;
 	width: 100%;
 	max-width: 22rem;
 	height: auto;
@@ -12159,8 +12397,16 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 .cm-trace__item {
 	position: relative;
 	/* The rail is drawn inset from the item's inline start so it sits under
-	   the icon, not beside it. */
-	padding-inline-start: var(--space-7);
+	   the icon, not beside it. Every part is DERIVED from one token:
+	   `--trace-icon` (a token, so a consumer can retype the marker) is the
+	   icon's inline size; the icon is one small step in from the item's
+	   edge; the rail runs down its centre; and the content starts one gap
+	   past the icon's far edge. MEASURED in WebKit at 1440 and 390, both
+	   themes: a fixed 2rem inset put the title's first ink at 468px while
+	   the icon box ran to 480px - the marker covered the first 12px of
+	   every title. The inset has to clear the icon's far edge
+	   (`--space-1` + `--trace-icon`), not the icon's own size. */
+	padding-inline-start: calc(var(--trace-icon) + var(--space-1) + var(--space-2));
 	padding-block: var(--space-2);
 	/* The connector between this item's dot and the next. It stops short
 	   of the dot below so two stacked rails do not double through the
@@ -12169,7 +12415,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 .cm-trace__item::before {
 	content: "";
 	position: absolute;
-	inset-inline-start: calc(var(--space-4) + 0.5rem);
+	inset-inline-start: calc(var(--space-1) + (var(--trace-icon) / 2));
 	inset-block: 0;
 	width: 1px;
 	background: var(--line);
@@ -12183,12 +12429,12 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
    failed. */
 .cm-trace__icon {
 	position: absolute;
-	inset-inline-start: calc(var(--space-4) - var(--space-1));
+	inset-inline-start: var(--space-1);
 	inset-block-start: var(--space-2);
 	display: grid;
 	place-items: center;
-	width: var(--space-7);
-	height: var(--space-7);
+	width: var(--trace-icon);
+	height: var(--trace-icon);
 	border: 1px solid var(--line);
 	background: var(--bg);
 	/* Sharp, like everything else in this system: the state is carried by
@@ -13480,6 +13726,15 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-timeline__item--now::after,
 	.cm-carousel__page[aria-current='true']::before { background-color: CanvasText !important; }
 
+	/* A sparkline's line, area and dot are the whole of its meaning, and
+	   the mode drops the stroke/fill colours with everything else. The
+	   line and the dot are strokes (the dot is a round-capped zero-length
+	   line, so its paint is `stroke` too); the area is a tint under the
+	   line, not a second series, so it takes the system canvas and stops
+	   painting an invisible shape over the mark that carries the value. */
+	.cm-spark__line { stroke: CanvasText !important; }
+	.cm-spark__dot { stroke: CanvasText !important; }
+	.cm-spark__area { fill: Canvas !important; }
 	/* A chart's marks are FILLS, and a fill is the whole of what a bar
 	   or a slice says, so the mode has to repaint them: CanvasText for
 	   the mark, `forced-color-adjust: none` so the UA does not force

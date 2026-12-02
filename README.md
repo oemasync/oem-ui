@@ -3696,6 +3696,45 @@ chart block in `components.css` sits *before* the stack-ownership block
 and before `.cm-auth`, and its component-scoped properties are all written
 `var(--x, default)`.
 
+**The sparkline is the same family with the furniture removed.** One series,
+no axes, no grid, no legend, no tooltip, no runtime: the points arrive in
+the markup, so a hundred rows cost a hundred shapes and no script. It is
+not a small `.cm-chart` — the chart owns a plot, a legend, a table fallback
+and a script, and a hundred of those in a hundred cells is the defect the
+component exists to avoid. The scale is computed in the component, because
+an SVG's own coordinate system is the only thing that can place a point
+*between* two samples; a flat series would divide by zero, so it gets one
+unit of headroom and lands in the middle of the box, and an empty series
+draws a hairline and the words "no data" rather than a flat line that would
+claim "steady" for data that does not exist.
+
+The series is drawn in the chart scale (`--chart-c1`, `--chart-c2` for
+`dim`, `--chart-c4` for `muted`), never a new colour, so a sparkline and the
+chart it was cut from cannot disagree about what the first series looks
+like. The line is the mark that carries the meaning and clears 3:1 against
+every surface it is drawn on in both themes (measured worst case: 12.98:1
+dark, 15.98:1 light); the area is the 6% tint the chart gradient fades to
+(`--accent-glow`), and a tint is not asked to clear 3:1 because the line
+above it already carries the value. The height is `--spark-h`, and the
+stroke is `vector-effect: non-scaling-stroke` so it stays 2px when the
+viewBox is stretched to the cell. The last-value dot is the same ink drawn
+as a zero-length line with a round cap, width `--spark-dot` and
+`non-scaling-stroke`: a circle's `r` would be an ellipse once the viewBox
+is stretched (about 9.6x3.2px in a 300px cell), and the dot is round at
+120px and 300px alike.
+
+**A sparkline has no text in it, so its name and its trend are required
+props.** `label` is the accessible name and `summary` is the trend in
+words; ONE wrapper carries both as `role="img"` named
+"`label`: `summary`", the `<svg>` and the visible "no data" text are
+`aria-hidden`, and a visually hidden copy of the summary sits inside the
+wrapper — a reader who cannot see the line still hears "trending down,
+from 412 to 210", not the word "image" twice. The empty state is the same
+form: a centred hairline (`.cm-spark--empty .cm-spark__line`, which the
+empty branch really renders) beside the words "no data". In forced colors
+the line and dot take `CanvasText` and the area takes `Canvas`, so the
+mark survives the mode that drops every fill.
+
 Class table: `.cm-chart` and its `--bar` / `--pie` / `--radar` /
 `--radial` variants; `.cm-chart__plot`, `__svg`, `__style`, `__grid`,
 `__grid--vertical`, `__tick`, `__tick-label`, `__line`, `__area`,
@@ -3704,6 +3743,9 @@ Class table: `.cm-chart` and its `--bar` / `--pie` / `--radar` /
 `__tooltip`, `__tip-title`, `__tip-row`, `__tip-dot`, `__tip-name`,
 `__tip-val`, `__legend`, `__legend-item`, `__legend-dot`,
 `__legend-label`, `__table`.
+
+The sparkline block adds `.cm-spark`, `.cm-spark__svg`, `__line`, `__area`,
+`__dot`, `__label` and the `--dim` / `--muted` / `--empty` modifiers.
 
 Proof: suite 587/0 · `tests/verify-chart.py` 65/65 (stable across three
 consecutive runs) · `tests/mutate-chart.py` 7 patterns, killed=7
@@ -4431,16 +4473,19 @@ grey ramp), so it never ships a stop; you set the pair:
   </div>
 </div>
 
-<!-- the two stops, per-theme, declared on the element -->
+<!-- the two stops, per-theme, set on the span or any ancestor -->
 <h2 style="--cm-grad-from:#7a4bd0; --cm-grad-to:#2ea3c7">
   <span class="cm-grad-text">Gradient headline</span>
 </h2>
 ```
 
 - `--cm-grad-from`, `--cm-grad-to`, `--cm-grad-angle` are the knobs. They
-  fall back to `currentColor`, so an unset value is flat text rather than
-  nothing. Declare them on the ELEMENT and they follow `data-theme` for
-  free — one rule, both themes.
+  fall back to `var(--ink)`, so an unset stop is flat ink rather than
+  nothing - never `currentColor`, which this rule sets to `transparent`.
+  Set them on the span or any ancestor and they follow `data-theme` for
+  free - one rule, both themes. The library rule declares none of its own:
+  a declaration on `.cm-grad-text` would override the stops you set on an
+  ancestor, and the gradient would never paint.
 - The two stops are a PAIR. A gradient whose leading stop fails contrast on
   the page is a bug with a smooth edge: the half that passes is the half that
   hides it. Check the leading step, not the trailing one.
@@ -5107,6 +5152,7 @@ Copy from `src/astro/` and set your identity in `config.ts`:
 | `Project.astro` | one project card inside a `.cm-projects` grid. `name` / `period` / `blurb` / `note` / `stack` (array of tag strings) / `href`; the blurb is a plain string prop, the em dash is CSS. `pending` renders a non-interactive `aria-hidden` reserved slot instead of a link |
 | `Kv.astro` | a key/value list. `entries` (array of `{ term, value, href? }`), plus `flush` and `link` modifiers; owns the `display: contents` pair wrapper and the value link |
 | `Meter.astro` | one labelled proportion bar. Throws on a `pct` outside 0-100 |
+| `Sparkline.astro` | one series, no axes, for a table cell. `label` and `summary` are required: the shape is meaningless without a name and the trend in words |
 | `Progress.astro` | one linear progress bar. `value`/`max`/`label`, and `scroll` (true or a selector) hands the bar to the runtime's reading-progress driver |
 | `CodeBlock.astro` | a `<pre>` with a language label and a copy button. Throws on a missing `id` |
 | `Tree.astro` | a nested file/record tree. `nodes` (array of `{ label, href?, open?, children? }`), `label` required on the root call; recurses into itself for a branch's children |
