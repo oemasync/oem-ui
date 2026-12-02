@@ -175,6 +175,25 @@ SYSTEM = [
 	('sparkline dot', '.cm-spark__dot', ('stroke', 'CanvasText')),
 	('sparkline area', '.cm-spark__area', ('fill', 'Canvas')),
 ]
+# The base layer's own background images, which the forced-colors block sets
+# to `none`. These are assertions, not pixel cases, and they run in the
+# forced sweep only: with forced colors OFF the images paint, so there is
+# nothing to assert. A pixel case cannot carry them either - Chromium drops
+# `background-image` itself in forced colors (measured: forcing the three
+# tokens to bright gradients changes the picture by 0 px), so removing one
+# of these rules moves no pixel. What the rule promises is the computed
+# value, and that is what is asserted: `none` with the rule, `none, none`
+# without it, which is the mutant failing by name.
+FORCED_ONLY = [
+	('page background image', 'body'),
+	('pre background image', 'pre'),
+	('surface background image', '.cm-surface'),
+]
+FORCED_ONLY_NAMES = frozenset(n for n, _ in FORCED_ONLY)
+IMAGE_JS = """([sel]) => {
+  const el = document.querySelector(sel);
+  return el ? getComputedStyle(el).backgroundImage : null;
+}"""
 # A mark's OWN paint, with its children hidden first. The switch track holds
 # the knob, so hiding the track alone always changes the picture (the knob
 # goes with it) and says nothing about whether the track itself was drawn.
@@ -514,19 +533,22 @@ def read_case(page, sel, probe, pose):
 
 
 class Sweep(dict):
-	"""The sweep's cases, plus the two checks that are not cases.
+	"""The sweep's cases, plus the checks that are not cases.
 
-	The style assertion and the STYLE_ABSENT assertions belong to a style, not
-	to a case, so they ride alongside the mapping rather than inside it: the
+	The style assertion, the STYLE_ABSENT assertions and the base layer's
+	background-image assertions belong to a style or to a sweep, not to a
+	case, so they ride alongside the mapping rather than inside it: the
 	control's broken-case gate is about cases that cannot measure anything,
 	and a style that never landed is not that. A caller that only wants the
-	cases (tests/mutate-forced-colors.py) reads the mapping and ignores these.
+	cases (tests/mutate-forced-colors.py) reads the mapping and ignores
+	these.
 	"""
 
 	def __init__(self):
 		super().__init__()
 		self.style_check: tuple | None = None
 		self.absent: list = []
+		self.images: list = []
 
 
 def listed_styles(browser):
@@ -586,21 +608,29 @@ def sweep(browser, forced, scheme, style=None):
 					best[name] = None
 				elif best.get(name) is None or got[1] - got[0] > best[name][1] - best[name][0]:
 					best[name] = got
-		# The system-colour cases are not a flip: they read the computed
-		# paint and compare it to the platform's own value for the keyword.
-		# Kept in their own dict: the flip cases compare tuples of pixels.
-		# A system colour is a property of the SHEET, not of one width, so
-		# the FIRST failure is kept: a mark that loses its system colour at
-		# 390px has lost it, and a later width that passes must not clear it.
-		for name, sel, want in SYSTEM:
-			got = system_case(page, sel, want)
-			if got is None:
-				sysbest.setdefault(name, None)
-			elif name not in sysbest:
-				sysbest[name] = got
-			elif sysbest[name] is not None and sysbest[name][0] and not got[0]:
-				# A pass at one width never clears a failure at another.
-				sysbest[name] = got
+			# The base layer's background images, forced sweep only: with forced
+			# colors OFF they paint, so there is nothing to assert. Asserted on
+			# the computed value, because Chromium drops the image itself and no
+			# pixel moves when one of the rules goes.
+			if forced:
+				for name, sel in FORCED_ONLY:
+					got = page.evaluate(IMAGE_JS, [sel])
+					best.images.append((name, got == 'none', got))
+			# The system-colour cases are not a flip: they read the computed
+			# paint and compare it to the platform's own value for the keyword.
+			# Kept in their own dict: the flip cases compare tuples of pixels.
+			# A system colour is a property of the SHEET, not of one width, so
+			# the FIRST failure is kept: a mark that loses its system colour at
+			# 390px has lost it, and a later width that passes must not clear it.
+			for name, sel, want in SYSTEM:
+				got = system_case(page, sel, want)
+				if got is None:
+					sysbest.setdefault(name, None)
+				elif name not in sysbest:
+					sysbest[name] = got
+				elif sysbest[name] is not None and sysbest[name][0] and not got[0]:
+					# A pass at one width never clears a failure at another.
+					sysbest[name] = got
 		# Posed as well as at rest, for the reason the states are: a hover
 		# rule that outranks the selection takes the text colour with it.
 		for probe, prefix, pose in ((False, 'reads: ', None), (True, 'reads with content: ', None),
@@ -659,16 +689,20 @@ def main():
 		# loop below runs once with style None and prints what it always did.
 		for style in (listed_styles(browser) or [None]):
 			control = sweep(browser, forced=False, scheme='dark', style=style)
+			# The base layer's background images are assertions, not cases:
+			# they run in the forced sweep only and never gate the control.
+			forced_only = set(FORCED_ONLY_NAMES)
 			# A resting case with no specimen is broken. A posed case with none
 			# (a table row cannot take focus) is simply not applicable, and is
 			# dropped here, by the control, before any verdict is read.
-			names = [n for n in control if not (control[n] is None and n.endswith(')'))]
+			names = [n for n in control if n not in forced_only
+				and not (control[n] is None and n.endswith(')'))]
 			# The system-colour cases are only meaningful with forced colors on;
 			# with it off the author colour IS the paint, so they are not part of
 			# the control's "every case measures" contract.
 			sysnames = [n for n, _, _ in SYSTEM]
 			names = [n for n in names if n not in sysnames]
-			skipped = sorted(n for n in control if n not in names)
+			skipped = sorted(n for n in control if n not in names and n not in forced_only)
 			noisy = lambda g: isinstance(g, tuple) and len(g) == 2 and isinstance(g[0], int) and g[0] >= MIN_DIFF
 			broken = [n for n in names if not differs(control.get(n), n) or noisy(control[n])]
 			if broken:
@@ -704,11 +738,18 @@ def main():
 						'not painted' if ok else detail))
 			for scheme in SCHEMES:
 				got = sweep(browser, forced=True, scheme=scheme, style=style)
+				# The forced-only image assertions join the verdict here, not in
+				# the control: with forced colors off the images paint.
+				for name, ok, detail in got.images:
+					failures += 0 if ok else 1
+					print('%s  forced/%-5s %-34s %s' % ('ok  ' if ok else 'FAIL', scheme, name,
+						'background-image: none' if ok else 'background-image: %s' % (detail,)))
+					total += 1
 				for n in names + [n for n, _, _ in SYSTEM]:
 					ok = differs(got.get(n), n)
 					failures += 0 if ok else 1
 					print('%s  forced/%-5s %-34s %s' % ('ok  ' if ok else 'FAIL', scheme, n, describe(got.get(n))))
-				total += len(names) + len(SYSTEM)
+					total += 1
 		browser.close()
 	print('\n%d/%d forced-colors checks passed' % (total - failures, total))
 	return 1 if failures else 0
