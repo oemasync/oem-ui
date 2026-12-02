@@ -35,24 +35,22 @@ const orig = readFileSync(script, 'utf8');
 
 // The UNREACHABLE line as the script writes it: bash's $'\n' ANSI-C
 // quoting, which an ordinary JS literal would collapse into a real newline.
-const TAB6 = '\t'.repeat(6);
 const UNREACH = 'out+="  UNREACHABLE  $v is vendored but nothing imports it"$' + String.raw`'\n'`;
+const UNREACH_NEEDLE = UNREACH + '\n' + '\t'.repeat(6) + 'stale=1; tstale=1';
 
 const MUTANTS = [
 	{
 		name: 'drop the UNREACHABLE report (bytes-only drift, the original bug)',
 		file: script,
-		// String.raw: the needle carries bash's $'\n' ANSI-C quoting, and
-		// an ordinary literal turns that backslash-n into a REAL newline -
-		// which is not what the script contains, so the replace silently
-		// missed and the mutant read as BROKEN.
-		from: UNREACH + '\n' + TAB6 + 'stale=1; tstale=1',
+		// String.raw keeps bash's $'\n' as two characters; the literal
+		// newline inside the template is the real one the script has.
+		from: UNREACH_NEEDLE,
 		to: UNREACH,
 	},
 	{
 		name: 'drop only the stale=1 (reports the file but never fails)',
 		file: script,
-		from: UNREACH + '\n' + TAB6 + 'stale=1; tstale=1',
+		from: UNREACH_NEEDLE,
 		to: UNREACH,
 	},
 	{
