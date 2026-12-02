@@ -15,8 +15,16 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = '/root/projects/oem-ui';
+// The worktree this file lives in, not the shared main checkout: the shared
+// checkout is routinely dirty with other lanes' work and is not the tree under
+// test. MEASURED: with ROOT pinned to /root/projects/oem-ui this runner mutated
+// a DIFFERENT lane's components.css - four mutants reported BROKEN because the
+// patterns matched nothing in the tree it was pointed at, while this worktree's
+// rule was never touched. A mutation run that edits another tree is worse than
+// no run: it reports kills that say nothing about the code being shipped.
+const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const p = (f) => `${ROOT}/${f}`;
 
 function rebuild() {
@@ -25,22 +33,35 @@ function rebuild() {
 }
 
 const MUTATIONS = [
+	/* The gate is the invariant: with `color: transparent` in the rule, an
+	   engine that drops the clip paints INVISIBLE text. */
 	['the gradient primitive is moved OUT of its @supports gate (invisible text)',
 		'src/styles/components.css',
 		(s) => s.replace(
-			'@supports ((background-clip: text) or (-webkit-background-clip: text)) {\n\t.cm-grad-text {',
+			'@supports ((background-clip: text) or (-webkit-background-clip: text)) {\n	.cm-grad-text {',
 			'.cm-grad-text {')
-			.replace(/(\t\tcolor: transparent;\n\t\}\n)\}/, '$1')],
-	['the stop sign is declared INSIDE the gate, where it is dead',
+			.replace(/(		color: transparent;\n	\}\n)\}/, '$1')],
+	['the stop sign is renamed, so it no longer reaches the gradient class',
 		'src/styles/components.css',
-		(s) => s.replace('.cm-grad-text--none {\n\tbackground-image: none;\n\tcolor: inherit;\n}',
-			'.cm-grad-text--none-inside {\n\tbackground-image: none;\n\tcolor: inherit;\n}')],
-	['the colour stop falls back to transparent instead of currentColor',
+		(s) => s.replace('.cm-grad-text--none {\n	background-image: none;\n	color: inherit;\n}',
+			'.cm-grad-text--none-inside {\n	background-image: none;\n	color: inherit;\n}')],
+	['the leading stop falls back to currentColor, which the rule sets transparent',
 		'src/styles/components.css',
-		(s) => s.replace('var(--cm-grad-from, currentColor)', 'var(--cm-grad-from, transparent)')],
+		(s) => s.replace('var(--cm-grad-from, var(--ink))', 'var(--cm-grad-from, currentColor)')],
+	['the trailing stop falls back to transparent, so the headline paints nothing',
+		'src/styles/components.css',
+		(s) => s.replace('var(--cm-grad-to, var(--ink))', 'var(--cm-grad-to, transparent)')],
+	['the element declares its own from stop, overriding the stops a parent sets',
+		'src/styles/components.css',
+		(s) => s.replace('		background-image: linear-gradient(var(--cm-grad-angle, 120deg),',
+			'		--cm-grad-from: var(--ink);\n		background-image: linear-gradient(var(--cm-grad-angle, 120deg),')],
+	['the element declares its own angle, overriding the angle a parent sets',
+		'src/styles/components.css',
+		(s) => s.replace('		background-image: linear-gradient(var(--cm-grad-angle, 120deg),',
+			'		--cm-grad-angle: 120deg;\n		background-image: linear-gradient(var(--cm-grad-angle, 120deg),')],
 	['the library ships its own stop instead of leaving it to the consumer',
 		'src/styles/components.css',
-		(s) => s.replace('--cm-grad-from: currentColor;', '--cm-grad-from: #7a4bd0;')],
+		(s) => s.replace('var(--cm-grad-from, var(--ink))', 'var(--cm-grad-from, #7a4bd0)')],
 	['the stop sign stops clearing the painted gradient',
 		'src/styles/components.css',
 		(s) => s.replace('.cm-grad-text--none {\n\tbackground-image: none;\n\tcolor: inherit;\n}',
@@ -65,14 +86,14 @@ const MUTATIONS = [
 		(s) => s.replace('flex: 0 0 100%;\n\theight: 1px;\n\tbackground: var(--line);\n\tmargin-block-end: var(--space-4);',
 			'width: 1px;\n\theight: 1.5em;\n\tbackground: var(--line);\n\talign-self: center;')],
 	['the showcase stops rendering the hero',
-		'src/pages/index.astro',
+		'src/pages/[...family].astro',
 		(s) => s.replace('<section id="hero" class="cm-section cm-section--pad">',
 			'<section id="heroX" class="cm-section cm-section--pad">')],
 	['the showcase stops demonstrating the stop sign',
-		'src/pages/index.astro',
+		'src/pages/[...family].astro',
 		(s) => s.replace('cm-grad-text cm-grad-text--none', 'cm-grad-text')],
 	['the showcase stops declaring the stops on the element',
-		'src/pages/index.astro',
+		'src/pages/[...family].astro',
 		(s) => s.replace('--cm-grad-from:#7a4bd0;--cm-grad-to:#2ea3c7', '--x:1')],
 ];
 
@@ -91,7 +112,7 @@ console.log('baseline (unmutated):');
 	// The tree must be PRISTINE before a sweep starts, and this is not
 	// fussiness. The first run of this sweep was killed by a foreground
 	// timeout halfway through, which left its mutation applied to
-	// src/pages/index.astro. The next sweep read that damaged file as its
+	// src/pages/[...family].astro. The next sweep read that damaged file as its
 	// `orig`, so its showcase pattern matched nothing and it reported the
 	// mutation BROKEN - while every later mutant was still being killed
 	// by the damage the dead run left behind. Twelve kills, one cause,

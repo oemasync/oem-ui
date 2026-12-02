@@ -461,6 +461,27 @@ if [ "$ASTRO" -eq 1 ]; then
     install -m 0644 "$FROM/src/astro/$f" "$ASTRO_DEST/$f"
     say "$(printf '%-14s' "$f") -> $ASTRO_DEST/$f"
   done
+
+  # Head.astro inlines cli-mono-style-guard.js with ?raw, so the components
+  # are unbuildable without it - the same closure rule that already puts
+  # current.ts here. It goes beside the theme guard when one was installed,
+  # and beside the runtime otherwise; --styles installs it too, and the
+  # drift checker compares it as an optional (ALT) file, so a second copy
+  # is a shadow it names rather than a file it invents.
+  if [ -f "$FROM/src/js/cli-mono-style-guard.js" ]; then
+    STYLE_GUARD_DEST=""
+    for g in ${GUARD_DESTS[@]+"${GUARD_DESTS[@]}"}; do
+      STYLE_GUARD_DEST="${g%/cli-mono-theme-guard.js}/cli-mono-style-guard.js"
+      break
+    done
+    if [ -z "$STYLE_GUARD_DEST" ] && [ "${#JS_DESTS[@]}" -gt 0 ]; then
+      STYLE_GUARD_DEST="$(dirname "${JS_DESTS[0]}")/cli-mono-style-guard.js"
+    fi
+    [ -n "$STYLE_GUARD_DEST" ] || STYLE_GUARD_DEST="$TARGET/src/js/cli-mono-style-guard.js"
+    mkdir -p "$(dirname "$STYLE_GUARD_DEST")"
+    install -m 0644 "$FROM/src/js/cli-mono-style-guard.js" "$STYLE_GUARD_DEST"
+    say "style guard    -> $STYLE_GUARD_DEST"
+  fi
 fi
 
 # --public: the verbatim-serve copy. Kept INSIDE this script on purpose - if

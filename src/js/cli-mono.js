@@ -314,6 +314,20 @@
 			} else {
 				btn.removeAttribute('aria-pressed');
 			}
+			/* The VISIBLE next-style text and the tooltip go stale the
+			   moment a press lands unless they are written here too.
+			   aria-label alone renames the button for a screen reader
+			   while the sighted reader still sees the style it just
+			   left - the button says "iris" and switches to void.
+
+			   Both are written from the same `next` as the label, so
+			   the three cannot disagree. The text node is only
+			   touched when the button actually carries one: a
+			   consumer's own toggle may be a bare glyph, and
+			   blanking it would be a regression, not a fix. */
+			var label = btn.querySelector('[data-cm-style-next]');
+			if (label) label.textContent = next;
+			btn.setAttribute('title', 'Switch to ' + next + ' style');
 		});
 	}
 
