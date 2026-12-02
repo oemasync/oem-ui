@@ -15,7 +15,7 @@ product verdict.
 import os
 import sys
 from playwright.sync_api import sync_playwright
-from harness_wait import boot_timeout
+from harness_wait import boot_timeout, nav_timeout
 
 URL = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('OEM_UI_URL', 'http://192.168.1.68:4471/')
 SEL = '#cal-multiple'
@@ -97,7 +97,7 @@ def main():
                           device_scale_factor=2)
         page.on('pageerror', lambda e: errors.append(str(e)))
         try:
-            page.goto(URL, wait_until='load', timeout=30000)
+            page.goto(URL, wait_until='load', timeout=nav_timeout())
         except Exception as e:
             print('ERROR: server down / unreachable at %s :: %r' % (URL, e))
             b.close()

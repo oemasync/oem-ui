@@ -41,6 +41,29 @@ def boot_timeout(base=30000, floor=8000):
     return int(min(base * 6, max(floor, base * ratio)))
 
 
+def nav_timeout(base=30000, floor=8000):
+    """Milliseconds to allow for a page load, scaled by host load.
+
+    Same reasoning as boot_timeout, applied to navigation. Playwright's
+    default navigation ceiling is 30s and is NOT affected by
+    OEM_UI_HARNESS_TIMEOUT, so on a loaded box a bare page.goto() fails
+    before the runtime is even given its (load-scaled) boot budget. Measured
+    on this host at load ~200/64 cores: 'load' alone took 33.8s and 36.6s
+    while the runtime then booted in 4-5s.
+    """
+    try:
+        load = os.getloadavg()[0]
+    except (OSError, AttributeError):
+        return base
+    try:
+        cores = os.cpu_count() or 1
+    except Exception:
+        cores = 1
+
+    ratio = 1.0 + 0.25 * max(0.0, (load - cores) / max(cores, 1))
+    return int(min(base * 6, max(floor, base * ratio)))
+
+
 def wait_boot(page, timeout=None):
     """Wait for the runtime to boot, then return (bool, ms_used).
 

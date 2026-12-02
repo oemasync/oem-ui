@@ -33,6 +33,11 @@
  * USAGE
  *   node scripts/make-scoped-entry.mjs --out <file>
  *   node scripts/make-scoped-entry.mjs --check <file>   # exit 1 if stale
+ *
+ *   --style <name> adds a second LOOK (src/styles/styles/<name>.*) to the
+ *   entry: its palette and font are copied verbatim, and <name>.css is
+ *   imported AFTER components.css because it is `:where()`-prefixed and
+ *   only wins on source order.
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -174,7 +179,91 @@ function decls(body) {
 	return out;
 }
 
-function build(relComponents) {
+/* The STYLE half, emitted only when --style <name> is passed.
+ *
+ * A style is a second LOOK, and for a scoped consumer it is the same
+ * problem the scale is: iris.tokens.css declares its palette on
+ * `:root[data-cm-style='iris']` and `[data-cm-style='iris']`, so a consumer
+ * that cannot import it globally gets nothing. Both blocks are copied
+ * VERBATIM, exactly as the theme blocks are - the copy cannot drift because
+ * `--check` re-derives it.
+ *
+ * The DELTAS file is imported, never copied, and it has to be: iris.css is
+ * `:where()`-prefixed so it adds no specificity, which only works if it
+ * still comes AFTER components.css in source order. Inlining it here would
+ * put it before the import and hand every tie to components.css.
+ *
+ * Emitted with no --style: nothing changes, byte for byte.
+ */
+function styleImports(relStyleDir, name) {
+	if (!name) return [];
+	const out = [];
+	/* The deltas file is NOT imported here. It is `:where()`-prefixed so it
+	   adds no specificity, which only works if it still comes AFTER
+	   components.css; an @import at the top would put it before and hand
+	   every tie to components.css. It is emitted at the END of the file
+	   instead, by styleDeltas(). */
+	for (const leaf of [name + '.tokens.css', name + '.font.css']) {
+		const p = path.join(ROOT, 'src/styles/styles', leaf);
+		if (existsSync(p)) out.push('@import "' + relStyleDir + '/' + leaf + '";');
+	}
+	return out;
+}
+
+function styleScale(relStyleDir, name) {
+	if (!name) return [];
+	const file = path.join(ROOT, 'src/styles/styles', name + '.tokens.css');
+	if (!existsSync(file)) {
+		throw new Error('no such style: ' + name + ' (expected ' + file + ')');
+	}
+	const all = rules(stripComments(readFileSync(file, 'utf8')));
+	/* The DOCUMENT (theme-independent) block, not the scoped one. In
+	   iris.tokens.css the bare `[data-cm-style='iris']` selector appears only
+	   inside the print block's selector LIST, so looking for it as a
+	   standalone rule finds nothing and the generator dies on a file that is
+	   correct. What a scoped consumer needs is the half that holds for both
+	   themes: the dark document block, whose `:not([data-theme='light'])`
+	   is (0,3,0) and therefore wins whatever the load order. */
+	const docSel = ":root[data-cm-style='" + name + "']:not([data-theme='light'])";
+	const blk = all.find((r) => r.selector.split(',').some((p) => p.trim() === docSel));
+	if (!blk) throw new Error(name + '.tokens.css has no ' + docSel + ' block');
+	const lines = [];
+	/* Both selectors, because the style has to win on specificity and not
+	   only on source order - the same trap the responsive step documents.
+	   `:where()` would zero the whole argument, so the attribute stays
+	   outside it. */
+	{
+		const sel = docSel;
+		const d = decls(blk.body);
+		if (!d.length) throw new Error('the ' + sel + ' block declares nothing');
+		lines.push('/* ---- ' + name + ': the style palette, verbatim from ' +
+			'styles/' + name + '.tokens.css ---- */');
+		lines.push(sel + ' {');
+		for (const [n, v] of d) lines.push('\t' + n + ': ' + v + ';');
+		lines.push('}');
+		lines.push('');
+	}
+	return lines;
+}
+
+/* The style's DELTAS, inlined at the very end. Inlined rather than imported
+ * because source order is the whole mechanism (see styleImports), and
+ * inlined rather than copied because a copy would drift - so it is read from
+ * the library on every run and `--check` re-derives it. */
+function styleDeltas(relStyleDir, name) {
+	if (!name) return [];
+	const file = path.join(ROOT, 'src/styles/styles', name + '.css');
+	if (!existsSync(file)) return [];
+	return [
+		'/* ---- ' + name + ' component deltas, verbatim from styles/' + name +
+			'.css. Last, because every selector is :where()-prefixed and wins',
+		'   only on source order. */',
+		stripComments(readFileSync(file, 'utf8')).trim(),
+		'',
+	];
+}
+
+function build(relComponents, relStyleDir, style) {
 	const css = stripComments(readFileSync(TOKENS, 'utf8'));
 	const all = rules(css);
 
@@ -221,6 +310,8 @@ function build(relComponents) {
 	   theme-independent scale itself, below. */
 	lines.push('@import "' + relComponents + '";');
 	lines.push('');
+	for (const line of styleImports(relStyleDir, style)) lines.push(line);
+	if (style) lines.push('');
 	lines.push('/* ---- the theme-INDEPENDENT scale, scoped ----');
 	lines.push('   Verbatim from src/styles/tokens.css :root. These are the tokens');
 	lines.push('   `[data-cm-theme]` does NOT carry, which is why a scoped consumer');
@@ -284,6 +375,8 @@ function build(relComponents) {
 	lines.push('   theme block above: the two tie on specificity and this one has to win. */');
 	lines.push(scopedResponsiveTokens());
 	lines.push('');
+	for (const line of styleScale(relStyleDir, style)) lines.push(line);
+	for (const line of styleDeltas(relStyleDir, style)) lines.push(line);
 	return lines.join('\n');
 }
 
@@ -329,7 +422,9 @@ const target = args[1];
 
 if ((mode !== '--out' && mode !== '--check') || !target) {
 	console.error(
-		'usage: make-scoped-entry.mjs (--out|--check) <file> --components <rel-path>'
+		'usage: make-scoped-entry.mjs (--out|--check) <file> --components <rel-path>' +
+		'\n' +
+		'       [--style <name>] [--style-dir <rel-path>]'
 	);
 	process.exit(2);
 }
@@ -341,6 +436,23 @@ if (compIdx === -1 || !args[compIdx + 1]) {
 }
 const relComponents = args[compIdx + 1];
 
+/* --style <name> adds a style's palette and font to the scoped entry, and
+ * --style-dir <rel> says where the consumer keeps the style files. The
+ * default is the components' own directory, which is where install.sh
+ * --styles puts them. */
+const styleIdx = args.indexOf('--style');
+const style = styleIdx === -1 ? '' : args[styleIdx + 1];
+if (styleIdx !== -1 && !style) {
+	console.error('  --style <name> needs a name');
+	process.exit(2);
+}
+const styleDirIdx = args.indexOf('--style-dir');
+const relStyleDir = styleDirIdx === -1 ? path.dirname(relComponents) : args[styleDirIdx + 1];
+if (styleDirIdx !== -1 && !relStyleDir) {
+	console.error('  --style-dir <rel-path> needs a path');
+	process.exit(2);
+}
+
 const targetDir = path.dirname(path.resolve(target));
 const resolvedComp = path.resolve(targetDir, relComponents);
 if (!existsSync(resolvedComp)) {
@@ -349,7 +461,7 @@ if (!existsSync(resolvedComp)) {
 	process.exit(1);
 }
 
-const want = build(relComponents);
+const want = build(relComponents, relStyleDir, style);
 
 if (mode === '--out') {
 	writeFileSync(target, want, 'utf8');

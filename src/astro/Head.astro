@@ -9,12 +9,33 @@ import { SITE } from './config';
 // project that owns its own <head>. `?raw` inlines it verbatim: a <script
 // src> here would run AFTER the stylesheets, which is the bug.
 import themeGuard from '../js/cli-mono-theme-guard.js?raw';
+// The style guard is a SEPARATE file for the same reason the theme one is:
+// scripts/check-design-sync.sh byte-syncs cli-mono-theme-guard.js into
+// consumers and the suite asserts its snippet touches data-theme and nothing
+// else, so a style line added there would break both. Same ?raw treatment,
+// same position rule.
+import styleGuard from '../js/cli-mono-style-guard.js?raw';
 
 interface Props {
 	title: string;
 	description?: string;
 	/** path to your global.css, relative to this component */
 	stylesHref?: string;
+	/**
+	 * The styles this page offers, in the author's order: `['void', 'iris']`.
+	 * The list is a PAGE decision, not a component one, because the same
+	 * value has to be declared twice for the axis to work at all: on
+	 * `<html data-cm-styles="void,iris">` for the guard and the runtime, and
+	 * here for the stylesheets. Passing it makes this component inline the
+	 * style FOUC guard right after the theme guard and link the extra
+	 * style's CSS in the right order. Omit it and the output is byte for
+	 * byte what it was before the axis existed.
+	 *
+	 * The component sets NOTHING on <html>: the page owns that element, and
+	 * a second writer would be a second source of truth for the attribute
+	 * both guards read.
+	 */
+	styles?: string[];
 	/**
 	 * Storage key for the saved theme. Declare it once on
 	 * `<html data-cm-theme-key>`; that attribute is the contract the guard
@@ -40,7 +61,21 @@ interface Props {
 	ogImage?: string;
 }
 
-const { title, description = SITE.description, stylesHref, themeKey, legacyKey, favicon = SITE.favicon, faviconPng = SITE.faviconPng, faviconIco = SITE.faviconIco, ogImage = SITE.ogImage } = Astro.props;
+const { title, description = SITE.description, stylesHref, styles, themeKey, legacyKey, favicon = SITE.favicon, faviconPng = SITE.faviconPng, faviconIco = SITE.faviconIco, ogImage = SITE.ogImage } = Astro.props;
+/* The offered list, normalised once. `styles` is the prop; the same names
+   go on <html data-cm-styles> for the guard and the runtime, and the two
+   must agree or the page offers a style it has no CSS for. */
+const styleList = (styles ?? []).map((s) => String(s).trim()).filter(Boolean);
+/* Only a style that SHIPS a stylesheet gets a link. `void` is tokens.css,
+   base.css and components.css, which the page already loads through
+   `stylesHref`; a name with no file behind it would be a 404 in the head
+   and a style the toggle can switch to with nothing to paint. */
+const hasIris = styleList.indexOf('iris') !== -1;
+/* The iris files are resolved relative to the page's own global
+   stylesheet, because that is the one path this component is already
+   given: a consumer who copies `src/styles/` keeps the layout, and a
+   consumer who does not can pass `stylesHref` pointing anywhere. */
+const irisBase = stylesHref ? stylesHref.replace(/[^/]*$/, '') : '';
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://example.com');
 const ogImageURL = ogImage ? new URL(ogImage, Astro.site ?? SITE.url) : null;
 const fullTitle = title === SITE.title ? title : `${title} — ${SITE.title}`;
@@ -76,6 +111,14 @@ const guard =
 -->
 <script is:inline set:html={guard} />
 
+{/* The style guard, immediately after the theme guard and before the
+    charset and every stylesheet, for the same reason: it writes
+    data-cm-style on <html> before first paint, so a visitor who chose
+    iris never sees one frame of void. It is its own file and its own
+    tag - the theme guard is byte-synced into consumers and may not
+    grow a second attribute. */}
+{styleList.length > 0 && <script is:inline set:html={styleGuard} />}
+
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <meta name="generator" content={Astro.generator} />
@@ -99,4 +142,15 @@ const guard =
 {ogImageURL && <meta property="og:image" content={ogImageURL} />}
 <meta name="twitter:card" content="summary" />
 
+{/* The iris layers, in the plan's load order: the token file and the
+    font BEFORE the page's own global stylesheet, because that sheet is
+    `tokens -> base -> components` and iris.tokens has to be able to lose
+    to nothing and win on order against tokens.css; then iris.css LAST,
+    because it is the delta and a delta that loads before components.css
+    is a delta components.css overrides. The page's own sheet stays a
+    single link - splitting it is the page's business, not this
+    component's. */}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.tokens.css`} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.font.css`} />}
 {stylesHref && <link rel="stylesheet" href={stylesHref} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.css`} />}
