@@ -497,12 +497,18 @@ for (const p of pats.flatMap(expand)) {
 				// `find:` / `replace:` is the same pair under two other
 				// names (mutate-inline-rows).
 				// `replaceScript: OLD_GUARD` swaps a whole <script> body for a
-				// named constant; the pattern is that constant's value.
+				// named constant. What the harness actually searches for is
+				// the OPENING MARKER `<script is:inline`, not the constant's
+				// value - the value is the replacement, and it is not in the
+				// file at all. Naming the constant here read as a NO-OP on a
+				// mutant that applies fine.
 				// `s.slice(0, s.indexOf('(function'))` truncates at a marker:
 				// the pattern is that marker, and the mutation deletes
 				// everything from it on.
-				from: raw.from ?? raw.old ?? raw.find ?? raw.replaceScript
-					?? firstReplaceArg(raw.apply ?? '') ?? firstIndexOfArg(raw.apply ?? '') ?? '',
+				from: raw.replaceScript
+					? '/<script is:inline/'
+					: (raw.from ?? raw.old ?? raw.find
+						?? firstReplaceArg(raw.apply ?? '') ?? firstIndexOfArg(raw.apply ?? '') ?? ''),
 				// `all: true` says the mutation applies to EVERY match, so a
 				// second hit in the other theme is expected, not a trap.
 				all: /\ball\s*:\s*true/.test(e.text),
