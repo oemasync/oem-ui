@@ -32,18 +32,28 @@ const orig = readFileSync(script, 'utf8');
 
 /* Each mutant: [name, the exact substring to replace, the replacement].
  * A replacement of '' deletes the span. */
+
+// The UNREACHABLE line as the script writes it: bash's $'\n' ANSI-C
+// quoting, which an ordinary JS literal would collapse into a real newline.
+const TAB6 = '\t'.repeat(6);
+const UNREACH = 'out+="  UNREACHABLE  $v is vendored but nothing imports it"$' + String.raw`'\n'`;
+
 const MUTANTS = [
 	{
 		name: 'drop the UNREACHABLE report (bytes-only drift, the original bug)',
 		file: script,
-		from: 'out+="  UNREACHABLE  $v is vendored but nothing imports it"$\'\\n\'\n\t\t\t\t\t\tstale=1; tstale=1',
-		to: 'out+="  UNREACHABLE  $v is vendored but nothing imports it"$\'\\n\'',
+		// String.raw: the needle carries bash's $'\n' ANSI-C quoting, and
+		// an ordinary literal turns that backslash-n into a REAL newline -
+		// which is not what the script contains, so the replace silently
+		// missed and the mutant read as BROKEN.
+		from: UNREACH + '\n' + TAB6 + 'stale=1; tstale=1',
+		to: UNREACH,
 	},
 	{
 		name: 'drop only the stale=1 (reports the file but never fails)',
 		file: script,
-		from: 'out+="  UNREACHABLE  $v is vendored but nothing imports it"$\'\\n\'\n\t\t\t\t\t\tstale=1; tstale=1',
-		to: 'out+="  UNREACHABLE  $v is vendored but nothing imports it"$\'\\n\'',
+		from: UNREACH + '\n' + TAB6 + 'stale=1; tstale=1',
+		to: UNREACH,
 	},
 	{
 		name: 'revert to matching the full vendored PATH (misses @import consumers)',
@@ -159,7 +169,11 @@ let killed = 0, missed = 0, noop = 0, broken = 0;
 for (const m of MUTANTS) {
 	const { name, file, from, to } = m;
 	const text = readFileSync(file, 'utf8');
-	let mutated = text.replace(from, to);
+	// A REPLACER FUNCTION, not a replacement string: the needles carry
+	// bash's $'…' ANSI-C quoting, and in a replacement string `$'` is the
+	// special pattern "the text after the match" - so the tail was silently
+	// eaten and the mutant came out as a different edit (or none).
+	let mutated = text.replace(from, () => to);
 	if (mutated === text) {
 		console.log(`  NO-OP   ${name}\n            !! pattern did not match the source; this is a BROKEN mutation, not a pass`);
 		noop++;
