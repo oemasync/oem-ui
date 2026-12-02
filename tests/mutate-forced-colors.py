@@ -110,22 +110,37 @@ def mutants(css):
 
 
 def run_one(job):
-	label, css = job
+	label, css, style = job
 	from playwright.sync_api import sync_playwright
 	h = harness()
 	h.CSS_OVERRIDE = css
 	h.SCHEMES = ('dark',)
 	with sync_playwright() as p:
 		browser = p.chromium.launch()
-		got = h.sweep(browser, forced=True, scheme='dark')
+		got = h.sweep(browser, forced=True, scheme='dark', style=style)
 		browser.close()
-	failed = sorted(n for n in got if not h.differs(got[n], n))
-	return label, failed, [n for n in failed if got[n] is None]
+	# The style assertion and the marks the style removes are checks too: a
+	# mutant that un-hides one is killed by name like any other.
+	extra = {}
+	if got.style_check is not None:
+		extra[got.style_check[0]] = got.style_check[1]
+	for n, ok, _ in got.absent:
+		extra[n] = ok
+	failed = sorted([n for n in got if not h.differs(got[n], n)] +
+	                [n for n, ok in extra.items() if not ok])
+	return label, style, failed, [n for n in failed if got.get(n, 0) is None]
 
 
 def main():
 	css = built_css()
-	jobs = mutants(css)
+	# The style axis, read once from the page with nothing seeded. A build
+	# with no styles has one style, `void`, and the sweep below runs once.
+	from playwright.sync_api import sync_playwright
+	with sync_playwright() as p:
+		browser = p.chromium.launch()
+		styles = harness().listed_styles(browser) or [None]
+		browser.close()
+	jobs = [(label, sheet, style) for style in styles for label, sheet in mutants(css)]
 	only = os.environ.get('OEM_UI_MUT_ONLY')
 	if only:
 		# Iterating on one rule. A partial sweep is never the verdict.
@@ -134,24 +149,31 @@ def main():
 	elif len(jobs) < 20:
 		print('only %d mutants generated; the parser is not reading the block' % len(jobs))
 		return 2
-	# The unmutated sheet through the SAME path, first. The only cases it may
-	# fail are the ones with nothing to measure (a table row cannot take
-	# focus), and a mutant is killed only by a case that passes here.
-	_, baseline, absent = run_one(('baseline', css))
+	# The unmutated sheet through the SAME path, first, once per style. The
+	# only cases it may fail are the ones with nothing to measure (a table row
+	# cannot take focus), and a mutant is killed only by a case that passes
+	# here. A style whose guard or deltas have not landed fails here, which is
+	# the sweep refusing to run rather than reporting a verdict.
+	baseline, absent = set(), set()
+	for style in styles:
+		_, _, failed, nothing = run_one(('baseline', css, style))
+		baseline |= set(failed)
+		absent |= set(nothing)
 	real = [n for n in baseline if n not in absent]
 	if real:
-		print('the unmutated build already fails: %s' % ', '.join(real))
+		print('the unmutated build already fails: %s' % ', '.join(sorted(real)))
 		return 2
 	print('baseline green through the override path; %d mutants, %d at a time\n' % (len(jobs), JOBS))
 	survived = 0
 	with ProcessPoolExecutor(max_workers=JOBS) as pool:
-		for label, failed, _ in pool.map(run_one, jobs):
+		for label, style, failed, _ in pool.map(run_one, jobs):
 			killers = [n for n in failed if n not in baseline]
 			if killers:
-				print('killed    %s\n            by: %s' % (label, ', '.join(killers[:6]) + (' (+%d more)' % (len(killers) - 6) if len(killers) > 6 else '')))
+				print('killed    %s%s\n            by: %s' % (label, '' if style is None else ' [%s]' % style,
+					', '.join(killers[:6]) + (' (+%d more)' % (len(killers) - 6) if len(killers) > 6 else '')))
 			else:
 				survived += 1
-				print('SURVIVED  %s' % label)
+				print('SURVIVED  %s%s' % (label, '' if style is None else ' [%s]' % style))
 	print('\n%d mutants, %d killed, %d survived' % (len(jobs), len(jobs) - survived, survived))
 	return 1 if survived else 0
 

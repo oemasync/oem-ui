@@ -26,6 +26,52 @@
 (function () {
 	'use strict';
 
+	/* The style FOUC guard's body, verbatim from
+	   src/js/cli-mono-style-guard.js. It is inlined as a string because a
+	   consumer may not have the file (a flat install that copied only
+	   the runtime), and tests/styles/runtime.mjs compares the two byte
+	   for byte, so a fix cannot land in one and miss the other. */
+	var STYLE_GUARD = [
+		"(function () {",
+		"\ttry {",
+		"\t\tvar d = document.documentElement;",
+		"\t\tvar g = function (a) {",
+		"\t\t\ttry {",
+		"\t\t\t\treturn d.getAttribute(a);",
+		"\t\t\t} catch (e) {",
+		"\t\t\t\treturn null;",
+		"\t\t\t}",
+		"\t\t};",
+		"\t\tvar raw = g('data-cm-styles');",
+		"\t\tif (!raw) return;",
+		"\t\tvar list = raw.split(',');",
+		"\t\tvar has = function (v) {",
+		"\t\t\tfor (var i = 0; i < list.length; i++) {",
+		"\t\t\t\tif (list[i].trim() === v) return true;",
+		"\t\t\t}",
+		"\t\t\treturn false;",
+		"\t\t};",
+		"\t\tvar pick = function (v) {",
+		"\t\t\treturn v && has(v) ? v : null;",
+		"\t\t};",
+		"\t\tvar q = null;",
+		"\t\ttry {",
+		"\t\t\tq = new URLSearchParams(location.search).get('cm-style');",
+		"\t\t} catch (e) {}",
+		"\t\tvar s = null;",
+		"\t\ttry {",
+		"\t\t\ts = localStorage.getItem(g('data-cm-style-key') || 'cm-style');",
+		"\t\t} catch (e) {}",
+		"\t\tvar one = pick(q) || pick(s) || pick(g('data-cm-style'));",
+		"\t\tif (one) d.setAttribute('data-cm-style', one);",
+		"\t} catch (e) {}",
+		"})();",
+	].join('\n');
+
+	function styleGuardBody() {
+		return STYLE_GUARD;
+	}
+
 	/* Per-project storage key. A site that already persisted its theme
 	   under its own key (oem-links uses 'oem-links-theme', the blog
 	   'oem-log-theme') must keep that value, so it can declare its key
@@ -94,11 +140,34 @@
 		try {
 			localStorage.setItem(storeKey(), theme);
 		} catch (e) {}
-		var meta = document.querySelector('meta[name="theme-color"]');
-		if (meta) {
-			meta.setAttribute('content', theme === 'light' ? '#fafafa' : '#0a0a0a');
-		}
+		syncThemeColor();
 		syncToggles();
+	}
+
+	/* The browser chrome colour is a TOKEN, never a literal here. The
+	   hex this used to carry (#fafafa light / #0a0a0a dark) was the one
+	   colour in the runtime that no theme block could change, so a
+	   second style with its own --bg would have painted the wrong
+	   chrome on a phone. `--bg` is read off the root as the browser
+	   would resolve it, which also means a consumer that re-skins the
+	   library through tokens alone gets the right chrome for free.
+
+	   getComputedStyle is guarded by typeof: the suite evaluates this
+	   module in contexts that have a document stub and no layout engine
+	   at all, and an unguarded call there is a load-time throw. With no
+	   engine the meta is left alone rather than blanked. */
+	function syncThemeColor() {
+		var meta = document.querySelector('meta[name="theme-color"]');
+		if (!meta) return;
+		if (typeof getComputedStyle !== 'function') return;
+		var bg;
+		try {
+			bg = getComputedStyle(document.documentElement).getPropertyValue('--bg');
+		} catch (e) {
+			return;
+		}
+		if (!bg) return;
+		meta.setAttribute('content', bg.trim());
 	}
 
 	/* The toggle selector covers both the library's own markup and the
@@ -124,6 +193,161 @@
 
 	function toggleTheme() {
 		applyTheme(getTheme() === 'light' ? 'dark' : 'light');
+	}
+
+	/* ---------- style (void | iris | …) ----------
+	   A style is a whole second look: typeface, radii, palette. It is
+	   INDEPENDENT of the theme, so a site can offer iris in dark and in
+	   light, and `data-cm-style` never touches `data-theme`.
+
+	   The set a page offers is declared once, on <html data-cm-styles>,
+	   and everything here reads that list. A page that declares none
+	   has exactly one style: getStyle() reports the author's attribute
+	   (or void), applyStyle() is a no-op that only re-applies what is
+	   already there, and cycleStyle() has nothing to cycle to. That is
+	   what keeps every existing consumer byte-identical. */
+	var STYLE_KEY = 'cm-style';
+	var STYLE_ATTR = 'data-cm-style';
+
+	function styleKey() {
+		var el = document.documentElement;
+		return el.getAttribute('data-cm-style-key') || STYLE_KEY;
+	}
+
+	/* The offered list, in the author's order. `data-cm-styles` on the
+	   root is the only source; a subtree cannot widen it. */
+	function styleList() {
+		var raw = document.documentElement.getAttribute('data-cm-styles');
+		if (!raw) return [];
+		return raw
+			.split(',')
+			.map(function (s) {
+				return s.trim();
+			})
+			.filter(Boolean);
+	}
+
+	function hasStyle(name) {
+		return styleList().indexOf(name) !== -1;
+	}
+
+	/* The URL wins and is never persisted: a compare view puts one
+	   style in each iframe through ?cm-style=, and a stored value would
+	   make the second frame lie. The precedence is the guard's, so a
+	   reload cannot disagree with the first paint. */
+	function urlStyle() {
+		try {
+			var q = new URLSearchParams(location.search).get('cm-style');
+			return q && hasStyle(q) ? q : null;
+		} catch (e) {
+			return null;
+		}
+	}
+
+	function storedStyle() {
+		var v = null;
+		try {
+			v = localStorage.getItem(styleKey());
+		} catch (e) {}
+		return v && hasStyle(v) ? v : null;
+	}
+
+	function getStyle() {
+		var list = styleList();
+		if (!list.length) {
+			return document.documentElement.getAttribute(STYLE_ATTR) || 'void';
+		}
+		return (
+			urlStyle() ||
+			storedStyle() ||
+			(document.documentElement.getAttribute(STYLE_ATTR) || list[0])
+		);
+	}
+
+	/* Persisting is part of the choice, not of the read: only an
+	   explicit applyStyle writes, and only for a style the page
+	   actually offers. An unknown name is refused rather than stored,
+	   so a typo cannot brick the next visit into a style with no CSS
+	   behind it. */
+	function applyStyle(name) {
+		var list = styleList();
+		if (list.indexOf(name) === -1) return getStyle();
+		document.documentElement.setAttribute(STYLE_ATTR, name);
+		try {
+			localStorage.setItem(styleKey(), name);
+		} catch (e) {}
+		syncStyleToggles();
+		syncThemeColor();
+		var el = document.documentElement;
+		if (typeof CustomEvent === 'function') {
+			el.dispatchEvent(
+				new CustomEvent('cm:style', { detail: { style: name }, bubbles: true })
+			);
+		}
+		return name;
+	}
+
+	/* One style, one step, wrapping. With one offered style this is a
+	   no-op that still re-applies, so a consumer's "next" button stays
+	   honest instead of pointing at nothing. */
+	function cycleStyle() {
+		var list = styleList();
+		var at = list.indexOf(getStyle());
+		var next = list.length ? list[(at + 1) % list.length] : getStyle();
+		return applyStyle(next);
+	}
+
+	/* The toggle covers one button per page in practice; the selector is
+	   plural because a header and a drawer both carry one. */
+	var STYLE_TOGGLE_SEL = '[data-cm-style-toggle]';
+
+	function syncStyleToggles() {
+		var list = styleList();
+		var at = list.indexOf(getStyle());
+		var next = list.length ? list[(at + 1) % list.length] : '';
+		document.querySelectorAll(STYLE_TOGGLE_SEL).forEach(function (btn) {
+			btn.setAttribute('aria-label', 'Switch to ' + next + ' style');
+			/* The pressed state is only meaningful when there is a
+			   second style to be pressed away from. */
+			if (list.length > 1) {
+				btn.setAttribute('aria-pressed', at === 0 ? 'false' : 'true');
+			} else {
+				btn.removeAttribute('aria-pressed');
+			}
+			/* The VISIBLE next-style text and the tooltip go stale the
+			   moment a press lands unless they are written here too.
+			   aria-label alone renames the button for a screen reader
+			   while the sighted reader still sees the style it just
+			   left - the button says "iris" and switches to void.
+
+			   Both are written from the same `next` as the label, so
+			   the three cannot disagree. The text node is only
+			   touched when the button actually carries one: a
+			   consumer's own toggle may be a bare glyph, and
+			   blanking it would be a regression, not a fix. */
+			var label = btn.querySelector('[data-cm-style-next]');
+			if (label) label.textContent = next;
+			btn.setAttribute('title', 'Switch to ' + next + ' style');
+		});
+	}
+
+	/* The style FOUC guard, as a string. It is the SAME code as
+	   src/js/cli-mono-style-guard.js, not a second implementation of it:
+	   the two are compared by the suite, so a fix cannot land in one and
+	   miss the other. A consumer that inlines this string and a consumer
+	   that copies the file therefore get identical behaviour.
+
+	   It reads the offered list, the key and the author's attribute from
+	   <html>, because it runs before this module's state exists.
+
+	   The body is embedded here rather than fetched, because this module
+	   is loaded with a plain script src and a synchronous XHR at parse
+	   time is not an option. That makes it a COPY, and a copy drifts -
+	   so tests/styles/runtime.mjs compares this string against
+	   src/js/cli-mono-style-guard.js byte for byte and fails on any
+	   difference. Change one, change both; the suite says which. */
+	function styleInitScript() {
+		return styleGuardBody();
 	}
 
 	/* The FOUC guard. Emit it in <head>, BEFORE any stylesheet, as an
@@ -5622,6 +5846,14 @@
 				btn.addEventListener('click', toggleTheme);
 			});
 		syncToggles();
+		root.querySelectorAll(STYLE_TOGGLE_SEL).forEach(function (btn) {
+			/* Per element and idempotent, like every binder here: a
+			   second init() on the same button must not double-fire. */
+			if (btn.dataset.cmStyleToggleBound) return;
+			btn.dataset.cmStyleToggleBound = '1';
+			btn.addEventListener('click', cycleStyle);
+		});
+		syncStyleToggles();
 		initHeader(document.querySelector('[data-cm-header]'));
 		initNavToggle(root);
 		/* The spy is generic over whatever `[data-cm-spy]` rows it is handed,
@@ -6386,7 +6618,23 @@
 	   rule that names it. Here the block also rewrites each fill to
 	   url(#uid-g-key), which is the gradient-id mechanism the gradient
 	   needs and the reason two charts on one page cannot collide. */
-	function chStyle(uid, ser) {
+	/* Which types put a SERIES on the slice mark. A polar chart's
+	   slices are its ROWS - one series over four shares is four
+	   categories, not four series - so a per-series slice fill there
+	   is a rule that outranks `.cm-chart__slice{fill:var(--cm-chart-
+	   tone,…)}` and paints every share one flat colour. MEASURED: the
+	   pie and the donut still rendered as one disc with seams after
+	   the per-slice tones landed, because this rule was emitted for
+	   them and won on specificity ((1,1,0) against (0,1,0)).
+
+	   Emitting the tone INTO this rule instead would make the five
+	   tone setters dead weight for polar charts and leave two places
+	   that decide a slice's colour, so the rule is simply not emitted
+	   for a polar type. The line, the bar, the area, the radar and the
+	   marker rules are untouched: those marks really are one per
+	   series. */
+	var SERIES_SLICE = { line: 1, area: 1, bar: 1, radar: 1 };
+	function chStyle(uid, ser, type) {
 		var out = [];
 		var decls = ser.map(function (s) {
 			return '--cm-chart-' + chIdent(s.key) + ':var(--chart-c' + s.tone + ')';
@@ -6400,7 +6648,9 @@
 			out.push('#' + uid + ' .cm-chart__stop' + sel + '[data-cm-stop="top"]{stop-color:' + v + ';stop-opacity:.42}');
 			out.push('#' + uid + ' .cm-chart__stop' + sel + '[data-cm-stop="base"]{stop-color:' + v + ';stop-opacity:.06}');
 			out.push('#' + uid + ' .cm-chart__bar' + sel + '{fill:' + v + '}');
-			out.push('#' + uid + ' .cm-chart__slice' + sel + '{fill:' + v + '}');
+			if (SERIES_SLICE[type]) {
+				out.push('#' + uid + ' .cm-chart__slice' + sel + '{fill:' + v + '}');
+			}
 			out.push('#' + uid + ' .cm-chart__radar' + sel + '{fill:color-mix(in srgb,' + v + ' 16%,transparent);stroke:' + v + '}');
 			out.push('#' + uid + ' .cm-chart__marker' + sel + '{stroke:' + v + '}');
 			out.push('#' + uid + ' .cm-chart__tip-dot' + sel + ',#' + uid + ' .cm-chart__legend-dot' + sel + '{background:' + v + '}');
@@ -6714,17 +6964,32 @@
 		rows.forEach(function (row) { total += chNum(row[sp.key]); });
 		if (!(total > 0)) return '';
 		/* RTL: the sweep runs the other way, so the first (largest) slice
-	   starts where the last one ended and the order reads from the
-	   mirrored start. Same arcs, same shares, mirrored direction. */
+		   starts where the last one ended and the order reads from the
+		   mirrored start. Same arcs, same shares, mirrored direction. */
 		var pieRtl = chDir(cfg.rtl, cfg.box);
 		var a = pieRtl ? Math.PI / 2 : -Math.PI / 2, s = '';
 		rows.forEach(function (row, i) {
 			var sweep = (chNum(row[sp.key]) / total) * Math.PI * 2;
 			if (pieRtl) sweep = -sweep;
 			var active = cfg.active === i;
+			/* A polar chart's ROWS are its categories, so a slice is
+			   keyed by its index and painted from that index's tone -
+			   the same `--chart-cN` ramp the series colours come from.
+			   Keying it by `data-cm-k` instead painted every slice of
+			   a single-series pie one colour, so four shares read as
+			   one flat disc with seams.
+
+			   `data-cm-tone`, not `--tone` and not a `style=` attribute:
+			   a custom property set here would be an inline style
+			   holding a design decision (the ramp), which this
+			   library forbids, and `--tone` is the status-colour
+			   channel - the chroma switch and the status hues own it.
+			   The attribute is read by the `.cm-chart__slice` rule,
+			   so the colour still lives only in tokens.css. */
 			s += '<path class="cm-chart__slice' + (active ? ' cm-chart__slice--active' : '') +
-				'" data-cm-k="' + chEsc(sp.key) + '" data-cm-slice="' + i + '" d="' +
-				chArc(cx, cy, inner, r, a, a + sweep) + '"/>';
+				'" data-cm-k="' + chEsc(sp.key) + '" data-cm-slice="' + i +
+				'" data-cm-tone="' + (((i % CHART_TONES) + CHART_TONES) % CHART_TONES + 1) +
+				'" d="' + chArc(cx, cy, inner, r, a, a + sweep) + '"/>';
 			a += sweep;
 		});
 		void uid;
@@ -6743,17 +7008,35 @@
 		rows.forEach(function (row) { peak = Math.max(peak, chNum(row[sp.key])); });
 		if (!(peak > 0)) return '';
 		var n = rows.length;
-		var thick = (r * 2) / n;
+		/* The band is the RADIAL extent of one row's slot, so the
+		   outermost band ends exactly on r. The old `thick = 2r/n`
+		   walked the rings out to 2r - twice the radius the plot was
+		   sized for - which is why the chart drew outside its card. */
+		var thick = r / n;
 		var slot = (Math.PI * 2) / n;
 		var s = '<g>';
 		for (var i = 0; i < n; i++) {
 			var r0 = thick * i, r1 = r0 + thick;
 			var c0 = -Math.PI / 2 - slot / 2 + slot * 0.12;
 			var c1 = -Math.PI / 2 + slot / 2 - slot * 0.12;
+			var tone = ((i % CHART_TONES + CHART_TONES) % CHART_TONES) + 1;
 			s += '<path class="cm-chart__ring" d="' + chArc(cx, cy, r0, r1, c0, c1) + '"/>';
-			var len = (thick * 0.86 * chNum(rows[i][sp.key])) / peak;
+			/* The VALUE is the arc's SWEEP, never its radial length: a
+			   band that grew outwards would leave its own slot and
+			   describe a radius instead of a share. Every band keeps
+			   the same [r0, r1] and differs only in how far round it
+			   runs, which is the one thing a radial bar can encode
+			   without leaving the ring it was given. */
+			var sweep = (slot * 0.76) * (chNum(rows[i][sp.key]) / peak);
+			/* chArc is (cx, cy, r0, r1, a0, a1) - the radii come
+			   BEFORE the angles. Passing (r0, r1, c0, c0+sweep) put
+			   the radii in the angle slots and the angles in the radius
+			   slots, so every band was drawn at a radius of ~0.1px
+			   centred on (r0, r1): a speck near the top-left corner
+			   instead of a band in its ring. */
 			s += '<path class="cm-chart__slice" data-cm-k="' + chEsc(sp.key) + '" data-cm-slice="' + i +
-				'" d="' + chArc(cx, cy, r0 + thick * 0.07, r0 + thick * 0.07 + Math.max(1, len), c0, c1) + '"/>';
+				'" data-cm-tone="' + tone + '" d="' +
+				chArc(cx, cy, r0 + thick * 0.07, r1 - thick * 0.07, c0, c0 + Math.max(sweep, 0.02)) + '"/>';
 		}
 		return s + '</g>';
 	}
@@ -6889,7 +7172,7 @@
 			' data-cm-chart-title="' + chEsc(cfg.title || 'chart') + '"' +
 			' data-cm-chart-desc="' + chEsc(cfg.description || cfg.title || 'chart') + '"' +
 			' data-cm-chart-state="idle">' +
-			'<style class="cm-chart__style">' + chStyle(uid, ser) + '</style>' +
+			'<style class="cm-chart__style">' + chStyle(uid, ser, cfg.type || 'line') + '</style>' +
 			'<div class="cm-chart__plot">' + chartPlot(cfg) + '</div>' +
 			(legend ? '<ul class="cm-chart__legend" role="list">' + legend + '</ul>' : '') +
 			'<div class="cm-sr-only" id="' + uid + '-data"><table class="cm-chart__table"><caption>' +
@@ -7138,8 +7421,17 @@
 			if (plot.contains(document.activeElement)) return;
 			active = -1;
 			chShow(box, -1);
+			/* The RESTING highlight (`active` in the markup) is not the
+			   pointer's to clear: the loop dropped the class from every
+			   slice, so leaving the plot erased the author's focal slice
+			   and the chart stopped matching its own description. Only
+			   the HOVER highlight is retired here. */
+			var rest = box.getAttribute('data-cm-chart-active');
+			var keep = rest != null ? Math.round(chNum(rest)) : -1;
 			Array.prototype.forEach.call(plot.querySelectorAll('.cm-chart__slice--active'), function (s) {
 				if (!s.hasAttribute('data-cm-slice')) return;
+				if (Math.round(chNum(s.getAttribute('data-cm-slice'))) === keep) return;
+				s.classList.remove('cm-chart__slice--active');
 			});
 		});
 		var svg0 = plot.querySelector('.cm-chart__svg');
@@ -7174,6 +7466,10 @@
 		getTheme: getTheme,
 		toggleTheme: toggleTheme,
 		themeInitScript: themeInitScript,
+		getStyle: getStyle,
+		applyStyle: applyStyle,
+		cycleStyle: cycleStyle,
+		styleInitScript: styleInitScript,
 		storeKey: storeKey,
 		setLegacyKeys: function (keys) {
 			LEGACY_KEYS = keys || [];

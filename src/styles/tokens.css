@@ -177,6 +177,19 @@
 	--swatch-col: calc(1.4em + var(--space-2) + 15ch);
 	--swatch-chip: 3.5em;
 
+	/* The height of a sparkline: a chart with its axes, grid, legend
+	   and tooltip removed, so it can sit in a table cell. It is a token
+	   because it is a design decision, not a per-instance value - a
+	   consumer that wants a taller one overrides it in a scope. */
+	--spark-h: 2rem;
+
+	/* The width of the mark that names the last value. It is a STROKE,
+	   not a radius: the SVG is stretched to the cell (preserveAspectRatio
+	   none), so a `r` is an ellipse about 9.6x3.2px in a 300px cell. A
+	   zero-length line with a round cap is round at every cell width,
+	   and non-scaling-stroke keeps it this wide. */
+	--spark-dot: 3.2px;
+
 	/* ---- typeset controls -----------------------------------------
 	   The three knobs the typeset system is built on, and the reason
 	   it is a system rather than a prose block: every other value in
@@ -239,6 +252,11 @@
 	--cm-slider-track-h: 8px;
 	--cm-slider-thumb-h: 18px;
 	--underline-offset: 0.2em;
+	/* The trace marker's inline size. The item's text inset, its rail and
+	   the marker itself are all derived from this one value, so a consumer
+	   that retypes the trace cannot make the marker cover the first ink of
+	   a title the way a fixed inset did. */
+	--trace-icon: var(--space-7);
 
 	/* ---- rhythm ------------------------------------------------
 	   THE spacing contract for stacked blocks. The --space-N scale says
@@ -445,6 +463,16 @@
 	   402px phone still gives the message the majority of the row. */
 	--msglist-gutter: 3.75rem;
 	--msglist-avatar: 2.5rem;
+
+	/* ---- compare view ------------------------------------------
+	   The block-size of one frame in /compare/<family>/. A family page
+	   is a whole document, so the frame has to be tall enough to show
+	   more than its head: 80vh is the viewport the reader is already
+	   looking at, and the min-block-size keeps it from collapsing to a
+	   sliver on a short window. Theme-independent, so it lives in the
+	   base :root and never varies by theme. */
+	--compare-frame-h: 80vh;
+	--compare-frame-min-h: 20rem;
 
 	/* ---- scrollbar (dark default) ------------------------------
 	   width:thin + always-visible gutter so short pages reserve the same

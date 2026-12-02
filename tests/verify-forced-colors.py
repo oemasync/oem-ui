@@ -42,6 +42,22 @@ stops on it. Only then forced colors ON, in a dark and a light system scheme.
 A case with no visible specimen FAILS. A check that passes by not running is
 how this class of defect stayed invisible.
 
+WHY IT LOOPS OVER STYLES. A style is a second axis on top of the theme: the
+page names the ones it has on <html data-cm-styles>, a returning visitor's
+choice arrives in localStorage under `cm-style`, and the guard writes the
+winner to <html data-cm-style>. The control sweep and the forced sweep are
+therefore run for every style the page names times every scheme, with the
+style seeded the way the guard reads it and then read back off the element
+the guard writes: a style that never landed fails here, instead of showing up
+as a whole sweep measured in the wrong palette.
+
+A style also REMOVES marks, and a mark a style removes is asserted absent
+(STYLE_ABSENT) rather than skipped, because a mark nothing checks is a mark
+whose delta can silently never land. A page that names no styles has exactly
+one, `void`: nothing is seeded, no style check is emitted, and every check
+keeps the name it had before this harness knew about styles, so its output is
+byte-for-byte the single-style run it always was.
+
 usage: OEM_UI_URL=http://127.0.0.1:4321/ python3 tests/verify-forced-colors.py
 Chromium only: it is the engine that implements forced-colors emulation.
 """
@@ -77,6 +93,27 @@ MIN_DIFF = 12
 # 1 level on 8 antialiased pixels of its round focus ring (a draft at 1
 # counted those and refused the case as noisy).
 LEVELS = 3
+
+# The page's own list, read once from a document with no style seeded: empty
+# when the attribute is absent or empty (a build with no styles at all), the
+# listed names in the page's order otherwise.
+STYLES_JS = "() => { const v = document.documentElement.getAttribute('data-cm-styles'); return v ? v.split(',').map(s => s.trim()).filter(Boolean) : []; }"
+# What the guard leaves behind: the value it applied, or the default's own
+# name when it wrote nothing (dark is left unwritten for the same reason).
+APPLIED_JS = "() => document.documentElement.getAttribute('data-cm-style') || 'void'"
+# Is this mark painted? `content` is what a pseudo-element paints, and
+# `display`/`visibility` is what an element paints with. null means the page
+# does not carry the mark at all: a stale entry, not an absence.
+ABSENT_JS = """([sel, pseudo]) => {
+  const el = document.querySelector(sel);
+  if (!el) return null;
+  if (pseudo) {
+    const c = getComputedStyle(el, pseudo).content;
+    return (c && c !== 'none' && c !== 'normal') ? 'paints ' + c : 'absent';
+  }
+  const s = getComputedStyle(el);
+  return (s.display === 'none' || s.visibility === 'hidden') ? 'absent' : 'paints';
+}"""
 
 # (kind, name, selector, flip). `flip` is JS run with `el` bound; STATE cases
 # only. The picture is the element's nearest labelled container, so a control
@@ -120,6 +157,23 @@ MARK = [
 	# above it, 36 after; a first floor of 40 failed a correctly painted dot).
 	('guild rail unread dot', '.cm-guildrail__unread', 24),
 	('spacing specimen bar', '.cm-spec__bar'),
+	# The sparkline's line is the whole of its meaning: a 2px stroke across
+	# the cell. Hidden, the cell keeps its dot (a separate mark), so the
+	# line's own paint is what must move the picture.
+	('sparkline line', '.cm-spark__line'),
+	('sparkline dot', '.cm-spark__dot'),
+]
+# A mark whose paint is its whole meaning must be repainted by the PLATFORM,
+# not merely stay visible. Dropping `stroke: CanvasText` from the sparkline
+# left the line at --chart-c1, which is near-white on the black canvas
+# forced colors paints, so the picture still changed when the line was
+# hidden and the mutant survived a pixel count. The verdict here is the
+# computed paint EQUALING the system colour, which is what the rule is for.
+# (name, selector, (property, system colour keyword))
+SYSTEM = [
+	('sparkline line', '.cm-spark__line', ('stroke', 'CanvasText')),
+	('sparkline dot', '.cm-spark__dot', ('stroke', 'CanvasText')),
+	('sparkline area', '.cm-spark__area', ('fill', 'Canvas')),
 ]
 # A mark's OWN paint, with its children hidden first. The switch track holds
 # the knob, so hiding the track alone always changes the picture (the knob
@@ -145,6 +199,27 @@ READ = [
 	('list row on', '.cm-row--on'),
 	('table row selected', ".cm-table tbody tr[aria-selected='true'] td"),
 ]
+# Marks a style removes, as (what it is, selector, pseudo-element or None).
+# A style that hides a decoration has to be asserted to have hidden it: a
+# mark nothing checks is a mark whose delta can silently never land, and a
+# "skip it, it is gone in that style" is exactly that. Populated from the
+# plan's decoration list (section 2) and read only for a style the page
+# actually names, so a build with no styles asserts nothing.
+STYLE_ABSENT = {
+	'void': [],
+	'iris': [
+		('the kicker brand caret', '.cm-kicker', '::before'),
+		('the spec bracket label', '.cm-spec', '::before'),
+		('the term title opening bracket', '.cm-term__title', '::before'),
+		('the term title closing bracket', '.cm-term__title', '::after'),
+		('the prose heading marker', '.cm-prose h2', '::before'),
+		('the search prompt glyph', '.cm-search__icon', '::before'),
+		('the message prompt glyph', '.cm-msg__header', '::before'),
+		('the header prompt glyph', '.cm-header__prompt', None),
+		('the hero caret', '.cm-hero__title--caret', '::after'),
+		('the terminal cursor', '.cm-cursor', None),
+	],
+}
 READ_PICK = """([sel]) => {
   document.querySelectorAll('[data-fc-read]').forEach(n => n.removeAttribute('data-fc-read'));
   for (const el of document.querySelectorAll(sel)) {
@@ -210,7 +285,20 @@ READ_JS = """([probe]) => {
 
 PICK = """([sel]) => {
   for (const el of document.querySelectorAll(sel)) {
-    const r = el.getBoundingClientRect();
+    // A zero-length SVG line (the sparkline's last-value dot) has an EMPTY
+    // getBoundingClientRect by definition: its ink is the stroke, not the
+    // box. Ask the browser for the stroked bounds instead, or the mark is
+    // skipped as invisible and the case reports "no visible specimen".
+    let r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) {
+      if (el.namespaceURI === 'http://www.w3.org/2000/svg' && el.getBBox) {
+        const b = el.getBBox();
+        const cs = getComputedStyle(el);
+        const w = parseFloat(cs.strokeWidth) || 0;
+        r = { x: b.x - w / 2, y: b.y - w / 2,
+              width: b.width + w, height: b.height + w };
+      }
+    }
     if (r.width < 1 || r.height < 1) continue;
     if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true, opacityProperty: false })) continue;
     if (el.closest('dialog:not([open]), [popover]:not(:popover-open), [hidden], [inert]')) continue;
@@ -221,6 +309,11 @@ PICK = """([sel]) => {
     // (or by a sibling inside it); a mark is photographed with its parent so
     // the place it SHOULD occupy is in the picture.
     let frame = el.matches('input') ? (el.closest('label') || el.parentElement) : el;
+    // An SVG mark (a sparkline's polyline, a chart's path) has no box of its
+    // own to photograph: a locator screenshot of an SVG child waits for a
+    // stable bounding box that never comes. Its nearest HTML ancestor is the
+    // picture the mark is drawn in.
+    if (frame.namespaceURI === 'http://www.w3.org/2000/svg') frame = el.closest('.cm-spark, .cm-chart') || el.parentElement;
     if (frame === el && el.parentElement && (el.matches('span, div') && r.width * r.height < 40000)) frame = el.parentElement;
     frame.setAttribute('data-fc-frame', '');
     frame.scrollIntoView({ block: 'center', inline: 'nearest' });
@@ -249,7 +342,16 @@ def stable_shot(page, frame):
 	the only wait that is right on a busy box and a fast one alike. A picture
 	that never settles returns its last difference, and the control refuses
 	the case on it.
+
+	The per-action ceiling is raised off Playwright's 30 s default, the way
+	measure-builder-webkit.py raises its own: the element screenshot scrolls
+	into view and waits for the element to be STABLE first, and on a box at
+	load 20x its core count that wait alone outlasts 30 s. The verdict is
+	unaffected - a specimen that never settles still returns its last
+	difference and the control still refuses the case - but the harness stops
+	reporting an overloaded host as a broken product.
 	"""
+	page.set_default_timeout(120000)
 	a = frame.screenshot(animations='disabled', caret='hide')
 	n = 0
 	for _ in range(12):
@@ -328,6 +430,67 @@ def run_case(page, kind, sel, flip, pose=None):
 	return noise, diff_pixels(before, after)
 
 
+def system_case(page, sel, want):
+	"""The mark's computed paint, or None with nothing to measure.
+
+	Returns (ok, what). A system colour keyword resolves to the platform's
+	own value, so the comparison is against what the browser reports for
+	that keyword on this page, not a hardcoded rgb.
+	"""
+	if not page.evaluate(PICK, [sel]):
+		return None
+	prop, keyword = want
+	# The keyword resolves through `color` in every engine, and
+	# `fill`/`stroke` accept the same <color> keywords, so the probe
+	# reads the platform's own value for it.
+	want_rgb = page.evaluate(
+		"""([keyword]) => {
+			const probe = document.createElement('span');
+			document.body.appendChild(probe);
+			probe.style.color = keyword;
+			const want = getComputedStyle(probe).color;
+			probe.remove();
+			return want;
+		}""",
+		[keyword],
+	)
+	# A consumer's stylesheet loads after this one and may repaint the mark
+	# for its own reasons. The forced-colors rule has to outrank that,
+	# which is what its `!important` is for: without it the sheet's own
+	# source order still wins, so a computed read alone cannot tell the two
+	# apart. The CSSOM can: the parsed rule is asked whether the
+	# declaration that paints the mark carries `!important`. That is the
+	# sheet as the browser loaded it, not the file on disk.
+	important = page.evaluate(
+		"""([sel, prop]) => {
+			for (const sheet of document.styleSheets) {
+				let rules;
+				try { rules = sheet.cssRules; } catch (e) { continue; }
+				for (const rule of rules) {
+					if (rule.type !== CSSRule.MEDIA_RULE) continue;
+					if (!/forced-colors/.test(rule.conditionText || '')) continue;
+					for (const inner of rule.cssRules) {
+						if (inner.type !== CSSRule.STYLE_RULE) continue;
+						if (!inner.selectorText.split(',').some(s => s.trim() === sel)) continue;
+						const t = inner.style.getPropertyValue(prop);
+						if (!t) continue;
+						return inner.style.getPropertyPriority(prop) === 'important';
+					}
+				}
+			}
+			return null;
+		}""",
+		[sel, prop],
+	)
+	got = page.evaluate(
+		"""([sel, prop]) => getComputedStyle(document.querySelector('[data-fc-pick]'))[prop]""",
+		[sel, prop],
+	)
+	if important is not True:
+		return False, '%s has no !important forced-colors declaration' % prop
+	return got == want_rgb, '%s %s, want %s' % (prop, got, want_rgb)
+
+
 def read_case(page, sel, probe, pose):
 	"""The worst text contrast on the surface, or None with nothing to measure."""
 	if not page.evaluate(READ_PICK, [sel]):
@@ -350,25 +513,94 @@ def read_case(page, sel, probe, pose):
 	return got
 
 
-def sweep(browser, forced, scheme):
-	"""name -> (noise, px) from the width where the flip shows most, or None if never seen."""
-	best = {}
+class Sweep(dict):
+	"""The sweep's cases, plus the two checks that are not cases.
+
+	The style assertion and the STYLE_ABSENT assertions belong to a style, not
+	to a case, so they ride alongside the mapping rather than inside it: the
+	control's broken-case gate is about cases that cannot measure anything,
+	and a style that never landed is not that. A caller that only wants the
+	cases (tests/mutate-forced-colors.py) reads the mapping and ignores these.
+	"""
+
+	def __init__(self):
+		super().__init__()
+		self.style_check: tuple | None = None
+		self.absent: list = []
+
+
+def listed_styles(browser):
+	"""The style names on <html data-cm-styles>, in the page's order."""
+	ctx = browser.new_context(viewport={'width': 1280, 'height': 900})
+	page = ctx.new_page()
+	page.goto(URL, wait_until='load', timeout=90000)
+	wait_boot(page)
+	got = page.evaluate(STYLES_JS)
+	ctx.close()
+	return got
+
+
+def sweep(browser, forced, scheme, style=None):
+	"""name -> (noise, px) from the width where the flip shows most, or None if never seen.
+
+	style None = the page names no styles: nothing is seeded and every check
+	is named for the scheme alone, which is what this harness printed before
+	it knew styles existed. A listed style is seeded the way a returning
+	visitor's choice arrives (localStorage, before any page script), read back
+	off the element the guard writes, and named in every check, so two styles
+	in one run never produce two identical check names.
+	"""
+	label = scheme if style is None else '%s/%s' % (style, scheme)
+	best = Sweep()
+	sysbest = {}
 	for width in WIDTHS:
 		ctx = browser.new_context(viewport={'width': width, 'height': 900}, reduced_motion='reduce',
 			forced_colors='active' if forced else 'none', color_scheme=scheme)
 		if CSS_OVERRIDE is not None:
 			ctx.route('**/*.css', lambda route: route.fulfill(body=CSS_OVERRIDE, content_type='text/css'))
+		# Only when the page says it has styles: on a build with no style
+		# support this key is one nothing reads, and writing it would make
+		# this a different run.
+		if style is not None:
+			ctx.add_init_script("try { localStorage.setItem('cm-style', '%s'); } catch (e) {}" % style)
 		page = ctx.new_page()
 		page.goto(URL, wait_until='load', timeout=90000)
 		wait_boot(page)
+		if style is not None and width == WIDTHS[0]:
+			# The guard writes the style it applied, so a style that never
+			# landed is named here rather than showing up as a whole sweep
+			# measured in the wrong palette.
+			got_style = page.evaluate(APPLIED_JS)
+			best.style_check = ('%s: the page is in the %s style' % (label, style),
+				got_style == style, got_style)
+			for what, sel, pseudo in STYLE_ABSENT.get(style, []):
+				got = page.evaluate(ABSENT_JS, [sel, pseudo])
+				best.absent.append(('%s: %s is absent' % (label, what),
+					got == 'absent',
+					'no specimen on the page' if got is None else got))
 		for kind, cases, pose in PLAN:
 			for name, sel, flip in cases:
 				name = name + (' (%s)' % pose if pose else '')
 				got = run_case(page, kind, sel, flip, pose)
 				if got is None:
-					best.setdefault(name, None)
+					best[name] = None
 				elif best.get(name) is None or got[1] - got[0] > best[name][1] - best[name][0]:
 					best[name] = got
+		# The system-colour cases are not a flip: they read the computed
+		# paint and compare it to the platform's own value for the keyword.
+		# Kept in their own dict: the flip cases compare tuples of pixels.
+		# A system colour is a property of the SHEET, not of one width, so
+		# the FIRST failure is kept: a mark that loses its system colour at
+		# 390px has lost it, and a later width that passes must not clear it.
+		for name, sel, want in SYSTEM:
+			got = system_case(page, sel, want)
+			if got is None:
+				sysbest.setdefault(name, None)
+			elif name not in sysbest:
+				sysbest[name] = got
+			elif sysbest[name] is not None and sysbest[name][0] and not got[0]:
+				# A pass at one width never clears a failure at another.
+				sysbest[name] = got
 		# Posed as well as at rest, for the reason the states are: a hover
 		# rule that outranks the selection takes the text colour with it.
 		for probe, prefix, pose in ((False, 'reads: ', None), (True, 'reads with content: ', None),
@@ -383,6 +615,7 @@ def sweep(browser, forced, scheme):
 				elif best.get(name) is None or got['ratio'] < best[name]['ratio']:
 					best[name] = got
 		ctx.close()
+	best.update(sysbest)
 	return best
 
 
@@ -401,6 +634,8 @@ FLOOR = {m[0]: m[2] for m in MARK + OWN if len(m) > 2}
 def differs(got, name=''):
 	if isinstance(got, dict):
 		return got['ratio'] >= 4.5
+	if isinstance(got, tuple) and got and isinstance(got[0], bool):
+		return got[0]
 	return got is not None and got[1] - got[0] >= FLOOR.get(name, MIN_DIFF)
 
 
@@ -409,43 +644,72 @@ def describe(got):
 		return 'no visible specimen'
 	if isinstance(got, dict):
 		return '%.2f:1 worst, %s %s on %s' % (got['ratio'], got['what'], got['fg'], got['bg'])
+	if isinstance(got, tuple) and got and isinstance(got[0], bool):
+		return 'system colour ok' if got[0] else got[1]
 	return '%d px differ' % got[1]
 
 
 def main():
 	failures = 0
+	total = 0
 	with sync_playwright() as p:
 		browser = p.chromium.launch()
-		control = sweep(browser, forced=False, scheme='dark')
-		# A resting case with no specimen is broken. A posed case with none
-		# (a table row cannot take focus) is simply not applicable, and is
-		# dropped here, by the control, before any verdict is read.
-		names = [n for n in control if not (control[n] is None and n.endswith(')'))]
-		skipped = sorted(n for n in control if n not in names)
-		noisy = lambda g: isinstance(g, tuple) and g[0] >= MIN_DIFF
-		broken = [n for n in names if not differs(control.get(n), n) or noisy(control[n])]
-		if broken:
-			for n in broken:
-				got = control.get(n)
-				why = ('no visible specimen on the page' if got is None else
-					'unreadable with forced colors OFF: ' + describe(got) if isinstance(got, dict) else
-					'two pictures of the untouched specimen differ by %d px' % got[0] if noisy(got) else
-					'the flip changes %d px with forced colors OFF' % got[1])
-				print('BROKEN CASE  %-34s %s' % (n, why))
-			print('\n%d case(s) cannot measure anything; fix the harness or the specimen before reading a verdict' % len(broken))
-			browser.close()
-			return 2
-		print('control (forced colors off): all %d cases measure, noise floor %d px' % (
-			len(names), max(control[n][0] for n in names if isinstance(control[n], tuple))))
-		print('not applicable (cannot take that pose): %s' % (', '.join(skipped) or 'none'))
-		for scheme in SCHEMES:
-			got = sweep(browser, forced=True, scheme=scheme)
-			for n in names:
-				ok = differs(got.get(n), n)
+		# Read once, from a document with nothing seeded. A build with no
+		# styles has exactly one style, `void`, and names it nowhere, so the
+		# loop below runs once with style None and prints what it always did.
+		for style in (listed_styles(browser) or [None]):
+			control = sweep(browser, forced=False, scheme='dark', style=style)
+			# A resting case with no specimen is broken. A posed case with none
+			# (a table row cannot take focus) is simply not applicable, and is
+			# dropped here, by the control, before any verdict is read.
+			names = [n for n in control if not (control[n] is None and n.endswith(')'))]
+			# The system-colour cases are only meaningful with forced colors on;
+			# with it off the author colour IS the paint, so they are not part of
+			# the control's "every case measures" contract.
+			sysnames = [n for n, _, _ in SYSTEM]
+			names = [n for n in names if n not in sysnames]
+			skipped = sorted(n for n in control if n not in names)
+			noisy = lambda g: isinstance(g, tuple) and len(g) == 2 and isinstance(g[0], int) and g[0] >= MIN_DIFF
+			broken = [n for n in names if not differs(control.get(n), n) or noisy(control[n])]
+			if broken:
+				for n in broken:
+					got = control.get(n)
+					why = ('no visible specimen on the page' if got is None else
+						'unreadable with forced colors OFF: ' + describe(got) if isinstance(got, dict) else
+						'two pictures of the untouched specimen differ by %d px' % got[0] if noisy(got) else
+						'the flip changes %d px with forced colors OFF' % got[1])
+					print('BROKEN CASE  %-34s %s' % (n, why))
+				print('\n%d case(s) cannot measure anything; fix the harness or the specimen before reading a verdict' % len(broken))
+				browser.close()
+				return 2
+			pre = '' if style is None else '%s/dark: ' % style
+			print('%scontrol (forced colors off): all %d cases measure, noise floor %d px' % (
+				pre, len(names), max(control[n][0] for n in names if isinstance(control[n], tuple))))
+			print('%snot applicable (cannot take that pose): %s' % (pre, ', '.join(skipped) or 'none'))
+			# The style the guard applied, and the marks this style removes.
+			# Both are assertions rather than cases, so they are reported
+			# here, once per style, and they are named like every other check.
+			if style is not None:
+				# Set at the first width of the control sweep above.
+				assert control.style_check is not None
+				name, ok, detail = control.style_check
+				total += 1
 				failures += 0 if ok else 1
-				print('%s  forced/%-5s %-34s %s' % ('ok  ' if ok else 'FAIL', scheme, n, describe(got.get(n))))
+				print('%s  %-34s %s' % ('ok  ' if ok else 'FAIL', name,
+					'the guard applied it' if ok else 'got %r' % (detail,)))
+				for name, ok, detail in control.absent:
+					total += 1
+					failures += 0 if ok else 1
+					print('%s  %-34s %s' % ('ok  ' if ok else 'FAIL', name,
+						'not painted' if ok else detail))
+			for scheme in SCHEMES:
+				got = sweep(browser, forced=True, scheme=scheme, style=style)
+				for n in names + [n for n, _, _ in SYSTEM]:
+					ok = differs(got.get(n), n)
+					failures += 0 if ok else 1
+					print('%s  forced/%-5s %-34s %s' % ('ok  ' if ok else 'FAIL', scheme, n, describe(got.get(n))))
+				total += len(names) + len(SYSTEM)
 		browser.close()
-	total = len(SCHEMES) * len(names)
 	print('\n%d/%d forced-colors checks passed' % (total - failures, total))
 	return 1 if failures else 0
 
