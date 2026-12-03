@@ -15,9 +15,10 @@ Settles five things a source check cannot:
      state,
   5. nothing overflows the viewport sideways.
 
-Run:  /root/.venvs/mau/bin/python tests/verify-auth-webkit.py <url>
+Run:  python3 tests/verify-auth-webkit.py <url>
 """
 import json
+import os
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -118,11 +119,12 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     pg.goto(URL, wait_until="networkidle")
     d = pg.evaluate(PROBE)
-    pg.screenshot(path="/root/.venvs/auth-390.png", full_page=False)
+    SHOT = os.environ.get("CM_SHOT_DIR", "/tmp")
+    pg.screenshot(path=os.path.join(SHOT, "auth-390.png"), full_page=False)
 
     pg.evaluate("document.documentElement.setAttribute('data-theme','light')")
     d_light = pg.evaluate(PROBE)
-    pg.screenshot(path="/root/.venvs/auth-390-light.png", full_page=False)
+    pg.screenshot(path=os.path.join(SHOT, "auth-390-light.png"), full_page=False)
 
     # The WIDE variant only differs once the viewport is wider than the
     # measure, so measure it in the state where the measure binds.
@@ -130,7 +132,7 @@ with sync_playwright() as p:
     pg2.set_viewport_size({"width": 1200, "height": 900})
     pg2.goto(URL, wait_until="networkidle")
     w = pg2.evaluate(DESKTOP)
-    pg2.screenshot(path="/root/.venvs/auth-1200.png", full_page=False)
+    pg2.screenshot(path=os.path.join(SHOT, "auth-1200.png"), full_page=False)
     b.close()
 
 print("title:", d["title"], "| light:", d_light["title"])

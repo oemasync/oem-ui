@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 6: the OTP group and the command palette."""
 import sys
 from playwright.sync_api import sync_playwright

@@ -10,7 +10,7 @@ SEPARATOR. Measure it by grouping items into visual lines (distinct
 `top` values) and asking whether the last item on any line is a
 separator. A screenshot cannot see this; only geometry can.
 
-Usage: /root/.venvs/mau/bin/python tests/probe-byline-sep.py
+Usage: python3 tests/probe-byline-sep.py
 """
 import json
 from playwright.sync_api import sync_playwright

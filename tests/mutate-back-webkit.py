@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for the <Back> Astro wrapper (cm-back).
 
 The wrapper's whole point is that the tap floor (44px on a coarse pointer)

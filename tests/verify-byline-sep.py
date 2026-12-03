@@ -18,7 +18,7 @@ pointing the other way:
   - the generated mark is really present on a non-first child, so "no line
     ends with a separator" is not satisfied by the separator vanishing.
 
-Usage: /root/.venvs/mau/bin/python tests/verify-byline-sep.py
+Usage: python3 tests/verify-byline-sep.py
 """
 import sys
 from playwright.sync_api import sync_playwright

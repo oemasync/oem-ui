@@ -23,7 +23,9 @@ import signal
 import subprocess
 import sys
 
-ROOT = "/root/projects/oem-ui"
+from pathlib import Path
+
+ROOT = str(Path(__file__).resolve().parent.parent)
 CSS = f"{ROOT}/src/styles/components.css"
 ASTRO = f"{ROOT}/src/pages/[...family].astro"
 README = f"{ROOT}/README.md"
@@ -147,13 +149,13 @@ def run_suite():
 def run_fit_probe():
     # env passed through untouched: the probes self-rescue a dead
     # PLAYWRIGHT_BROWSERS_PATH, so this runs them the way a human does.
-    r = subprocess.run(["/root/.venvs/mau/bin/python", "tests/probe-media-grid-fit.py"],
+    r = subprocess.run([sys.executable, "tests/probe-media-grid-fit.py"],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     return r.returncode, r.stdout
 
 
 def run_geom_probe():
-    r = subprocess.run(["/root/.venvs/mau/bin/python", "tests/measure-media-grid-webkit.py"],
+    r = subprocess.run([sys.executable, "tests/measure-media-grid-webkit.py"],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     return r.returncode, r.stdout
 

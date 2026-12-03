@@ -140,7 +140,7 @@ const MUTATIONS = [
 		'src/astro/Header.astro',
 		[
 			[
-				"l.active !== undefined\n									? l.active\n									: isCurrentPage(l.href, currentPath, base, l.matchSegment)",
+				"l.active !== undefined\n											? l.active\n											: isCurrentPage(l.href, currentPath, base, l.matchSegment)",
 				'l.active === true',
 			],
 		],

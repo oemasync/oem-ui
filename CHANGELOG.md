@@ -113,6 +113,21 @@
 - Reduced-motion guards on scanline/caret animations.
 - Screen-reader-silent caret (`content: ' _'` / `''`) and SR-silent bracket labels for `.cm-spec` and `.cm-term` titles.
 
+### Tooling
+- `tests/preflight-mutations.py` + `tests/preflight_probe.py`: census the Python mutation harnesses for patterns that no longer match the tree, without running them (the probe blocks writes and subprocesses, so a stale harness cannot corrupt `src/`).
+- `tests/preflight-js-mutations.mjs`: the same census for the JS harnesses, reading each `MUTANTS`/`MUTATIONS` table as data (bracket matching, `String.raw`, module `const` resolution, `consumer:` maps, `files:`/`createsFile:`/`indexOf()` shapes) rather than importing the harness.
+- The JS preflight derives the repo root from the script path, so a harness measures its own checkout rather than another worker's tree; the Python census is cwd-relative and measures the tree it is launched from. They are static censuses and read no `OEM_UI_URL`: they never load a page, so there is no served build to point at.
+- Ported `tests/repair-mutations.py`, `tests/audit-demos.py` and `tests/measure-shell-parity.py` from `origin/b26-chart` (they were absent here), with `OEM_UI_URL` in place of `CM_BASE` and the root derived from the script path.
+- Repointed every harness that still read the removed `src/pages/index.astro` at `src/pages/[...family].astro`, re-anchored the patterns that no longer matched (logical properties, `--tone` status hues, `min()`/`max()` token floors, moved specimens, the runtime's move to `cmWhileConnected`), and replaced dead `/root/.venvs/mau/bin/python` shebangs with the portable `/usr/bin/env python3`.
+- Three presence-only checks in `tests/run.mjs` (section-order nav, the rail media query, `--rail-w`) now assert the real property instead of any mention.
+- The tooltip vw-cap check now reads the non-variant `.cm-tooltip__tip` block instead of joining every tip rule, so a variant's cap can no longer mask a deleted base cap; the floor check names `.cm-copy`/`.cm-codebar__bar`; the copy-slot check requires the slot on a descendant element, which is what the runtime's `querySelector` can actually reach.
+- The msglist unread label is asserted by its TEXT, not by the presence of a class, so a label that renders empty can no longer pass; the toolbar-depth check counts the buttons the bar actually renders rather than the markup that was written.
+- The Python harnesses carry a `want` column: a mutant that legitimately matches more than one site (a count-all sweep) declares how many it expects, and a different count is a loud error rather than a silent survivor.
+- `tests/run.mjs` allows 1800s for the suite, up from 300s. A loaded host was killing a green run mid-flight, which read as a failure in a suite that had not finished.
+- Seven harnesses that threw at load are repaired: `mutate-media-grid.py` assigned `ROOT` from itself, `verify-kv-webkit.py` and `verify-shadow-copy-webkit.py` used `Path`/`pathlib` without importing either, and `mutate-hero.mjs`, `mutate-section-head.mjs`, `mutate-footer-status.mjs` and `mutate-surface.mjs` used `join`/`dirname`/`fileURLToPath` with no `node:url` or `node:path` import. None of them reached a first assertion, so no sweep and no pre-flight ever saw them.
+- `tests/mutate-reachability.mjs` applies the replacement its table names instead of deleting the needle, and gates every mutant on `bash -n`: a deletion that leaves the shell unbalanced failed the suite on a syntax error and was scored as a kill. A mutant that does not parse is reported BROKEN.
+- `tests/preflight-js-mutations.mjs` resolves lower-case module constants and a `[name, needle, replacement]` table with no file column, and reads `replaceScript`'s opening marker rather than the constant it swaps in. Both pre-flights report 0 stale.
+
 ## Unreleased - status colour is on by default
 
 Green is good, yellow is a warning, red is bad, blue is a notice. The four

@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for the calendar's multiple mode.
 
 Every mutant reverts ONE thing the multiple contract claims, and the suite
@@ -16,10 +16,10 @@ loud SKIP, never a phantom survivor.
 """
 import pathlib, re, subprocess, sys
 
-ROOT = pathlib.Path('/root/projects/oem-ui')
-VENV = '/root/.venvs/mau/bin/python'
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+VENV = sys.executable
 JS = 'src/js/cli-mono.js'
-PAGE = 'src/pages/index.astro'
+PAGE = 'src/pages/[...family].astro'
 FILES = [JS, PAGE]
 
 MUTANTS = [

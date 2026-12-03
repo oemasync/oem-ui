@@ -15,8 +15,9 @@ floor wide enough to read.
 import pathlib
 import re
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-CSS = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
+CSS = ROOT / "src/styles/components.css"
 
 fails = []
 

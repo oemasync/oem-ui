@@ -9,7 +9,7 @@ present in dist/index.html, that its bullets are rendered as boxes by
 WebKit (not just a computed keyword), and that the new bare-element defaults
 did not leak into the library's own markerless components.
 
-Run: /root/.venvs/mau/bin/python tests/measure-article-body-webkit.py [url]
+Run: python3 tests/measure-article-body-webkit.py [url]
 """
 import asyncio
 import sys

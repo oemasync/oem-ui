@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 4: the outline button and the range slider.
 
 Driven like a reader: load, look at what the runtime painted, press a
@@ -76,7 +76,6 @@ def load_png(path):
         return (out[o], out[o + 1], out[o + 2])
     return w, h, get
 
-ROOT = pathlib.Path('/root/projects/oem-ui')
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://192.168.1.68:4321/'
 SHOT = pathlib.Path('/root/.hermes/cache/scratch/_slider.png')
 results, problems = [], []

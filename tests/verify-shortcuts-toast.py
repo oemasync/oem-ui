@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 14: the drawn ⌘K shortcut, the toast
 vocabulary (info / loading / action / toast.promise / sticky), and the
 dialog's sticky head + foot.

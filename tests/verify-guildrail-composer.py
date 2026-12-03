@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Batch 29, measured in WebKit: .cm-guildrail and .cm-composer.
 
 MEASURED, never claimed. Every line below reads the BUILT page in real
@@ -22,7 +22,7 @@ worktree answers happily and measures a DIFFERENT build. So this
 spawns its own static server over ./dist on an unusual port and refuses
 to start unless the served HTML carries this batch's marks.
 
-Run:  /root/.venvs/mau/bin/python tests/verify-guildrail-composer.py
+Run:  python3 tests/verify-guildrail-composer.py
 Env:  GUILDRAIL_URL to probe a server you started yourself (it must
       serve THIS tree's dist, and the harness checks the marks anyway).
 Exit 0 only when every claim passes.

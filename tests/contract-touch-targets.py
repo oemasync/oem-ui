@@ -10,8 +10,9 @@ can fail.
 import pathlib
 import re
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-CSS = pathlib.Path("/root/projects/oem-ui/src/styles/components.css")
+CSS = ROOT / "src/styles/components.css"
 raw = CSS.read_text()
 # Strip comments first: a comment that MENTIONS a declaration is not one.
 css = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), raw, flags=re.S)

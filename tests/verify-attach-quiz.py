@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 16b: attachment + questionnaire.
 
 The suite owns the strings; this owns behavior: the full-card trigger

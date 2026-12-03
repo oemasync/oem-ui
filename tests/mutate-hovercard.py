@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for tests/verify-hovercard.py. Byte-snapshot restore,
 rebuild each time because the harness reads dist."""
 import pathlib, subprocess, sys
@@ -6,7 +6,7 @@ import pathlib, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CSS = 'src/styles/components.css'
 JS = 'src/js/cli-mono.js'
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://192.168.1.68:4321/'
 
 # (file, name, old, new) - `old` must occur EXACTLY once in that file, or
