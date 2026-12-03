@@ -18,7 +18,7 @@
  *     gated on `bash -n` before the suite runs, and a mutant that does not
  *     parse is reported BROKEN, never as a kill.
  *  3. `root` came from process.cwd(), so the harness measured whatever
- *     tree it was launched from. It now derives from its own path.
+ *     tree it was launched from. ac3b05f made the root script-derived.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, cpSync } from 'node:fs';

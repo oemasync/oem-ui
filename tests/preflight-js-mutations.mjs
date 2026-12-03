@@ -100,9 +100,6 @@ function tableLiteral(src) {
    the harness compares against file text that contains a REAL tab, so the
    escape has to be interpreted, not preserved. */
 function literal(text) {
-	// A template literal is a plain string here: no ${} interpolation in
-	// these tables, and the harness compares it byte for byte. The newlines
-	// inside it are REAL, which is what the file contains.
 	const s = text.trim();
 	// A template literal is a plain string here: no ${} interpolation in
 	// these tables, and the harness compares it byte for byte. The newlines
@@ -600,19 +597,14 @@ for (const p of pats.flatMap(expand)) {
 		}
 		n++;
 		const { name, all } = fields;
-		if (process.env.CM_DEBUG) console.log('E', n, JSON.stringify(String(name).slice(0, 40)), '|', JSON.stringify(String(fields.from).slice(0, 45)));
 		// The object/positional branches already resolved `from` to a
 		// string or a RegExp; a bare identifier that literal() could not
 		// read is null, and is reported as unclassified.
-		// The object branch already decoded a quoted `from:` (its escapes
-		// are real by now); a value literal() cannot read is left as is.
 		const from = fields.from;
 		const label = String(name ?? `(entry ${n})`);
 		// `file: JS` names a module constant; a literal path is used as is.
-		// objectFields yields raw source text; a bare identifier stays as is
-		// and is resolved against the module constants below.
-		// objectFields stores raw source; a value that is not quoted is a
-		// constant name.
+		// objectFields yields raw source text, so a bare identifier stays
+		// as is and is resolved against the module constants below.
 		// `mutate({ file = CSS })` defaults to the component stylesheet, so
 		// an entry with no `file:` is judged against components.css - but
 		// only when this harness really has that default. One that does not
@@ -661,7 +653,6 @@ for (const p of pats.flatMap(expand)) {
 		// A bare identifier that is NOT a known constant stays unresolved,
 		// and is reported - guessing a path would be worse than saying so.
 		const file = typeof raw === 'string' && consts[raw] ? consts[raw] : raw;
-		if (process.env.CM_DEBUG3) console.log('F', label.slice(0,18), 'raw0=', JSON.stringify(raw0), 'file=', JSON.stringify(file), 'from=', JSON.stringify(String(from).slice(0,20)));
 		// `from` is source text here: a /regex/ literal or a quoted string.
 		// `apply: (s) => s.replace(NAME, …)` names a module-level constant
 		// whose value is the pattern, so resolve the identifier first.
@@ -676,7 +667,6 @@ for (const p of pats.flatMap(expand)) {
 			// source text that needs quoting back.
 			fromSrc = /^(\/.*\/[gimsuy]*|[A-Z][A-Z0-9_]*)$/.test(v) ? v : `'${v}'`;
 		}
-		if (process.env.CM_DEBUG3) console.log('FS', label.slice(0,16), JSON.stringify(String(fromSrc).slice(0,40)));
 		const parsed = fromSrc instanceof RegExp ? fromSrc : literal(String(fromSrc ?? ''));
 		const isRe = parsed instanceof RegExp;
 		const needle = parsed;
@@ -697,7 +687,6 @@ for (const p of pats.flatMap(expand)) {
 		const createsFile = /\bcreatesFile\s*:/.test(e.text);
 		// A bare filename (`README.md`) is a real target; existence is
 		// checked below, so only an empty path is unclassified here.
-		if (process.env.CM_DEBUG3) console.log('U', label.slice(0,18), 'isRe=', isRe, 'needle=', JSON.stringify(String(needle).slice(0,25)), 'file=', JSON.stringify(file));
 		if (createsFile) continue;
 		if (!isDelete && (!isRe && (typeof needle !== 'string' || !needle.length))
 			|| typeof file !== 'string' || !file) {
@@ -723,7 +712,6 @@ for (const p of pats.flatMap(expand)) {
 		// A whole-file deletion needs the file to be there to delete.
 		if (isDelete) continue;
 		const body = readFileSync(target, 'utf8');
-		if (process.env.CM_DEBUG) console.log('HIT', label.slice(0, 30), '|', file, '|', isRe ? 're ' + String(needle) : 'str ' + JSON.stringify(String(needle).slice(0, 40)), '| tgt=' + JSON.stringify(target));
 		let hits;
 		let matches = [];
 		if (isRe) {
@@ -738,7 +726,6 @@ for (const p of pats.flatMap(expand)) {
 			hits = body.split(needle).length - 1;
 			matches = new Array(hits).fill(needle);
 		}
-		if (process.env.CM_DEBUG) console.log('HITS', hits, '|', label.slice(0, 30), '| src=' + JSON.stringify(String(isRe ? needle.source : needle).slice(0, 45)), '| flags=' + (isRe ? needle.flags : '-'), '| bodylen=' + body.length);
 		// A documented survivor is judged the same way (its pattern must
 		// still be there, or the entry is vacuous) but a 0-hit result is
 		// reported as OK rather than as a stale pattern.

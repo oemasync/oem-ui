@@ -96,32 +96,37 @@ function mutate(label, file, pattern, replacement, { needsBuild = true } = {}) {
 	}
 	writeFileSync(file, after);
 
-	let verdict = 'SURVIVED';
-	let detail = '';
-	if (needsBuild) {
-		const b = build();
-		if (!b.ok) {
-			// A compile failure is the strongest kill available.
-			verdict = 'KILLED';
-			detail = 'build broke';
+	// try/finally, not a trailing restore(): build() and suite() shell out,
+	// and a throw between the write and the restore is exactly how a mutant
+	// used to stay in the working tree for the next run to measure.
+	try {
+		let verdict = 'SURVIVED';
+		let detail = '';
+		if (needsBuild) {
+			const b = build();
+			if (!b.ok) {
+				// A compile failure is the strongest kill available.
+				verdict = 'KILLED';
+				detail = 'build broke';
+			}
 		}
-	}
-	if (verdict !== 'KILLED') {
-		const s = suite();
-		if (!s.ok) {
-			verdict = 'KILLED';
-			detail = 'suite failed';
+		if (verdict !== 'KILLED') {
+			const s = suite();
+			if (!s.ok) {
+				verdict = 'KILLED';
+				detail = 'suite failed';
+			}
 		}
-	}
 
-	restore(file, snapshot);
-
-	if (verdict === 'KILLED') {
-		killed++;
-		console.log(`  KILLED  ${label}  (${detail})`);
-	} else {
-		survived++;
-		console.log(`  SURVIVED ${label}  <-- the test cannot fail`);
+		if (verdict === 'KILLED') {
+			killed++;
+			console.log(`  KILLED  ${label}  (${detail})`);
+		} else {
+			survived++;
+			console.log(`  SURVIVED ${label}  <-- the test cannot fail`);
+		}
+	} finally {
+		restore(file, snapshot);
 	}
 }
 
@@ -231,5 +236,5 @@ process.exit(survived || errored ? 1 : 0);
 // mutation. The last crash in this repo was a snapshot directory pruned
 // out from under a running sweep, which left `Array.isArray(status)` -
 // the exact production of mutation 7 - sitting in the working tree, and
-// the next two runs of the suite were measuring the mutant. Restoring in a
-// finally block means an exception mid-sweep cannot do that.
+// the next two runs of the suite were measuring the mutant. The restore
+// runs in a finally block, so an exception mid-sweep cannot do that.
