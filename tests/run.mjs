@@ -23068,7 +23068,6 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 		assert(worst <= r + 0.5, `a mark reaches ${worst.toFixed(2)} against r=${r}`);
 	});
 
-	const bands = polarPaths(radial).filter((p) => p.cls === 'slice');
 	check('a radial band encodes its value as the arc SWEEP, not as a length that leaves its ring', () => {
 		// H2 (V3a) / H6. A band that grew radially described a radius
 		// and left the ring it was given; every band keeps one [r0,r1]
@@ -23077,24 +23076,28 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 		const span = Math.PI * 2 * 0.875;
 		const peak = 9;
 		const want = [5, 9, 2, 7, 4].map((v) => span * (v / peak));
-		assert(bands.length === 5, `expected 5 bands, got ${bands.length}`);
-		bands.forEach((b, i) => {
-			/* The band's own sweep, from its OUTER arc's chord. The arc is
-			   drawn out along the start radius and back along the end one,
-			   so the chord between the two outer endpoints subtends
-			   exactly the swept angle at the centre - and unlike an
-			   atan2 difference it cannot come out as 2pi minus the answer,
-			   which is what the inner return arc (drawn counter-clockwise)
-			   does. The radii differ by the band's inset, so the chord is
-			   measured against the MEAN of the two. */
-			// pts is [outerStart, outerEnd, innerEnd, innerStart]: the
-			// outer arc is the one that runs from a0 to a0+sweep, so its
-			// chord is pts[0]..pts[1].
-			const [p0, p1] = b.pts;
+		const bandPaths = [...radial.matchAll(/<path class="cm-chart__slice"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+		assert(bandPaths.length === 5, `expected 5 bands, got ${bandPaths.length}`);
+		bandPaths.forEach((d, i) => {
+			/* The band's own sweep, from its OUTER arc's chord. The outer
+			   arc is the one drawn clockwise (sweep flag 1); the inner
+			   return arc is counter-clockwise (flag 0). The chord between
+			   the outer arc's two endpoints subtends exactly the swept
+			   angle at the centre, and unlike an atan2 difference it
+			   cannot come out as 2pi minus the answer. Measured against
+			   the mean of the two endpoint radii, so the band's inset
+			   cancels. Isolating the outer arc by its flag also survives
+			   the sector's L-to-centre, which a flat point list does not. */
+			const arc = /A\d*\.?\d+ \d*\.?\d+ 0 ([01]) ([01]) (\d*\.?\d+),(\d*\.?\d+)/.exec(d);
+			const start = d.match(/^M(\d*\.?\d+),(\d*\.?\d+)/);
+			assert(arc && start && arc[2] === '1', `band ${i} has no clockwise outer arc: ${d}`);
+			const p0 = [+start[1], +start[2]], p1 = [+arc[3], +arc[4]];
 			const chord = Math.hypot(p0[0] - p1[0], p0[1] - p1[1]);
 			const mean = (Math.hypot(p0[0] - cx, p0[1] - cy)
 				+ Math.hypot(p1[0] - cx, p1[1] - cy)) / 2;
-			const sw = 2 * Math.asin(Math.min(1, chord / (2 * mean)));
+			const chordAngle = 2 * Math.asin(Math.min(1, chord / (2 * mean)));
+			// large-arc-flag 1 means the arc is the MAJOR one (> pi).
+			const sw = arc[1] === '1' ? 2 * Math.PI - chordAngle : chordAngle;
 			assert(Math.abs(sw - want[i]) < 0.01,
 				`band ${i} sweeps ${sw.toFixed(4)}rad, want ${want[i].toFixed(4)}`);
 		});

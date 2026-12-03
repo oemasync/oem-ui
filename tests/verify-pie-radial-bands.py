@@ -136,17 +136,23 @@ def run_theme(browser, theme, w, h):
         check('%s H2: each band sweep is proportional to its value' % tag, prop,
               'sweep=%s want=%s' % ([round(b['sweep'], 3) for b in bands],
                                     [round(span * (v / peak), 3) for v in vals] if peak else []))
-        # all bands start at the same angle (12 o'clock): the first point of
-        # every band path is the top-centre of its ring
+        # all bands start at 12 o'clock: the first point of every band path
+        # sits straight above the centre (same x), at its own radius (y
+        # strictly decreasing outward). The H2 defect put every band at a
+        # different angle in one wedge; this pins the common start.
         starts = page.evaluate(r"""() => {
           const radBox = document.getElementById('cmc-radial');
+          const svg = radBox.querySelector('svg');
+          const cx = +svg.getAttribute('width') / 2;
           return [...radBox.querySelectorAll('.cm-chart__slice')].map(el => {
             const ns = (el.getAttribute('d').match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(Number);
-            return [Math.round(ns[0]), Math.round(ns[1])];
+            return [ns[0], ns[1], cx];
           });
         }""")
-        same_start = len(set(map(tuple, starts))) <= 1 if starts else False
-        check('%s H2: every band starts at the same 12 o\'clock angle' % tag, same_start, starts)
+        same_x = bool(starts) and all(abs(s[0] - s[2]) < 0.6 for s in starts)
+        decr_y = all(starts[i][1] < starts[i - 1][1] for i in range(1, len(starts)))
+        check('%s H2: every band starts at the same 12 o\'clock angle' % tag,
+              same_x and decr_y, 'starts=%s' % [[round(s[0], 1), round(s[1], 1)] for s in starts])
     else:
         check('%s H2: the radial specimen is present' % tag, False, 'no #cmc-radial')
 
