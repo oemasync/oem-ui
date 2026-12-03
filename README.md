@@ -19,7 +19,9 @@ Install in three lines:
 ```bash
 ./scripts/install.sh <your-project-dir>
 # FOUC guard must be inlined in <head> before any stylesheet (AGENTS.md rule 4)
-# load order: tokens → base → components, then <script src=".../cli-mono.js">
+# load order: tokens → [iris.tokens, iris.font] → base → components → [iris.css]
+# (the bracketed style layers load only when the page opts in — see "Styles"),
+# then <script src=".../cli-mono.js">
 ```
 
 Design principles:
@@ -5160,6 +5162,129 @@ npm run build && npm run preview &
 OEM_UI_URL=http://127.0.0.1:4321/ python3 tests/verify-init-idempotent.py
 OEM_UI_URL=http://127.0.0.1:4321/ python3 tests/mutate-init-idempotent.py
 ```
+
+## Styles
+
+A *style* is a second LOOK — typeface, radii, palette — and it is
+**independent of the theme**. `data-cm-style` never writes `data-theme`,
+so a site can offer iris in dark and in light, and a subtree can be void
+inside an iris page. Two styles ship today:
+
+- **`void`** — the terminal look, and the default. A page that declares
+  no `data-cm-styles` has exactly this one style and the whole axis is
+  inert, so every existing consumer is byte-identical.
+- **`iris`** — the dashboard look: Inter for the chrome and the body,
+  rounded corners, the zinc palette. `src/styles/styles/iris.tokens.css`,
+  `src/styles/styles/iris.font.css`, `src/styles/styles/iris.css`.
+
+### Load order
+
+```
+tokens.css → iris.tokens.css → iris.font.css → base.css → components.css → iris.css
+```
+
+```html
+<link rel="stylesheet" href="/styles/tokens.css" />
+<link rel="stylesheet" href="/styles/styles/iris.tokens.css" />
+<link rel="stylesheet" href="/styles/styles/iris.font.css" />
+<link rel="stylesheet" href="/styles/base.css" />
+<link rel="stylesheet" href="/styles/components.css" />
+<link rel="stylesheet" href="/styles/styles/iris.css" />
+```
+
+The iris tokens load after `tokens.css` so they win on order against it,
+and the iris deltas load last because a delta that loads before
+`components.css` is a delta `components.css` overrides. Drop the two
+`iris.*` lines and the page is void; the three base layers never change.
+
+### The two guards
+
+Both FOUC guards are inlined in `<head>`, the **theme guard first, then
+the style guard**, both before the charset and before any stylesheet:
+
+```html
+<head>
+  <script is:inline set:html={themeGuard} />   <!-- data-theme -->
+  <script is:inline set:html={styleGuard} />   <!-- data-cm-style -->
+  <meta charset="utf-8" />
+  <!-- stylesheets follow -->
+</head>
+```
+
+They are separate files on purpose: `cli-mono-theme-guard.js` is
+byte-synced into consumers and the suite asserts it touches `data-theme`
+and nothing else, so style persistence lives in its own
+`src/js/cli-mono-style-guard.js`. The style guard is a no-op on a page
+whose `<html>` declares no `data-cm-styles`.
+
+### Install a style
+
+```bash
+./scripts/install.sh /path/to/project --styles iris
+```
+
+Beside the five default files, that lands in
+`<project>/src/styles/cli-mono/`:
+
+```
+iris.tokens.css
+iris.css
+iris.font.css
+fonts/OFL.txt
+fonts/inter-latin-wght-normal.woff2
+```
+
+plus `src/js/cli-mono-style-guard.js` beside the runtime. Without
+`--styles` the install is byte-identical to a run from before styles
+existed.
+
+### Astro: the `styles` prop
+
+`<Head styles={['void', 'iris']} stylesHref="/styles/global.css">`
+inlines the style guard right after the theme guard and links
+`iris.tokens.css`, `iris.font.css` and `iris.css` in the order above.
+`<Header styles={['void', 'iris']}>` renders a style toggle beside the
+theme toggle. The page still owns `<html data-cm-styles="void,iris">`:
+the prop drives the stylesheets, the attribute drives the guards and the
+runtime, and the two must agree.
+
+### Scoped adoption
+
+A subtree carries both attributes, because the theme of a subtree is
+`data-cm-theme` and never `data-theme`:
+
+```html
+<div data-cm-style="iris" data-cm-theme="dark">…</div>
+```
+
+### The hook tokens a style re-values
+
+A new style re-values the shape hooks instead of restating component
+rules — the [Shape hooks](#shape-hooks--the-values-a-second-look-re-values)
+table above lists each one with void's default (`--font-ui`,
+`--radius-lg` / `--radius` / `--radius-sm` / `--radius-pill`,
+`--label-case` / `--control-case`, `--label-track` / `--control-track`,
+`--leading-body`, `--head-weight`, `--font-features`, and the per-theme
+`--primary` / `--primary-fg` and `--control-hover-bg` /
+`--control-hover-fg` pairs).
+
+### Add a new style
+
+A style is four things, or it is not a style:
+
+1. **A tokens file**, `src/styles/styles/<name>.tokens.css`, declaring
+   every colour void declares as a hex in each theme block, with the
+   hook tokens re-declared.
+2. **A deltas file**, `src/styles/styles/<name>.css`. Its rules are in
+   [AGENTS.md](AGENTS.md): every selector starts with
+   `:where([data-cm-style='<name>'])`, no colour properties, values are
+   keywords, `0` or `var()` only, logical properties only.
+3. **A `tests/styles/` check**, so the palette is graded the way
+   `tests/styles/tokens.mjs` and `tests/styles/delta.mjs` grade iris.
+4. **The per-style harness sweeps**: `tests/verify-status-colour.py`
+   and `tests/verify-forced-colors.py` read the offered list from
+   `<html data-cm-styles>` and loop over it, so a new name is measured
+   in both themes without a harness change.
 
 ## Astro components
 

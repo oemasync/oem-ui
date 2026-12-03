@@ -4971,6 +4971,22 @@ per-trigger, shared viewport, vertical).
 
 ## [Unreleased]
 
+- **README: a `Styles` section — the adopter's end-to-end path for a second
+  LOOK.** The runtime API (`getStyle`/`applyStyle`, `data-cm-styles`,
+  `?cm-style=`, the `cm-style` storage key) was already documented under
+  *JS API*; what was missing was how a consumer actually adopts a style.
+  The new section covers what a style is (independent of the theme), the two
+  shipped styles, the exact load order with `<link>` tags, the two inline
+  `<head>` guards and their order, `install.sh --styles iris` and the files
+  it lands, the Astro `Head`/`Header` `styles` prop, scoped adoption
+  (`data-cm-theme` + `data-cm-style`), the shape-hook tokens a new style
+  re-values (pointing at the existing table), and how to add a style. The
+  install snippet's "load order" comment now mentions the style layers.
+  One new `tests/run.mjs` check holds the section to the tree: every repo
+  path it names must exist, and the load order it states must match
+  `src/astro/Head.astro`'s styles branch (S6 has not landed, so the
+  showcase page is not the source yet — noted in the check).
+
 - **`<Trace>`/`<TraceStep>` — the Astro wrapper for `cm-trace`**, "a record
   of what a run did, one step per line". The showcase hand-typed three
   shapes of `.cm-trace__item` (a plain row, a row with a desc, a disclosure

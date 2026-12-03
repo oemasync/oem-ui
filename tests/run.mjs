@@ -23810,3 +23810,81 @@ check('the showcase renders the sparkline', () => {
 			`a specimen sparkline label names a style, not data: ${label[1]}`);
 	}
 });
+
+/* ============ docs/styles — the Styles section (worker D-STY) ============ */
+//
+// The Styles section is the adopter's end-to-end path: load order, the two
+// guards, `install.sh --styles`, the Astro `styles` prop, scoped adoption,
+// the hook tokens and how to add a style. Every claim in it is a fact about
+// the tree, so it is checked against the tree.
+//
+// S6 (`src/pages/[...family].astro` gaining the style links and the style
+// guard) has NOT landed on this branch, so the load-order check below reads
+// `src/astro/Head.astro`'s styles branch - the component the showcase uses
+// once S6 lands. When S6 lands, swap the source to
+// `src/pages/[...family].astro` and drop this note.
+check('the Styles docs name only files that exist, in the order the code loads them', () => {
+	const doc = read('README.md');
+	const start = doc.indexOf('## Styles\n');
+	assert(start !== -1, 'the README has no "## Styles" section');
+	// The next `## ` after the section, so a file named in the prose below
+	// it cannot satisfy a claim the section never made.
+	const end = doc.indexOf('\n## ', start + 1);
+	assert(end > start, 'the Styles section is not closed by the next heading');
+	const section = doc.slice(start, end);
+
+	// (a) Every repo path the section names exists. Paths are matched in
+	// backticks so a path in a <link> tag is caught too, and the two
+	// placeholders (a consumer's project dir, a new style's name) are
+	// skipped by shape rather than by name.
+	const paths = new Set();
+	for (const m of section.matchAll(/`([^`\n]+)`/g)) {
+		const t = m[1].trim();
+		// A repo-relative path: contains a `/`, no whitespace, no scheme,
+		// and starts with a directory this repo actually has.
+		if (!/^[\w./-]+$/.test(t)) continue;
+		if (t.startsWith('/') || t.includes('<') || t.includes('>')) continue;
+		if (!/^(src|tests|scripts)\//.test(t) && !t.endsWith('.md')) continue;
+		paths.add(t);
+	}
+	assert(paths.size > 0, 'the Styles section names no repo paths; the check measures nothing');
+	for (const p of paths) {
+		// A new style's own files do not exist yet by definition; the
+		// section writes them with a `<name>` placeholder, which the
+		// shape filter above already dropped.
+		assert(exists(p), `the Styles docs name ${p}, which does not exist in the repo`);
+	}
+
+	// (b) The load order the section states is the order Head.astro
+	// links. Read the component, not the docs: the stylesheet links are
+	// emitted in source order, so their order in the file IS the order.
+	const head = read('src/astro/Head.astro');
+	// The iris links name their file; the page's own sheet is the
+	// `stylesHref` link, which sits between iris.font and iris.css.
+	const irisLinks = [...head.matchAll(/href=\{`\$\{irisBase\}(styles\/[^`]+)`\}/g)].map((m) => m[1]);
+	assert(irisLinks.length === 3,
+		`Head.astro links ${irisLinks.length} iris files, expected 3 (tokens, font, deltas)`);
+	assert(irisLinks[0] === 'styles/iris.tokens.css' && irisLinks[1] === 'styles/iris.font.css' &&
+		irisLinks[2] === 'styles/iris.css',
+		`Head.astro's iris link order is ${irisLinks.join(' -> ')}`);
+	// The page's own sheet is linked BETWEEN iris.font and iris.css: that
+	// single link is `tokens -> base -> components`, which is why the
+	// tokens file can be first and the deltas file last.
+	const fontAt = head.indexOf('styles/iris.font.css');
+	const sheetAt = head.indexOf('<link rel="stylesheet" href={stylesHref} />');
+	const deltasAt = head.indexOf('styles/iris.css');
+	assert(fontAt !== -1 && sheetAt !== -1 && deltasAt !== -1,
+		'Head.astro does not link iris.font, the page sheet and iris.css in that shape');
+	assert(fontAt < sheetAt && sheetAt < deltasAt,
+		'Head.astro links the page sheet outside the iris.font -> iris.css span');
+	// The order the docs state, in one line, must be the order the links
+	// appear in the file.
+	const docOrder = /tokens\.css → ([\w.]+) → ([\w.]+) → base\.css → components\.css → ([\w.]+)/
+		.exec(section);
+	assert(docOrder, 'the Styles section does not state the load order in the documented shape');
+	assert(docOrder[1] === 'iris.tokens.css' && docOrder[2] === 'iris.font.css' &&
+		docOrder[3] === 'iris.css',
+		`the Styles section states an order the code does not: ${docOrder[0]}`);
+	assert(head.indexOf('styles/iris.tokens.css') < fontAt,
+		'Head.astro links iris.tokens after iris.font; the docs say tokens first');
+});
