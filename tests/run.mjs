@@ -23810,3 +23810,31 @@ check('the showcase renders the sparkline', () => {
 			`a specimen sparkline label names a style, not data: ${label[1]}`);
 	}
 });
+
+/* ================= style/showcase: Head.astro stylesDir =================
+ * The flat-install bug, pinned at the source level (the built-DOM half is
+ * tests/styles/components.mjs, which compiles a fixture page that passes
+ * stylesDir and asserts the emitted hrefs).
+ *
+ * `install.sh --styles` copies the style files FLAT, beside tokens.css.
+ * Head.astro used to derive their directory as `<dir of stylesHref> +
+ * 'styles/'`, which is the repo layout and three 404s on a flat install:
+ * the page linked /cli-mono/styles/iris.css, the file sits at
+ * /cli-mono/iris.css, and iris never painted. The `stylesDir` prop
+ * overrides the derivation; the default is unchanged. */
+check('Head.astro stylesDir: the iris links hang off the given directory', () => {
+	const h = read('src/astro/Head.astro');
+	// The prop exists and is optional.
+	assert(/stylesDir\?:\s*string/.test(h), 'no `stylesDir?: string` in Props');
+	// Every iris link is built from irisBase, never from a hardcoded
+	// `styles/` segment: that segment is exactly what the prop varies.
+	const iris = [...h.matchAll(/<link[^>]*href=\{`([^`]*)`\}/g)].map((m) => m[1]).filter((x) => /iris\./.test(x));
+	assert(iris.length === 3, `expected three iris links, found ${iris.length}`);
+	for (const href of iris) {
+		assert(href.startsWith('${irisBase}'), `an iris link is not built from irisBase: ${href}`);
+	}
+	// The default is the repo layout, so a page that passes no stylesDir
+	// is byte-identical to one written before the prop existed.
+	assert(/stylesDir\s*!==\s*undefined/.test(h), 'stylesDir must be honoured when given');
+	assert(/\+\s*'styles\/'/.test(h), "the default must append 'styles/' to the directory of stylesHref");
+});

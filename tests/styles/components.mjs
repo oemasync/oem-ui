@@ -91,7 +91,10 @@ check('Head.astro sets nothing on <html>', () => {
 });
 
 check('the iris links are in the plan order: tokens, font, page sheet, delta', () => {
-	const order = ['styles/iris.tokens.css', 'styles/iris.font.css', 'rel="stylesheet" href={stylesHref}', 'styles/iris.css'];
+	// irisBase is `<stylesDir>/` or `<dir of stylesHref>/styles/`; the
+	// assertion is on the FILE names and their order, not on the prefix,
+	// because the prefix is exactly what the stylesDir prop varies.
+	const order = ['iris.tokens.css', 'iris.font.css', 'rel="stylesheet" href={stylesHref}', 'iris.css'];
 	let at = -1;
 	for (const needle of order) {
 		const i = headMarkup.indexOf(needle, at + 1);
@@ -99,6 +102,35 @@ check('the iris links are in the plan order: tokens, font, page sheet, delta', (
 		assert(i > at, `${needle} is out of order (at ${i}, previous at ${at})`);
 		at = i;
 	}
+});
+
+check('the iris links hang off irisBase, not off stylesHref', () => {
+	// The flat-install bug: the links used to be
+	// `<dir of stylesHref> + 'styles/iris.css'`, which is right for the
+	// repo layout and three 404s for `install.sh --styles`. Every iris
+	// href must be built from irisBase.
+	const links = [...headMarkup.matchAll(/<link[^>]*href=\{`([^`]*)`\}/g)].map((m) => m[1]);
+	const iris = links.filter((h) => /iris\./.test(h));
+	assert(iris.length === 3, `expected three iris links, found ${iris.length}: ${iris.join(', ')}`);
+	for (const h of iris) {
+		assert(h.startsWith('${irisBase}'), `an iris link is not built from irisBase: ${h}`);
+	}
+});
+
+check('stylesDir defaults to the styles/ subdirectory of stylesHref', () => {
+	// The default has to be the repo layout, so a page that passes no
+	// stylesDir is byte-identical to one written before the prop existed.
+	// Prose, not a pretty-print regex: the ternary is formatted across
+	// three lines and a whitespace-sensitive pattern would pin the
+	// formatter instead of the behaviour.
+	assert(/stylesDir\s*!==\s*undefined/.test(headSrc),
+		'stylesDir must be honoured when given');
+	assert(/\+\s*'styles\/'/.test(headSrc),
+		"the default must append 'styles/' to the directory of stylesHref");
+});
+
+check('Head.astro declares the optional stylesDir prop', () => {
+	assert(/stylesDir\?:\s*string/.test(headSrc), 'no `stylesDir?: string` in Props');
 });
 
 /* ---------------- source: Header.astro ---------------- */
@@ -211,6 +243,16 @@ function writeFixture(dir, { head, header }) {
 		join(pages, 'styled.astro'),
 		page('styled', { head: " styles={['void', 'iris']}", header: " styles={['void', 'iris']}" }),
 	);
+	// The flat-install shape: `install.sh --styles` puts iris.css BESIDE
+	// tokens.css, so the page passes stylesDir and the links must hang
+	// off it instead of the styles/ subdirectory.
+	writeFileSync(
+		join(pages, 'flat.astro'),
+		page('flat', {
+			head: " styles={['void', 'iris']} stylesDir=\"/cli-mono\"",
+			header: " styles={['void', 'iris']}",
+		}),
+	);
 }
 
 function build(dir) {
@@ -246,7 +288,7 @@ let was = null;
 check('the fixture builds against the working tree', () => {
 	writeFixture(FIXTURE, { head: headNow, header: headerNow });
 	now = build(FIXTURE);
-	assert(!!now('plain') && !!now('styled'), 'a page did not build');
+	assert(!!now('plain') && !!now('styled') && !!now('flat'), 'a page did not build');
 });
 
 check('the fixture builds against the pre-change components', () => {
@@ -312,6 +354,20 @@ check('with the prop, the four stylesheets are in the plan order', () => {
 		assert(i > at, `${needle} is out of order`);
 		at = i;
 	}
+});
+
+check('with stylesDir, the iris links hang off that directory', () => {
+	// The flat install: `install.sh --styles` copies iris.*.css next to
+	// tokens.css, so the links must be `/cli-mono/iris.css` and NOT
+	// `/cli-mono/styles/iris.css` (which is what the stylesHref-derived
+	// default would emit, and which 404s there).
+	const p = now('flat');
+	for (const leaf of ['iris.tokens.css', 'iris.font.css', 'iris.css']) {
+		assert(p.includes(`/cli-mono/${leaf}`), `no /cli-mono/${leaf} link`);
+		assert(!p.includes(`/cli-mono/styles/${leaf}`), `a flat page linked /cli-mono/styles/${leaf}`);
+	}
+	// The page's own sheet is untouched by the prop.
+	assert(p.includes('href="/global.css"'), 'the page sheet link changed');
 });
 
 check('with the prop, the header renders the toggle beside the theme toggle', () => {

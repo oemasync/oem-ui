@@ -37,6 +37,23 @@ interface Props {
 	 */
 	styles?: string[];
 	/**
+	 * The directory the style files live in, as a URL prefix, WITHOUT a
+	 * trailing slash: `'/cli-mono'` for a consumer that ran
+	 * `install.sh --styles iris` (which copies the style files FLAT,
+	 * beside tokens.css), `'styles'` for the oem-ui repo's own layout
+	 * (`src/styles/styles/`).
+	 *
+	 * It defaults to the directory of `stylesHref` plus `'styles'`, which
+	 * is the repo layout and therefore what the showcase gets with no
+	 * prop at all. The prop exists because that default is WRONG for a
+	 * flat install: there the files are `<dir of tokens.css>/iris.css`,
+	 * and the default would link three 404s and iris would never paint.
+	 *
+	 * A leading slash is kept as given (an absolute path); anything else
+	 * is resolved relative to the page, like `stylesHref` itself.
+	 */
+	stylesDir?: string;
+	/**
 	 * Storage key for the saved theme. Declare it once on
 	 * `<html data-cm-theme-key>`; that attribute is the contract the guard
 	 * and the runtime both read. This prop is only a fallback for a host
@@ -61,7 +78,7 @@ interface Props {
 	ogImage?: string;
 }
 
-const { title, description = SITE.description, stylesHref, styles, themeKey, legacyKey, favicon = SITE.favicon, faviconPng = SITE.faviconPng, faviconIco = SITE.faviconIco, ogImage = SITE.ogImage } = Astro.props;
+const { title, description = SITE.description, stylesHref, styles, stylesDir, themeKey, legacyKey, favicon = SITE.favicon, faviconPng = SITE.faviconPng, faviconIco = SITE.faviconIco, ogImage = SITE.ogImage } = Astro.props;
 /* The offered list, normalised once. `styles` is the prop; the same names
    go on <html data-cm-styles> for the guard and the runtime, and the two
    must agree or the page offers a style it has no CSS for. */
@@ -74,8 +91,16 @@ const hasIris = styleList.indexOf('iris') !== -1;
 /* The iris files are resolved relative to the page's own global
    stylesheet, because that is the one path this component is already
    given: a consumer who copies `src/styles/` keeps the layout, and a
-   consumer who does not can pass `stylesHref` pointing anywhere. */
-const irisBase = stylesHref ? stylesHref.replace(/[^/]*$/, '') : '';
+   consumer who does not can pass `stylesHref` pointing anywhere.
+
+   `stylesDir` overrides that DERIVATION, it does not replace the base:
+   the repo layout keeps `<dir of stylesHref>/styles`, and a flat
+   install (`install.sh --styles`, which puts iris.css next to
+   tokens.css) passes the tokens' own directory so the three links
+   resolve instead of 404ing. */
+const irisBase = stylesDir !== undefined
+	? `${String(stylesDir).replace(/\/$/, '')}/`
+	: stylesHref ? stylesHref.replace(/[^/]*$/, '') + 'styles/' : '';
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://example.com');
 const ogImageURL = ogImage ? new URL(ogImage, Astro.site ?? SITE.url) : null;
 const fullTitle = title === SITE.title ? title : `${title} — ${SITE.title}`;
@@ -149,8 +174,14 @@ const guard =
     because it is the delta and a delta that loads before components.css
     is a delta components.css overrides. The page's own sheet stays a
     single link - splitting it is the page's business, not this
-    component's. */}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.tokens.css`} />}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.font.css`} />}
+    component's.
+
+    `irisBase` is `<stylesDir>/` when the page passes one, and the
+    `styles/` subdirectory of `stylesHref` otherwise. The flat install
+    (`install.sh --styles`) is the case the prop exists for: there the
+    style files sit BESIDE tokens.css, so the default would link three
+    404s and the style would never paint. */}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.tokens.css`} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.font.css`} />}
 {stylesHref && <link rel="stylesheet" href={stylesHref} />}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.css`} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.css`} />}
