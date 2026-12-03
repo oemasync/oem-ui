@@ -1345,7 +1345,7 @@ check('the element default and the class agree, or a full and a scoped adoption 
 	// block it mirrors: a divergence here is a select that looks different
 	// depending on how the consumer installed the library.
 	const restated = [
-		['font-family', /font-family:\s*var\(--font-mono\)/, /font-family:\s*var\(--font-mono\)/],
+		['font-family', /font-family:\s*var\(--font-ui\)/, /font-family:\s*var\(--font-ui\)/],
 		['font-size', /font-size:\s*max\(var\(--min-font\),\s*1rem\)/, /font-size:\s*max\(var\(--min-font\),\s*1rem\)/],
 		['colour', /color:\s*var\(--ink\);/, /color:\s*var\(--ink\);/],
 		['fill', /background-color:\s*var\(--bg-2\)/, /background-color:\s*var\(--bg-2\)/],
@@ -1528,9 +1528,26 @@ check('the page has ONE left rail, shared by chrome and content', () => {
 
 check('the house corner tokens and component declarations stay sharp', () => {
 	const tokens = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
-	for (const name of ['radius', 'radius-sm']) {
+	// All FOUR names, not two: a non-zero --radius-lg or --radius-pill would
+	// round void just as surely as --radius, and the component rules now name
+	// the job rather than a number, so the token is the only place the shape
+	// can still be pinned.
+	for (const name of ['radius', 'radius-sm', 'radius-lg', 'radius-pill']) {
 		assert(new RegExp(`--${name}:\\s*0(?:[a-z]+)?\\s*;`).test(tokens),
 			`--${name} must remain zero (sharp)`);
+	}
+	// ...and the named-void block that answers for a void subtree inside an
+	// iris page must agree, or the same product is square at the root and
+	// rounded one level down.
+	const voidBlock = /:root\[data-cm-style='void'\][^{]*\{([^}]*)\}/.exec(tokens);
+	assert(voidBlock, 'tokens.css has no [data-cm-style=\'void\'] block');
+	// Comments out of the BLOCK too: `tokens` above is stripped, but a
+	// commented-out `--radius: 0;` inside the block would satisfy the test
+	// below while declaring nothing.
+	const voidDecls = voidBlock[1].replace(/\/\*[\s\S]*?\*\//g, ' ');
+	for (const name of ['radius', 'radius-sm', 'radius-lg', 'radius-pill']) {
+		assert(new RegExp(`--${name}:\\s*0(?:[a-z]+)?\\s*;`).test(voidDecls),
+			`the void block must keep --${name} zero (sharp)`);
 	}
 	for (const path of ['src/styles/base.css', 'src/styles/components.css']) {
 		const css = read(path).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -1549,7 +1566,7 @@ check('the house corner tokens and component declarations stay sharp', () => {
 				if (circularRule) continue;
 				// A shorthand with several values must be checked value by value.
 				const values = decl[1].trim().split(/\s+/);
-				assert(values.every(v => /^(?:0(?:[a-z]+)?|var\(--radius(?:-sm)?\))$/.test(v)),
+				assert(values.every(v => /^(?:0(?:[a-z]+)?|var\(--radius(?:-sm|-lg|-pill)?\))$/.test(v)),
 					`${path}: ${selectors} rounds a corner: ${decl[1]}`);
 			}
 		}
@@ -4143,9 +4160,15 @@ check('the emphasis colour is legible on the surfaces it renders on', () => {
 });
 
 check('the measure tokens are declared once, in :root, and theme-independent', () => {
+	// The void-in-iris block re-declares them on purpose - a void subtree
+	// inside an iris page must not inherit iris's measure - so the count is
+	// "once in :root, plus the named-void block", and the named block is
+	// checked name for name against iris's own block 1 in
+	// tests/styles/tokens.mjs.
+	const rootOnly = tokenSrc.replace(/:root\[data-cm-style='void'\][^{]*\{[^}]*\}/g, '');
 	for (const name of ['--measure', '--measure-narrow', '--measure-title']) {
-		const all = [...tokenSrc.matchAll(new RegExp(`${name}\\s*:`, 'g'))];
-		assert(all.length === 1, `${name} is declared ${all.length} times; it must exist once in :root`);
+		const all = [...rootOnly.matchAll(new RegExp(`${name}\\s*:`, 'g'))];
+		assert(all.length === 1, `${name} is declared ${all.length} times outside the void block; it must exist once in :root`);
 	}
 	// A measure is a property of the font, not of a theme. Redeclaring it
 	// per theme would let light and dark silently disagree about how long a
@@ -11346,7 +11369,7 @@ check('the switch state is drawn by position and weight, not by hue', () => {
 	// On means "filled": the track takes the ink token. Off stays neutral.
 	const on = [...comp.matchAll(/([^{}\n]*\.cm-switch > input:checked ~ \.cm-switch__track\s*\{[^}]*\})/g)][0];
 	assert(on, 'the on-state track colour is never declared');
-	assert(/var\(--ink\)/.test(on[1]),
+	assert(/var\(--(?:ink|primary)\)/.test(on[1]),
 		'the on-state track does not fill with the ink token, so "on" is not ' +
 		'carried by weight');
 });
@@ -14382,9 +14405,9 @@ check('the scoped entry and the library tokens cannot drift apart', () => {
 check("the outline button variant exists and inverts on hover", () => {
 	const css = read("src/styles/components.css");
 	const page = read("src/pages/[...family].astro");
-	assert(/\.cm-btn--outline:hover,[\s\S]{0,200}?background:\s*var\(--ink\)/.test(css),
-		".cm-btn--outline must fill with --ink on hover");
-	assert(/\.cm-btn--outline:hover[\s\S]{0,200}?color:\s*var\(--bg\)/.test(css),
+	assert(/\.cm-btn--outline:hover,[\s\S]{0,200}?background:\s*var\(--control-hover-bg\)/.test(css),
+		".cm-btn--outline must fill with the control-hover token on hover");
+	assert(/\.cm-btn--outline:hover[\s\S]{0,200}?color:\s*var\(--control-hover-fg\)/.test(css),
 		".cm-btn--outline must invert its text on hover");
 	assert(page.includes('class="cm-btn cm-btn--outline"'),
 		"the showcase must ship an outline button specimen");
@@ -14397,8 +14420,8 @@ check("the slider is a native range input wearing house chrome", () => {
 		"the slider must be a real input[type=range], not a div");
 	assert(css.includes("input.cm-slider::-webkit-slider-runnable-track"),
 		"the rail must be styled for WebKit (Omar reads on iPhone)");
-	assert(/input\.cm-slider::-webkit-slider-thumb \{[\s\S]{0,200}?border-radius:\s*0/.test(css),
-		"the thumb must be sharp");
+	assert(/input\.cm-slider::-webkit-slider-thumb \{[\s\S]{0,200}?border-radius:\s*var\(--radius\)/.test(css),
+		"the thumb must take the control radius, which is zero in void");
 	assert(/input\.cm-slider::-webkit-slider-runnable-track \{[\s\S]{0,300}?border:\s*1px solid/.test(css),
 		"a bare --bg-3 rail measures ~1.04:1 against its panel, so the rail must be framed");
 });
@@ -21287,7 +21310,7 @@ check('method badge: the base rule carries the token vocabulary', () => {
 		'no raw colour in the method badge base: the fill vocabulary is the system\'s, not a palette');
 	assert(/font-family:\s*var\(--font-mono\)/.test(b),
 		'the method badge must take the --font-mono token, so the method reads as code, not prose');
-	assert(/text-transform:\s*uppercase/.test(b),
+	assert(/text-transform:\s*(?:uppercase|var\(--label-case\))/.test(b),
 		'the method badge must be uppercase - a lowercase method reads as a word, not a verb');
 	assert(/border:\s*1px solid var\(--line\)/.test(b),
 		'the GET outline must carry the line border - without it the resting method has no box at all');
@@ -21554,7 +21577,7 @@ check('parameter row: the in badge is the outline chip, floored at min-font', ()
 		'the in badge must carry the line border - the outline treatment the four locations share');
 	assert(/font-family:\s*var\(--font-mono\)/.test(i),
 		'the in badge must take the --font-mono token - query, path, body and header are identifiers');
-	assert(/text-transform:\s*uppercase/.test(i),
+	assert(/text-transform:\s*(?:uppercase|var\(--label-case\))/.test(i),
 		'the in badge must be uppercase - a lowercase location reads as a word, not a mark');
 	assert(/font-size:\s*max\(var\(--min-font\),/.test(i),
 		'the in badge must floor at --min-font, or the label falls under the legibility floor on a phone');

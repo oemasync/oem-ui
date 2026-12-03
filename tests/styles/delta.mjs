@@ -353,6 +353,26 @@ check('no physical directional property is declared', () => {
 	return true;
 });
 
+check('the iris button takes the radius, and the void button stays square', () => {
+	/* components.css pins `.cm-btn` to a zero-length radius and run.mjs holds
+	   that pin, so the rule there can never name a token. The style that wants
+	   rounded buttons therefore has to say so in this file - and the pair has
+	   to be checked together, because either half alone is meaningless: a
+	   `var(--radius)` here with a non-zero void radius would round void too,
+	   and a square void button with no rule here leaves iris's one square
+	   control among rounded ones. */
+	const btn = rules.find((r) => /\.cm-btn\s*$/.test(r.sel.trim()));
+	assert(btn, 'iris.css has no `.cm-btn` rule, so iris buttons stay square while its inputs round');
+	assert(/border-radius:\s*var\(--radius\)/.test(btn.body),
+		'the iris button rule does not take `var(--radius)`');
+	const voidTokens = read('src/styles/tokens.css');
+	const root = /:root\s*\{([^}]*)\}/.exec(voidTokens);
+	assert(root, 'tokens.css has no bare :root block');
+	assert(/--radius:\s*0(?:[a-z]+)?\s*;/.test(root[1]),
+		'void --radius is not zero, so the iris button rule would round void too');
+	return true;
+});
+
 check('a bare 0 is accepted where a length would be (the rule is not vacuous)', () => {
 	/* the mirror of the literal check: if `0` were rejected, the file
 	   could not use `column-gap: 0` and the check above would be lying

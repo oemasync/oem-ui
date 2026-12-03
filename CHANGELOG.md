@@ -24,6 +24,42 @@
 - Opt-in `.cm-hero__title--caret` modifier for the blinking caret.
 
 ### Changed
+- Void hook tokens (`src/styles/tokens.css`, `base.css`, `components.css`): the
+  literals a second LOOK has to restate are now tokens with void defaults equal
+  to today's values, so nothing moves. `--font-ui` (the chrome face; void is
+  `var(--font-mono)`, and the 17 code sites — `.cm-code`, `.cm-codebar__bar`,
+  `.cm-term__body`, `.cm-diff`, `.cm-kbd`, `.cm-endpoint__path`,
+  `.cm-param__name`/`-type`/`__in`, `.cm-otp`, `.cm-msglist__md pre`,
+  `.cm-typeset code`, `.cm-mono`, `.cm-method`, `.cm-status-code`,
+  `.cm-audio__meta`, `.cm-video__meta` — keep `--font-mono`), the radius set
+  `--radius-lg`/`--radius-pill` (`--radius` and `--radius-sm` already existed;
+  all four are 0), `--label-case` (uppercase) and `--control-case` (lowercase),
+  the `--label-track`/`--control-track` multipliers (1, so
+  `calc(0.18em * var(--label-track))` reproduces all 38 literal trackings
+  exactly), `--leading-body` (1.7), `--head-weight` (700), `--font-features`
+  (normal), and per theme block `--primary`/`--primary-fg` and
+  `--control-hover-bg`/`--control-hover-fg` as hex (void's ink/bg inversion).
+  `--radius-lg`/`--radius-pill` are new names; the 26 literal
+  `border-radius: 0` sites move onto the set except the three that clip to
+  their parent (`.cm-avatar > img`, `.cm-ratio > *`,
+  `.cm-media-grid__thumb img`), plus `.cm-btn` and `.cm-codebar > pre`, which
+  stay 0 because `tests/run.mjs` pins both square. `base.css` reads the hooks
+  for body leading, heading weight, the inline `code` radius, the scrollbar
+  radius and `font-feature-settings`, and keeps `:where([data-cm-theme])` on
+  the box-sizing rule so a scoped root is `border-box` too. A new
+  `[data-cm-style='void']` block re-declares every theme-independent token iris
+  overrides, and the scoped theme selectors gain
+  `[data-cm-style='void'][data-cm-theme='…']`, so a void subtree inside an iris
+  page keeps void's shape; `tests/styles/tokens.mjs` now holds that block equal
+  to iris's block 1, name for name and value for value, and holds every hook
+  iris re-values to a `var()` consumer.
+  `tests/styles/tokens.mjs`'s `PENDING_HOOKS` is now empty and pinned at 0.
+  Proved invisible by the new `tests/dump-computed.py`, which dumps the
+  computed style of every `.cm-*` element (and every pseudo-element with
+  content) on the built showcase at 390 and 1280 in both themes, seeding the
+  theme through `localStorage` the way the guard reads it and refusing to
+  measure a page that did not take it: the diff against master's build is empty
+  in both themes.
 - `tests/verify-status-colour.py` sweeps every style the page names on `<html data-cm-styles>` times every theme: the choice is seeded in `localStorage` under `cm-style` the way a returning visitor's arrives, and `<html data-cm-style>` is asserted to have taken it. Every check name carries the style, so a failure names the style that broke. A page that names no styles still runs once, with byte-identical output to the single-style run.
 - `tests/verify-forced-colors.py` runs its control sweep and its forced sweep for every style the page names times every scheme, seeded and asserted the same way, and a mark the style removes is asserted absent (`STYLE_ABSENT`) instead of skipped. A page that names no styles still runs once, with byte-identical output to the single-style run.
 - `tests/verify-forced-colors.py` also asserts the base layer's own background images (`body`, `pre`, `.cm-surface`) resolve to `none` in the forced sweep, which is what the forced-colors block's `background-image: none` promises. They are assertions on the computed value, not pixel cases: Chromium drops `background-image` itself in forced colors (measured: forcing the three tokens to bright gradients changes the picture by 0 px), so no pixel case can carry them. The `body` rules are now killed by name; `pre` and `.cm-surface` stay equivalent in Chromium because the first `pre` and the panel already compute `none` from their own component rules.

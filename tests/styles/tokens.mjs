@@ -47,6 +47,26 @@ function assert(cond, msg) {
 	if (!cond) throw new Error(msg || 'assertion failed');
 }
 
+/* ================= is a hook actually READ? =================
+ * A substring search for `var(--hook)` answers the wrong question: a
+ * commented-out declaration, or a selector that happens to name the hook,
+ * both contain the text and neither consumes anything. The hook has to sit
+ * in a DECLARATION - a property on the left of a colon, the var() in its
+ * value - in source with the comments taken out.
+ *
+ * One predicate, two callers: the consumer check below, and the self-test
+ * that proves a commented var() does not satisfy it. */
+const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ');
+
+/** Does `src` hold a declaration whose value reads `var(--hook)`? */
+function declaresVar(src, hook) {
+	const want = `var(${hook})`;
+	for (const m of stripComments(src).matchAll(/([^{};]+):([^;{}]*)/g)) {
+		if (m[2].includes(want)) return true;
+	}
+	return false;
+}
+
 /* ================= contrast math (WCAG 2.1) ================= */
 const srgb = (h) => {
 	const x = h.replace('#', '');
@@ -215,17 +235,12 @@ const VOID_OTHER = Object.keys(voidBlocks.dark.decls)
  * `--shadow-1/-card` and the three textures are void's own names (they are in
  * `known` below), so listing them here would hide an orphan instead of
  * allowing one. */
-const PENDING_HOOKS = [
-	'--font-ui',
-	'--radius-lg', '--radius-pill',
-	'--label-case', '--control-case', '--label-track', '--control-track',
-	'--leading-body', '--head-weight', '--font-features',
-	'--primary', '--primary-fg',
-	'--control-hover-bg', '--control-hover-fg',
-];
-/* The plan's "asserted to shrink": 14 today, and a fifteenth name is a
- * failure until this number comes down. */
-const PENDING_HOOKS_MAX = 14;
+const PENDING_HOOKS = [];
+/* The plan's "asserted to shrink", and it has: slice S4 landed every hook
+ * in tokens.css with void defaults, so the allowlist is EMPTY and stays
+ * empty. A name added here is a hook that did not land in tokens.css, and
+ * the 14-name list this replaced is the debt that says so. */
+const PENDING_HOOKS_MAX = 0;
 assert(PENDING_HOOKS.length <= PENDING_HOOKS_MAX,
 	`PENDING_HOOKS holds ${PENDING_HOOKS.length} names, over the pinned ${PENDING_HOOKS_MAX}: a new hook has to land in tokens.css, not here`);
 
@@ -604,6 +619,92 @@ function runSuite(src, file) {
 }
 
 const irisSrc = readFileSync(join(STYLE_DIR, 'iris.tokens.css'), 'utf8');
+
+/* ================= the void-in-iris block =================
+ * tokens.css's `[data-cm-style='void']` block re-declares every
+ * theme-INDEPENDENT token iris re-values, so a void subtree inside an iris
+ * page keeps void's shape instead of inheriting iris's. That only works while
+ * the two lists are the same list: a name iris adds and the void block does
+ * not is a shape that silently drifts one level down, and a name the void
+ * block adds and iris does not is dead weight that reads as a contract.
+ *
+ * The void block's comment and run.mjs both CLAIM this check exists. This is
+ * it. */
+const irisBlocks = classify(blocksOf(irisSrc), irisSrc.indexOf('@media print'));
+const voidRoot = blocksOf(voidSrc).find((b) => b.sel.trim() === ':root');
+/* Block 1's non-colour names: the shape hooks. Hoisted because two checks read
+   the same list - the void block must restate it, and a component must read it. */
+const IRIS_HOOKS = irisBlocks.independent
+	? Object.keys(irisBlocks.independent.decls).filter((n) => !isColour(irisBlocks.independent.decls[n]))
+	: [];
+
+check('the void-in-iris block re-declares exactly iris block 1, at void values', () => {
+	assert(voidBlocks.independent, "tokens.css has no [data-cm-style='void'] block");
+	assert(irisBlocks.independent, 'iris.tokens.css has no theme-independent block');
+	assert(voidRoot, 'tokens.css has no bare :root block to compare values against');
+	const irisNames = IRIS_HOOKS;
+	const voidNames = Object.keys(voidBlocks.independent.decls);
+	const missing = irisNames.filter((n) => !voidNames.includes(n));
+	const extra = voidNames.filter((n) => !irisNames.includes(n));
+	assert(missing.length === 0,
+		`the void block does not re-declare iris block 1 name(s): ${missing.join(', ')} - a void subtree inside an iris page would inherit iris's shape`);
+	assert(extra.length === 0,
+		`the void block declares name(s) iris block 1 does not: ${extra.join(', ')} - either iris dropped them or the void block is dead weight`);
+	// ...and each one is void's OWN value, not a copy of iris's. A re-declaration
+	// that restates iris's number would pass the name check and still round void.
+	for (const n of irisNames) {
+		assert(voidBlocks.independent.decls[n] === voidRoot.decls[n],
+			`--${n} in the void block is ${voidBlocks.independent.decls[n]}, but :root says ${voidRoot.decls[n]}`);
+	}
+});
+
+check('every hook iris re-values is read by a component', () => {
+	// A declared hook with no `var()` consumer is a value nothing paints - the
+	// failure that shipped twice in slice S4 (--font-features and
+	// --control-track were declared and unread, so iris's stylistic sets and
+	// its control tracking did nothing). The palette cannot see it; only the
+	// consuming sheets can.
+	const base = readFileSync(join(ROOT, 'src/styles/base.css'), 'utf8');
+	const comp = readFileSync(join(ROOT, 'src/styles/components.css'), 'utf8');
+	const consumers = base + '\n' + comp;
+	const unread = IRIS_HOOKS.filter((n) => !declaresVar(consumers, n));
+	assert(unread.length === 0,
+		`hook(s) iris re-values but no component reads: ${unread.join(', ')}`);
+});
+
+check('the primary and control-hover pairs are the void ink/bg inversion in all four blocks', () => {
+	// Void's primary IS the ink inversion, and its hover fill is the same
+	// inversion - that is what makes a hover readable in both themes. A block
+	// that re-values one without the other paints white on near-white.
+	for (const k of ['dark', 'light', 'scoped-dark', 'scoped-light']) {
+		const d = voidBlocks[k].decls;
+		for (const [pair, bg] of [[['--primary', '--control-hover-bg'], '--ink'],
+			[['--primary-fg', '--control-hover-fg'], '--bg']]) {
+			for (const n of pair) {
+				assert(d[n] !== undefined, `${k} does not declare ${n}`);
+				assert(d[n] === d[bg],
+					`${k}: ${n} is ${d[n]}, but ${bg} is ${d[bg]}`);
+			}
+		}
+	}
+});
+
+check('self-test: a commented-out var(--hook) is not a consumer', () => {
+	// The check above is only worth its name if it can FAIL. A hook that
+	// appears solely inside a comment, or only in a selector, consumes
+	// nothing - and a plain substring search would pass both.
+	const hook = '--font-features';
+	assert(declaresVar('.cm-x { font-feature-settings: var(--font-features); }', hook),
+		'a real declaration must satisfy the predicate');
+	assert(!declaresVar('.cm-x { /* font-feature-settings: var(--font-features); */ }', hook),
+		'a commented-out declaration must NOT satisfy the predicate');
+	assert(!declaresVar('.cm-x /* var(--font-features) */ { color: red; }', hook),
+		'a var() in a comment must NOT satisfy the predicate');
+	assert(!declaresVar('.cm-x:hover { color: red; }', hook),
+		'a selector that does not name the hook must NOT satisfy the predicate');
+	assert(!declaresVar('.cm-x { color: var(--ink); }', hook),
+		'an unrelated var() must NOT satisfy the predicate');
+});
 
 check('mutation: a broken iris palette is rejected, and by a named assertion each time', () => {
 	const mutants = [
