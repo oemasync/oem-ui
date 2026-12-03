@@ -4350,7 +4350,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 								</span>
 							</span>
 						</span>
-						<span class="cm-artwork__meta" style="margin-top:var(--space-2)">The Long Afternoon</span>
+						<div class="cm-artwork__meta" style="margin-top:var(--space-2)">The Long Afternoon</div>
 					</li>
 					<li>
 						<span class="cm-artwork__item">
@@ -4361,7 +4361,11 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 								</span>
 							</span>
 						</span>
-						<span class="cm-artwork__meta" style="margin-top:var(--space-2)">Harbour Lights — watched 62%</span>
+						<!-- A DIV, not a SPAN: .cm-artwork__meta truncates with
+						     text-overflow, which only applies to a block box. As an
+						     inline span this caption was clipped mid-word with no
+						     ellipsis at every width. -->
+						<div class="cm-artwork__meta" style="margin-top:var(--space-2)">Harbour Lights — watched 62%</div>
 					</li>
 					<li>
 						<span class="cm-artwork__item">
@@ -4376,7 +4380,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 								</span>
 							</span>
 						</span>
-						<span class="cm-artwork__meta" style="margin-top:var(--space-2)">Untitled draft</span>
+						<div class="cm-artwork__meta" style="margin-top:var(--space-2)">Untitled draft</div>
 					</li>
 				</ul>
 							<h3 class="cm-kicker">pick one</h3>
@@ -4397,7 +4401,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 								</span>
 							</span>
 						</label>
-						<span class="cm-artwork__meta" style="margin-top:var(--space-2)">variant 1</span>
+						<div class="cm-artwork__meta" style="margin-top:var(--space-2)">variant 1</div>
 					</li>
 					<li>
 						<label class="cm-artwork__pick">
@@ -4408,7 +4412,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 								</span>
 							</span>
 						</label>
-						<span class="cm-artwork__meta" style="margin-top:var(--space-2)">variant 2</span>
+						<div class="cm-artwork__meta" style="margin-top:var(--space-2)">variant 2</div>
 					</li>
 					<li>
 						<label class="cm-artwork__pick">
@@ -4419,7 +4423,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 								</span>
 							</span>
 						</label>
-						<span class="cm-artwork__meta" style="margin-top:var(--space-2)">variant 3</span>
+						<div class="cm-artwork__meta" style="margin-top:var(--space-2)">variant 3</div>
 					</li>
 				</ul>
 			</section>
@@ -7352,34 +7356,34 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 												<span class="cm-msglist__filenote">4.2 MB · PDF</span>
 											</a>
 											</div>
-											<article class="cm-scroller__item cm-msglist__msg" data-message-id="ml11" data-scroll-anchor>
-											<div class="cm-msglist__gutter"><time class="cm-msglist__stamp" datetime="2026-10-10T11:53">Today at 11:53 AM</time></div>
-											<span class="cm-avatar cm-avatar--sm cm-msglist__avatar" aria-hidden="true">KT</span>
-											<div class="cm-msglist__main">
-												<header class="cm-msglist__meta">
-													<span class="cm-msglist__author">kai</span>
-														<time class="cm-msglist__stamp" datetime="2026-10-10T11:53">Today at 11:53 AM</time>
-												</header>
-												<div class="cm-msglist__text cm-msglist__md">
-													<p>Rolling it back now — <strong>redaction wins</strong> over the edit, and the <code class="cm-inline-code">m.replace</code> event stays on the wire.</p>
-													<p><span class="cm-msglist__mention">@omiinaya</span> can you confirm the read marker lands before I close this out?</p>
-													<blockquote>the sync was already delivering this row before the receipt went out</blockquote>
-													<pre><code>curl -XPOST /rooms/$ROOM/receipt/m.read/$EVENT -d '{}'</code></pre>
-													<ul><li>re-receipt with <code>room.getEventReadUpTo</code></li><li>then the divider</li></ul>
-													<p>Full trace in the <a class="cm-inline-link" href="#msglist">runbook</a>.</p>
-												</div>
-											</div>
 											<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions">
 												<button type="button" class="cm-icon-btn" aria-label="Add reaction">＋</button>
 												<button type="button" class="cm-icon-btn" aria-label="Reply">↩</button>
 												<button type="button" class="cm-icon-btn" aria-label="More actions">⋯</button>
 											</div>
-											</article>
-										<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions">
-											<button type="button" class="cm-icon-btn" aria-label="Add reaction">＋</button>
-											<button type="button" class="cm-icon-btn" aria-label="Reply">↩</button>
-											<button type="button" class="cm-icon-btn" aria-label="More actions">⋯</button>
+										</article>
+									<article class="cm-scroller__item cm-msglist__msg" data-message-id="ml11" data-scroll-anchor>
+									<div class="cm-msglist__gutter"><time class="cm-msglist__stamp" datetime="2026-10-10T11:53">Today at 11:53 AM</time></div>
+									<span class="cm-avatar cm-avatar--sm cm-msglist__avatar" aria-hidden="true">KT</span>
+									<div class="cm-msglist__main">
+										<header class="cm-msglist__meta">
+											<span class="cm-msglist__author">kai</span>
+												<time class="cm-msglist__stamp" datetime="2026-10-10T11:53">Today at 11:53 AM</time>
+										</header>
+										<div class="cm-msglist__text cm-msglist__md">
+											<p>Rolling it back now — <strong>redaction wins</strong> over the edit, and the <code class="cm-inline-code">m.replace</code> event stays on the wire.</p>
+											<p><span class="cm-msglist__mention">@omiinaya</span> can you confirm the read marker lands before I close this out?</p>
+											<blockquote>the sync was already delivering this row before the receipt went out</blockquote>
+											<pre><code>curl -XPOST /rooms/$ROOM/receipt/m.read/$EVENT -d '{}'</code></pre>
+											<ul><li>re-receipt with <code>room.getEventReadUpTo</code></li><li>then the divider</li></ul>
+											<p>Full trace in the <a class="cm-inline-link" href="#msglist">runbook</a>.</p>
 										</div>
+									</div>
+									<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions">
+										<button type="button" class="cm-icon-btn" aria-label="Add reaction">＋</button>
+										<button type="button" class="cm-icon-btn" aria-label="Reply">↩</button>
+										<button type="button" class="cm-icon-btn" aria-label="More actions">⋯</button>
+									</div>
 									</article>
 								<div class="cm-scroller__item cm-msglist__msg cm-msglist__msg--system" data-message-id="ml6" data-scroll-anchor>
 									<span class="cm-marker cm-marker--border">olivia joined #build</span>

@@ -24,6 +24,7 @@
 - `tests/verify-data-table.py` browser harness (added to `tests/browser-harnesses.txt`).
 - Site pages (`src/pages/[...family].astro`, `src/pages/testing.astro`) carry favicon + OG tags; `src/astro/Head.astro` reads favicon/og image from `SITE` config with prop overrides.
 - Opt-in `.cm-hero__title--caret` modifier for the blinking caret.
+- `src/pages/404.astro` — the site's own error page, so GitHub Pages serves this shell for an unknown path instead of its unbranded default (which has no viewport meta and lays out at 980px on a phone). It carries the same head (inline FOUC guard first, viewport, icons, absolute og:image), the same `<Header>` with the theme toggle and the same `<Footer>` as every other route, says what happened in the site's voice, and links home, the family index and every family from `src/astro/families.ts` (imported, not restated). `dist/404.html` is asserted by `tests/run.mjs` and measured by `tests/verify-v3-markup.py`.
 
 ### Changed
 - Void hook tokens (`src/styles/tokens.css`, `base.css`, `components.css`): the
@@ -101,6 +102,9 @@
 - Artwork images carry intrinsic width/height.
 - `#projects` anchor target added to cards.
 - Hero title no longer clips at 390px.
+- Showcase markup, message list (`src/pages/[...family].astro`): ml10's `</article>` sat after ml11 and after a second actions toolbar, so ml11 (kai's message) was a CHILD of ml10 — priya's file card collapsed to a 26px column (one word per line) and kai's message landed in the reserved actions track, a 16px sliver at 390. ml10 now closes before ml11, every message row is a sibling `<article>` in `.cm-msglist`, and the specimen's tags balance (ten rows, ten closes, no row inside a row).
+- Artwork caption (`.cm-artwork__meta` in the same file): the caption that can overflow was an inline `<span>`, and `text-overflow: ellipsis` applies to a block container only, so "Harbour Lights — watched 62%" was clipped mid-word with no ellipsis. The captions are `<div>`s now, which is the markup the truncating rule expects; the computed display, the hidden-overflow pair and the real overflow are measured at 1440 and 390.
+- `public/video-poster.svg` carried a solid 24px `#e8e8e8` bar down its left edge, which read as a rendering glitch on the video specimen. The bar is gone; the harness samples the decoded poster's pixels either side of x=24.
 
 ### Accessibility
 - Focus-ring geometry driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`, including coarse-pointer tap floors.

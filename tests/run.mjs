@@ -23810,3 +23810,117 @@ check('the showcase renders the sparkline', () => {
 			`a specimen sparkline label names a style, not data: ${label[1]}`);
 	}
 });
+
+/* ============================ fix/v3-markup ============================
+   Four user-visible defects from the live audit of 2026-12-03 (live-audit3):
+   the #msglist specimen never closed ml10, so ml11 was its CHILD; the artwork
+   caption was an inline span, which can never ellipsize; there was no 404
+   document for the host to serve; and the video poster carried a solid bar
+   down its left edge. The browser half of each proof is
+   tests/verify-v3-markup.py. */
+
+check('fix/v3-markup: the msglist specimen nests no message inside another', () => {
+	const page = read('src/pages/[...family].astro');
+	const start = page.indexOf('<section id="msglist"');
+	assert(start >= 0, 'the #msglist specimen is missing');
+	const end = page.indexOf('</section>', start) + '</section>'.length;
+	assert(end > start, 'the #msglist specimen is not closed');
+	// Comments first: a commented-out tag would otherwise be counted.
+	const sec = page.slice(start, end).replace(/<!--[\s\S]*?-->/g, '');
+	// A tag COUNT cannot see this defect - the section had ten <article>
+	// opens and ten closes with ml11 nested inside ml10, and ten and ten
+	// after the fix. Walk the tags with a stack instead, and record the
+	// article depth each message row was opened at.
+	const VOID = new Set(['img', 'br', 'hr', 'input', 'meta', 'link', 'source',
+		'area', 'base', 'col', 'embed', 'param', 'track', 'wbr']);
+	const stack = [];
+	const errors = [];
+	const nested = [];
+	for (const m of sec.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g)) {
+		const tag = m[2].toLowerCase();
+		if (m[1]) {
+			if (VOID.has(tag)) continue;
+			const open = stack.pop();
+			if (!open) errors.push(`</${tag}> with nothing open`);
+			else if (open !== tag) errors.push(`</${tag}> closes <${open}>`);
+		} else if (!VOID.has(tag) && !m[0].endsWith('/>')) {
+			if (tag === 'article' && /cm-msglist__msg/.test(m[0]) && stack.includes('article')) {
+				nested.push(m[0].slice(0, 60));
+			}
+			stack.push(tag);
+		}
+	}
+	assert(errors.length === 0,
+		`the #msglist specimen does not balance: ${errors.slice(0, 3).join('; ')}`);
+	assert(stack.length === 0,
+		`the #msglist specimen leaves ${stack.length} tag(s) open: ${stack.join(', ')}`);
+	assert(nested.length === 0,
+		`${nested.length} message row(s) are inside another message row: ${nested.join(' | ')}`);
+	// The rows are still all there - a fix that deleted ml11 would pass above.
+	const rows = [...sec.matchAll(/<article\b[^>]*class="[^"]*\bcm-msglist__msg\b[^"]*"[^>]*>/g)];
+	assert(rows.length >= 8, `only ${rows.length} message rows in the specimen`);
+});
+
+check('fix/v3-markup: an artwork caption that can overflow is a block box', () => {
+	const page = read('src/pages/[...family].astro');
+	// .cm-artwork__meta truncates with text-overflow, which applies to a
+	// BLOCK container only. A caption written as an inline <span> is clipped
+	// mid-word with no ellipsis, which is how "Harbour Lights — watched 62%"
+	// shipped.
+	const captions = [...page.matchAll(/<(span|div) class="cm-artwork__meta"[^>]*>([^<]*)</g)];
+	assert(captions.length >= 5, `only ${captions.length} artwork captions found`);
+	const inline = captions.filter((m) => m[1] === 'span' && m[2].length > 12);
+	assert(inline.length === 0,
+		`inline caption(s) that can never ellipsize: ${inline.map((m) => m[2]).join(', ')}`);
+	// The rule the markup relies on must still be the truncating one, or the
+	// block caption has nothing to do and the check above is vacuous.
+	const rule = /^\.cm-artwork__meta\s*\{([^}]*)\}/m.exec(compSrc);
+	assert(rule, '.cm-artwork__meta is not defined');
+	assert(/overflow:\s*hidden/.test(rule[1])
+		&& /text-overflow:\s*ellipsis/.test(rule[1])
+		&& /white-space:\s*nowrap/.test(rule[1]),
+		'.cm-artwork__meta no longer truncates, so a block caption proves nothing');
+});
+
+check('fix/v3-markup: the built 404 is the site shell, not the host default', () => {
+	assert(exists('dist/404.html'),
+		'dist/404.html is missing - run `npm run build` before the contract tests');
+	const html = read('dist/404.html');
+	const headEnd = html.indexOf('</head>');
+	assert(headEnd !== -1, 'the built 404 has no </head>');
+	const head = html.slice(0, headEnd);
+	// The same head contract every other page is held to: one INLINE guard,
+	// first, before the charset.
+	const firstScript = /<script\b([^>]*)>([\s\S]*?)<\/script>/.exec(head);
+	assert(firstScript, 'the built 404 head has no inline script at all');
+	assert(!/\bsrc=/.test(firstScript[1]),
+		`the 404 FOUC guard has a src= attribute (${firstScript[1].trim()}); it runs after the stylesheets`);
+	const guardAt = head.indexOf('<script');
+	const charsetAt = head.indexOf('<meta charset');
+	assert(charsetAt === -1 || guardAt < charsetAt,
+		'the 404 FOUC guard must precede <meta charset>, or a light-theme visitor sees a dark flash');
+	assert(/name="viewport"/.test(head),
+		'the 404 has no viewport meta, so a phone lays it out at 980px and scrolls sideways');
+	assert(/<link[^>]*rel="icon"/.test(head), 'the 404 has no icon link');
+	const og = /<meta[^>]*property="og:image"[^>]*content="([^"]+)"/.exec(head);
+	assert(og && /^https?:\/\//.test(og[1]),
+		`the 404 og:image is missing or not absolute: ${og && og[1]}`);
+	assert(/<title>[^<]+<\/title>/.test(head), 'the 404 has no <title>');
+	// The way back in: home, the family index, and every family the rail has.
+	assert(/<a[^>]*href="\/"[^>]*>home<\/a>/.test(html), 'the 404 has no link home');
+	assert(/id="families"/.test(html) && /href="#families"/.test(html),
+		'the 404 has no family index to link to');
+	const missing = FAMILY_LIST.filter((f) => !html.includes(`href="/f/${f}/"`));
+	assert(missing.length === 0,
+		`the 404 does not link every family: ${missing.join(', ')}`);
+});
+
+check('fix/v3-markup: the video poster ships without the left bar', () => {
+	const svg = read('public/video-poster.svg');
+	assert(!/<rect[^>]*width="24"/.test(svg),
+		'the poster still paints a 24px bar (a <rect width="24">) on its left edge');
+	assert(exists('dist/video-poster.svg'),
+		'dist/video-poster.svg is missing - run `npm run build` before the contract tests');
+	assert(read('dist/video-poster.svg') === svg,
+		'dist/video-poster.svg is not the committed poster, so the page and the asset disagree');
+});
