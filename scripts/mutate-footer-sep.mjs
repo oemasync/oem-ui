@@ -94,8 +94,8 @@ const MUTATIONS = [
 		// A rule for markup nobody ships is dead CSS, and the reachability
 		// check exists precisely to refuse it. This also proves that check
 		// still bites after the class was deleted.
-		from: "\tcontent: '·';\n\tcolor: var(--ink-faint);\n\topacity: 0.6;\n\tmargin-left: calc(-1 * var(--space-2));\n\tmargin-right: var(--space-2);\n}\n",
-		to: "\tcontent: '·';\n\tcolor: var(--ink-faint);\n\topacity: 0.6;\n\tmargin-left: calc(-1 * var(--space-2));\n\tmargin-right: var(--space-2);\n}\n.cm-footer__bar { color: var(--ink-faint); margin-right: 1.2em; }\n",
+		from: "\tcontent: '·';\n\tcolor: var(--ink-faint);\n\topacity: 0.6;\n\tmargin-inline-start: calc(-1 * var(--space-2));\n\tmargin-inline-end: var(--space-2);\n}\n",
+		to: "\tcontent: '·';\n\tcolor: var(--ink-faint);\n\topacity: 0.6;\n\tmargin-inline-start: calc(-1 * var(--space-2));\n\tmargin-inline-end: var(--space-2);\n}\n.cm-footer__bar { color: var(--ink-faint); margin-right: 1.2em; }\n",
 		expect: 'every class the library defines is rendered somewhere on the page',
 	},
 	{

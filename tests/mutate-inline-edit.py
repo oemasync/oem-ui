@@ -6,8 +6,9 @@ not a box. Every mutation below removes one piece of that, and each must die
 on the contract check written for it.
 """
 import subprocess, pathlib, re, sys, os
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-C = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
+C = ROOT / "src/styles/components.css"
 SEL_CHECK = {
     'cm-inline': 'the inline-edit display half is an affordance, not a box',
     'cm-inline--wide': 'the inline-edit display half is an affordance, not a box',
@@ -37,7 +38,7 @@ MUTANTS = [
 
 
 def run_suite():
-    r = subprocess.run(['node', 'tests/run.mjs'], cwd='/root/projects/oem-ui',
+    r = subprocess.run(['node', 'tests/run.mjs'], cwd=str(ROOT),
                        capture_output=True, text=True, timeout=900)
     out = re.sub(r'\x1b\[[0-9;]*m', '', r.stdout + r.stderr)
     m = re.search(r'(\d+) passed, (\d+) failed', out)
@@ -48,7 +49,7 @@ def run_suite():
 
 if __name__ == '__main__':
     orig = C.read_text()
-    os.chdir('/root/projects/oem-ui')
+    os.chdir(str(ROOT))
     try:
         base, _ = run_suite()
         if base is None or base != 0:

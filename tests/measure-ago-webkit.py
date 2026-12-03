@@ -28,7 +28,7 @@ only thing that can make the page honest. Three claims, each falsifiable:
    A per-element timer is the exact redundancy this library deletes.
 
 Runs against the LAN preview (Omar's rule: bind 0.0.0.0, verify over the
-LAN). Usage: /root/.venvs/mau/bin/python tests/measure-ago-webkit.py
+LAN). Usage: python3 tests/measure-ago-webkit.py
 """
 from __future__ import annotations
 

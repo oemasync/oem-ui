@@ -7,8 +7,9 @@ gets killed by a different check - the tally still reads green, and nothing
 was proved.
 """
 import subprocess, pathlib, re, sys, shutil, os
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-C = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
+C = ROOT / "src/styles/components.css"
 BACKUP = pathlib.Path('/root/.hermes/cache/scratch/components.css.bak')
 SUITE = ['node', 'tests/run.mjs']
 
@@ -47,7 +48,7 @@ MUTANTS = [
 ]
 
 def run_suite():
-    r = subprocess.run(SUITE, cwd='/root/projects/oem-ui',
+    r = subprocess.run(SUITE, cwd=str(ROOT),
                        capture_output=True, text=True, timeout=900)
     out = re.sub(r'\x1b\[[0-9;]*m', '', r.stdout + r.stderr)
     m = re.search(r'(\d+) passed, (\d+) failed', out)
@@ -60,7 +61,7 @@ def run_suite():
 if __name__ == '__main__':
     orig = C.read_text()
     BACKUP.write_text(orig)
-    os.chdir('/root/projects/oem-ui')
+    os.chdir(str(ROOT))
     try:
         base_fail, out = run_suite()
         if base_fail is None:

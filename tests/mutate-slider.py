@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for tests/verify-slider.py.
 
 Each mutant breaks one claim the harness makes - the inversion, the
@@ -8,23 +8,24 @@ because the harness reads dist, and a survivor means the harness would
 pass on broken code.
 """
 import pathlib, subprocess, sys
+from pathlib import Path
 
-ROOT = pathlib.Path('/root/projects/oem-ui')
-VENV = '/root/.venvs/mau/bin/python'
+ROOT = Path(__file__).resolve().parent.parent
+VENV = sys.executable
 FILES = ['src/styles/components.css', 'src/js/cli-mono.js']
 CSS = 'src/styles/components.css'
 JS = 'src/js/cli-mono.js'
 
 MUTANTS = [
     ('outline does not invert', CSS,
-     '.cm-btn--outline:hover,\n.cm-btn--outline:focus-visible {\n\tbackground: var(--ink);',
+     '.cm-btn--outline:hover,\n.cm-btn--outline:focus-visible {\n\tbackground: var(--control-hover-bg);',
      '.cm-btn--outline:hover,\n.cm-btn--outline:focus-visible {\n\tbackground: var(--bg-2);'),
     ('rail loses its frame', CSS,
      '\tborder: 1px solid var(--line);\n}\ninput.cm-slider::-webkit-slider-thumb {',
      '\tborder: 0;\n}\ninput.cm-slider::-webkit-slider-thumb {'),
     ('thumb is round', CSS,
-     '\tborder: 1px solid var(--bg);\n\tborder-radius: 0;\n}\ninput.cm-slider::-moz-range-track {',
-     '\tborder: 1px solid var(--bg);\n\tborder-radius: 50%;\n}\ninput.cm-slider::-moz-range-track {'),
+     '\tborder-radius: var(--radius);\n\twidth: 10px;\n\theight: var(--cm-slider-thumb-h);\n\tmargin-top: calc((var(--cm-slider-track-h) - var(--cm-slider-thumb-h)) / 2);\n\tbackground: var(--ink);\n\tborder: 1px solid var(--bg);\n}\ninput.cm-slider::-moz-range-track {',
+     '\tborder-radius: 50%;\n\twidth: 10px;\n\theight: var(--cm-slider-thumb-h);\n\tmargin-top: calc((var(--cm-slider-track-h) - var(--cm-slider-thumb-h)) / 2);\n\tbackground: var(--ink);\n\tborder: 1px solid var(--bg);\n}\ninput.cm-slider::-moz-range-track {'),
     ('fill never paints', CSS,
      'linear-gradient(to right,\n\t\t\tvar(--ink) var(--cm-slider, 0%),\n\t\t\ttransparent var(--cm-slider, 0%)),\n\t\tvar(--bg-3);',
      'var(--bg-3);'),

@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """
 Prove the desktop rail stays ONE column in a real browser, at window
 heights that do not fit the index.

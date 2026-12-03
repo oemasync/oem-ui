@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for tests/verify-popover-combobox.py.
 Byte-snapshot restore of CSS and JS, rebuild each time, named failing checks."""
 import pathlib, subprocess, sys
@@ -56,7 +56,7 @@ def harness_run(name, path, old, new):
     path.write_text(src.replace(old, new, 1))
     subprocess.run(['node', '--check', str(JS)], cwd=ROOT, capture_output=True)
     subprocess.run(['npm', 'run', 'build'], cwd=ROOT, capture_output=True)
-    r = subprocess.run(['/root/.venvs/mau/bin/python', str(HARNESS)],
+    r = subprocess.run([sys.executable, str(HARNESS)],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     restore()
     out = r.stdout + r.stderr
@@ -98,7 +98,7 @@ def report(name, outcome, tag=''):
 
 try:
     subprocess.run(['npm', 'run', 'build'], cwd=ROOT, capture_output=True)
-    base = subprocess.run(['/root/.venvs/mau/bin/python', str(HARNESS)],
+    base = subprocess.run([sys.executable, str(HARNESS)],
                           cwd=ROOT, capture_output=True, text=True, timeout=300)
     print('baseline GREEN\n' if base.returncode == 0 else 'baseline RED\n')
     if base.returncode != 0:

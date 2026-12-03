@@ -6,9 +6,10 @@ stacks the grid), so a phone-only check passes forever. The state the bug
 occurs in is DESKTOP, and that is where the proof has to be taken.
 """
 import http.server, socketserver, threading, functools, os, sys, json
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-ROOT = '/root/projects/oem-ui/dist'
+ROOT = Path(__file__).resolve().parent.parent / 'dist'
 # Port 0 asks the kernel for a free one. A fixed port read as "address
 # already in use" on a machine where something else already held it, and
 # a squatter on a known port is also how a probe ends up measuring a

@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for the reading-progress runtime (cmInitProgress).
 
 Every claim the new checks make is inverted here, one at a time, in the
@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 
 MUTANTS = [
     # (name, path, old, new, target)
@@ -30,17 +30,17 @@ MUTANTS = [
      "bar.setAttribute('aria-valuenow', String(pct));",
      "", 'suite'),
     ('the bar never paints at bind time', 'src/js/cli-mono.js',
-     "window.addEventListener('resize', paint, { passive: true });\n\t\t\t\tpaint();",
-     "window.addEventListener('resize', paint, { passive: true });", 'suite'),
+     "cmWhileConnected(bar, window, 'resize', paint, { passive: true });\n\t\t\t\tpaint();",
+     "cmWhileConnected(bar, window, 'resize', paint, { passive: true });", 'suite', 2),
     ('no scroll listener is bound', 'src/js/cli-mono.js',
-     "(src || window).addEventListener('scroll', paint, { passive: true });",
+     "cmWhileConnected(bar, src || window, 'scroll', paint, { passive: true });",
      "", 'suite'),
     ('no resize listener is bound', 'src/js/cli-mono.js',
-     "\t\t\t\twindow.addEventListener('resize', paint, { passive: true });",
-     "", 'suite'),
+     "\t\t\t\tcmWhileConnected(bar, window, 'resize', paint, { passive: true });",
+     "", 'suite', 2),
     ('the rubber-band clamps are gone', 'src/js/cli-mono.js',
      'return pct < 0 ? 0 : pct > 100 ? 100 : pct;',
-     'return pct;', 'suite'),
+     'return pct;', 'suite', 2),
     ('the no-scroll page writes NaN', 'src/js/cli-mono.js',
      'if (max <= 0) return 100;', '', 'suite'),
     ('an orphan bar is written to', 'src/js/cli-mono.js',
@@ -55,11 +55,17 @@ MUTANTS = [
     ('initProgress leaves the handle', 'src/js/cli-mono.js',
      'initProgress: cmInitProgress', 'initProgress: null', 'suite'),
     ('the late-markup observer forgets the bar', 'src/js/cli-mono.js',
-     "'[data-cm-navmenu], [data-cm-progress], .cm-prose-table'",
-     "'[data-cm-navmenu], .cm-prose-table'", 'suite'),
+     "'[data-cm-navmenu], [data-cm-progress], .cm-readbar, .cm-prose-table'",
+     "'[data-cm-navmenu], .cm-readbar, .cm-prose-table'", 'suite'),
+    # Every live bar in ONE mutant. The sweep applies one mutation at a
+    # time, so dropping only the hand-written specimen leaves the
+    # <Progress scroll> bar rendering data-cm-progress and the check
+    # stays green. The from-side therefore spans the whole region that
+    # can render a live bar, and the to-side keeps every wrapper closed
+    # - only the two bars and the now-empty stack go.
     ('the showcase stops shipping a live bar', 'src/pages/[...family].astro',
-     '<div class="cm-progress" data-cm-progress style="--cm-progress:0%"',
-     '<div class="cm-progress" style="--cm-progress:0%"', 'suite'),
+     '<div class="cm-progress" data-cm-progress style="--cm-progress:0%" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Reading progress">\n\t\t\t\t\t\t\t\t\t<span class="cm-progress__fill"></span>\n\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t\t<p class="cm-lede" style="max-width:36ch; margin:0">\n\t\t\t\t\t\t\t\t\tThis bar tracks reading progress of the current page. It sets\n\t\t\t\t\t\t\t\t\t<code>--cm-progress</code> and <code>aria-valuenow</code> in lockstep,\n\t\t\t\t\t\t\t\t\tand clamps to 0–100 even under rubber-band and when nothing needs to scroll.\n\t\t\t\t\t\t\t\t</p>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t</span>\n\t\t\t\t\t\t<span class="cm-spec__val"><code>page (live)</code></span>\n\t\t\t\t\t</div>\n\t\t\t\t</div>\n\n\t\t\t\t<h3 class="cm-kicker">progress component</h3>\n\t\t\t\t<p class="cm-hint">the same bar, rendered through the Astro wrapper: determinate values and a scroll-driven bar.</p>\n\t\t\t\t<div class="cm-stack">\n\t\t\t\t\t<Progress value={33} label="Loading" />\n\t\t\t\t\t<Progress value={66} label="Saving" />\n\t\t\t\t\t<Progress value={100} label="Done" />\n\t\t\t\t\t<Progress scroll label="Reading progress" />\n\t\t\t\t</div>',
+     '<p class="cm-lede" style="max-width:36ch; margin:0">\n\t\t\t\t\t\t\t\t\tThis bar tracks reading progress of the current page. It sets\n\t\t\t\t\t\t\t\t\t<code>--cm-progress</code> and <code>aria-valuenow</code> in lockstep,\n\t\t\t\t\t\t\t\t\tand clamps to 0–100 even under rubber-band and when nothing needs to scroll.\n\t\t\t\t\t\t\t\t</p>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t</span>\n\t\t\t\t\t\t<span class="cm-spec__val"><code>page (live)</code></span>\n\t\t\t\t\t</div>\n\t\t\t\t</div>\n\n\t\t\t\t<h3 class="cm-kicker">progress component</h3>\n\t\t\t\t<p class="cm-hint">the same bar, rendered through the Astro wrapper: determinate values and a scroll-driven bar.</p>\n\t\t\t\t<div class="cm-stack">\n\t\t\t\t</div>', 'suite'),
     ('the fill loses the property it draws from', 'src/styles/components.css',
      'transform: translateX(calc(var(--cm-progress, 0%) - 100%));',
      'transform: translateX(calc(50% - 100%));', 'suite'),
@@ -72,7 +78,7 @@ MUTANTS = [
 SUITE_CMD = 'npm test'
 
 
-def run_check(cmd, timeout=300):
+def run_check(cmd, timeout=1800):
     try:
         r = subprocess.run(cmd, shell=True, cwd=ROOT, capture_output=True,
                            text=True, timeout=timeout)
@@ -84,7 +90,7 @@ def run_check(cmd, timeout=300):
 def build():
     try:
         r = subprocess.run(['npm', 'run', 'build'], cwd=ROOT, capture_output=True,
-                           text=True, timeout=300)
+                           text=True, timeout=1800)
         return r.returncode == 0
     except subprocess.TimeoutExpired:
         return False
@@ -92,10 +98,12 @@ def build():
 
 if '--scan' in sys.argv:
     bad = 0
-    for name, path, old, _new, _t in MUTANTS:
+    for row in MUTANTS:
+        name, path, old, _new, _t = row[:5]
+        want = row[5] if len(row) > 5 else 1
         n = (ROOT / path).read_text().count(old)
-        if n != 1:
-            print(f'  PATTERN ABSENT - {name}: {path} matches {n}')
+        if n != want:
+            print(f'  PATTERN ABSENT - {name}: {path} matches {n}, want {want}')
             bad += 1
     print(f'{len(MUTANTS) - bad}/{len(MUTANTS)} patterns present')
     sys.exit(2 if bad else 0)
@@ -106,7 +114,8 @@ originals = {p: (ROOT / p).read_text() for p in {m[1] for m in MUTANTS}}
 # A sweep killed from outside leaves its mutant in the tree. Detect it
 # BEFORE mutating: a working tree that already contains a mutant's `new`
 # without its `old` is an interrupted run, not a design decision.
-for name, path, old, new, _t in MUTANTS:
+for row in MUTANTS:
+    name, path, old, new, _t = row[:5]
     src = (ROOT / path).read_text()
     if new and new not in old and old not in src and new in src:
         print(f'POISONED TREE: {path} already carries mutant "{name}"')
@@ -134,12 +143,15 @@ assert build(), 'baseline build broke'
 rc, out = run_check(SUITE_CMD)
 assert rc == 0, f'baseline suite not green:\n{out[-2000:]}'
 print('baseline suite green')
-for name, path, old, _new, _t in MUTANTS:
-    assert originals[path].count(old) == 1, f'PATTERN ABSENT: {name}'
+for row in MUTANTS:
+    name, path, old, _new, _t = row[:5]
+    want = row[5] if len(row) > 5 else 1
+    assert originals[path].count(old) == want, f'PATTERN ABSENT: {name}'
 
 killed, survived = [], []
-for name, path, old, new, target in MUTANTS:
-    mutated = originals[path].replace(old, new, 1)
+for row in MUTANTS:
+    name, path, old, new, target = row[:5]
+    mutated = originals[path].replace(old, new)
     assert mutated != originals[path], f'mutant "{name}" was a no-op on write'
     (ROOT / path).write_text(mutated)
     # byte-verify the mutation landed before measuring anything
@@ -151,7 +163,7 @@ for name, path, old, new, target in MUTANTS:
         if not build():
             rc, out, dead = -1, 'build broke under the mutation', True
         else:
-            rc, out = run_check(SUITE_CMD, timeout=300)
+            rc, out = run_check(SUITE_CMD, timeout=1800)
             dead = (rc != 0) or ('FAIL' in out) or ('not ok' in out)
         (killed if dead else survived).append(
             (name, 'BUILD BROKE' if 'build broke' in out else

@@ -51,7 +51,9 @@ MUTANTS = [
     dict(
         n='the override loses the specificity argument (plain :root)',
         file=TOK,
-        old="\t:root,\n\t:root[data-theme='dark'],\n\t:root[data-theme='light'] {",
+        old="\t:root,\n\t:root[data-theme='dark'],\n\t:root[data-theme='light'],\n"
+            "\t[data-cm-style='void'][data-cm-theme='dark'],\n"
+            "\t[data-cm-style='void'][data-cm-theme='light'] {",
         new="\t:root {",
         check='print: the override repeats the theme blocks specificity',
     ),

@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """
 Prove the mobile drawer is ONE column at every viewport height, and that
 every nav link stays inside the panel.

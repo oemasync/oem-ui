@@ -24,7 +24,7 @@ const MUTANTS = [
 	[
 		'drop the --measure token declaration',
 		'src/styles/tokens.css',
-		/--measure:\s*68ch;/,
+		/--measure:\s*68ch;(?=\n\t--measure-narrow: 34ch;\n\t--measure-title: 42ch;\n\n)/,
 		'--measure-REMOVED: 68ch;',
 	],
 	[
@@ -36,8 +36,10 @@ const MUTANTS = [
 	[
 		'replace the token with a literal ch in the component',
 		'src/styles/components.css',
-		/max-width:\s*var\(--measure\);/,
-		'max-width: 68ch;',
+		// The .cm-lede rule, not the .cm-prose-measure one-liner: the
+		// pattern without a leading tab matched both.
+		/\n	max-width: var\(--measure\);/,
+		'\n	max-width: 68ch;',
 	],
 	[
 		'make the split two-column by default (drop the stack)',
@@ -70,7 +72,7 @@ const MUTANTS = [
 	],
 	[
 		'hardcode a measure in the showcase specimen',
-		'src/pages/index.astro',
+		'src/pages/[...family].astro',
 		/style="margin:0;max-width:var\(--measure-narrow\)"/,
 		'style="margin:0;max-width:34ch"',
 	],

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = process.argv[2] || fileURLToPath(new URL('..', import.meta.url));
-const SHOWCASE = join(root, 'src/pages/index.astro');
+const SHOWCASE = join(root, 'src/pages/[...family].astro');
 const ASTRO = join(root, 'src/astro');
 const run = () => spawnSync('node', [join(root, 'tests/run.mjs')], { cwd: root, encoding: 'utf8' });
 
@@ -33,7 +33,10 @@ const MUTATIONS = [
 	{ name: 'drop the <PostHead> import from the showcase', target: RENDER, path: SHOWCASE,
 		from: /import PostHead from '\.\.\/astro\/PostHead\.astro';\n/, to: '' },
 	{ name: 'import <PostHead> but never render it', target: RENDER, path: SHOWCASE,
-		from: /<PostHead[\s\S]*?\/>/, to: '<!-- removed -->' },
+		// The first `<PostHead` in the file is inside the comment above the
+		// specimen, so an unanchored pattern edits the comment and leaves
+		// the real element rendering - a mutant that never lands.
+		from: /<PostHead\n[\s\S]*?\/>/, to: '<!-- removed -->' },
 	{ name: 'exempt every component from the render check', target: RENDER, path: join(root, 'tests/run.mjs'),
 		from: /if \(NOT_RENDERABLE_BY_A_SHOWCASE_PAGE\[f\]\) continue;/,
 		to: 'for (const k of Object.keys(NOT_RENDERABLE_BY_A_SHOWCASE_PAGE)) {}' },

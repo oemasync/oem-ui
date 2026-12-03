@@ -13,8 +13,9 @@ So the balanced band takes an EXPLICIT column count.
 import pathlib
 import re
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-CSS = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
+CSS = ROOT / "src/styles/components.css"
 DASH = pathlib.Path(
     '/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/pages/Dashboard.tsx')
 

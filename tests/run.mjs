@@ -2096,7 +2096,22 @@ check('every text-bearing component is floored on mobile', () => {
 	// A floor in base.css loses the cascade to components.css, which
 	// loads later. The micro-labels are defined in the component layer, so
 	// the floor must exist there too or they render at ~10.5px on a phone.
-	const floored = comp.slice(comp.indexOf('/* ============ mobile type floor'));
+	const floored = (() => {
+		// The floor is ONE media block. Slicing to the end of the file swept
+		// in every later rule that happens to mention the same selector, so
+		// a component dropped from the floor still tested present.
+		const i = comp.indexOf('/* ============ mobile type floor');
+		if (i === -1) return '';
+		const body = comp.slice(i);
+		const open = body.indexOf('@media');
+		if (open === -1) return '';
+		let depth = 0;
+		for (let j = body.indexOf('{', open); j < body.length; j++) {
+			if (body[j] === '{') depth++;
+			else if (body[j] === '}' && --depth === 0) return body.slice(open, j + 1);
+		}
+		return '';
+	})();
 	const must = [
 		'.cm-status__label',
 		'.cm-list-head',
@@ -2105,9 +2120,20 @@ check('every text-bearing component is floored on mobile', () => {
 		'.cm-row__idx',
 		'.cm-row__meta',
 		'.cm-footer__status',
+		// Named, not derived: the exhaustive scan below only flags a rule
+		// that declares a literal under 12px, and every entry here is
+		// floored with max() — so a component silently dropped from the
+		// floor leaves nothing under the threshold to catch. `.cm-copy`
+		// was exactly that gap.
+		'.cm-copy',
+		'.cm-codebar__bar',
 	];
 	for (const sel of must) {
-		assert(floored.includes(sel), `${sel} is not in the mobile type-floor block`);
+		// Match a SELECTOR, not a mention: `.cm-copy` also appears in a
+		// comment inside this block, so a substring test passes on a
+		// component that was actually dropped from the floor.
+		const re = new RegExp('(^|[\\s,>])' + sel.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '(?=[\\s,{:]|$)', 'm');
+		assert(re.test(floored), `${sel} is not in the mobile type-floor block`);
 	}
 	// Containers must be floored too: a child that declares its own
 	// font-size inherits nothing from a floored parent.
@@ -3460,7 +3486,15 @@ check('the showcase declares one section index, and the nav is built from it', (
 	// is a second list of section NAMES, because that is the drift this
 	// check exists to catch. So the assertion is on the derivation, not on
 	// one spelling of it.
-	assert(/links=\{SECTION_ORDER\.map/.test(page) || /SECTION_ORDER\.slice/.test(page),
+	//
+	// The first version of this assert tested for `SECTION_ORDER.slice`
+	// ANYWHERE on the page. A mutant that replaced the nav's own slice with
+	// `['foundation'].map(` still left the index and the group-coverage
+	// loop mentioning SECTION_ORDER, so the check passed while the nav no
+	// longer derived from anything: a presence test wearing a derivation
+	// check's name. Bind the derivation to the binding that feeds the nav.
+	assert(/const links = SECTION_ORDER\.(map|slice)/.test(page)
+		|| /links=\{SECTION_ORDER\.(map|slice)/.test(page),
 		'the nav is not built from SECTION_ORDER, so the two can drift again');
 	assert(/extraLinks/.test(page), 'the external links were dropped from the nav');
 
@@ -3733,7 +3767,13 @@ check('the rail ships as a block scoped above the rail breakpoint', () => {
 	assert(RAIL !== '', 'the rail block is missing from components.css');
 	// Below the breakpoint the header must still be a bar. A rail rule
 	// outside the query would take the phone layout with it.
-	assert(/@media \(min-width: 1000px\)/.test(RAIL),
+	//
+	// The `{` matters: the rail block's own comment discusses the query at
+	// 'block is inside `@media (min-width: 1000px)`', and a bare presence
+	// test was satisfied by that comment - measured: a mutant that rewrote
+	// the REAL query to `min-width: 1px` SURVIVED, because the mention in
+	// the comment still matched.
+	assert(/@media \(min-width: 1000px\) \{/.test(RAIL),
 		'the rail rules are not inside a min-width query, so they apply on a phone');
 });
 
@@ -3747,7 +3787,11 @@ check('the rail is opt-in, so a consumer that did not ask for it is unaffected',
 });
 
 check('the rail width is a token, not a literal', () => {
-	assert(/--rail-w:/.test(TOK), '--rail-w is not declared in tokens.css');
+	// The declaration, not a mention: tokens.css discusses `--rail-w` in a
+	// comment right beside it, and `/--rail-w:/` was satisfied by that
+	// comment - measured: deleting the actual declaration SURVIVED.
+	assert(/^	--rail-w:\s*\d+px;\s*$/m.test(TOK),
+		'--rail-w is not DECLARED in tokens.css (a comment naming it is not a declaration)');
 	assert(/width: var\(--rail-w\)/.test(RAIL),
 		'the rail hardcodes a width instead of reading --rail-w');
 	assert(!/width: 2\d\dpx/.test(RAIL), 'a raw px width crept into the rail');
@@ -6897,7 +6941,20 @@ check('the page cannot scroll sideways on a phone, and the tip is capped', () =>
 	const bare = comp.replace(/\/\*[\s\S]*?\*\//g, '');
 	const tipRules = [...bare.matchAll(/(?:^|[}\s,])\.cm-tooltip__tip\s*\{([^}]*)\}/g)].map((m) => m[1]);
 	assert(tipRules.length >= 2, `found ${tipRules.length} .cm-tooltip__tip blocks; the class is split across two`);
+	// The CAP lives in its own block, further down - the file says so in a
+	// prose comment - while the base box (width: max-content) is the first
+	// block and the variants come last. So the block that must carry the
+	// cap is the non-variant one: the base box or the cap block, never
+	// `.cm-tooltip--start/--end/--below`.
+	const capBlock = tipRules.find(
+		(r) => /max-width:/.test(r) && !/inset-inline-start:\s*(0|auto|100%)/.test(r),
+	) || '';
 	const tip = tipRules.join('\n');
+	assert(capBlock, 'no non-variant .cm-tooltip__tip block carries a width cap');
+	assert(
+		/\d+vw/.test(capBlock),
+		'the base .cm-tooltip__tip cap must be derived from the viewport (a vw fraction), not a bare px value, or it is wrong at every width but the one it was written for',
+	);
 	assert(/max-width:/.test(tip), 'the tip has no width cap');
 	// The cap must be a FRACTION OF THE VIEWPORT, and `vw` is the unit
 	// that says so. This used to demand `100vw` literally, which was
@@ -8498,7 +8555,13 @@ check('the copy button keeps its glyph slot when the label changes', () => {
 	const buttons = built.match(/<button[^>]*data-cm-copy\b[\s\S]*?<\/button>/g) || [];
 	assert(buttons.length > 0, 'the built page has no copy button at all');
 	for (const b of buttons) {
-		assert(/data-cm-copy-label/.test(b),
+		// The runtime resolves the slot with btn.querySelector, which only
+		// sees DESCENDANTS. The button's own data-cm-copy-label attribute is
+		// invisible to that call, so testing the whole element passes on a
+		// button whose rendered slot was deleted — which is exactly the
+		// mutant this check exists to catch.
+		const inner = b.replace(/^<button[^>]*>/, '').replace(/<\/button>$/, '');
+		assert(/<[a-z][^>]*data-cm-copy-label/.test(inner),
 			'a rendered copy button has no [data-cm-copy-label] slot, so the '
 			+ 'runtime textContent write will destroy the glyph it reserves');
 	}
@@ -16825,7 +16888,10 @@ console.log('\ncontract: .cm-msglist (batch 30)');
 		// Modifiers render where they belong, not as a stray class.
 		assert(/class="[^"]*\bcm-msglist__day\b[^"]*"[^>]*role="separator"[^>]*>[\s\S]{0,200}?cm-msglist__daylabel/.test(sec),
 			'the day divider is not the contract\'s separator carrying a __daylabel');
-		assert(/class="[^"]*\bcm-msglist__unread\b[^"]*"[^>]*role="separator"[^>]*>[\s\S]{0,200}?cm-msglist__unreadlabel/.test(sec),
+		// The label must carry WORDS, not merely exist: a divider whose
+		// label renders as an empty span is the rule-alone shape this
+		// check is named for, and the element-only test passed it.
+		assert(/class="[^"]*\bcm-msglist__unread\b[^"]*"[^>]*role="separator"[^>]*>[\s\S]{0,200}?cm-msglist__unreadlabel[^>]*>\s*[^<\s][^<]*</.test(sec),
 			'the unread divider must carry its label as text, not as a rule alone');
 		assert(/class="[^"]*cm-msglist__msg--mention[^"]*"/.test(sec), 'no mention row in the specimen');
 		assert(/class="[^"]*cm-msglist__msg--system[^"]*"/.test(sec), 'no system row in the specimen');
@@ -16835,7 +16901,28 @@ console.log('\ncontract: .cm-msglist (batch 30)');
 		// ONE button in the toolbar. Three is the shape the contract
 		// explicitly refuses, so count them where they render - and the
 		// system note is the only row that carries none.
-		const bars = [...sec.matchAll(/<div class="[^"]*cm-msglist__actions[^"]*"[^>]*>([\s\S]*?)<\/div>/g)];
+		//
+		// Bars are found with the same non-greedy expression the count
+		// has always used - one match per bar, never skipped - and the
+		// body is then extended to the bar's OWN closing tag by depth.
+		// A non-greedy body stops at the first nested `</div>`, so an
+		// EMPTIED bar still matched and its zero buttons read as a bar
+		// with no controls rather than a bar with none.
+		const bars = [...sec.matchAll(/<div class="[^"]*cm-msglist__actions[^"]*"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => {
+			const open = (m[1].match(/<div\b/g) || []).length;
+			const close = (m[1].match(/<\/div>/g) || []).length;
+			if (open <= close) return [m[0], m[1]];
+			const rest = sec.slice(m.index + m[0].length);
+			const re = /<\/div>/g;
+			let extra = 0;
+			let seen = 0;
+			let t;
+			while ((t = re.exec(rest)) && seen < open - close) {
+				seen += 1;
+				extra = t.index + t[0].length;
+			}
+			return [m[0], m[1] + rest.slice(0, extra)];
+		});
 		const toolbarRows = rows.filter((r) => !/cm-msglist__msg--system\b/.test(r.open));
 		assert(bars.length === toolbarRows.length,
 			`${bars.length} action toolbars for ${toolbarRows.length} message rows - every row but the system note carries one`);

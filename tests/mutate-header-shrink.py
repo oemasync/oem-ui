@@ -10,9 +10,10 @@ import pathlib
 import shutil
 import subprocess
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-CSS = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
-GUARD = pathlib.Path('/root/projects/oem-ui/tests/contract-header-shrink.py')
+CSS = ROOT / "src/styles/components.css"
+GUARD = ROOT / 'tests/contract-header-shrink.py'
 BACKUP = pathlib.Path('/tmp/components.css.bak')
 
 original = CSS.read_text()

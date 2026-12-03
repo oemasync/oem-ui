@@ -14,7 +14,7 @@ Reads, per fixture at a phone viewport with a COARSE pointer emulated:
   - the resolved line-height in px (line-height is unitless in the
     library, so it is font-size x ratio - the number a reader feels)
 
-Run: /root/.venvs/mau/bin/python tests/measure-slot-floor.py
+Run: python3 tests/measure-slot-floor.py
 """
 import json
 import sys
