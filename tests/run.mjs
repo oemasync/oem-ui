@@ -23007,12 +23007,15 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 });
 
 /* ================= chart geometry: the radial stays in its card, and
-   the slices are told apart (worker D3: H6, M3) =================
+   the slices are told apart (worker D3: H6, M3; H2 by worker V3a) =====
    Both claims are pure geometry and paint over `chartMarkup()` output,
    so they need no browser: the radial's radius bug was arithmetic in
    the runtime (a band sized 2r/n walked the rings out to 2r, twice the
    radius the plot was sized for, and the chart drew over its card's
-   own border), and the pie's flat disc was one fill for every slice. */
+   own border), and the pie's flat disc was one fill for every slice.
+   V3a/H2 changed the radial from one 0.76*slot wedge at 12 o'clock to
+   concentric full rings whose SWEEP encodes the value, so the sweep
+   assertion below reads the full-turn span, not the old slot. */
 {
 	const ctx = { module: { exports: {} }, window: {} };
 	vm.runInNewContext(runtimeSrc, ctx);
@@ -23066,13 +23069,14 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 	});
 
 	const bands = polarPaths(radial).filter((p) => p.cls === 'slice');
-	check('a radial band encodes its value as the arc SWEEP, not as a length that leaves its slot', () => {
-		// H6, second half. A band that grew radially described a radius
+	check('a radial band encodes its value as the arc SWEEP, not as a length that leaves its ring', () => {
+		// H2 (V3a) / H6. A band that grew radially described a radius
 		// and left the ring it was given; every band keeps one [r0,r1]
-		// and differs only in how far round it runs.
-		const slot = (Math.PI * 2) / 5;
+		// and differs only in how far round it runs. The sweep is the
+		// full-turn span times value/peak (was slot*0.76 for one wedge).
+		const span = Math.PI * 2 * 0.875;
 		const peak = 9;
-		const want = [5, 9, 2, 7, 4].map((v) => slot * 0.76 * (v / peak));
+		const want = [5, 9, 2, 7, 4].map((v) => span * (v / peak));
 		assert(bands.length === 5, `expected 5 bands, got ${bands.length}`);
 		bands.forEach((b, i) => {
 			/* The band's own sweep, from its OUTER arc's chord. The arc is
@@ -23810,3 +23814,98 @@ check('the showcase renders the sparkline', () => {
 			`a specimen sparkline label names a style, not data: ${label[1]}`);
 	}
 });
+
+/* ================= fix/v3-charts (worker V3a): H1 pie sectors, H2 radial bands =================
+   H1: a pie slice with r0=0 must be a CLOSED SECTOR through the centre
+   (M centre L outer-start A … L centre Z). The old code closed with a
+   bare `Z` (a chord), so every slice left the centre triangle unpainted
+   and read as an invisible wedge. These read chartMarkup() output, so
+   they need no browser, and they fail on origin/master's runtime. */
+{
+	const ctx = { module: { exports: {} }, window: {} };
+	vm.runInNewContext(runtimeSrc, ctx);
+	const markup = ctx.module.exports.chartMarkup;
+
+	const pie = markup({
+		type: 'pie', title: 'p', h: 260, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	const pieSlices = [...pie.matchAll(/<path class="cm-chart__slice[^"]*"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+	const nums = (d) => (d.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(Number);
+	check('H1: every pie slice is a closed sector through the centre, not a chord segment', () => {
+		assert(pieSlices.length === 4, `expected 4 slices, got ${pieSlices.length}`);
+		pieSlices.forEach((d, i) => {
+			const cx = 320, cy = 130; // w=640, h=260
+			// The command sequence must be M L A L Z (a radial line in,
+			// an arc, a radial line back to the centre, close).
+			const cmds = (d.match(/[MLAZ]/g) || []).join('');
+			assert(cmds === 'MLALZ', `slice ${i} is "${cmds}", want MLALZ: ${d}`);
+			const ns = nums(d);
+			// ns = [cx,cy, o0x,o0y, rx,ry,rot,large,sweep, o1x,o1y, cx,cy]
+			assert(Math.abs(ns[0] - cx) < 0.01 && Math.abs(ns[1] - cy) < 0.01,
+				`slice ${i} does not start at the centre: ${ns[0]},${ns[1]}`);
+			const o0r = Math.hypot(ns[2] - cx, ns[3] - cy);
+			const o1r = Math.hypot(ns[9] - cx, ns[10] - cy);
+			assert(Math.abs(o0r - o1r) < 0.02 && o0r > 4,
+				`slice ${i} outer radii differ: ${o0r.toFixed(2)} vs ${o1r.toFixed(2)}`);
+			assert(Math.abs(ns[11] - cx) < 0.01 && Math.abs(ns[12] - cy) < 0.01,
+				`slice ${i} does not return to the centre: ${ns[11]},${ns[12]}`);
+		});
+	});
+
+	const donut = markup({
+		type: 'pie', title: 'd', h: 260, innerRadius: 58, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	const donutSlices = [...donut.matchAll(/<path class="cm-chart__slice[^"]*"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+	check('H1: a donut slice (r0>0) keeps its inner arc and is NOT forced through the centre', () => {
+		assert(donutSlices.length === 4, `expected 4 donut slices, got ${donutSlices.length}`);
+		donutSlices.forEach((d, i) => {
+			const cmds = (d.match(/[MLAZ]/g) || []).join('');
+			// Donut = M outer-start A outer-end L inner-end A inner-start Z
+			assert(cmds === 'MALAZ', `donut slice ${i} is "${cmds}", want MALAZ: ${d}`);
+			// Two arcs of DIFFERENT radii: the inner one is r0>0.
+			const radii = (d.match(/A(\d*\.?\d+) \d*\.?\d+/g) || []).map((a) => parseFloat(a.slice(1)));
+			assert(radii.length === 2 && radii[0] > radii[1] + 1,
+				`donut slice ${i} arc radii are ${radii.join(',')}, want outer>inner`);
+		});
+	});
+
+	const radial = markup({
+		type: 'radial', title: 'r', h: 260, series: [{ key: 'a', label: 'A' }],
+		data: [{ x: 'jan', a: 5 }, { x: 'feb', a: 9 }, { x: 'mar', a: 2 },
+			{ x: 'apr', a: 7 }, { x: 'may', a: 4 }],
+	}, 640);
+	const rings = [...radial.matchAll(/<path class="cm-chart__ring"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+	const bands = [...radial.matchAll(/<path class="cm-chart__slice[^"]*"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+	const meanR = (d) => {
+		const cx = 320, cy = 130;
+		// every point on the path, mean distance from the centre
+		const rs = [];
+		for (const seg of d.matchAll(/([MLAZ])([^MLAZ]*)/g)) {
+			const ns = (seg[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(Number);
+			if (seg[1] === 'M' || seg[1] === 'L') {
+				for (let i = 0; i + 1 < ns.length; i += 2) rs.push(Math.hypot(ns[i] - cx, ns[i + 1] - cy));
+			} else if (seg[1] === 'A') {
+				for (let i = 0; i + 6 < ns.length; i += 7) rs.push(Math.hypot(ns[i + 5] - cx, ns[i + 6] - cy));
+			}
+		}
+		return rs.reduce((a, b) => a + b, 0) / rs.length;
+	};
+	check('H2: the radial draws one concentric ring track per row, each at its own radius', () => {
+		assert(rings.length === 5, `expected 5 ring tracks, got ${rings.length}`);
+		const means = rings.map(meanR);
+		for (let i = 1; i < means.length; i++) {
+			assert(means[i] > means[i - 1] + 1,
+				`ring ${i} mean radius ${means[i].toFixed(2)} is not outside ring ${i - 1} ${means[i - 1].toFixed(2)}`);
+		}
+	});
+	check('H2: each radial band sits in its own ring (nested, non-overlapping radii)', () => {
+		assert(bands.length === 5, `expected 5 bands, got ${bands.length}`);
+		const means = bands.map(meanR);
+		for (let i = 1; i < means.length; i++) {
+			assert(means[i] > means[i - 1] + 1,
+				`band ${i} mean radius ${means[i].toFixed(2)} is not outside band ${i - 1} ${means[i - 1].toFixed(2)}`);
+		}
+	});
+}

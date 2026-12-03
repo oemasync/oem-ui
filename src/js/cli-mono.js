@@ -6948,7 +6948,14 @@
 			var i1 = pt(r0, a1), i0 = pt(r0, a0);
 			d += 'L' + i1 + 'A' + r0 + ' ' + r0 + ' 0 ' + large + ' 0 ' + i0 + 'Z';
 		} else {
-			d += 'Z';
+			/* A zero inner radius is a full SECTOR, not a chord segment:
+			   close through the centre (M centre L outer-start A … L
+			   centre Z). The old `d += 'Z'` drew a straight chord from the
+			   outer end back to the outer start, so every slice left the
+			   centre triangle unpainted and a pie read as a ring of
+			   segments around an invisible wedge. */
+			var c = pt(0, a0);
+			d = 'M' + c + 'L' + o0 + 'A' + r1 + ' ' + r1 + ' 0 ' + large + ' 1 ' + o1 + 'L' + c + 'Z';
 		}
 		return d;
 	}
@@ -7013,30 +7020,31 @@
 		   walked the rings out to 2r - twice the radius the plot was
 		   sized for - which is why the chart drew outside its card. */
 		var thick = r / n;
-		var slot = (Math.PI * 2) / n;
+		/* Every band is a full concentric ring, so the chart reads as
+		   nested bands rather than one wedge at 12 o'clock. The old
+		   geometry confined the track AND the value to a single
+		   `slot = 2pi/n` wedge (c0 = -pi/2 - slot/2 …), with no `i*slot`
+		   term, so all n bands sat on top of each other in the same
+		   0.76*slot slice. The sweep now encodes the value against the
+		   full turn, and each band keeps its own [r0, r1]. */
+		var span = Math.PI * 2 * 0.875;
+		var start = -Math.PI / 2;
 		var s = '<g>';
 		for (var i = 0; i < n; i++) {
 			var r0 = thick * i, r1 = r0 + thick;
-			var c0 = -Math.PI / 2 - slot / 2 + slot * 0.12;
-			var c1 = -Math.PI / 2 + slot / 2 - slot * 0.12;
 			var tone = ((i % CHART_TONES + CHART_TONES) % CHART_TONES) + 1;
-			s += '<path class="cm-chart__ring" d="' + chArc(cx, cy, r0, r1, c0, c1) + '"/>';
+			s += '<path class="cm-chart__ring" d="' + chArc(cx, cy, r0, r1, start, start + span) + '"/>';
 			/* The VALUE is the arc's SWEEP, never its radial length: a
-			   band that grew outwards would leave its own slot and
+			   band that grew outwards would leave its own ring and
 			   describe a radius instead of a share. Every band keeps
-			   the same [r0, r1] and differs only in how far round it
-			   runs, which is the one thing a radial bar can encode
-			   without leaving the ring it was given. */
-			var sweep = (slot * 0.76) * (chNum(rows[i][sp.key]) / peak);
+			   its own [r0, r1] and differs only in how far round it
+			   runs, all starting at the same 12 o'clock angle. */
+			var sweep = span * (chNum(rows[i][sp.key]) / peak);
 			/* chArc is (cx, cy, r0, r1, a0, a1) - the radii come
-			   BEFORE the angles. Passing (r0, r1, c0, c0+sweep) put
-			   the radii in the angle slots and the angles in the radius
-			   slots, so every band was drawn at a radius of ~0.1px
-			   centred on (r0, r1): a speck near the top-left corner
-			   instead of a band in its ring. */
+			   BEFORE the angles. */
 			s += '<path class="cm-chart__slice" data-cm-k="' + chEsc(sp.key) + '" data-cm-slice="' + i +
 				'" data-cm-tone="' + tone + '" d="' +
-				chArc(cx, cy, r0 + thick * 0.07, r1 - thick * 0.07, c0, c0 + Math.max(sweep, 0.02)) + '"/>';
+				chArc(cx, cy, r0 + thick * 0.07, r1 - thick * 0.07, start, start + Math.max(sweep, 0.02)) + '"/>';
 		}
 		return s + '</g>';
 	}

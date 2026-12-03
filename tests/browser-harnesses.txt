@@ -13,3 +13,4 @@ verify-status-colour
 measure-builder-webkit
 verify-data-table
 verify-visual-d1
+verify-pie-radial-bands
