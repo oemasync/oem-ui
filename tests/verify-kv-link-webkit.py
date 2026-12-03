@@ -23,10 +23,10 @@ import os
 import sys
 from playwright.sync_api import sync_playwright
 
-URL = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get("OEM_UI_URL", "http://192.168.1.68:4321/")).rstrip("/") + "/f/layout/"
+URL = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get("OEM_UI_URL", "http://127.0.0.1:4321/")).rstrip("/") + "/f/layout/"
 
 JS = """
-() => {
+async () => {
   // The ROW is the pair wrapper <div>: the <a> sits in the <dt> and is
   // stretched over the row (an <a> around dt/dd is an invalid <dl>).
   const rows = [...document.querySelectorAll('.cm-kv--link > div')];
@@ -52,17 +52,61 @@ JS = """
   // them read the pre-scroll rects of rows 2..n: they reported the
   // offsets they had at load, `inView` came back true for rows that were
   // still below the fold, and elementFromPoint - which resolves against
-  // the viewport - hit the sticky header instead of the row. The failure
-  // it produced ("the gap is a hole, hit DIV.cm-header__links") was
-  // about scroll position, not about the component.
-  const out = rows.map((a) => {
+  // the viewport - hit the sticky header instead of the row.
+  //
+  // The site header is `position: sticky; top: 0`, so a row can satisfy
+  // `top >= 0 && bottom <= innerHeight` and still sit completely UNDER the
+  // header. elementFromPoint then returns the header's links and the probe
+  // reports a hole in a row that is perfectly fine. So every row is placed
+  // below the header's own height - not merely inside the viewport.
+  //
+  // `querySelector('.cm-header')` is WRONG here: the page also renders a
+  // `.cm-header.cm-header--rail` FIXTURE, which is `position: fixed;
+  // height: 100vh`, and it comes first in the document. Measuring that one
+  // yields headH = the viewport height, so `clearTop` is below the fold and
+  // no row can ever clear it. The site header is the one carrying
+  // `data-cm-header`, and it is a <header>, not a fixture <div>.
+  //
+  // A header is only a TOP bar when it spans the viewport. At desktop the
+  // site header IS the rail: `position: fixed; height: 100vh`, 231px wide
+  // on the left. Its height is the viewport height, so using it as
+  // `clearTop` puts the target below the fold and no row can ever be on
+  // screen - which is exactly the "no row was on screen" failure. A rail
+  // occupies the left edge, not the top, so it clears nothing vertically.
+  const header = document.querySelector('header.cm-header[data-cm-header]');
+  let headH = 0;
+  if (header) {
+    const hr = header.getBoundingClientRect();
+    if (hr.width >= window.innerWidth * 0.9) headH = hr.height;
+  }
+
+  // Scrolling is ASYNCHRONOUS in this engine: assigning scrollTop returns
+  // immediately and the new value is only observable some frames later
+  // (measured: still 0 at once, 600 about 300ms after). Reading the rect in
+  // the same tick therefore measures the PRE-scroll geometry, which is how
+  // a row that was never under the header came back as
+  // `hit DIV.cm-header__links`. Settle before measuring.
+  const settle = async () => {
+    let last = -1;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((res) => requestAnimationFrame(() => res()));
+      const y = window.scrollY;
+      if (y === last && i > 2) return;
+      last = y;
+    }
+  };
+
+  const out = [];
+  for (const a of rows) {
     // `block: 'center'` is a REQUEST: when the document cannot scroll far
     // enough the browser clamps, and the clamp can leave the row's top on
     // the viewport edge. Scroll by an explicit, clamped amount instead.
     const before = a.getBoundingClientRect();
-    if (before.top < 0 || before.bottom > window.innerHeight) {
-      window.scrollBy({ top: before.top - (window.innerHeight - before.height) / 2, behavior: 'instant' });
+    const clearTop = headH + 8;
+    if (before.top < clearTop || before.bottom > window.innerHeight) {
+      window.scrollBy({ top: before.top - Math.max(clearTop, (window.innerHeight - before.height) / 2), behavior: 'instant' });
     }
+    await settle();
     const r = a.getBoundingClientRect();
     const dt = a.querySelector('dt');
     const dd = a.querySelector('dd');
@@ -80,7 +124,7 @@ JS = """
     const link = a.querySelector('dt > a');
     const hitIsRow = !!hit && !!link && (hit === link || link.contains(hit));
 
-    return {
+    out.push({
       w: +r.width.toFixed(2),
       h: +r.height.toFixed(2),
       // two columns => the value does NOT start where the term starts
@@ -92,11 +136,17 @@ JS = """
       gapHitRow: hitIsRow,
       gapHitTag: hit ? (hit.tagName + '.' + (hit.className || '')) : null,
       inView,
-    };
-  });
+      // recorded so a failure says whether the row was under the header
+      clearOfHeader: r.top >= headH,
+      scrollY: Math.round(window.scrollY),
+    });
+  }
   return { rows: out, count: rows.length };
 }
 """
+# The probe is an async IIFE; `page.evaluate` resolves it, so the value is
+# the object above.
+JS = "(" + JS.strip() + ")()"
 
 
 def main() -> int:
@@ -135,7 +185,13 @@ def main() -> int:
             #    difference between "no target" and "not measurable" is
             #    visible in the output rather than guessed at.
             if r["inView"] and not r["gapHitRow"]:
-                fails.append(f"the gap between term and value is a hole (hit {r['gapHitTag']})")
+                # Name the two causes differently: a row under the sticky
+                # header is a scroll-placement bug in this probe, a row
+                # clear of it is a real hole in the component.
+                why = ("the row is still under the sticky site header"
+                       if not r["clearOfHeader"] else
+                       "the gap between term and value is a hole")
+                fails.append(f"{why} (hit {r['gapHitTag']})")
         ctx.close()
 
         # --- the desktop: the two columns, which a phone cannot see ---
