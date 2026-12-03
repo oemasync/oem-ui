@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for the chart family (batch 25).
 
 Every number here is measured in the engine Omar reads on, at the

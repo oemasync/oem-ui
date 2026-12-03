@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Geometry baseline for the logical-properties conversion (branch b25-logical).
 
 The claim this file exists to prove: converting physical directional CSS

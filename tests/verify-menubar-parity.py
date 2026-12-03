@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Live proof for the six shadcn Menubar parity gaps (batch 28).
 
 Static checks in tests/run.mjs cover the source and the driven runtime;
@@ -16,7 +16,7 @@ House rules honoured here:
     before it), and focus is awaited on the state that carries it rather
     than slept for.
 
-Run:  /root/.venvs/mau/bin/python tests/verify-menubar-parity.py
+Run:  python3 tests/verify-menubar-parity.py
 Env:  MENUBAR_URL to probe a server you started yourself (it must serve
       THIS tree), otherwise a private static server is spawned on dist/
       bound to 0.0.0.0.

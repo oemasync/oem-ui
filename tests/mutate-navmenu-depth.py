@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 23: navigation menu depth.
 
 Byte-exact patterns, pre-checked with --scan, a build in every window
@@ -39,11 +39,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ['npm', 'run', 'build']
 SUITE = ['node', 'tests/run.mjs']
-HARNESS = ['/root/.venvs/mau/bin/python', 'tests/verify-navmenu.py']
+HARNESS = [sys.executable, 'tests/verify-navmenu.py']
 
 JS = 'src/js/cli-mono.js'
 CSS = 'src/styles/components.css'
-ASTRO = 'src/pages/index.astro'
+ASTRO = 'src/pages/[...family].astro'
 
 PATTERNS = [
     # ---- delayed hover: the two constants and the gate ----
@@ -60,9 +60,8 @@ PATTERNS = [
      "window.matchMedia('(hover: hover)').matches", 'suite'),
 
     ('the timer opens even after the pointer has left',
-     JS, "if (bar.__cmNavHoverLast !== trigger || !navFine()) return;",
-     "if (bar.__cmNavHoverLast === trigger && navFine()) return;",
-     'harness'),
+     JS, "if (bar.__cmNavHoverLast !== trigger || !navFine() ||",
+     "if (false || !navFine() ||", 'harness'),
 
     ('the hover stops owning what it opened',
      JS, "bar.__cmNavHoverOwned = 1;",
@@ -187,9 +186,11 @@ PATTERNS = [
      ASTRO, 'data-cm-navmenu-content="#nav-tpl-reference"',
      'data-cm-navmenu-content="#nav-tpl-none"', 'suite+harness'),
 
+    # The shared viewport, not the subpanel: the string without its id
+    # matches both panels, and the harness requires exactly one.
     ('the panel stops declaring itself the viewport',
-     ASTRO, 'popover data-cm-viewport data-state="closed"',
-     'popover data-state="closed"', 'suite+harness'),
+     ASTRO, 'id="nav-viewport" popover data-cm-viewport data-state="closed"',
+     'id="nav-viewport" popover data-state="closed"', 'suite+harness'),
 
     ('the vertical bar stops declaring itself vertical',
      ASTRO, 'data-cm-navmenu data-orientation="vertical"',
@@ -197,14 +198,14 @@ PATTERNS = [
 
     ('the template links at nothing the page has',
      ASTRO, '<template id="nav-tpl-product">\n'
-         '\t\t\t\t\t\t\t<a class="cm-navmenu__link" href="#buttons"',
+         '\t\t\t\t\t\t\t<a class="cm-navmenu__link" href="/f/foundation/#buttons"',
      '<template id="nav-tpl-product">\n'
          '\t\t\t\t\t\t\t<a class="cm-navmenu__link" href="#buttons-x"',
      'harness'),
 ]
 
 
-def run(cmd, timeout=600, capture=True):
+def run(cmd, timeout=1800, capture=True):
     """capture_output must NOT be used on the build: npm's inherited
     stdio lives in pytest's capture machinery and crashes it."""
     p = subprocess.run(cmd, cwd=ROOT, timeout=timeout, capture_output=capture)

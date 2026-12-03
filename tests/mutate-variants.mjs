@@ -30,7 +30,7 @@ const MUTATIONS = [
 		// The reachability check's whole point. Removing a rendered tag
 		// specimen must name the class as dead.
 		name: 'the long-tag specimen is removed from the showcase',
-		file: 'src/pages/index.astro',
+		file: 'src/pages/[...family].astro',
 		from: /<span class="cm-tag">infrastructureascodeverylong<\/span>/,
 		to: '<span class="cm-tag">linux</span>',
 		expectFail: '.cm-tag survives a word too long for its column',
@@ -40,8 +40,10 @@ const MUTATIONS = [
 		// source. `cm-media` appears in both; deleting the markup from the
 		// source and rebuilding must un-render it.
 		name: 'the media specimen is removed from the showcase',
-		file: 'src/pages/index.astro',
-		from: /<figure class="cm-media"[\s\S]*?<\/figure>/,
+		file: 'src/pages/[...family].astro',
+		// EVERY specimen: the check asks that the class is rendered
+		// SOMEWHERE, so dropping one of two figures leaves it satisfied.
+		from: /<figure class="cm-media"[\s\S]*?<\/figure>/g,
 		to: '',
 		expectFail: 'every class the library defines is rendered somewhere on the page',
 	},
@@ -50,8 +52,8 @@ const MUTATIONS = [
 		// live site; the showcase never did, so the rule was unreachable
 		// here. Drop the prop and it goes dark again.
 		name: 'the header loses its extra link (cm-header__icon-link)',
-		file: 'src/pages/index.astro',
-		from: /		extraLinks=\{\[\{ href: 'https:\/\/github.com\/oemasync\/oem-ui', label: 'github' \}\]\}\n/,
+		file: 'src/pages/[...family].astro',
+		from: /			extraLinks=\{\[\{ href: SITE\.github, label: 'github' \}\]\}\n/,
 		to: '',
 		expectFail: 'every class the library defines is rendered somewhere on the page',
 	},
@@ -59,8 +61,8 @@ const MUTATIONS = [
 		// A toast variant rendered only by the runtime never appears in
 		// the served HTML, so a static specimen is the only way to see it.
 		name: 'the static toast --warn specimen is removed',
-		file: 'src/pages/index.astro',
-		from: /<div class="cm-toast cm-toast--warn">[\s\S]*?<\/div>\n\t\t\t\t\t\t<\/span>/,
+		file: 'src/pages/[...family].astro',
+		from: /<div class="cm-toast cm-toast--warn"[^>]*>[\s\S]*?data-cm-toast-close[^<]*<\/button>\n\t\t\t\t\t\t\t<\/div>\n\t\t\t\t\t\t<\/span>/,
 		to: '</span>',
 		expectFail: 'every class the library defines is rendered somewhere on the page',
 	},
@@ -79,7 +81,7 @@ const MUTATIONS = [
 		// warn one. Remove the content and the variant renders blank.
 		name: 'the ok status glyph is emptied',
 		file: 'src/styles/components.css',
-		from: ".cm-status--ok .cm-status__value::before { content: '\\25cf\\00a0'; color: var(--ink-dim); }",
+		from: ".cm-status--ok .cm-status__value::before { content: '\\25cf\\00a0'; color: var(--tone, var(--ink-dim)); }",
 		to: ".cm-status--ok .cm-status__value::before { }",
 		expectFail: 'a variant is only called demonstrated if it differs from its base',
 	},

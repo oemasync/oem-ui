@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Diff two measure-logical-geometry.py dumps. Any delta above float slop is
 a real cascade change on the FULL install - the conversion's own noise floor
 recorded in that script's header is ZERO deltas between two runs of one build."""

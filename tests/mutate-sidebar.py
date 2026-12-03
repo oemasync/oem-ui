@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 20: sidebar.
 
 Byte-exact patterns, pre-checked with --scan, a build in every window
@@ -21,11 +21,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ['npm', 'run', 'build']
 SUITE = ['node', 'tests/run.mjs']
-HARNESS = ['/root/.venvs/mau/bin/python', 'tests/verify-sidebar.py']
+HARNESS = [sys.executable, 'tests/verify-sidebar.py']
 
 JS = 'src/js/cli-mono.js'
 CSS = 'src/styles/components.css'
-ASTRO = 'src/pages/index.astro'
+ASTRO = 'src/pages/[...family].astro'
 
 PATTERNS = [
     # ---- THE bug this batch found: the gesture it must not lose ----
@@ -115,11 +115,11 @@ PATTERNS = [
 
     ('the disclosure flips aria but never hides the content',
      JS, "if (open) panel.setAttribute('hidden', '');",
-     "if (false) panel.setAttribute('hidden', '');", 'harness'),
+     "if (false) panel.setAttribute('hidden', '');", 'harness', 'all'),
 
     ('the disclosure hides but stops telling assistive tech',
      JS, "btn.setAttribute('aria-expanded', open ? 'false' : 'true');",
-     "void open;", 'harness'),
+     "void open;", 'harness', 'all'),
 
     ('the scrim stops closing the sheet',
      JS, "\t\t\t\tscope.setAttribute('data-mobile-open', 'false');\n"

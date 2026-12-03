@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for tests/verify-runtime-parity.py. Each mutant disables
 one runtime behaviour; the WebKit harness must fail on every one.
 Byte-snapshot restore, never git checkout."""
@@ -6,7 +6,7 @@ import pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS = ROOT / 'src/js/cli-mono.js'
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://192.168.1.68:4460/'
 
 MUTANTS = [

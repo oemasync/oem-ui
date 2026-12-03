@@ -65,7 +65,7 @@ const MUTATIONS = [
 	{
 		name: 'the initCopy bind guard is removed',
 		file: 'src/js/cli-mono.js',
-		from: "\t\t\t\tif (btn.dataset.cmCopyBound) return;\n\t\t\t\tbtn.dataset.cmCopyBound = '1';\n",
+		from: "\t\tif (copyDelegated) return;\n\t\tcopyDelegated = true;\n",
 		to: '',
 		expectFail: 'the copy button is bound once, however often init runs again',
 	},
@@ -93,15 +93,15 @@ const MUTATIONS = [
 	{
 		name: 'the code bar stops flattening the pre default it wraps',
 		file: 'src/styles/components.css',
-		from: '\tborder-left: 0;\n\tborder-radius: 0;',
-		to: '\tborder-left: 0;\n\tborder-radius: var(--radius-sm);',
+		from: '\tborder-inline-start: 0;\n\tborder-radius: 0;',
+		to: '	border-inline-start: 0;\n	border-radius: var(--radius-sm);',
 		expectFail: 'the code bar flattens the pre default it wraps',
 	},
 	{
 		name: 'the code bar goes back to asymmetric insets',
 		file: 'src/styles/components.css',
-		from: '	padding: 0 var(--space-2);',
-		to: '	padding: 0 var(--space-2) 0 var(--space-4);',
+		from: 'when every element inside it is correctly placed. */\n	padding: 0 var(--space-2);',
+		to: 'when every element inside it is correctly placed. */\n	padding: 0 var(--space-2) 0 var(--space-4);',
 		expectFail: 'the code bar is symmetric, so the copy button is not hugging the edge',
 	},
 	{
@@ -114,7 +114,7 @@ const MUTATIONS = [
 	{
 		name: 'the copy control stops being a real button',
 		file: 'src/astro/CodeBlock.astro',
-		from: /<button([\s\S]*?)type="button"/,
+		from: /<button\n\t{6}class="cm-btn cm-btn--sm cm-copy"\n\t{6}type="button"/,
 		to: '<span role="button" tabindex="0" data-was-button',
 		expectFail: 'the copy button is a real button a keyboard can reach',
 	},
@@ -127,16 +127,20 @@ const MUTATIONS = [
 	},
 	{
 		name: 'the showcase ships only one copy button',
-		file: 'src/pages/index.astro',
-		from: /\t\t\t\t<CodeBlock\n\t\t\t\t\tid="demo-config"[\s\S]*?`\}\n\t\t\t\t\/>/,
+		file: 'src/pages/[...family].astro',
+		// Every block, not one: the check needs >= 2 distinct targets, so
+		// dropping a single block leaves five and proves nothing.
+		from: /				<CodeBlock\n[\s\S]*?\n				\/>\n/g,
 		to: '',
 		expectFail: 'the showcase demonstrates copy with more than one block',
 	},
 	{
 		name: 'the copy button loses its rendered label slot',
 		file: 'src/astro/CodeBlock.astro',
-		from: 'data-cm-copy-label',
-		to: 'data-cm-nope',
+		// The RENDERED slot, not the attribute on the button: the button's
+		// own attribute is not the slot the runtime writes into.
+		from: '						<span data-cm-copy-label>{label}</span>',
+		to: '						<span>{label}</span>',
 		expectFail: 'the copy button keeps its glyph slot when the label changes',
 	},
 	{

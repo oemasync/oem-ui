@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Measure that a selected day fills its OWN <td> exactly - the claim a
 screenshot cannot settle and a colour check cannot see.
 """

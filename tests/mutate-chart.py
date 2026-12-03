@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for the chart family.
 
 The same rules as tests/mutate-navmenu-sub.py, restated because a proof
@@ -51,10 +51,10 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = Path('/root/.hermes/cache/scratch')
 BUILD = ['npm', 'run', 'build']
 SUITE = ['node', 'tests/run.mjs']
-HARNESS = ['/root/.venvs/mau/bin/python', 'tests/verify-chart.py']
+HARNESS = [sys.executable, 'tests/verify-chart.py']
 
 JS = 'src/js/cli-mono.js'
-ASTRO = 'src/pages/index.astro'
+ASTRO = 'src/pages/[...family].astro'
 
 PATTERNS = [
     # ---- the type can vanish from the dispatcher or from the page ----

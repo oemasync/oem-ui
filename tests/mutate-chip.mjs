@@ -18,7 +18,7 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const p = (f) => join(root, f);
 const COMP = 'src/styles/components.css';
-const SHOW = 'src/pages/index.astro';
+const SHOW = 'src/pages/[...family].astro';
 const BASE = 'src/styles/base.css';
 
 const MUTATIONS = [
@@ -41,8 +41,10 @@ const MUTATIONS = [
 	{
 		name: 'the 12px floor is dropped from .cm-chip',
 		file: COMP,
-		from: /font-size: max\(var\(--min-font\), 0\.7rem\);(\s+line-height: 1\.4;)/,
-		to: 'font-size: 0.7rem;$1',
+		// The floor is a size token now, and the line-height that follows
+		// it is what makes the pattern unique to .cm-chip.
+		from: /font-size: max\(var\(--min-font\), var\(--text-micro\)\);(\s+line-height: 1\.4;)/,
+		to: 'font-size: var(--text-micro);$1',
 		expectFail: 'a state chip cannot fall below the 12px text floor',
 	},
 	{
@@ -120,8 +122,10 @@ const MUTATIONS = [
 		// plain one, so the element is on the page and the case is unproven.
 		name: 'the --warn specimen is rendered as a plain chip',
 		file: SHOW,
-		from: /class="cm-chip cm-chip--warn"/,
-		to: 'class="cm-chip"',
+		// Five warn chips across the showcase; the specimen that proves the
+		// variant is the one in the states section, next to its ok twin.
+		from: /<span class="cm-chip cm-chip--warn">degraded<\/span>/,
+		to: '<span class="cm-chip">degraded</span>',
 		expectFail: 'every chip variant is demonstrated against its own base',
 		skipBuild: true,
 	},

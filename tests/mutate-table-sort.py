@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for tests/verify-table-sort.py.
 
 Each mutant breaks one claim the harness makes. Files are byte
@@ -10,8 +10,8 @@ import pathlib, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS = ROOT / 'src/js/cli-mono.js'
 CSS = ROOT / 'src/styles/components.css'
-PAGE = ROOT / 'src/pages/index.astro'
-PY = '/root/.venvs/mau/bin/python'
+PAGE = ROOT / 'src/pages/[...family].astro'
+PY = sys.executable
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://192.168.1.68:4460/'
 
 MUTANTS = [

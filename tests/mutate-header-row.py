@@ -9,14 +9,15 @@ that silently outranks the block.
 import pathlib
 import subprocess
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-TEST = '/root/projects/oem-ui/tests/contract-header-row.py'
-LIB = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
+TEST = str(ROOT / "tests/contract-header-row.py")
+LIB = ROOT / "src/styles/components.css"
 DASH = pathlib.Path(
     '/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/pages/Dashboard.tsx')
 MET = pathlib.Path(
     '/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src/pages/Metrics.tsx')
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 
 FLEX = '\tdisplay: flex;\n\talign-items: center;\n\tgap: var(--space-3);\n\tmin-width: 0;\n'
 ONELINER = '.cm-head-row__text { min-width: 0; }\n'

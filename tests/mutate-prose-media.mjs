@@ -43,7 +43,7 @@ const MUTANTS = [
 	{
 		name: 'figure keeps the UA inline margin (off the rail)',
 		file: BASE,
-		from: 'video:not([class]) { max-width: 100%; height: auto; display: block; }\n\nfigure { margin: var(--space-6) 0; }',
+		from: 'audio:not([class]) { display: block; max-width: 100%; }\n\nfigure { margin: var(--space-6) 0; }',
 		to: 'video:not([class]) { max-width: 100%; height: auto; display: block; }\n\nfigure { margin: var(--space-6) 40px; }',
 		expect: 'figure does not zero its inline margin',
 	},

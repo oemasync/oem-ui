@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Shoot each .cm-cal specimen on its own, full height, at 390x844.
 """
 import sys, json

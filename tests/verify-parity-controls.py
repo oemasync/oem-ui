@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Verify the button/sheet parity variants in the live WebKit cascade.
 A real showModal() is mandatory: the static gallery specimen has no top layer.
 """

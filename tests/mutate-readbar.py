@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for the reading-progress runtime (cmInitReadbars).
 
 Every claim the new checks make is inverted here, one at a time, in the
@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 
 MUTANTS = [
     # (name, path, old, new, target)
@@ -30,22 +30,22 @@ MUTANTS = [
      "bar.setAttribute('aria-valuenow', String(r));",
      "", 'suite'),
     ('the bar never paints at bind time', 'src/js/cli-mono.js',
-     "\t\t\t\twindow.addEventListener('scroll', paint, { passive: true });\n"
-     "\t\t\t\twindow.addEventListener('resize', paint, { passive: true });\n"
+     "\t\t\t\tcmWhileConnected(bar, window, 'scroll', paint, { passive: true });\n"
+     "\t\t\t\tcmWhileConnected(bar, window, 'resize', paint, { passive: true });\n"
      "\t\t\t\tpaint();",
-     "\t\t\t\twindow.addEventListener('scroll', paint, { passive: true });\n"
-     "\t\t\t\twindow.addEventListener('resize', paint, { passive: true });",
+     "\t\t\t\tcmWhileConnected(bar, window, 'scroll', paint, { passive: true });\n"
+     "\t\t\t\tcmWhileConnected(bar, window, 'resize', paint, { passive: true });",
      'suite'),
     ('no scroll listener is bound', 'src/js/cli-mono.js',
-     "\t\t\t\twindow.addEventListener('scroll', paint, { passive: true });\n"
-     "\t\t\t\twindow.addEventListener('resize', paint, { passive: true });\n"
+     "\t\t\t\tcmWhileConnected(bar, window, 'scroll', paint, { passive: true });\n"
+     "\t\t\t\tcmWhileConnected(bar, window, 'resize', paint, { passive: true });\n"
      "\t\t\t\tpaint();",
-     "\t\t\t\twindow.addEventListener('resize', paint, { passive: true });\n"
+     "\t\t\t\tcmWhileConnected(bar, window, 'resize', paint, { passive: true });\n"
      "\t\t\t\tpaint();", 'suite'),
     ('no resize listener is bound', 'src/js/cli-mono.js',
-     "\t\t\t\twindow.addEventListener('scroll', paint, { passive: true });\n"
-     "\t\t\t\twindow.addEventListener('resize', paint, { passive: true });",
-     "\t\t\t\twindow.addEventListener('scroll', paint, { passive: true });", 'suite'),
+     "\t\t\t\tcmWhileConnected(bar, window, 'scroll', paint, { passive: true });\n"
+     "\t\t\t\tcmWhileConnected(bar, window, 'resize', paint, { passive: true });",
+     "\t\t\t\tcmWhileConnected(bar, window, 'scroll', paint, { passive: true });", 'suite'),
     ('the rubber-band clamps are gone', 'src/js/cli-mono.js',
      'var pct = ((box.scrollTop || 0) / max) * 100;\n'
      '\t\t\t\t\treturn pct < 0 ? 0 : pct > 100 ? 100 : pct;',
@@ -104,7 +104,7 @@ MUTANTS = [
 SUITE_CMD = 'npm test'
 
 
-def run_check(cmd, timeout=300):
+def run_check(cmd, timeout=1800):
     try:
         r = subprocess.run(cmd, shell=True, cwd=ROOT, capture_output=True,
                            text=True, timeout=timeout)
@@ -116,7 +116,7 @@ def run_check(cmd, timeout=300):
 def build():
     try:
         r = subprocess.run(['npm', 'run', 'build'], cwd=ROOT, capture_output=True,
-                           text=True, timeout=300)
+                           text=True, timeout=1800)
         return r.returncode == 0
     except subprocess.TimeoutExpired:
         return False
@@ -124,10 +124,12 @@ def build():
 
 if '--scan' in sys.argv:
     bad = 0
-    for name, path, old, _new, _t in MUTANTS:
+    for row in MUTANTS:
+        name, path, old, _new, _t = row[:5]
+        want = row[5] if len(row) > 5 else 1
         n = (ROOT / path).read_text().count(old)
-        if n != 1:
-            print(f'  PATTERN ABSENT - {name}: {path} matches {n}')
+        if n != want:
+            print(f'  PATTERN ABSENT - {name}: {path} matches {n}, want {want}')
             bad += 1
     print(f'{len(MUTANTS) - bad}/{len(MUTANTS)} patterns present')
     sys.exit(2 if bad else 0)
@@ -138,7 +140,8 @@ originals = {p: (ROOT / p).read_text() for p in {m[1] for m in MUTANTS}}
 # A sweep killed from outside leaves its mutant in the tree. Detect it
 # BEFORE mutating: a working tree that already contains a mutant's `new`
 # without its `old` is an interrupted run, not a design decision.
-for name, path, old, new, _t in MUTANTS:
+for row in MUTANTS:
+    name, path, old, new, _t = row[:5]
     src = (ROOT / path).read_text()
     if new and new not in old and old not in src and new in src:
         print(f'POISONED TREE: {path} already carries mutant "{name}"')
@@ -166,12 +169,15 @@ assert build(), 'baseline build broke'
 rc, out = run_check(SUITE_CMD)
 assert rc == 0, f'baseline suite not green:\n{out[-2000:]}'
 print('baseline suite green')
-for name, path, old, _new, _t in MUTANTS:
-    assert originals[path].count(old) == 1, f'PATTERN ABSENT: {name}'
+for row in MUTANTS:
+    name, path, old, _new, _t = row[:5]
+    want = row[5] if len(row) > 5 else 1
+    assert originals[path].count(old) == want, f'PATTERN ABSENT: {name}'
 
 killed, survived = [], []
-for name, path, old, new, target in MUTANTS:
-    mutated = originals[path].replace(old, new, 1)
+for row in MUTANTS:
+    name, path, old, new, target = row[:5]
+    mutated = originals[path].replace(old, new)
     assert mutated != originals[path], f'mutant "{name}" was a no-op on write'
     (ROOT / path).write_text(mutated)
     # byte-verify the mutation landed before measuring anything
@@ -183,7 +189,7 @@ for name, path, old, new, target in MUTANTS:
         if not build():
             rc, out, dead = -1, 'build broke under the mutation', True
         else:
-            rc, out = run_check(SUITE_CMD, timeout=300)
+            rc, out = run_check(SUITE_CMD, timeout=1800)
             dead = (rc != 0) or ('FAIL' in out) or ('not ok' in out)
         (killed if dead else survived).append(
             (name, 'BUILD BROKE' if 'build broke' in out else

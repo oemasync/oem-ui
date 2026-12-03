@@ -66,8 +66,8 @@ const MUTATIONS = [
 	{
 		name: 'the responsive step is emitted BEFORE the theme block that ties it',
 		file: GEN,
-		from: "\tlines.push('@import \"' + relComponents + '\";');\n\tlines.push('');\n\tlines.push('/* ---- the theme-INDEPENDENT scale, scoped ----');",
-		to: "\tlines.push('@import \"' + relComponents + '\";');\n\tlines.push('');\n\tlines.push(scopedResponsiveTokens());\n\tlines.push('');\n\tlines.push('/* ---- the theme-INDEPENDENT scale, scoped ----');",
+		from: "	lines.push('');\n	for (const line of styleImports(relStyleDir, style)) lines.push(line);\n	if (style) lines.push('');\n	lines.push('/* ---- the theme-INDEPENDENT scale, scoped ----');",
+		to: "	lines.push('');\n	for (const line of styleImports(relStyleDir, style)) lines.push(line);\n	if (style) lines.push('');\n	lines.push(scopedResponsiveTokens());\n	lines.push('');\n	lines.push('/* ---- the theme-INDEPENDENT scale, scoped ----');",
 		expect: 'scoped prose: the responsive step is emitted AFTER',
 	},
 	{
