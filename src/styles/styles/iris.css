@@ -81,6 +81,15 @@
 :where([data-cm-style='iris']) .cm-header__prompt { display: none; }
 
 /* ---------- structural deltas ---------- */
+/* `.cm-btn` is pinned square in components.css, and run.mjs holds that pin:
+   the void button is a zero-length radius and no radius token may appear in
+   the rule. That is void's shape, not the library's, so the style that wants
+   rounded buttons says so here - colourless, logical, and scoped with
+   `:where()` so it only ever ties and source order breaks the tie. Inputs and
+   icon buttons already read `var(--radius)`; this is what keeps the button
+   from being the one control left square. */
+:where([data-cm-style='iris']) .cm-btn { border-radius: var(--radius); }
+
 /* The header brand loses its prompt and its cursor, so the gap the
    stylesheet left between them would otherwise open in front of the
    name. Logical property, keyword value. */

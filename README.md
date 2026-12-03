@@ -1749,6 +1749,36 @@ declared once in `:root` and is the same in both themes. Writing
 consumer that invents its own measure is a second implementation no
 library fix can reach.
 
+### Shape hooks — the values a second LOOK re-values
+
+A style is a second LOOK, and it is independent of the theme. These
+tokens are where the shape lives, so a style re-values them instead of
+restating a component rule. Void's defaults are today's values, so a
+consumer that installs no style sees no change.
+
+| token | void | for |
+|---|---|---|
+| `--font-ui` | `var(--font-mono)` | the chrome face; code sites keep `--font-mono` |
+| `--radius-lg` | `0` | surfaces |
+| `--radius` | `0` | controls |
+| `--radius-sm` | `0` | chips, tags, kbd |
+| `--radius-pill` | `0` | switch, progress, dot, scrollbar |
+| `--label-case` | `uppercase` | label and badge text |
+| `--control-case` | `lowercase` | tabs and segmented options |
+| `--label-track` | `1` | multiplier on a label's letter-spacing |
+| `--control-track` | `1` | multiplier on a control's letter-spacing |
+| `--leading-body` | `1.7` | body copy leading |
+| `--head-weight` | `700` | heading weight |
+| `--font-features` | `normal` | `font-feature-settings` for the whole document |
+| `--primary` / `--primary-fg` | ink / bg | an inverted fill, per theme |
+| `--control-hover-bg` / `--control-hover-fg` | ink / bg | the hover inversion, per theme |
+
+The case and tracking tokens are multipliers and keywords rather than
+lengths: a component writes `calc(0.18em * var(--label-track))`, so
+void's `1` reproduces every literal tracking exactly and a style's `0`
+removes it. The fill pairs are declared per theme block as hex, so the
+suite can grade their contrast.
+
 ### Typeset — `.cm-typeset` (for bare-element markdown)
 
 A styling system for rendered markdown: headings, paragraphs, lists and tables that arrive as BARE elements from a renderer, with no classes on them. Three controls, and every other value DERIVES from them.

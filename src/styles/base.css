@@ -39,7 +39,7 @@ html {
 *::-webkit-scrollbar-track { background: var(--bg-3); }
 *::-webkit-scrollbar-thumb {
 	background: var(--accent-dim);
-	border-radius: 0;
+	border-radius: var(--radius-pill);
 	border: 3px solid var(--bg-3);
 }
 *::-webkit-scrollbar-thumb:hover { background: var(--ink-dim); }
@@ -54,7 +54,8 @@ body {
 	color: var(--ink);
 	font-family: var(--font-body);
 	font-size: var(--text);
-	line-height: 1.7;
+	line-height: var(--leading-body);
+	font-feature-settings: var(--font-features);
 	-webkit-font-smoothing: antialiased;
 	text-rendering: optimizeLegibility;
 }
@@ -84,7 +85,7 @@ a:hover { color: var(--accent-bright); }
 h1, h2, h3, h4, h5, h6 {
 	margin: 0 0 0.6em;
 	color: var(--ink);
-	font-weight: 700;
+	font-weight: var(--head-weight);
 	line-height: 1.25;
 	letter-spacing: var(--tracking-tight);
 }
@@ -117,7 +118,7 @@ code {
 	font-size: 0.9em;
 	background: var(--bg-3);
 	border: 1px solid var(--line);
-	border-radius: 0;
+	border-radius: var(--radius-sm);
 	padding: 0.15em 0.4em;
 	color: var(--ink);
 }
@@ -475,7 +476,8 @@ button:focus-visible,
 	margin: 0;
 	color: var(--ink);
 	font-family: var(--font-body);
-	line-height: 1.7;
+	line-height: var(--leading-body);
+	font-feature-settings: var(--font-features);
 }
 :where([data-cm-theme]),
 :where([data-cm-theme]) *,
@@ -491,7 +493,7 @@ button:focus-visible,
 :where([data-cm-theme]) h6 {
 	margin: 0 0 0.6em;
 	color: var(--ink);
-	font-weight: 700;
+	font-weight: var(--head-weight);
 	line-height: 1.25;
 	letter-spacing: -0.01em;
 }
@@ -506,7 +508,7 @@ button:focus-visible,
 	font-size: 0.9em;
 	background: var(--bg-3);
 	border: 1px solid var(--line);
-	border-radius: 0;
+	border-radius: var(--radius-sm);
 	padding: 0.15em 0.4em;
 	color: var(--ink);
 }
@@ -708,7 +710,7 @@ button {
 input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input),
 textarea:not(.cm-search__input),
 select:not(.cm-search__input) {
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	font-size: max(var(--min-font), 1rem);
 	color: var(--ink);
 	/* `background-color`, NOT the `background` SHORTHAND.
@@ -830,7 +832,7 @@ input[type='radio'] {
 	background: var(--bg-2);
 	cursor: pointer;
 }
-input[type='checkbox'] { border-radius: 0; }
+input[type='checkbox'] { border-radius: var(--radius-sm); }
 /* Half the box in px, not 50%. WebKit resolves a percentage radius against
    the border box, so a 1px border on a 16.8px control rounds the curve
    unevenly and the circle paints as an OVAL on iOS Safari. A fixed px
@@ -891,7 +893,7 @@ input[type='radio']:checked {
 /* the label is the tap target, so a phone-sized hit area is the text row */
 label { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 fieldset { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-4); margin: 0; }
-legend { padding: 0 var(--space-2); color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.12em; }
+legend { padding: 0 var(--space-2); color: var(--ink-dim); text-transform: var(--label-case); letter-spacing: calc(0.12em * var(--label-track)); }
 
 /* ============ touch ergonomics ============
    Phones get a coarse pointer, so every interactive element must clear
