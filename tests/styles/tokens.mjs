@@ -47,6 +47,26 @@ function assert(cond, msg) {
 	if (!cond) throw new Error(msg || 'assertion failed');
 }
 
+/* ================= is a hook actually READ? =================
+ * A substring search for `var(--hook)` answers the wrong question: a
+ * commented-out declaration, or a selector that happens to name the hook,
+ * both contain the text and neither consumes anything. The hook has to sit
+ * in a DECLARATION - a property on the left of a colon, the var() in its
+ * value - in source with the comments taken out.
+ *
+ * One predicate, two callers: the consumer check below, and the self-test
+ * that proves a commented var() does not satisfy it. */
+const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ');
+
+/** Does `src` hold a declaration whose value reads `var(--hook)`? */
+function declaresVar(src, hook) {
+	const want = `var(${hook})`;
+	for (const m of stripComments(src).matchAll(/([^{};]+):([^;{}]*)/g)) {
+		if (m[2].includes(want)) return true;
+	}
+	return false;
+}
+
 /* ================= contrast math (WCAG 2.1) ================= */
 const srgb = (h) => {
 	const x = h.replace('#', '');
@@ -647,9 +667,43 @@ check('every hook iris re-values is read by a component', () => {
 	const base = readFileSync(join(ROOT, 'src/styles/base.css'), 'utf8');
 	const comp = readFileSync(join(ROOT, 'src/styles/components.css'), 'utf8');
 	const consumers = base + '\n' + comp;
-	const unread = IRIS_HOOKS.filter((n) => !consumers.includes(`var(${n})`));
+	const unread = IRIS_HOOKS.filter((n) => !declaresVar(consumers, n));
 	assert(unread.length === 0,
 		`hook(s) iris re-values but no component reads: ${unread.join(', ')}`);
+});
+
+check('the primary and control-hover pairs are the void ink/bg inversion in all four blocks', () => {
+	// Void's primary IS the ink inversion, and its hover fill is the same
+	// inversion - that is what makes a hover readable in both themes. A block
+	// that re-values one without the other paints white on near-white.
+	for (const k of ['dark', 'light', 'scoped-dark', 'scoped-light']) {
+		const d = voidBlocks[k].decls;
+		for (const [pair, bg] of [[['--primary', '--control-hover-bg'], '--ink'],
+			[['--primary-fg', '--control-hover-fg'], '--bg']]) {
+			for (const n of pair) {
+				assert(d[n] !== undefined, `${k} does not declare ${n}`);
+				assert(d[n] === d[bg],
+					`${k}: ${n} is ${d[n]}, but ${bg} is ${d[bg]}`);
+			}
+		}
+	}
+});
+
+check('self-test: a commented-out var(--hook) is not a consumer', () => {
+	// The check above is only worth its name if it can FAIL. A hook that
+	// appears solely inside a comment, or only in a selector, consumes
+	// nothing - and a plain substring search would pass both.
+	const hook = '--font-features';
+	assert(declaresVar('.cm-x { font-feature-settings: var(--font-features); }', hook),
+		'a real declaration must satisfy the predicate');
+	assert(!declaresVar('.cm-x { /* font-feature-settings: var(--font-features); */ }', hook),
+		'a commented-out declaration must NOT satisfy the predicate');
+	assert(!declaresVar('.cm-x /* var(--font-features) */ { color: red; }', hook),
+		'a var() in a comment must NOT satisfy the predicate');
+	assert(!declaresVar('.cm-x:hover { color: red; }', hook),
+		'a selector that does not name the hook must NOT satisfy the predicate');
+	assert(!declaresVar('.cm-x { color: var(--ink); }', hook),
+		'an unrelated var() must NOT satisfy the predicate');
 });
 
 check('mutation: a broken iris palette is rejected, and by a named assertion each time', () => {

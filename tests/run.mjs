@@ -1539,8 +1539,12 @@ check('the house corner tokens and component declarations stay sharp', () => {
 	// rounded one level down.
 	const voidBlock = /:root\[data-cm-style='void'\][^{]*\{([^}]*)\}/.exec(tokens);
 	assert(voidBlock, 'tokens.css has no [data-cm-style=\'void\'] block');
+	// Comments out of the BLOCK too: `tokens` above is stripped, but a
+	// commented-out `--radius: 0;` inside the block would satisfy the test
+	// below while declaring nothing.
+	const voidDecls = voidBlock[1].replace(/\/\*[\s\S]*?\*\//g, ' ');
 	for (const name of ['radius', 'radius-sm', 'radius-lg', 'radius-pill']) {
-		assert(new RegExp(`--${name}:\\s*0(?:[a-z]+)?\\s*;`).test(voidBlock[1]),
+		assert(new RegExp(`--${name}:\\s*0(?:[a-z]+)?\\s*;`).test(voidDecls),
 			`the void block must keep --${name} zero (sharp)`);
 	}
 	for (const path of ['src/styles/base.css', 'src/styles/components.css']) {
