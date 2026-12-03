@@ -516,6 +516,20 @@
 	   402px phone still gives the message the majority of the row. */
 	--msglist-gutter: 3.75rem;
 	--msglist-avatar: 2.5rem;
+	/* The narrow-screen pair. MEASURED at 390px: the 60px stamp column
+	   plus the 40px avatar left the message 144px of a 284px row, so a
+	   phone gave a third of the row to chrome. Under --msglist-narrow
+	   the stamp column steps down and the text takes the majority. */
+	--msglist-gutter-narrow: 2.5rem;
+	--msglist-avatar-narrow: 2rem;
+
+	/* The attachment type badge. A 22px square (half of --tap) cannot
+	   hold a three-letter label at --text-micro: MEASURED, "CSV" and
+	   "PNG" touched or overflowed their own border. The badge is a
+	   LABEL, not a tap target, so it is floored at the width its text
+	   needs and only the height stays on the half-tap. */
+	--attach-media-min: calc(var(--tap) * 0.75);
+	--attach-media-pad: var(--space-1);
 
 	/* ---- compare view ------------------------------------------
 	   The block-size of one frame in /compare/<family>/. A family page
@@ -670,6 +684,31 @@
 	   and over #fafafa does not hide the page by the same amount. */
 	--scrim: rgba(0, 0, 0, 0.72);
 
+	/* ---- on-scrim ink (dark) -------------------------------------
+	   Content that sits on a scrim is on an ALWAYS-DARK wash, in both
+	   themes, so it cannot use the theme ink: light's --ink is #111 and
+	   the wash under it is #242424, MEASURED at 1.06:1 on the artwork
+	   overlay. These are the fixed on-media values - the dark ramp,
+	   named for the surface they are read on rather than for a theme -
+	   and a second LOOK re-values them like any other colour. */
+	--on-scrim: #e8e8e8;
+	--on-scrim-dim: #9c9c9c;
+	--on-scrim-line: #262626;
+	/* The status hues as they read ON a scrim: the dark theme's own
+	   values, because the wash is dark in both themes. */
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #ff7b72;
+	--on-scrim-info: #79b8ff;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+	--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+
 	/* selection */
 	--selection-bg: rgba(255, 255, 255, 0.14);
 
@@ -771,6 +810,26 @@
 	   dialog from the page. 0.72 of black over a near-white page reads
 	   as a dark panel with a hole in it, so light needs its own value. */
 	--scrim: rgba(24, 24, 24, 0.42);
+
+	/* On-scrim ink is the SAME in both themes: the wash is dark either
+	   way, so the readable ink on it is light either way. */
+	--on-scrim: #e8e8e8;
+	--on-scrim-dim: #9c9c9c;
+	--on-scrim-line: #262626;
+	/* The status hues as they read ON a scrim: the dark theme's own
+	   values, because the wash is dark in both themes. */
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #ff7b72;
+	--on-scrim-info: #79b8ff;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+	--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
 
 	--selection-bg: rgba(0, 0, 0, 0.12);
 
@@ -878,6 +937,23 @@
 	--shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
 	--shadow-card: 0 20px 50px -24px rgba(0, 0, 0, 0.8);
 	--scrim: rgba(0, 0, 0, 0.72);
+	--on-scrim: #e8e8e8;
+	--on-scrim-dim: #9c9c9c;
+	--on-scrim-line: #262626;
+	/* The status hues as they read ON a scrim: the dark theme's own
+	   values, because the wash is dark in both themes. */
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #ff7b72;
+	--on-scrim-info: #79b8ff;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+	--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
 	--selection-bg: rgba(255, 255, 255, 0.14);
 
 	/* ---- sidebar colors (dark) -----------------------------------
@@ -971,6 +1047,23 @@
 	--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
 	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
 	--scrim: rgba(24, 24, 24, 0.42);
+	--on-scrim: #e8e8e8;
+	--on-scrim-dim: #9c9c9c;
+	--on-scrim-line: #262626;
+	/* The status hues as they read ON a scrim: the dark theme's own
+	   values, because the wash is dark in both themes. */
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #ff7b72;
+	--on-scrim-info: #79b8ff;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+	--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
 	--selection-bg: rgba(0, 0, 0, 0.12);
 
 	/* ---- sidebar colors (light) ----------------------------------
@@ -1073,6 +1166,21 @@
 		   two-theme set at two. A scrim never paints on paper - its
 		   backdrop is a hidden dialog - so this is consistency, not ink. */
 		--scrim: rgba(24, 24, 24, 0.42);
+		--on-scrim: #e8e8e8;
+		--on-scrim-dim: #9c9c9c;
+		--on-scrim-line: #262626;
+		--on-scrim-ok: #4ade80;
+		--on-scrim-warn: #facc15;
+		--on-scrim-err: #ff7b72;
+		--on-scrim-info: #79b8ff;
+		--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+		--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+		--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+		--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+		--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+		--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+		--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+		--on-scrim-info-line: rgba(121, 184, 255, 0.4);
 		--dot-grid: none;
 		--scanline: none;
 	}

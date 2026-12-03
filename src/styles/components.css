@@ -300,7 +300,15 @@
    own scrollport without asking every call site for a `.cm-table-wrap`.
    The showcase's own tables use the wrap because they are panels; a table
    in a paragraph is content the author typed, so the library handles it. */
-.cm-prose table {
+/* A table the author typed that CANNOT fit still has to be able to
+   scroll, and `display: block` is the standard way to give a table its
+   own scrollport without asking every call site for a `.cm-table-wrap`.
+   But it also defeats `table-layout: fixed` on `.cm-prose-table`, whose
+   `width: 100%` is then advisory again: MEASURED, that table laid its
+   cells out at 1071px inside a 780px box with no visible scrollbar and
+   the last column clipped mid-word. So the block treatment is for a
+   BARE table only; the component keeps the table layout it declares. */
+.cm-prose table:not(.cm-prose-table) {
 	display: block;
 	overflow-x: auto;
 	max-width: 100%;
@@ -739,7 +747,18 @@
 	min-height: var(--tap);
 }
 .cm-spec__row:last-child { border-bottom: 0; }
-.cm-spec__label { flex: 0 0 6.5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The label sizes to its CONTENT, floored at the old 6.5rem so a column
+   of labels still lines up. A fixed 6.5rem could not hold a 15-character
+   identifier: MEASURED at 1440 the breadcrumb chips wrapped mid-token
+   ("cm-" / "crumbs__li…") and clipped with an ellipsis. `flex: 0 0 auto`
+   plus a min-width is the pair that grows for a long label and never
+   shrinks below the shared floor. */
+.cm-spec__label {
+	flex: 0 0 auto;
+	min-width: 6.5rem;
+	max-width: 100%;
+	overflow-wrap: break-word;
+}
 .cm-spec__sample { flex: 1; min-width: 0; line-height: 1.1; }
 .cm-spec__sample--display { line-height: var(--leading-display); }
 .cm-spec__val { flex: 0 0 auto; text-align: end; min-width: 0; overflow-wrap: break-word; }
@@ -1379,6 +1398,23 @@ button.cm-row--on:hover {
 }
 
 /* A meta slot is a fixed, unshrinkable strip by default - correct for a
+   label beside a control. It is wrong for a meta PARAGRAPH: an
+   instruction written as `<p class="cm-row__meta">` is prose, and nowrap
+   plus ellipsis cut it to one line with no way to read the rest. The
+   element selector is the whole discriminator - every call site that
+   wants a strip uses a span, every one that writes a sentence uses a p -
+   so no call site has to change and no strip loses its fixed slot. */
+p.cm-row__meta {
+	white-space: normal;
+	overflow: visible;
+	text-overflow: clip;
+	/* A prose block in a column row wants the measure, not the strip's
+	   intrinsic width. */
+	flex: 1 1 auto;
+	max-width: var(--measure-narrow);
+}
+
+/* A meta slot is a fixed, unshrinkable strip by default - correct for a
    status or a timestamp, and it is why the body carries
    `overflow: hidden`. But a meta slot that holds a CONTROL (a scheme
    <select>, an inline edit) cannot be unshrinkable: the body clipped it
@@ -1398,6 +1434,21 @@ button.cm-row--on:hover {
 	align-items: center;
 	gap: var(--space-2);
 
+}
+/* An INSTRUCTION is prose, not a status strip: it is several sentences
+   long and it used the nowrap meta slot, so it truncated to one line
+   with an ellipsis - MEASURED, the shortcuts hint ended at "…a local
+   scope fires only w…" with its `code` chips 2300px to the right inside
+   the clipped line. Same normalisation as --wrap, but a BLOCK: a
+   paragraph that wraps must not also be a flex row that centres its
+   wrapped lines. */
+.cm-row__meta--prose {
+	white-space: normal;
+	flex: 1 1 auto;
+	min-width: 0;
+	display: block;
+	overflow: visible;
+	text-overflow: clip;
 }
 .cm-row__meta--wrap > * { min-width: 0; }
 .cm-row__meta--wrap > * { min-width: 0; }
@@ -4011,8 +4062,13 @@ button.cm-row--on:hover {
 		flex-wrap: nowrap;
 		align-items: stretch;
 	}
-	.cm-js .cm-header__links { display: none; }
-	.cm-js .cm-header__links[data-open] { display: flex; }
+	/* The grouped-rail FIXTURE is a real `.cm-header--rail` shrunk into a
+	   specimen well, and this collapse is the site chrome's, not the
+	   component's: MEASURED at 390px the in-page "[NAV] nested list"
+	   specimen rendered as an empty box because every link in it was
+	   display:none. The fixture opts out by name. */
+	.cm-js .cm-header:not([data-cm-grouped-rail-fixture]) .cm-header__links { display: none; }
+	.cm-js .cm-header:not([data-cm-grouped-rail-fixture]) .cm-header__links[data-open] { display: flex; }
 	.cm-header__link,
 	.cm-header__link:first-child {
 		display: flex;
@@ -4118,7 +4174,12 @@ button.cm-row--on:hover {
 /* A crisp hairline box on the panel surface: the control reads as a
    machined field, and the strong rule on hover/focus/invalid is the
    only thing that changes. */
-.cm-field input:not([type='checkbox']):not([type='radio']):not([type='range']),
+/* `.cm-search__input` is excluded by name: this rule is (0,4,1) and its
+   shorthand `padding` beat the search's own inline-start gutter, so the
+   `$` glyph sat ON the first letter of the placeholder - MEASURED,
+   padding-left 8px with the glyph at +12px. The search's gutter is
+   derived from the icon and cannot be restated here. */
+.cm-field input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input),
 .cm-field textarea,
 .cm-field select {
 	background: var(--panel);
@@ -5842,14 +5903,34 @@ dialog.cm-dialog--spec:not([open]) {
 .cm-artwork__overlay > * {
 	pointer-events: auto;
 }
+/* Overlay content is read on the scrim, not on the theme: the wash is
+   dark in both themes, so the ink is the fixed on-scrim ramp. MEASURED
+   with the theme ink: light's #111 on the #242424 poster under the
+   wash was 1.06:1, i.e. invisible. */
 .cm-artwork__meta {
 	font-size: max(var(--min-font), var(--text-xs));
 	line-height: 1.3;
-	color: var(--ink);
+	color: var(--on-scrim);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	min-width: 0;
+}
+/* A chip inside the overlay carries its own tone; on a scrim that tone
+   is the on-scrim hue, not the theme's. The setter is all `:where()` and
+   sets nothing but the three tone properties, so `data-cm-chroma='off'`
+   still beats it and the reader below is the one that paints. */
+:where(.cm-artwork__overlay .cm-chip) {
+	--tone: var(--on-scrim-ok);
+	--tone-soft: var(--on-scrim-ok-soft);
+	--tone-line: var(--on-scrim-ok-line);
+}
+/* The reader: the same pair the ordinary chip takes, on the on-scrim
+   tints. Zero specificity, so a drawn mark above it still wins. */
+:where(.cm-artwork__overlay .cm-chip) {
+	color: var(--tone, var(--on-scrim));
+	background-color: var(--tone-soft, transparent);
+	border-color: var(--tone-line, var(--on-scrim-line));
 }
 
 /* ---------- cards ----------
@@ -9145,18 +9226,20 @@ input.cm-slider:disabled {
 /* ---------- scroll-fade: the scrollport fades its own edges ----------
    shadcn's utils/scroll-fade in house CSS - and its ZERO JS holds
    literally: animation-timeline: scroll(self ...) maps the element's
-   OWN scroll position onto one registered number, --sf-p, and the mask
-   stops are calc() formulas over it. At rest (--sf-p: 0) the top/start
-   is crisp and the end fades - the "there is more" hint. Mid-scroll
-   both edges fade. At the end the end is sharp again and the top
-   fades: every cut edge is visible exactly when content is cut there.
+   OWN scroll position onto TWO registered numbers, --sf-s and --sf-e,
+   one per edge, and the mask stops are calc() formulas over them. At
+   rest BOTH are 0 and both edges are crisp. Scrolling forward drives
+   the start edge to 1 and the end edge back to 0; scrolling back does
+   the reverse. Every cut edge is faded exactly when content is cut
+   there - and a box that does not scroll fades nothing.
 
-   @property --sf-p is load-bearing: custom properties do not
-   interpolate without registration, so without it the keyframes would
+   @property --sf-s / --sf-e are load-bearing: custom properties do not
+   interpolate without registration, so without them the keyframes would
    flip discretely at 50% scroll instead of sliding. The @supports gate
-   keeps non-timeline engines on the STATIC rest-state fade - the
-   affordance ships; only the scroll-linkage is lost. (The fallback is
-   free: --sf-p rests at 0 and nothing animates.)
+   keeps non-timeline engines on the STATIC rest state, which is now no
+   fade at all: an engine without scroll timelines simply never hints,
+   rather than fading an edge that has nothing behind it. (The fallback
+   is free: both properties rest at 0 and nothing animates.)
 
    Sizes: --fade-size, default min(12%, 40px) - shadcn's 12% with the
    40px cap so a huge box does not fade a quarter of itself. The px
@@ -9164,37 +9247,54 @@ input.cm-slider:disabled {
    know an arbitrary scroll-fade-<n> class name; the var is the real
    knob. MEASURED need: access-log is 806px inside a 308px scroll box
    with no visible scrollbar - a mask on the scrollport IS the hint. */
-@property --sf-p { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --sf-s { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --sf-e { syntax: "<number>"; inherits: true; initial-value: 0; }
 .cm-scroll-fade,
 .cm-scroll-fade-y {
+
 	--fade-size: min(12%, 40px);
-	--sf-p: 0;
+
+	/* BOTH edges rest SHARP, and that is the whole point of two
+	   properties where there used to be one. A single --sf-p resting at
+	   0 meant "the end edge is faded", so a box with nothing to scroll -
+	   where the scroll timeline is inactive and the base state is all
+	   there is - faded its last --fade-size of content for ever.
+	   MEASURED on the surfaces table: clientWidth 818 = scrollWidth 818,
+	   --sf-p 0, and the TOUCHES column invisible. With one property per
+	   edge, 0 is sharp and 1 is faded, so only an edge that actually has
+	   hidden content is ever driven to 1. */
+	--sf-s: 0;
+	--sf-e: 0;
 	-webkit-mask-image: linear-gradient(to bottom,
-		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
-		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
-		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)),
-		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)));
+		transparent calc(var(--sf-s, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
+		black calc(var(--sf-s, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
+		black calc(100% - var(--sf-e, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)),
+		transparent calc(100% - var(--sf-e, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)));
 	mask-image: linear-gradient(to bottom,
-		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
-		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
-		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)),
-		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)));
+		transparent calc(var(--sf-s, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
+		black calc(var(--sf-s, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-top-k, 1)),
+		black calc(100% - var(--sf-e, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)),
+		transparent calc(100% - var(--sf-e, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-bot-k, 1)));
 }
 .cm-scroll-fade-x {
 	--fade-size: min(12%, 40px);
-	--sf-p: 0;
+	--sf-s: 0;
+	--sf-e: 0;
 	-webkit-mask-image: linear-gradient(to right,
-		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
-		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
-		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)),
-		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)));
+		transparent calc(var(--sf-s, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
+		black calc(var(--sf-s, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
+		black calc(100% - var(--sf-e, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)),
+		transparent calc(100% - var(--sf-e, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)));
 	mask-image: linear-gradient(to right,
-		transparent calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
-		black calc(var(--sf-p, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
-		black calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)),
-		transparent calc(100% - (1 - var(--sf-p, 0)) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)));
+		transparent calc(var(--sf-s, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
+		black calc(var(--sf-s, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-s-k, 1)),
+		black calc(100% - var(--sf-e, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)),
+		transparent calc(100% - var(--sf-e, 0) * var(--fade-size, min(12%, 40px)) * var(--sf-e-k, 1)));
 }
-@keyframes cm-sf { from { --sf-p: 0; } to { --sf-p: 1; } }
+/* The sweep, in the two-property state space: the start edge fades in
+   while the end edge fades out. An inactive timeline leaves both at
+   their initial 0, which is the no-fade rest this component now has. */
+@keyframes cm-sf { from { --sf-s: 0; --sf-e: 1; } to { --sf-s: 1; --sf-e: 0; } }
 /* Two RULES on purpose: WebKit parses `animation-timeline` as a
    longhand but rejects it inside the `animation` shorthand, and the
    minifier folds longhands together when they share a rule - which
@@ -9229,38 +9329,59 @@ input.cm-slider:disabled {
 	animation: none;
 }
 
-/* ---------- shimmer: a currentColor sweep clipped to the glyphs ----------
-   The gradient is built from currentColor (highlight = a color-mix
-   toward white), so the text is fully readable at EVERY frame and in
-   every state - the sweep is an addition, never the thing keeping the
-   words alive. That is also why the whole rule lives inside a
-   @supports gate: color: transparent without background-clip: text
-   would be invisible text, the classic shimmer failure. --none restores
-   plain text; reduced motion disables the sweep in the ONE RM block. */
+/* ---------- shimmer: an ink sweep clipped to the glyphs ----------
+   The gradient is built from --shimmer-ink, NOT currentColor, and the
+   text keeps its own colour: the fill is made transparent with
+   -webkit-text-fill-color, which leaves `color` alone. Both halves of
+   that are corrections. MEASURED with the old rule: `color: transparent`
+   on the element made every currentColor IN ITS OWN background-image
+   resolve to transparent too, so the text was invisible in both themes
+   and the sweep animated a blank. And the composer/attachment shimmers
+   only stayed readable because a more specific rule overrode `color` -
+   which also froze the animation, so they never shimmered at all.
+
+   --shimmer-ink is declared HERE, on the element, from the token the
+   surrounding context already uses; a component that sets its own
+   `color` re-points the sweep by setting --shimmer-ink beside it. The
+   highlight is a color-mix toward --bg rather than toward white, so it
+   is a lift in the DARK theme and a darkening in the light one - one
+   rule, visible on both. The whole thing stays inside a @supports gate:
+   text-fill-color without background-clip: text would be invisible
+   text, the classic shimmer failure. --none restores plain text;
+   reduced motion and forced colors disable the sweep in their own
+   blocks (the ONE RM block, and the forced-colors block at the end). */
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
 	.cm-shimmer {
 		--shimmer-duration: 2s;
 		--shimmer-spread: calc(3ch + 40px);
 		--shimmer-angle: 110deg;
+		--shimmer-ink: var(--ink);
 		background-image: linear-gradient(var(--shimmer-angle, 110deg),
-			currentColor 0,
-			currentColor calc(50% - var(--shimmer-spread, calc(3ch + 40px)) / 2),
-			color-mix(in srgb, currentColor 45%, white) 50%,
-			currentColor calc(50% + var(--shimmer-spread, calc(3ch + 40px)) / 2),
-			currentColor 100%);
+			var(--shimmer-ink, var(--ink)) 0,
+			var(--shimmer-ink, var(--ink)) calc(50% - var(--shimmer-spread, calc(3ch + 40px)) / 2),
+			color-mix(in srgb, var(--shimmer-ink, var(--ink)) 45%, var(--bg)) 50%,
+			var(--shimmer-ink, var(--ink)) calc(50% + var(--shimmer-spread, calc(3ch + 40px)) / 2),
+			var(--shimmer-ink, var(--ink)) 100%);
 		background-size: 250% 100%;
 		background-repeat: no-repeat;
 		background-position: 100% 0;
 		-webkit-background-clip: text;
 		background-clip: text;
-		color: transparent;
+		-webkit-text-fill-color: transparent;
 		animation: cm-shimmer var(--shimmer-duration, 2s) linear infinite;
 	}
 }
 @keyframes cm-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .cm-shimmer--once { animation-iteration-count: 1; }
 .cm-shimmer--reverse { animation-direction: reverse; }
-.cm-shimmer--none { animation: none; background-image: none; color: inherit; }
+.cm-shimmer--none {
+	animation: none;
+	background-image: none;
+	/* Both spellings: the fill is what the gated rule made transparent,
+	   and `color: inherit` alone would leave it invisible. */
+	-webkit-text-fill-color: currentColor;
+	color: inherit;
+}
 
 /* ---------- the conversation family: bubble, message, marker ----------
    shadcn splits chat into the surface (Bubble), the row (Message) and
@@ -9715,16 +9836,22 @@ input.cm-slider:disabled {
 	flex: none;
 	display: grid;
 	place-items: center;
-	width: calc(var(--tap) / 2);
+	/* A min-width, not a width: the badge is a three-letter label and
+	   the half-tap square clipped it. */
+	width: max(var(--attach-media-min), calc(var(--tap) / 2));
 	height: calc(var(--tap) / 2);
 	border: 1px solid var(--line-soft);
 	background: var(--panel-nested);
 	color: var(--ink-dim);
 	font-size: var(--text-micro);
-	overflow: hidden;
+	/* The label is sized to fit rather than clipped: a step of padding
+	   on each side keeps the glyph off the border. */
+	padding-inline: var(--attach-media-pad);
+	overflow: visible;
+	white-space: nowrap;
 }
 .cm-attach--sm .cm-attach__media,
-.cm-attach--xs .cm-attach__media { width: calc(var(--tap) / 2); }
+.cm-attach--xs .cm-attach__media { width: max(var(--attach-media-min), calc(var(--tap) / 2)); }
 .cm-attach--image .cm-attach__media { width: calc(var(--tap) * 1.6); height: calc(var(--tap) * 1.2); }
 .cm-attach__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cm-attach__content {
@@ -9779,7 +9906,14 @@ input.cm-slider:disabled {
 }
 /* upload lifecycle: shimmer while in flight, the double-rule on error */
 .cm-attach--uploading .cm-attach__title,
-.cm-attach--processing .cm-attach__title { color: var(--ink-faint); }
+.cm-attach--processing .cm-attach__title {
+	color: var(--ink-faint);
+	/* The sweep is drawn from --shimmer-ink, so a component that
+	   re-points its own ink has to re-point the sweep with it - and
+	   setting only `color` here is what used to freeze the animation
+	   and leave a static, overridden label. */
+	--shimmer-ink: var(--ink-faint);
+}
 .cm-attach--error {
 	border-color: var(--tone, var(--ink));
 	outline: 1px solid var(--tone, var(--ink));
@@ -12165,8 +12299,10 @@ input.cm-slider:disabled {
 	   (below), so it is out of flow and cannot widen the row either. */
 	.cm-msglist__msg {
 		position: relative;
+		/* The narrow pair, so the text column gets the majority of the
+		   row instead of 144 of 284px. */
 		grid-template-columns:
-			var(--msglist-gutter) var(--msglist-avatar) minmax(0, 1fr) minmax(0, 0);
+			var(--msglist-gutter-narrow) var(--msglist-avatar-narrow) minmax(0, 1fr) minmax(0, 0);
 	}
 	.cm-msglist__actions {
 		position: absolute;
@@ -12175,6 +12311,29 @@ input.cm-slider:disabled {
 		grid-column: auto;
 		/* the row's own hover fill, so the controls do not sit on live text */
 		background: var(--bg-3);
+	}
+}
+
+/* A TOUCH toolbar that is always opaque sits ON the author name and the
+   first line - MEASURED at 390px, "＋ ↩ ⋯" covered "sam which
+   migratio…". `:hover` cannot reveal it on a coarse pointer, so the
+   row reserves the toolbar's own line instead: the actions become a
+   static, wrapping row under the message, which costs the message no
+   text at all and stays reachable by tap. Fine pointers keep the
+   overlay they already had. */
+@media (hover: none) and (max-width: 680px) {
+	.cm-msglist__msg {
+		/* four tracks, the last one the toolbar's, on its own line */
+		grid-template-columns:
+			var(--msglist-gutter-narrow) var(--msglist-avatar-narrow) minmax(0, 1fr) auto;
+	}
+	.cm-msglist__actions {
+		position: static;
+		grid-column: 2 / -1;
+		inset: auto;
+		/* transparent: it rides the row's own fill, and an opaque plate
+		   under the text is the thing being removed */
+		background: transparent;
 	}
 }
 
@@ -12771,6 +12930,14 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-typeset h3,
 	.cm-typeset h4 {
 		break-after: avoid;
+	}
+
+	/* 6. content-visibility is a SCREEN optimisation: it skips the
+	   rendering of off-viewport rows, so a full-page capture - and a
+	   print - shows empty boxes where the scroller's rows are. On paper
+	   every row is rendered. */
+	.cm-scroller__item {
+		content-visibility: visible;
 	}
 
 	/* 5. where a link went.
@@ -13813,6 +13980,13 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	   still replaces it while the input is focused. On and off need no
 	   colour: the knob's position is the state, here as everywhere. */
 	.cm-switch__track { outline: 1px solid CanvasText; }
+	/* The shimmer's ink is a background-clip:text gradient, and this mode
+	   drops background images - which would leave the glyphs filled with
+	   nothing. The text goes back to a plain system colour. */
+	.cm-shimmer {
+		-webkit-text-fill-color: CanvasText;
+		background-image: none;
+	}
 	.cm-codebar > pre { background-image: none; }
 	/* Texture is decorative and is dropped by forced colors anyway; make it
 	   explicit so no stray background-image survives. */

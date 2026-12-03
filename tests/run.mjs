@@ -7386,9 +7386,10 @@ const MC_640_AT = compSrc.indexOf('@media (max-width: 640px)', MC_BURGER_AT);
 const MC_PANEL_640_AT = compSrc.indexOf(
 	'@media (max-width: 640px)', MC_640_AT + 1
 );
-const MC_PANEL_AT = compSrc.indexOf(
-	'.cm-js .cm-header__links {', MC_PANEL_640_AT
-);
+/* The closed rule's selector now carries `:not([data-cm-grouped-rail-fixture])`
+   (the in-page rail specimen must not collapse), so the anchor is the
+   rule's BLOCK rather than its exact selector text. */
+const MC_PANEL_AT = compSrc.indexOf('.cm-header__links { display: none; }', MC_PANEL_640_AT);
 /* This used to `throw` at module scope. That turns a moved anchor into a
    crashed runner: every test after it dies as a SyntaxError-style abort
    rather than as a named FAILURE, so a mutation report shows "killed by
@@ -7568,7 +7569,7 @@ check('the panel collapse is scoped to .cm-js, not unconditional', () => {
 });
 
 check('an open panel is shown via [data-open] under .cm-js', () => {
-	if (!MC_COMP_640.includes('.cm-js .cm-header__links[data-open] {'))
+	if (!/\.cm-js \.cm-header:not\(\[data-cm-grouped-rail-fixture\]\) \.cm-header__links\[data-open\] \{/.test(MC_COMP_640))
 		throw new Error('the open state is not gated on .cm-js');
 });
 
@@ -9038,8 +9039,11 @@ check('shadcn-parity: the drawn shortcut, the toast vocabulary, the sticky chrom
 		assert(/animation-timeline: scroll\(self inline\)/.test(css),
 			'scroll-fade has no inline scroll timeline');
 		// the RULE, not the name: the doc comment above the block also
-		// says '@property --sf-p', and a substring assert read prose.
-		assert(css.includes('@property --sf-p { syntax: "<number>"; inherits: true; initial-value: 0; }'),
+		// says '@property --sf-s', and a substring assert read prose.
+		// One property per edge now: a single --sf-p cannot say
+		// "both edges sharp", which is what a non-scrolling box needs.
+		assert(/@property --sf-s \{ syntax: "<number>"; inherits: true; initial-value: 0; \}/.test(css)
+			&& /@property --sf-e \{ syntax: "<number>"; inherits: true; initial-value: 0; \}/.test(css),
 			'the edge stops are not registered');
 		assert(css.includes('@supports (animation-timeline: scroll())'),
 			'no animation-timeline gate for the static fallback');
@@ -23810,3 +23814,248 @@ check('the showcase renders the sparkline', () => {
 			`a specimen sparkline label names a style, not data: ${label[1]}`);
 	}
 });
+/* ================= fix/v3-css: the live audit's CSS items =================
+   Eleven defects from the 2026-12-03 live audit, all in the stylesheet.
+   Each check below asserts the CAUSE the audit measured, not its effect:
+   a value-shaped test would pass on the broken build for most of these.
+
+   H5  scroll-fade: two edge properties, both resting at 0 (no fade)
+   H4  shimmer: ink from a token, fill made transparent, color untouched
+   H6  artwork overlay: fixed on-scrim ink tokens in every theme block
+   M1  touch message toolbar: its own row, and a narrow gutter pair
+   M2  spec label: sizes to content, floored at the old 6.5rem
+   M3  burger collapse: scoped to the real header, not the rail fixture
+   M4  prose table: block scrollport only for a BARE table
+   M6  instruction paragraphs: a wrapping meta modifier
+   L2  attachment badge: floored wider than the half-tap square
+   L3  search in a field: the field's padding excludes .cm-search__input
+   L5  print: content-visibility is visible on paper
+*/
+{
+	const c3 = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	const t3 = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	const page3 = read('src/pages/[...family].astro');
+
+	/* ---- H5: the scroll-fade rests with BOTH edges sharp ---- */
+	check('v3 H5: scroll-fade has one registered property PER EDGE, both at 0', () => {
+		assert(/@property\s+--sf-s\s*\{[^}]*initial-value:\s*0/.test(c3),
+			'--sf-s is not a registered property with an initial value of 0');
+		assert(/@property\s+--sf-e\s*\{[^}]*initial-value:\s*0/.test(c3),
+			'--sf-e is not a registered property with an initial value of 0');
+		// The old single --sf-p is what made the base state mean "end faded".
+		assert(!/@property\s+--sf-p\b/.test(c3),
+			'--sf-p is still registered: one property cannot say "both edges sharp"');
+		const base = /\.cm-scroll-fade,\s*\n\.cm-scroll-fade-y\s*\{([^}]*)\}/.exec(c3);
+		assert(base, 'no base .cm-scroll-fade rule');
+		assert(/--sf-s:\s*0/.test(base[1]) && /--sf-e:\s*0/.test(base[1]),
+			'the base scroll-fade state does not rest both edges at 0 (sharp)');
+		// Every mask stop must be a formula over --sf-s / --sf-e, never over
+		// a `1 - var(...)` complement that would fade an edge at rest.
+		const stops = [...base[1].matchAll(/(?:^|[;{])\s*((?:-webkit-)?mask-image)\s*:\s*([^;]+)/g)];
+		assert(stops.length >= 2, 'the base rule declares no mask-image');
+		for (const [, prop, val] of stops) {
+			assert(/var\(--sf-[se],\s*0\)/.test(val),
+				`${prop} does not read --sf-s/--sf-e: ${val.trim().slice(0, 60)}`);
+			assert(!/1\s*-\s*var\(--sf-/.test(val),
+				`${prop} still complements an edge property, so an inactive timeline fades: ${val.trim().slice(0, 60)}`);
+		}
+	});
+
+	check('v3 H5: the keyframes drive the two edges in opposite directions', () => {
+		// The from/to blocks are nested one level, so the body is read to
+		// the matching close rather than to the first `}`.
+		const at = c3.indexOf('@keyframes cm-sf');
+		assert(at >= 0, 'no cm-sf keyframes');
+		const open = c3.indexOf('{', at);
+		let depth = 0, end = -1;
+		for (let i = open; i < c3.length; i++) {
+			if (c3[i] === '{') depth++;
+			else if (c3[i] === '}' && --depth === 0) { end = i; break; }
+		}
+		assert(end > open, 'the cm-sf keyframes do not balance');
+		const kf = [c3.slice(open + 1, end)];
+		assert(kf[0].includes('from') && kf[0].includes('to'),
+			'the cm-sf keyframes have no from/to pair');
+		const fromB = /from\s*\{([^}]*)\}/.exec(kf[0]);
+		const toB = /to\s*\{([^}]*)\}/.exec(kf[0]);
+		assert(fromB && /--sf-s:\s*0/.test(fromB[1]) && /--sf-e:\s*1/.test(fromB[1]),
+			'the from state is not (start sharp, end faded)');
+		// The two declarations sit in ONE `to { … }` block, so the pair is
+		// read as a block rather than as two independent searches: the
+		// second search would pass on a file that fades both edges.
+		assert(toB && /--sf-s:\s*1/.test(toB[1]) && /--sf-e:\s*0/.test(toB[1]),
+			'the to state is not (start faded, end sharp)');
+	});
+
+	/* ---- H4: the shimmer's ink is a token, and color survives ---- */
+	check('v3 H4: shimmer builds its gradient from --shimmer-ink, not currentColor', () => {
+		const rule = /@supports\s*\(\(background-clip:\s*text\)\s*or\s*\(-webkit-background-clip:\s*text\)\)\s*\{[\s\S]*?\.cm-shimmer\s*\{([^}]*)\}/.exec(c3);
+		assert(rule, 'the shimmer is not inside its background-clip @supports gate');
+		const body = rule[1];
+		assert(/--shimmer-ink:\s*var\(--ink\)/.test(body),
+			'the shimmer does not declare --shimmer-ink from a token');
+		assert(!/currentColor/.test(body),
+			'the shimmer gradient still reads currentColor, which the transparent fill would void');
+		assert(/-webkit-text-fill-color:\s*transparent/.test(body),
+			'the shimmer does not make the FILL transparent');
+		assert(!/(?:^|[;{\s])color:\s*transparent/.test(body),
+			'the shimmer still sets `color: transparent`, which voids its own currentColor');
+	});
+
+	check('v3 H4: the shimmer highlight is a mix toward --bg, so light theme reads', () => {
+		// Inside the @supports gate the shimmer's declarations are one tab
+		// deep, so the block ends at a line that is exactly one tab + `}`.
+		const rule = /\.cm-shimmer\s*\{([\s\S]*?)\n\t\}/.exec(c3);
+		assert(rule, 'no .cm-shimmer rule');
+		assert(/color-mix\(in srgb,\s*var\(--shimmer-ink(?:,\s*var\(--ink\))?\)\s*45%,\s*var\(--bg\)\)/.test(rule[1]),
+			'the highlight is not a 45% mix toward --bg: a white highlight is invisible on light');
+	});
+
+	check('v3 H4: --none restores the text, and both other modes are covered', () => {
+		const none = /\.cm-shimmer--none\s*\{([^}]*)\}/.exec(c3);
+		assert(none, 'no .cm-shimmer--none rule');
+		assert(/-webkit-text-fill-color:\s*currentColor/.test(none[1]),
+			'--none does not restore the text fill, so it stays invisible');
+		// forced colors: the mode drops background images, so the fill goes back.
+		const fcb = [...c3.matchAll(/@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}/g)];
+		assert(fcb.length >= 1, 'no forced-colors block');
+		assert(fcb.some((m) => /\.cm-shimmer\s*\{[^}]*-webkit-text-fill-color:\s*CanvasText/.test(m[1])),
+			'the forced-colors block does not restore the shimmer text to CanvasText');
+	});
+
+	/* ---- H6: on-scrim ink is a token, in every theme block ---- */
+	check('v3 H6: the on-scrim ramp is declared in all five theme blocks', () => {
+		const names = ['--on-scrim', '--on-scrim-dim', '--on-scrim-line',
+			'--on-scrim-ok', '--on-scrim-warn', '--on-scrim-err', '--on-scrim-info'];
+		const blocks = [...t3.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+			.map((m) => ({ sel: m[1].trim(), body: m[2] }))
+			.filter((b) => /--(?:bg|shadow-card):/.test(b.body));
+		assert(blocks.length >= 4, `expected the theme blocks, saw ${blocks.length}`);
+		for (const b of blocks) {
+			for (const n of names) {
+				assert(new RegExp(`${n}:`).test(b.body),
+					`theme block ${b.sel} declares no ${n}`);
+			}
+		}
+		// The on-scrim ink is the readable ink in BOTH themes: the wash is
+		// always dark. A theme that flips it to a dark grey is the bug.
+		const vals = [...t3.matchAll(/--on-scrim:\s*([^;]+)/g)].map((m) => m[1].trim());
+		assert(new Set(vals).size === 1,
+			`--on-scrim differs per theme (${[...new Set(vals)].join(' / ')}); the scrim is dark in both`);
+	});
+
+	check('v3 H6: the artwork overlay content reads the on-scrim ink', () => {
+		const meta = /\.cm-artwork__meta\s*\{([^}]*)\}/.exec(c3);
+		assert(meta, 'no .cm-artwork__meta rule');
+		assert(/color:\s*var\(--on-scrim\)/.test(meta[1]),
+			'the overlay meta still uses the theme ink, which is dark-on-dark in light');
+		// The chip inside the overlay takes the on-scrim tone, not the theme's.
+		assert(/:where\(\.cm-artwork__overlay \.cm-chip\)\s*\{[^}]*--tone:\s*var\(--on-scrim-ok\)/.test(c3),
+			'an overlay chip still takes the theme chroma tone');
+	});
+
+	/* ---- M1: the touch toolbar reserves its own row ---- */
+	check('v3 M1: a coarse pointer puts the toolbar on its own row, not on the text', () => {
+		const q = /@media\s*\(hover:\s*none\)\s*and\s*\(max-width:\s*680px\)\s*\{([\s\S]*?)\n\}/.exec(c3);
+		assert(q, 'no (hover: none) and (max-width: 680px) block for the toolbar');
+		const acts = /\.cm-msglist__actions\s*\{([^}]*)\}/.exec(q[1]);
+		assert(acts, 'the touch block does not restate .cm-msglist__actions');
+		assert(/position:\s*static/.test(acts[1]),
+			'the touch toolbar is still absolutely positioned over the text');
+		assert(/background:\s*transparent/.test(acts[1]),
+			'the touch toolbar still paints an opaque plate over the row');
+		// The narrow gutter pair must exist and be READ by the narrow row.
+		assert(/--msglist-gutter-narrow:/.test(t3) && /--msglist-avatar-narrow:/.test(t3),
+			'the narrow msglist column tokens are not declared');
+		const narrow = /\.cm-msglist__msg\s*\{[^}]*grid-template-columns:[\s\S]*?--msglist-gutter-narrow[\s\S]*?--msglist-avatar-narrow[\s\S]*?\}/.exec(q[1]);
+		assert(narrow, 'the touch row does not use the narrow gutter/avatar pair');
+	});
+
+	/* ---- M2: the spec label sizes to its content ---- */
+	check('v3 M2: .cm-spec__label is content-sized with a floor, not a fixed track', () => {
+		const lab = /\.cm-spec__label\s*\{([^}]*)\}/.exec(c3);
+		assert(lab, 'no .cm-spec__label rule');
+		assert(/flex:\s*0\s+0\s+auto/.test(lab[1]),
+			'the label is not `flex: 0 0 auto`, so it cannot grow for a long identifier');
+		assert(/min-width:\s*6\.5rem/.test(lab[1]),
+			'the label lost its 6.5rem floor, so a column of short labels no longer lines up');
+		assert(!/overflow:\s*hidden/.test(lab[1]),
+			'the label still clips its content, which is the mid-token ellipsis');
+	});
+
+	/* ---- M3: the burger collapse is the site chrome's ---- */
+	check('v3 M3: the burger collapse is scoped to the real header', () => {
+		assert(/\.cm-js\s+\.cm-header:not\(\[data-cm-grouped-rail-fixture\]\)\s+\.cm-header__links\s*\{\s*display:\s*none/.test(c3),
+			'the mobile collapse still hits every .cm-header__links, including the rail specimen');
+		assert(!/\.cm-js\s+\.cm-header__links\s*\{\s*display:\s*none/.test(c3),
+			'an unscoped .cm-js .cm-header__links { display: none } is still present');
+	});
+
+	/* ---- M4: only a BARE prose table gets the block scrollport ---- */
+	check('v3 M4: the block scrollport excludes .cm-prose-table', () => {
+		const bare = /\.cm-prose\s+table:not\(\.cm-prose-table\)\s*\{([^}]*)\}/.exec(c3);
+		assert(bare, 'the prose-table exclusion is not there');
+		assert(/display:\s*block/.test(bare[1]) && /overflow-x:\s*auto/.test(bare[1]),
+			'a bare prose table no longer gets its scrollport');
+		assert(!/\.cm-prose\s+table\s*\{/.test(c3),
+			'an unqualified .cm-prose table rule is still present, so it beats table-layout: fixed');
+		// The component keeps its own table layout.
+		const pt = /\.cm-prose-table\s*\{([^}]*)\}/.exec(c3);
+		assert(pt && /table-layout:\s*fixed/.test(pt[1]),
+			'.cm-prose-table lost table-layout: fixed');
+	});
+
+	/* ---- M6: an instruction paragraph wraps ---- */
+	check('v3 M6: a .cm-row__meta PARAGRAPH wraps instead of truncating', () => {
+		// CSS-only: the discriminator is the element. A meta STRIP is a
+		// span and keeps nowrap + ellipsis; a meta SENTENCE is a p and
+		// must wrap. No call site changes, which is why this is a rule
+		// and not a modifier class.
+		const m = /p\.cm-row__meta\s*\{([^}]*)\}/.exec(c3);
+		assert(m, 'no p.cm-row__meta rule');
+		assert(/white-space:\s*normal/.test(m[1]),
+			'the meta paragraph still holds nowrap, so the hint truncates');
+		assert(!/overflow:\s*hidden/.test(m[1]) && !/text-overflow:\s*ellipsis/.test(m[1]),
+			'the meta paragraph still clips with an ellipsis');
+		// The span strip must be untouched: the fixed meta slot is what
+		// keeps a control column aligned.
+		const strip = /\.cm-row__meta\s*\{([^}]*)\}/.exec(c3);
+		assert(strip && /white-space:\s*nowrap/.test(strip[1]),
+			'the span meta strip lost its nowrap, so control columns move');
+	});
+
+	/* ---- L2: the attachment badge fits its label ---- */
+	check('v3 L2: the attachment media badge is floored wider than half a tap', () => {
+		const media = /\.cm-attach__media\s*\{([^}]*)\}/.exec(c3);
+		assert(media, 'no .cm-attach__media rule');
+		assert(/width:\s*max\(var\(--attach-media-min\)/.test(media[1]),
+			'the badge width is not max(--attach-media-min, …), so a three-letter label clips');
+		assert(/--attach-media-min:\s*calc\(var\(--tap\)\s*\*\s*0\.75\)/.test(t3),
+			'--attach-media-min is not declared as three quarters of the tap');
+		assert(!/overflow:\s*hidden/.test(media[1]),
+			'the badge still clips its own label');
+	});
+
+	/* ---- L3: a search inside a field keeps its own gutter ---- */
+	check('v3 L3: the field padding rule excludes .cm-search__input', () => {
+		const field = /\.cm-field\s+input:not\(\[type='checkbox'\]\):not\(\[type='radio'\]\):not\(\[type='range'\]\)(:not\(\.cm-search__input\))?\s*,[\s\S]*?\{([^}]*)\}/.exec(c3);
+		assert(field, 'no .cm-field input rule');
+		assert(field[1], 'the .cm-field input rule does not exclude .cm-search__input, so its shorthand padding beats the search gutter');
+		// And the search keeps the derived gutter that the exclusion protects.
+		const si = /\.cm-search__input\s*\{([^}]*)\}/.exec(c3);
+		assert(si && /padding-inline-start:\s*calc\(var\(--space-3\)\s*\+\s*1em/.test(si[1]),
+			'the search gutter is not derived from the icon any more');
+	});
+
+	/* ---- L5: print renders the virtualised rows ---- */
+	check('v3 L5: print turns content-visibility back on', () => {
+		const pr = /@media\s+print\s*\{[\s\S]*?\.cm-scroller__item\s*\{([^}]*)\}/.exec(c3);
+		assert(pr, 'the print block does not restate .cm-scroller__item');
+		assert(/content-visibility:\s*visible/.test(pr[1]),
+			'print does not set content-visibility: visible, so rows print blank');
+		// The screen optimisation is still there - this is a print-only answer.
+		const item = /\.cm-scroller__item\s*\{([^}]*)\}/.exec(c3);
+		assert(item && /content-visibility:\s*auto/.test(item[1]),
+			'the scroller rows lost content-visibility: auto on screen');
+	});
+}
