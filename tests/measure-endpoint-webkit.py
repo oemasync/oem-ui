@@ -32,7 +32,7 @@ The two theme runs are proven different: the data-theme attribute and
 the computed --ink / --ink-dim are printed for each.
 
 Runs against the LAN preview (Omar's rule: bind 0.0.0.0, verify over
-the LAN). Usage: /root/.venvs/mau/bin/python tests/measure-endpoint-webkit.py
+the LAN). Usage: python3 tests/measure-endpoint-webkit.py
 """
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
 
 Run it:
     cd /root/projects/oem-ngo-brand && python3 -m http.server 8911 --bind 0.0.0.0
-    /root/.venvs/mau/bin/python tests/verify-brand-webkit.py
+    python3 tests/verify-brand-webkit.py
 
 It lives in the library, not in the consumer, on purpose: this probe is
 the PROOF that a consumer was migrated correctly, and the thing that

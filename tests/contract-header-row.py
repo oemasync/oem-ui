@@ -11,8 +11,9 @@ only `min-width: 0`, and nothing on the row pushed a trailing chip.
 import pathlib
 import re
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-LIB = pathlib.Path('/root/projects/oem-ui/src/styles/components.css')
+LIB = ROOT / "src/styles/components.css"
 APP = pathlib.Path('/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src')
 
 fails = []

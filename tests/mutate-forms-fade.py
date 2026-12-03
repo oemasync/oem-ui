@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 15: scroll-fade + shimmer + validating forms.
 
 Byte-exact patterns, pre-checked (PATTERN ABSENT beats a silently
@@ -12,9 +12,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 SUITE = ['node', 'tests/run.mjs']
-HARNESS = ['/root/.venvs/mau/bin/python', 'tests/verify-forms-fade.py']
+HARNESS = [sys.executable, 'tests/verify-forms-fade.py']
 NL = '\n'
 TAB = '\t'
 
@@ -36,14 +36,20 @@ MUTANTS = [
 }
 """,
      '', 1, 'suite'),
+    # The @supports line now appears TWICE (the shimmer and the gradient
+    # text), so the bare line was AMBIGUOUS. Anchor on the shimmer's own
+    # first declaration inside the gate.
     ('shimmer not behind its gate', 'src/styles/components.css',
-     '@supports ((background-clip: text) or (-webkit-background-clip: text)) {',
-     '@media screen {', 1, 'suite'),
+     '@supports ((background-clip: text) or (-webkit-background-clip: text)) {'
+     + NL + TAB + '.cm-shimmer {',
+     '@media screen {' + NL + TAB + '.cm-shimmer {', 1, 'suite'),
     ('shimmer not listed in the RM block', 'src/styles/components.css',
      TAB + '.cm-cursor,' + NL + TAB + '.cm-shimmer,',
      TAB + '.cm-cursor,', 1, 'suite'),
     ('the scroll-fade trio leaves the RM block', 'src/styles/components.css',
-     TAB + '.cm-shimmer,' + NL + TAB + '.cm-scroll-fade,' + NL
+     # The hero caret joined the list between the shimmer and the fades.
+     TAB + '.cm-shimmer,' + NL + TAB + '.cm-hero__title--caret::after,' + NL
+     + TAB + '.cm-scroll-fade,' + NL
      + TAB + '.cm-scroll-fade-y,' + NL + TAB + '.cm-scroll-fade-x,',
      TAB + '.cm-shimmer,', 1, 'suite'),
     ('the static table mask returns', 'src/styles/components.css',
@@ -55,20 +61,27 @@ MUTANTS = [
      TAB + TAB + 'cmInitForms(root);' + NL, '', 1, 'suite'),
     ('no cmInitForms function', 'src/js/cli-mono.js',
      'function cmInitForms(root) {', 'function _deadForms(root) {', 1, 'suite'),
-    ('one form loses its opt-in', 'src/pages/index.astro',
+    ('one form loses its opt-in', 'src/pages/[...family].astro',
      'data-cm-validate data-cm-validate-toast="handle saved"',
      'data-cm-validate-toast="handle saved"', 1, 'suite'),
-    ('utilities not registered in the nav', 'src/pages/index.astro',
-     "'scrollarea', 'utilities', 'search'", "'scrollarea', 'search'", 1, 'suite'),
-    ('the utilities section is renamed away', 'src/pages/index.astro',
+    ('utilities not registered in the nav', 'src/pages/[...family].astro',
+     "'scrollarea', 'charts', 'utilities', 'chat',", "'scrollarea', 'charts', 'chat',", 1, 'suite'),
+    ('the utilities section is renamed away', 'src/pages/[...family].astro',
      '<section id="utilities" class=', '<section id="utilities-demo" class=', 1, 'suite'),
     # ---- harness: the behaviours ---------------------------------------
     ('validation never marks aria-invalid', 'src/js/cli-mono.js',
      'el.setAttribute(\'aria-invalid\', \'true\');', '', 1, 'harness'),
     ('the error message never shows', 'src/js/cli-mono.js',
      'err.hidden = false;', 'err.hidden = true;', 1, 'harness'),
+    # `if (first) first.focus();` occurs three times now (the two blur
+    # paths and validate()). Anchor on the one in validate(), which is the
+    # behaviour this mutant is about.
     ('first invalid is never focused', 'src/js/cli-mono.js',
-     'if (first) first.focus();', 'if (false) first.focus();', 1, 'harness'),
+     # Six tabs of indent, not five: the call sits inside `if (show) {`.
+     "(bad === 1 ? '1 field needs attention' : bad + ' fields need attention');" + NL
+     + TAB * 6 + 'if (first) first.focus();',
+     "(bad === 1 ? '1 field needs attention' : bad + ' fields need attention');" + NL
+     + TAB * 6 + 'if (false) first.focus();', 1, 'harness'),
     ('reset never clears the marks', 'src/js/cli-mono.js',
      'form.addEventListener(\'reset\', function () {',
      'form.addEventListener(\'reset-disabled\', function () {', 1, 'harness'),

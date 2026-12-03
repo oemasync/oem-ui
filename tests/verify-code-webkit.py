@@ -11,7 +11,7 @@ by MEASUREMENT, not by screenshot opinion:
   5. the label slot survives the copy (the glyph is not destroyed)
   6. both themes compute a distinct colour for .is-copied
 
-Usage: OEM_UI_URL=http://192.168.1.68:4321 /root/.venvs/mau/bin/python
+Usage: OEM_UI_URL=http://192.168.1.68:4321 python3
        verify-code-webkit.py
 """
 import json

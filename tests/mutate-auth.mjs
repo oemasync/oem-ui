@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const p = (f) => join(root, f);
 const COMP = 'src/styles/components.css';
-const SHOW = 'src/pages/index.astro';
+const SHOW = 'src/pages/[...family].astro';
 
 const MUTATIONS = [
 	// ---- the head/body outdent comes back ---------------------------
@@ -62,8 +62,8 @@ const MUTATIONS = [
 		// to sail straight through a green suite.
 		name: 'the parallel login vocabulary is reintroduced',
 		file: COMP,
-		from: /\.cm-card--auth \{ padding: var\(--space-5\);/,
-		to: '.cm-login__field { display: flex; }\n.cm-card--auth { padding: var(--space-5);',
+		from: /\.cm-card--auth \{\n\tpadding: var\(--space-5\);\n\tgap: var\(--space-4\);\n\tbox-shadow: var\(--shadow-1\);\n\}/,
+		to: '.cm-login__field { display: flex; }\n.cm-card--auth {\n\tpadding: var(--space-5);\n\tgap: var(--space-4);\n\tbox-shadow: var(--shadow-1);\n}',
 		expectFail: 'private vocabulary instead of composing',
 	},
 	{
@@ -73,8 +73,8 @@ const MUTATIONS = [
 		// block is a private vocabulary whatever it is called.
 		name: 'a differently-named private field class is introduced',
 		file: COMP,
-		from: /\.cm-card--auth \{ padding: var\(--space-5\);/,
-		to: '.cm-auth__field { display: flex; }\n.cm-card--auth { padding: var(--space-5);',
+		from: /\.cm-card--auth \{\n\tpadding: var\(--space-5\);\n\tgap: var\(--space-4\);\n\tbox-shadow: var\(--shadow-1\);\n\}/,
+		to: '.cm-auth__field { display: flex; }\n.cm-card--auth {\n\tpadding: var(--space-5);\n\tgap: var(--space-4);\n\tbox-shadow: var(--shadow-1);\n}',
 		expectFail: 'private vocabulary instead of composing',
 	},
 	{

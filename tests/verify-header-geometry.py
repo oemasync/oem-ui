@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Header geometry + stickiness, measured in WebKit at five widths.
 
 The defect this exists to pin is the one a HEIGHT-ONLY probe reports and

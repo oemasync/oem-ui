@@ -15,7 +15,7 @@ preview has been measured to time out on wait_until="load" and to
 make the first wait_for_function after commit lie, so the poll is a
 plain evaluate loop with one retry on the trivial expression.
 
-    /root/.venvs/mau/bin/python tests/measure-state-text-webkit.py
+    python3 tests/measure-state-text-webkit.py
 """
 import os
 

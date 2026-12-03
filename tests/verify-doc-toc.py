@@ -10,7 +10,7 @@ the spy -- it was the harness.
 import os, sys
 from playwright.sync_api import sync_playwright
 
-URL = os.environ.get('CM_BASE', 'http://127.0.0.1:4471/')
+URL = os.environ.get('OEM_UI_URL') or os.environ.get('CM_BASE', 'http://127.0.0.1:4471/')
 FAMILIES = {
     'foundation': 5, 'surfaces': 7, 'tables': 6, 'panels': 6, 'content': 5,
     'prose': 8, 'layout': 7, 'composed': 9, 'reference': 4,

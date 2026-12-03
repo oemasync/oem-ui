@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for the AlertDialog (shadcn's alert-dialog).
 
 The claim this file exists to test is the one thing that separates an

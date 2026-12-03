@@ -88,10 +88,9 @@ const MUTATIONS = [
 		// A CONSUMER's guard dropping a key its own <html> declares. This
 		// is the live drift the consistency check exists for, so it must be
 		// proven to fire against a real project file.
-		name: "dev-blog's guard stops searching its own oem-log-theme key",
+		name: "dev-blog's guard goes back to a hand-typed single key",
 		consumer: 'dev-blog',
-		from: /var k = \(g\('data-cm-theme-key'\) \|\| 'oem-log-theme'\)/,
-		to: "var k = 'cm-theme'",
+		replaceScript: OLD_GUARD,
 		expectFail: 'every shipped FOUC guard covers the keys its own <html> declares',
 	},
 	{

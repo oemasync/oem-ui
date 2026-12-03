@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 8: the popover card and the combobox."""
 import sys
 from playwright.sync_api import sync_playwright
