@@ -426,9 +426,12 @@ def run(pw):
       const cx = +pieSvg.getAttribute('width') / 2, cy = +pieSvg.getAttribute('height') / 2;
       out.spans = [...document.querySelectorAll('#cmc-pie .cm-chart__slice')].map(p => {
         const d = p.getAttribute('d');
-        const nums = d.match(/-?[\\d.]+/g).map(Number);
+        // A pie slice is now a SECTOR: M centre L outer-start A outer-end
+        // L centre Z. The arc's start is the L's outer-start, NOT the M
+        // (the centre): reading the M gave atan2(0,0)=0 and summed 756.59.
+        const l = d.slice(d.indexOf('L')).match(/-?[\\d.]+/g).map(Number);
         const a = d.slice(d.indexOf('A')).match(/-?[\\d.]+/g).map(Number);
-        const a0 = Math.atan2(nums[1] - cy, nums[0] - cx);
+        const a0 = Math.atan2(l[1] - cy, l[0] - cx);
         const a1 = Math.atan2(a[6] - cy, a[5] - cx);
         let sw = a1 - a0; while (sw < 0) sw += Math.PI * 2;
         return Math.round(sw * 180 / Math.PI * 100) / 100;
