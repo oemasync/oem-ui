@@ -23680,9 +23680,10 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 			'the switch\'s checked outline is not Highlight, so verify-a20-css.py\'s value probe has nothing to assert');
 		const sf = /\.cm-scroll-fade,\s*\n\t\.cm-scroll-fade-x,\s*\n\t\.cm-scroll-fade-y \{([^}]*)\}/.exec(css);
 		assert(sf, 'the scroll-fade forced-colors rule is missing, so the mask is never cleared');
-		// Anchored to the line start: `-webkit-mask-image` contains
-		// `mask-image` as a substring, so an unanchored pattern reads the
-		// prefixed reset and passes with the standard property gone.
+		// The standard property must be a WHOLE declaration:
+		// `-webkit-mask-image` contains `mask-image` as a substring, so an
+		// unanchored pattern reads the prefixed reset and passes with the
+		// standard property gone.
 		assert(/(?:^|[\s;{])mask-image:\s*none\s*!important/.test(sf[1]),
 			'the scroll-fade forced-colors rule does not reset mask-image, so the fade survives into High Contrast');
 	});

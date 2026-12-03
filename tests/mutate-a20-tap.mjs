@@ -68,7 +68,7 @@ const MUTATIONS = [
 		from: "\t.cm-toolbar__view { min-height: var(--tap); }", to: '', expectFail: C.view },
 	{ name: 'the bell goes back to 32x32', file: COMP,
 		from: "\t.cm-bell {\n\t\tmin-inline-size: var(--tap);\n\t\tmin-block-size: var(--tap);\n\t}\n", to: '', expectFail: C.bell },
-	{ name: 'the toast close goes back to the width of its glyph', file: COMP,
+	{ name: 'the toast close loses its base --tap box', file: COMP,
 		from: "\tinline-size: var(--tap);\n\tblock-size: var(--tap);\n\tdisplay: grid;\n", to: '', expectFail: C.closeTap },
 	{ name: 'a command option goes back to 39.8px', file: COMP,
 		from: "\t.cm-command .cm-command__item { min-block-size: var(--tap); }\n", to: '', expectFail: C.cmd },

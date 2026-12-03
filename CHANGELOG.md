@@ -80,9 +80,9 @@
   every frame (the light theme painted 0 ink pixels); `.cm-prose table`
   excludes `.cm-prose-table`, which stays a fixed-layout table inside prose;
   `.cm-term` is `position: relative`, so jump-to-tail sits on its own terminal
-  (MEASURED: ~4,900px above it, on the first screen); the invalid
-  `ease-linear` transition and the sidebar's timing literals use the motion
-  tokens; and the forced-colors block covers pressed toolbar views, active
+  (MEASURED: ~4,900px above it, on the first screen); the sidebar
+  transition's invalid `ease-linear` timing uses the motion tokens; and the
+  forced-colors block covers pressed toolbar views, active
   combobox/command/mention rows, reactions, find hits, `.cm-section--on`,
   calendar ranges and previews, the scroll-fade mask, the switch's checked
   outline, meter segments and `--faint`, the navmenu indicator, the sort
