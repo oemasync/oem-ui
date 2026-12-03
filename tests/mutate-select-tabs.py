@@ -185,7 +185,7 @@ PATTERNS = [
     ('the selected vertical row stops lighting its marker from ink',
      CSS, "\tborder-inline-start: 2px solid transparent;\n}\n"
          ".cm-tabs[data-orientation='vertical'] .cm-tabs__tab[aria-selected='true'] {\n"
-         "\tborder-inline-start-color: var(--ink);",
+         "\tborder-inline-start-color: var(--primary);",
      "\tborder-inline-start: 2px solid transparent;\n}\n"
          ".cm-tabs[data-orientation='vertical'] .cm-tabs__tab[aria-selected='true'] {\n"
          "\tborder-inline-start-color: transparent;", 'harness'),

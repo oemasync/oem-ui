@@ -105,7 +105,7 @@ const MUTATIONS = [
 		// the demonstration would disagree.
 		name: 'the method badge stops being uppercase',
 		file: CSS,
-		from: 'text-transform: uppercase;\n	color: var(--ink-dim);\n	white-space: nowrap;',
+		from: 'text-transform: var(--label-case);\n	color: var(--ink-dim);\n	white-space: nowrap;',
 		to: 'text-transform: none;\n	color: var(--ink-dim);\n	white-space: nowrap;',
 		expectFail: 'the method badge must be uppercase',
 		skipBuild: true,
@@ -117,8 +117,8 @@ const MUTATIONS = [
 		// theme's grey.
 		name: 'the base method paints a raw colour',
 		file: CSS,
-		from: 'text-transform: uppercase;\n	color: var(--ink-dim);\n	white-space: nowrap;',
-		to: 'text-transform: uppercase;\n	color: #888888;\n	white-space: nowrap;',
+		from: 'text-transform: var(--label-case);\n	color: var(--ink-dim);\n	white-space: nowrap;',
+		to: 'text-transform: var(--label-case);\n	color: #888888;\n	white-space: nowrap;',
 		expectFail: 'no raw colour in the method badge base',
 		skipBuild: true,
 	},

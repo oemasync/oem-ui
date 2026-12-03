@@ -49,7 +49,7 @@ const MUTATIONS = [
 		// a modifier that renders like its base.
 		name: '--bare stops dropping the border (renders like its base)',
 		file: COMP,
-		from: /\.cm-icon-btn--bare \{\n\tborder: 0;\n\tborder-radius: 0;\n\}/,
+		from: /\.cm-icon-btn--bare \{\n\tborder: 0;\n\tborder-radius: var\(--radius\);\n\}/,
 		to: '.cm-icon-btn--bare {\n\tcolor: var(--ink-dim);\n}',
 		expectFail: 'renders DIFFERENTLY from its base',
 	},

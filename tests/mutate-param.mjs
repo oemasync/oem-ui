@@ -113,8 +113,8 @@ const MUTATIONS = [
 		// the demonstration would disagree.
 		name: 'the in badge stops being uppercase',
 		file: CSS,
-		from: '.cm-param__in {\n\tdisplay: inline-block;\n\tpadding: 0.1em 0.45em;\n\tborder: 1px solid var(--line);\n\tfont-family: var(--font-mono);\n\tfont-size: max(var(--min-font), 0.72em);\n\tfont-weight: 600;\n\tline-height: 1.4;\n\tletter-spacing: 0.04em;\n\ttext-transform: uppercase;',
-		to: '.cm-param__in {\n	display: inline-block;\n	padding: 0.1em 0.45em;\n	border: 1px solid var(--line);\n	font-family: var(--font-mono);\n	font-size: max(var(--min-font), 0.72em);\n	font-weight: 600;\n	line-height: 1.4;\n	letter-spacing: 0.04em;\n	text-transform: none;',
+		from: '.cm-param__in {\n\tdisplay: inline-block;\n\tpadding: 0.1em 0.45em;\n\tborder: 1px solid var(--line);\n\tfont-family: var(--font-mono);\n\tfont-size: max(var(--min-font), 0.72em);\n\tfont-weight: 600;\n\tline-height: 1.4;\n\tletter-spacing: calc(0.04em * var(--label-track));\n\ttext-transform: var(--label-case);',
+		to: '.cm-param__in {\n	display: inline-block;\n	padding: 0.1em 0.45em;\n	border: 1px solid var(--line);\n	font-family: var(--font-mono);\n	font-size: max(var(--min-font), 0.72em);\n	font-weight: 600;\n	line-height: 1.4;\n	letter-spacing: calc(0.04em * var(--label-track));\n	text-transform: none;',
 		expectFail: 'the in badge must be uppercase',
 		skipBuild: true,
 	},
@@ -133,8 +133,8 @@ const MUTATIONS = [
 		// theme flip would leave the badge in the old theme's grey.
 		name: 'the in badge paints a raw colour',
 		file: CSS,
-		from: 'text-transform: uppercase;\n	color: var(--ink-dim);\n	font-variant-numeric: tabular-nums;',
-		to: 'text-transform: uppercase;\n	color: #7a7a7a;\n	font-variant-numeric: tabular-nums;',
+		from: 'text-transform: var(--label-case);\n	color: var(--ink-dim);\n	font-variant-numeric: tabular-nums;',
+		to: 'text-transform: var(--label-case);\n	color: #7a7a7a;\n	font-variant-numeric: tabular-nums;',
 		expectFail: 'no raw colour in the in badge',
 		skipBuild: true,
 	},

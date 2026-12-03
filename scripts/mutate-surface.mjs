@@ -74,7 +74,7 @@ const MUTATIONS = [
 	{
 		name: 'drop the body font from the paint',
 		file: CSS,
-		old: '\tfont-family: var(--font-body);\n\tfont-size: var(--text);\n\tline-height: 1.7;',
+		old: '\tfont-family: var(--font-body);\n\tfont-size: var(--text);\n\tline-height: var(--leading-body);',
 		new: '',
 	},
 	{

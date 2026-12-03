@@ -212,7 +212,7 @@ const MUTATIONS = [
 	{
 		name: '--measure-title is moved into a theme block',
 		file: TOK,
-		find: /	--measure-title: 42ch;\n/,
+		find: /	--measure-title: 42ch;\n(?!\t--cm-ease)/,
 		replace: '',
 		expectFail: 'the measure tokens are declared once',
 	},

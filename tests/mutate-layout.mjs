@@ -24,7 +24,7 @@ const MUTANTS = [
 	[
 		'drop the --measure token declaration',
 		'src/styles/tokens.css',
-		/--measure:\s*68ch;/,
+		/--measure:\s*68ch;(?=\n\t--measure-narrow: 34ch;\n\t--measure-title: 42ch;\n\n)/,
 		'--measure-REMOVED: 68ch;',
 	],
 	[
