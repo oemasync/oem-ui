@@ -277,12 +277,18 @@ def run(theme, width, height):
                   c['overflow'] == 'hidden' and c['textOverflow'] == 'ellipsis',
                   f'overflow {c["overflow"]!r} text-overflow {c["textOverflow"]!r}')
 
-        # ---- M5: an unknown path serves the site's own 404
-        resp = goto(page, '/no-such-page-xyz/')
+        # ---- M5: the site's own 404 document
+        #
+        # The document is asserted at /404.html, which is what GitHub Pages
+        # publishes and serves for an unknown path. Whether an unknown path
+        # RESOLVES to it is the server's fallback, not the page's: `astro
+        # preview` and GitHub Pages both serve 404.html, a plain static
+        # server answers a bare 'not found'. So the fallback is asserted
+        # where the server implements one and reported where it does not.
+        resp = goto(page, '/404.html')
         page.wait_for_timeout(400)
         nf = page.evaluate(NOTFOUND_JS)
-        check(f'{tag} (M5) the unknown path answers with a document', resp is not None,
-              'no response object')
+        check(f'{tag} (M5) the 404 document answers', resp is not None, 'no response object')
         check(f'{tag} (M5) the 404 has a viewport meta', nf['hasViewport'],
               f'content is {nf["viewport"]!r}, so a phone lays the page out at 980px')
         check(f'{tag} (M5) the 404 has an icon and an absolute og:image',
@@ -308,6 +314,23 @@ def run(theme, width, height):
         check(f'{tag} (M5) the 404 does not scroll sideways at {width}',
               nf['scrollW'] <= nf['innerW'] + 1,
               f'scrollWidth {nf["scrollW"]} > innerWidth {nf["innerW"]}')
+
+        # The unknown path, where the server has a 404 document fallback.
+        goto(page, '/no-such-page-xyz/')
+        page.wait_for_timeout(300)
+        served = page.evaluate("() => !!document.querySelector('.cm-header')")
+        if served:
+            nf2 = page.evaluate(NOTFOUND_JS)
+            check(f'{tag} (M5) an unknown path serves the branded 404',
+                  nf2['hasViewport'] and nf2['hasHome'] and nf2['familyLinks'] >= 9,
+                  f'viewport {nf2["hasViewport"]} home {nf2["hasHome"]} families {nf2["familyLinks"]}')
+            check(f'{tag} (M5) the unknown-path 404 does not scroll sideways at {width}',
+                  nf2['scrollW'] <= nf2['innerW'] + 1,
+                  f'scrollWidth {nf2["scrollW"]} > innerWidth {nf2["innerW"]}')
+        else:
+            body = page.evaluate("() => (document.body ? document.body.innerText : '').trim().slice(0, 40)")
+            print(f'note  {tag} (M5) this server has no 404 document fallback ({body!r}); '
+                  'the document itself is asserted at /404.html')
 
         # ---- L4: the poster has no bar on its left edge
         poster = page.evaluate(POSTER_JS, ROOT + '/video-poster.svg')
