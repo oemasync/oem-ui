@@ -20,7 +20,9 @@ Install in three lines:
 ./scripts/install.sh <your-project-dir>
 # FOUC guard must be inlined in <head> before any stylesheet (AGENTS.md rule 4)
 # load order: tokens → [iris.tokens, iris.font] → base → components → [iris.css]
-# (the bracketed style layers load only when the page opts in — see "Styles"),
+# (the bracketed style layers load only on an opted-in page; iris wins over
+# tokens.css on SELECTOR SPECIFICITY — :root[data-cm-style='iris'] beats :root —
+# so only iris.css has to come after components.css. See "Styles".),
 # then <script src=".../cli-mono.js">
 ```
 
@@ -5174,8 +5176,9 @@ inside an iris page. Two styles ship today:
   no `data-cm-styles` has exactly this one style and the whole axis is
   inert, so every existing consumer is byte-identical.
 - **`iris`** — the dashboard look: Inter for the chrome and the body,
-  rounded corners, the zinc palette. `src/styles/styles/iris.tokens.css`,
-  `src/styles/styles/iris.font.css`, `src/styles/styles/iris.css`.
+  rounded corners, the zinc palette. In this repo the three files live at
+  `src/styles/styles/iris.tokens.css`, `src/styles/styles/iris.font.css`
+  and `src/styles/styles/iris.css`; an install flattens them (below).
 
 ### Load order
 
@@ -5184,18 +5187,26 @@ tokens.css → iris.tokens.css → iris.font.css → base.css → components.css
 ```
 
 ```html
-<link rel="stylesheet" href="/styles/tokens.css" />
-<link rel="stylesheet" href="/styles/styles/iris.tokens.css" />
-<link rel="stylesheet" href="/styles/styles/iris.font.css" />
-<link rel="stylesheet" href="/styles/base.css" />
-<link rel="stylesheet" href="/styles/components.css" />
-<link rel="stylesheet" href="/styles/styles/iris.css" />
+<link rel="stylesheet" href="/styles/cli-mono/tokens.css" />
+<link rel="stylesheet" href="/styles/cli-mono/iris.tokens.css" />
+<link rel="stylesheet" href="/styles/cli-mono/iris.font.css" />
+<link rel="stylesheet" href="/styles/cli-mono/base.css" />
+<link rel="stylesheet" href="/styles/cli-mono/components.css" />
+<link rel="stylesheet" href="/styles/cli-mono/iris.css" />
 ```
 
-The iris tokens load after `tokens.css` so they win on order against it,
-and the iris deltas load last because a delta that loads before
-`components.css` is a delta `components.css` overrides. Drop the two
-`iris.*` lines and the page is void; the three base layers never change.
+That is the **installed** layout (`install.sh --styles iris`, below), where
+the iris files sit flat beside `tokens.css` with no `styles/`
+subdirectory. The oem-ui repo itself keeps them under
+`src/styles/styles/`.
+
+The iris tokens win over `tokens.css` on **specificity**, not order:
+`iris.tokens.css` declares `:root[data-cm-style='iris']` — (0,2,0) —
+against `tokens.css`'s `:root` — (0,1,0). The iris font file only
+declares an `@font-face`. Only `iris.css` must load **after**
+`components.css`: it is the delta, and a delta that loads before
+`components.css` is a delta `components.css` overrides. Drop the three
+`iris.*` lines and the page is void; the base layers never change.
 
 ### The two guards
 
@@ -5247,6 +5258,17 @@ inlines the style guard right after the theme guard and links
 theme toggle. The page still owns `<html data-cm-styles="void,iris">`:
 the prop drives the stylesheets, the attribute drives the guards and the
 runtime, and the two must agree.
+
+`stylesHref` is resolved exactly as the code does it today
+(`src/astro/Head.astro:78`): the iris files are
+`<directory of stylesHref> + 'styles/iris.*.css'`. With
+`stylesHref="/styles/global.css"` that is `/styles/styles/iris.css` —
+the **repo** layout, not the installed flat `cli-mono/` one, where the
+files would be `/styles/cli-mono/iris.css` and this resolution would
+404. Until `Head.astro` resolves them relative to the installed layout,
+an adopter on the flat layout links the three iris files by hand in the
+order above (or passes a `stylesHref` whose directory really does hold a
+`styles/` subdirectory).
 
 ### Scoped adoption
 

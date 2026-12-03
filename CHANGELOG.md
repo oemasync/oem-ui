@@ -4998,9 +4998,17 @@ per-trigger, shared viewport, vertical).
   re-values (pointing at the existing table), and how to add a style. The
   install snippet's "load order" comment now mentions the style layers.
   One new `tests/run.mjs` check holds the section to the tree: every repo
-  path it names must exist, and the load order it states must match
+  path it names must exist; the load order it states must match
   `src/astro/Head.astro`'s styles branch (S6 has not landed, so the
-  showcase page is not the source yet — noted in the check).
+  showcase page is not the source yet — noted in the check); and the
+  `<link>` sample must be the INSTALLED flat `cli-mono/` layout, with
+  every path it names read from `install.sh`'s own `--styles` branch
+  rather than a hard-coded list. The section states the real precedence
+  mechanism (iris wins on selector specificity,
+  `:root[data-cm-style='iris']` (0,2,0) over `:root` (0,1,0); only
+  `iris.css` must follow `components.css`) and documents `stylesHref`
+  resolution exactly as `Head.astro:78` does it today — which matches the
+  repo layout, not the installed one (the S6 worker has the bug).
 
 - **`<Trace>`/`<TraceStep>` — the Astro wrapper for `cm-trace`**, "a record
   of what a run did, one step per line". The showcase hand-typed three

@@ -23974,4 +23974,71 @@ check('the Styles docs name only files that exist, in the order the code loads t
 		`the Styles section states an order the code does not: ${docOrder[0]}`);
 	assert(head.indexOf('styles/iris.tokens.css') < fontAt,
 		'Head.astro links iris.tokens after iris.font; the docs say tokens first');
+
+	// (c) The <link> sample is the INSTALLED layout, and every installed
+	// path it names is a path install.sh actually writes. The list is read
+	// from install.sh's --styles branch, not hard-coded here: a leaf the
+	// installer stops shipping must fail this check rather than leave the
+	// docs promising a file that never lands.
+	const inst = read('scripts/install.sh');
+	// The --styles branch copies each leaf to "$CSS_DIR/$name.<leaf>" and
+	// the fonts to "$CSS_DIR/fonts/$f"; $CSS_DIR is the cli-mono dir the
+	// default install already uses, under src/styles.
+	const cssDir = /CSS_DIRS=\("\$TARGET\/src\/styles\/([^"]+)"\)/.exec(inst);
+	assert(cssDir, 'install.sh no longer declares CSS_DIRS; the docs check cannot resolve the installed layout');
+	const installedDir = `styles/${cssDir[1]}`;
+	const leaves = [...inst.matchAll(/install -m 0644 "\$FROM\/src\/styles\/styles\/\$name\.(tokens\.css|css|font\.css)"/g)]
+		.map((m) => `iris.${m[1]}`);
+	assert(leaves.length === 3,
+		`install.sh's --styles branch installs ${leaves.length} iris leaves, expected 3`);
+	// The installer writes them in its own source order (tokens, deltas,
+	// font); the LOAD order is tokens, font, then the deltas last. Both are
+	// facts, so the sample is checked against the load order and the set of
+	// leaves is checked against the installer.
+	const loadLeaves = ['iris.tokens.css', 'iris.font.css', 'iris.css'];
+	assert(loadLeaves.every((l) => leaves.includes(l)),
+		`install.sh does not install ${loadLeaves.filter((l) => !leaves.includes(l)).join(', ')}`);
+	const fonts = [...inst.matchAll(/for f in ([^;]+); do/g)]
+		.map((m) => m[1].trim().split(/\s+/))
+		.find((a) => a.includes('OFL.txt'));
+	assert(fonts, 'install.sh no longer names the font files it ships; the docs check cannot resolve them');
+	// The sample's hrefs, in document order. The section has two ```html
+	// fences (the guards sample first, the links sample second); take the
+	// one that carries stylesheet links rather than the first fence.
+	const htmlFences = [...section.matchAll(/```html\n([\s\S]*?)```/g)].map((m) => m[1]);
+	const sample = htmlFences.find((b) => b.includes('<link rel="stylesheet"'));
+	assert(sample, 'the Styles section has no <link> sample');
+	const hrefs = [...sample.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+	assert(hrefs.length === 6,
+		`the Styles <link> sample has ${hrefs.length} links, expected 6`);
+	const expected = [
+		`/${installedDir}/tokens.css`,
+		`/${installedDir}/iris.tokens.css`,
+		`/${installedDir}/iris.font.css`,
+		`/${installedDir}/base.css`,
+		`/${installedDir}/components.css`,
+	];
+	// iris.css is the delta and is linked LAST, after components.css.
+	assert(hrefs[0] === expected[0] && hrefs[1] === expected[1] && hrefs[2] === expected[2] &&
+		hrefs[3] === expected[3] && hrefs[4] === expected[4] &&
+		hrefs[5] === `/${installedDir}/iris.css`,
+		`the Styles <link> sample is not the installed layout install.sh writes: ${hrefs.join(' ')}`);
+	// No sample link may name the repo's `styles/` subdirectory: that layout
+	// is the library's, not the adopter's, and the section says so in one
+	// line - which is only true while the sample stays flat. Matched on the
+	// segment, not the substring: the installed dir is `.../styles/cli-mono`,
+	// so a bare `/styles/` test would fire on every correct href.
+	assert(!hrefs.some((h) => h.includes('/styles/iris.')),
+		`the Styles <link> sample names the repo layout, not the installed one: ${hrefs.join(' ')}`);
+	assert(/repo itself keeps them under\s+`src\/styles\/styles\//.test(section),
+		'the Styles section does not say the repo keeps the iris files under src/styles/styles/');
+	// ...and every installed path the sample names is one the installer
+	// writes for a style called iris (the fonts land under fonts/).
+	const installed = hrefs.map((h) => h.replace(/^\//, ''));
+	for (const p of installed) {
+		const leaf = p.slice(p.lastIndexOf('/') + 1);
+		const ok = leaves.includes(leaf) || leaf === 'tokens.css' || leaf === 'base.css' ||
+			leaf === 'components.css' || fonts.includes(leaf);
+		assert(ok, `the Styles <link> sample names ${p}, which install.sh --styles does not install`);
+	}
 });
