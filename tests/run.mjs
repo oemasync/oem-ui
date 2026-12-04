@@ -23861,7 +23861,13 @@ check('the datepicker harness waits on state, never on a clock', () => {
 	// Paging waits on the title AND the open panel: after a pick the grid
 	// already reads the next month, so a title-only wait passes before the
 	// click did anything.
-	assert(/TURNED\s*=/.test(h) && /matches\(':popover-open'\)/.test(h),
+	// The open half must be in the FIRST string of the predicate - the part
+	// that is evaluated before the title is even read. A `[^"]*` bridge
+	// cannot cross the string boundary, so a title-only predicate whose
+	// second string mentions :popover-open in a comment would pass a looser
+	// pattern; anchor on the first string instead.
+	assert(/TURNED\s*=\s*\(\s*"\(m\)\s*=>[^"]*matches\(':popover-open'\)/.test(h)
+		|| /TURNED\s*=\s*\(\s*"\(m\)\s*=>\s*document\.getElementById\('dp-panel'\)\.matches\(':popover-open'\)/.test(h),
 		'the paging predicate must require the panel to still be open');
 	// A click that cannot land is a FAIL line, not an abort that erases the
 	// rest of the report.

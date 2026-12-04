@@ -172,7 +172,7 @@ with sync_playwright() as pw:
     # that way. Name the side, then demand the seam on it: below the field the
     # seam is `belowGap`, above it the seam is `aboveGap` (which is negative).
     above = a['aboveGap'] < 0
-    seam = abs(a['aboveGap'] + 4) <= 2 or abs(a['belowGap'] - 4) <= 2
+    seam = abs(a['aboveGap'] + 4) <= 2 if above else abs(a['belowGap'] - 4) <= 2
     check('the panel anchors to the field (a 4px seam on whichever side fits)',
           seam and 8 <= a['left'] and a['right'] <= a['vw'] - 8, a)
     check('the trigger reports aria-expanded while the panel is open',
