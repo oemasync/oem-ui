@@ -99,6 +99,26 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
+- **`tests/verify-datepicker.py` read the CLOSED panel about one run in three and
+  reported it as a product defect** (`FAIL the panel anchors to the field ... expanded:
+  None`, `FAIL the trigger reports aria-expanded while the panel is open`). The click
+  was never lost and the panel was never broken: `showPopover()` makes the panel
+  `:popover-open` synchronously, but the `toggle` event - and with it
+  `pinPopover()` (the 4px anchor) and the `aria-expanded` write in `onPopoverToggle` -
+  fires in a LATER task, measured 3.4 s later under load (beforetoggle at 52804 ms,
+  toggle at 56239 ms). Every step ended in a `wait_for_timeout(120..200)`, which sits
+  inside that window. Each interaction now waits on the state it asserts (open steps
+  on `:popover-open` AND `aria-expanded="true"`, close steps on `:popover-open` going
+  false, paging on the title AND the panel still being open), a click that cannot land
+  is a FAIL line instead of a 30s abort that erased every later assertion, and no step
+  waits on a clock. A second cause surfaced only under a 20-run soak: the panel is
+  `position: fixed` and re-anchors on every scroll, so a scroll landing between
+  pointerdown and pointerup moves the day out from under the pointer and the click
+  fires on the tbody (measured 19 of 20 picks lost that way). The harness now
+  scrolls first, waits for the anchor to settle, and clicks at coordinates.
+  20/20 consecutive runs on one build; the three-mutant proof (drop the
+  `aria-expanded` write, drop the field-click open, widen both 4px seams to 12px)
+  kills all three.
 - Pie slices painted chord segments, not wedges: `chArc()` with a zero inner radius closed the path with a bare `Z`, so the arc ran from the outer start to the outer end and a straight chord closed it back — every slice left the centre triangle unpainted and a pie read as a ring of segments around an invisible wedge. A zero-inner-radius slice is now a true sector, `M centre L outer-start A … L centre Z`; the donut path (inner radius > 0) is unchanged. (`src/js/cli-mono.js`.)
 - The radial chart drew every band in the same 12-o'clock wedge: `chRadial()` confined both the track and the value to one `slot = 2π/n` slice with no per-band offset, so all n bands overprinted and the chart read as a thin spike. Each band now gets its own full-ring track (a 0.875-turn span) at its own radius, and its sweep is that span times `value/peak`, every band starting at 12 o'clock, so the chart reads as concentric bands whose length encodes the value. (`src/js/cli-mono.js`; `tests/verify-pie-radial-bands.py`, `tests/run.mjs`.)
 - Gradient headline (`.cm-grad-text`) painted nothing: the stops fell back to `currentColor` while the same rule sets `color: transparent`, so the "safe" fallback was transparent by construction. The stops now fall back to `var(--ink)`, inside the `@supports` gate that was always the real invariant (without the clip, `color: transparent` is invisible text), and the element declares no stops of its own so the stops a parent sets still win.

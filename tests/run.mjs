@@ -25317,7 +25317,90 @@ check('the showcase renders the sparkline', () => {
 			`a specimen sparkline label names a style, not data: ${label[1]}`);
 	}
 });
+/* ================= tests/datepicker-flake =================
+   The datepicker harness used to end every step in a fixed sleep and then
+   measure, so on a loaded box it read the CLOSED panel and blamed the
+   runtime: `FAIL the panel anchors to the field ... expanded: None`.
 
+   The cause is the platform's ordering, not the product: showPopover()
+   makes the panel :popover-open synchronously, while the `toggle` event -
+   and with it pinPopover() and the aria-expanded write - fires in a later
+   task (measured 3.4 s later at load 200). A sleep cannot wait for that;
+   a predicate can. These checks hold the harness to waiting on the state
+   it asserts, so a future edit cannot quietly put the sleep back.
+   */
+check('the datepicker harness waits on state, never on a clock', () => {
+	const h = read('tests/verify-datepicker.py');
+	// No step may measure after a fixed sleep: that is the flake itself.
+	// The module docstring QUOTES the old call to explain the bug, so the
+	// scan drops strings and comments first - a guard that forbids its own
+	// explanation is a guard somebody will delete. A line filter is not
+	// enough: the quote sits on a docstring line that starts with a word.
+	// Triple-quoted strings must go FIRST: stripping the single-quoted ones
+	// first shatters a docstring's `''` pairs and leaves its words behind, so
+	// a docstring that QUOTES the old call would defeat the scan.
+	const code = h.replace(/"""[\s\S]*?"""/g, '""')
+		.replace(/\/\*[\s\S]*?\*\//g, '')
+		.replace(/(^|[^\w])#[^\n]*/g, '$1')
+		.replace(/'[^'\n]*'/g, "''")
+		.replace(/"[^"\n]*"/g, '""');
+	assert(!/wait_for_timeout\s*\(/.test(code),
+		'tests/verify-datepicker.py sleeps before measuring again - that is the flake this replaced');
+	// Each opening step waits for BOTH halves: the panel open AND the
+	// runtime's toggle task (which is what places the anchor and writes
+	// aria-expanded). `:popover-open` alone is the state the bug read.
+	assert(/OPENED\s*=\s*\(OPEN\s*\+[^\n]*\n[^\n]*aria-expanded[^\n]*'true'/.test(h),
+		'the open predicate must require :popover-open AND aria-expanded="true"');
+	assert(/CLOSED\s*=/.test(h), 'the close predicate is missing');
+	// ...and the close has to be ANNOUNCED before the next open: the panel
+	// goes :popover-open=false synchronously, but the `toggle` task that
+	// writes aria-expanded="false" runs later, so a reopen clicked inside
+	// that window races the pending close task.
+	assert(/SETTLED_CLOSED\s*=/.test(h),
+		'a close must be waited on until it is announced');
+	// A predicate is spelled out, never spliced from another: the spliced
+	// form drops the "() => " head and silently changes what is waited on.
+	assert(!/SETTLED_CLOSED\[/.test(h),
+		'a predicate must not be spliced from another predicate');
+	// The seam check must NAME the side it measured. A one-sided tolerance
+	// ORed across both sides is satisfied by any panel above the field,
+	// which is how a 40px-offset mutant survived.
+	assert(/seam\s*=/.test(h) && /if above else/.test(h),
+		'the adjacency check must pick a side and demand the 4px seam on it');
+	// Paging waits on the title AND the open panel: after a pick the grid
+	// already reads the next month, so a title-only wait passes before the
+	// click did anything.
+	// The open half must be in the FIRST string of the predicate - the part
+	// that is evaluated before the title is even read. A `[^"]*` bridge
+	// cannot cross the string boundary, so a title-only predicate whose
+	// second string mentions :popover-open in a comment would pass a looser
+	// pattern; anchor on the first string instead.
+	assert(/TURNED\s*=\s*\(\s*"\(m\)\s*=>[^"]*matches\(':popover-open'\)/.test(h)
+		|| /TURNED\s*=\s*\(\s*"\(m\)\s*=>\s*document\.getElementById\('dp-panel'\)\.matches\(':popover-open'\)/.test(h),
+		'the paging predicate must require the panel to still be open');
+	// The gesture must not scroll. The panel is position:fixed and re-anchors
+	// on every scroll, so a scroll between pointerdown and pointerup moves the
+	// day out from under the pointer and the click lands on the tbody.
+	assert(/settle_anchor/.test(h),
+		'the harness must settle the anchor before clicking');
+	assert(!/page\.click\(/.test(h),
+		'page.click scrolls the target into view, which loses the pick');
+	assert(/the click never landed/.test(h),
+		'a click that cannot land must be reported, not raised');
+	// Boot is a precondition, not an assertion: a load spike past the boot
+	// ceiling must cost one FAIL line, not abort the run and erase all 17
+	// real checks. The 320px page follows the same rule.
+	assert(/the runtime booted \(cm-js\)/.test(h),
+		'a boot timeout must be reported, not raised');
+	// The teeth: the repo's mutation proof still names this harness.
+	const m = read('tests/mutate-datepicker.py');
+	assert(m.includes('verify-datepicker.py'), 'tests/mutate-datepicker.py no longer points at this harness');
+	for (const pin of ['the input is written unconditionally',
+		'the field-click guard inverted',
+		'the init call dropped']) {
+		assert(m.includes(pin), 'the mutation proof lost a datepicker mutant: ' + pin);
+	}
+});
 /* ============================ fix/v3-markup ============================
    Four user-visible defects from the live audit of 2026-12-03 (live-audit3):
    the #msglist specimen never closed ml10, so ml11 was its CHILD; the artwork
