@@ -296,8 +296,12 @@ const currentPath = Astro.url.pathname;
 					    forbids a raw value in markup, and a rule in this
 					    component's <style> block would move that block in
 					    EVERY page, breaking the byte-identical contract
-					    the no-prop output ships under. */}
-					<span class="cm-header__style-label" data-cm-style-next aria-hidden="true">{nextStyle}</span>
+					    the no-prop output ships under.
+
+					    No class of its own: the rule keys on the attribute
+					    the runtime already writes, and a class the suite
+					    cannot find a rule for is reported as dead CSS. */}
+					<span data-cm-style-next aria-hidden="true">{nextStyle}</span>
 				</button>
 			)}
 			{

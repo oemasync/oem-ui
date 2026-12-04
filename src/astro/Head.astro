@@ -88,20 +88,17 @@ const styleList = (styles ?? []).map((s) => String(s).trim()).filter(Boolean);
    `stylesHref`; a name with no file behind it would be a 404 in the head
    and a style the toggle can switch to with nothing to paint. */
 const hasIris = styleList.indexOf('iris') !== -1;
-/* The iris files are resolved relative to the page's own global
-   stylesheet, because that is the one path this component is already
-   given: a consumer who copies `src/styles/` keeps the layout, and a
-   consumer who does not can pass `stylesHref` pointing anywhere.
+/* The three iris hrefs are `${irisBase}<leaf>`, so `irisBase` carries the
+   whole directory. It defaults to `<dir of stylesHref>/styles` — the repo
+   layout, byte for byte what the page linked before this prop existed.
 
-   `irisBase` is the DIRECTORY the three `styles/iris.*` links hang off.
-   It defaults to the directory of `stylesHref`, so the repo layout is
-   unchanged. `stylesDir` overrides it for the flat install
+   `stylesDir` replaces that directory for the flat install
    (`install.sh --styles`, which puts the iris files BESIDE tokens.css):
-   there the default would link three 404s, and the page passes the
-   tokens' own directory instead. */
+   there is no `styles/` subdirectory, so the default links three 404s and
+   the page passes the tokens' own directory instead. */
 const irisBase = stylesDir !== undefined
 	? `${String(stylesDir).replace(/\/$/, '')}/`
-	: stylesHref ? stylesHref.replace(/[^/]*$/, '') : '';
+	: stylesHref ? stylesHref.replace(/[^/]*$/, '') + 'styles/' : '';
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://example.com');
 const ogImageURL = ogImage ? new URL(ogImage, Astro.site ?? SITE.url) : null;
 const fullTitle = title === SITE.title ? title : `${title} — ${SITE.title}`;
@@ -182,7 +179,7 @@ const guard =
     (`install.sh --styles`) is the case the prop exists for: there the
     style files sit BESIDE tokens.css, so the default would link three
     404s and the style would never paint. */}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.tokens.css`} />}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.font.css`} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.tokens.css`} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.font.css`} />}
 {stylesHref && <link rel="stylesheet" href={stylesHref} />}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.css`} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.css`} />}

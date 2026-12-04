@@ -107,19 +107,19 @@ check('the iris links are in the plan order: tokens, font, page sheet, delta', (
 });
 
 check('the iris links hang off irisBase, with the styles/ segment in the href', () => {
-	// The flat-install fix keeps the `styles/` segment inside the href and
-	// varies only the BASE: `${irisBase}styles/iris.css`. That is what
-	// makes `stylesDir` a drop-in for the repo layout's base, and what the
-	// docs check in run.mjs reads.
+	// The hrefs are `${irisBase}<leaf>`, so `irisBase` carries the whole
+	// directory: `<dir of stylesHref>/styles` by default (the repo layout),
+	// or `stylesDir` for the flat install, where the files sit BESIDE
+	// tokens.css and there is no styles/ subdirectory.
 	const links = [...headMarkup.matchAll(/<link[^>]*href=\{`([^`]*)`\}/g)].map((m) => m[1]);
 	const iris = links.filter((h) => /iris\./.test(h));
 	assert(iris.length === 3, `expected three iris links, found ${iris.length}: ${iris.join(', ')}`);
 	for (const h of iris) {
-		assert(h.startsWith('${irisBase}styles/'), `an iris link is not built from irisBase + styles/: ${h}`);
+		assert(h.startsWith('${irisBase}'), `an iris link is not built from irisBase: ${h}`);
 	}
 });
 
-check('stylesDir defaults to the stylesHref directory (repo layout)', () => {
+check('stylesDir defaults to the styles/ subdirectory of stylesHref', () => {
 	// The default has to leave the repo layout alone, so a page that
 	// passes no stylesDir is byte-identical to one written before the
 	// prop existed. Prose, not a pretty-print regex: the ternary is
@@ -127,8 +127,8 @@ check('stylesDir defaults to the stylesHref directory (repo layout)', () => {
 	// would pin the formatter instead of the behaviour.
 	assert(/stylesDir\s*!==\s*undefined/.test(headSrc),
 		'stylesDir must be honoured when given');
-	assert(headSrc.includes("stylesHref ? stylesHref.replace(/[^/]*$/, '') : ''"),
-		'the default must be the directory of stylesHref');
+	assert(headSrc.includes("stylesHref ? stylesHref.replace(/[^/]*$/, '') + 'styles/' : ''"),
+		'the default must append the styles/ subdirectory');
 });
 
 check('Head.astro declares the optional stylesDir prop', () => {
