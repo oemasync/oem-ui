@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 15: the utils pair (scroll-fade, shimmer)
 and the native-first validating forms.
 

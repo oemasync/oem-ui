@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 11: the calendar, plus the hover-card clamp
 this batch's 320px check depends on.
 
@@ -136,7 +136,7 @@ def run_harness():
         # The URL is passed through, never left to the harness default: the
         # default is another server, and a sweep that measures another
         # server's build reports every mutant SURVIVED (or KILLED) on nothing.
-        r = subprocess.run(['/root/.venvs/mau/bin/python', str(HARNESS), os.environ['OEM_UI_URL']],
+        r = subprocess.run([sys.executable, str(HARNESS), os.environ['OEM_UI_URL']],
                            cwd=ROOT, capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b'')

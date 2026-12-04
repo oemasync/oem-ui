@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 20: sidebar.
 
 Drives the documented surface, not the CSS: the trigger, CMD-B, the

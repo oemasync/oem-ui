@@ -10,10 +10,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
 
-LIB = Path('/root/projects/oem-ui/src/styles')
-GUARD = Path('/root/projects/oem-ui/tests/contract-type-and-rhythm.py')
-PY = '/root/.venvs/mau/bin/python'
+LIB = ROOT / "src/styles"
+GUARD = ROOT / 'tests/contract-type-and-rhythm.py'
+PY = sys.executable
 
 MUTATIONS = [
     ('the type scale is gone (one step declared twice)',

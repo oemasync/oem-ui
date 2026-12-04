@@ -12,8 +12,9 @@ import glob
 import pathlib
 import re
 import sys
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-LIB_DIR = pathlib.Path('/root/projects/oem-ui/src/styles')
+LIB_DIR = ROOT / "src/styles"
 APP = pathlib.Path('/mnt/pve/mrx-thunder/projects/spacetime-rpm/web/src')
 
 fails = []

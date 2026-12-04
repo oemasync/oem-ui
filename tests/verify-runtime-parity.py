@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Runtime parity, driven like a user in WebKit: keyboard and pointer only.
 
  - dropdown: opening focuses the first enabled item; ArrowDown/ArrowUp wrap,

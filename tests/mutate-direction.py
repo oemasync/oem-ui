@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for the Direction baseline's script half - the tooltip
 clamp.
 
@@ -38,10 +38,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = Path('/root/.hermes/cache/scratch')
 BUILD = ['npm', 'run', 'build']
-HARNESS = ['/root/.venvs/mau/bin/python', 'tests/verify-direction-rtl.py']
+HARNESS = [sys.executable, 'tests/verify-direction-rtl.py']
 
 JS = 'src/js/cli-mono.js'
-ASTRO = 'src/pages/index.astro'
+ASTRO = 'src/pages/[...family].astro'
 
 PATTERNS = [
     # ---- the direction read is dropped, reintroducing the shipped bug ----

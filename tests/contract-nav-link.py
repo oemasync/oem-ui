@@ -19,8 +19,9 @@ Reads the real vendored stylesheet, which is what the browser loads.
 import re
 import sys
 from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
 
-CSS = Path("/root/projects/oem-ui/src/styles/components.css")
+CSS = ROOT / "src/styles/components.css"
 raw = CSS.read_text()
 # Strip comments first. A comment that MENTIONS a declaration is not a
 # declaration -- and here the comment explaining the removed underline

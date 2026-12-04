@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Prove the policy half of "the page never pans sideways" at 390, and name
 the widest element when the raw scrollWidth disagrees with it.
 """

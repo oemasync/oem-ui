@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 16a: the conversation family.
 
 What the suite cannot see: that the 80% cap actually CLAMPS (inject a

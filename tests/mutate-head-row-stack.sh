@@ -40,7 +40,7 @@ KILLED=0; NOOP=0; TOTAL=0; FAILING=""
 # The probe must be GREEN before a mutation means anything. A sweep run
 # against an already-broken tree reports five kills that are all the same
 # pre-existing failure.
-if ! /root/.venvs/mau/bin/python tests/verify-showcase-nowrap-webkit.py >/tmp/base.$$ 2>&1; then
+if ! python3 tests/verify-showcase-nowrap-webkit.py >/tmp/base.$$ 2>&1; then
   echo "PREFLIGHT FAILED -- the probe is red before any mutation:"
   sed 's/^/  /' /tmp/base.$$
   rm -f /tmp/base.$$
@@ -70,7 +70,7 @@ PY
     echo "  KILLED  $name  [the mutation does not compile]"
     KILLED=$((KILLED+1)); cp "$BAK" "$F"; npm run build >/dev/null 2>&1; return
   fi
-  if /root/.venvs/mau/bin/python tests/verify-showcase-nowrap-webkit.py >/tmp/mut.$$ 2>&1; then
+  if python3 tests/verify-showcase-nowrap-webkit.py >/tmp/mut.$$ 2>&1; then
     echo "  SURVIVED  $name  <-- the probe does not detect this"
     FAILING="$FAILING
     - $name"

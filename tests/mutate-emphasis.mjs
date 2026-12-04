@@ -52,8 +52,8 @@ const MUTANTS = [
 	[
 		'hardcode the emphasis colour instead of using the token (a rebrand bug)',
 		'src/styles/base.css',
-		/color: var\(--ink\); font-weight: 700; \}/,
-		'color: #e8e8e8; font-weight: 700; }',
+		/^strong, b { color: var\(--ink\); font-weight: 700; \}/m,
+		'strong, b { color: #e8e8e8; font-weight: 700; }',
 	],
 	[
 		'scope it to a class instead of the bare element (a bare <strong> stops working)',
@@ -64,8 +64,8 @@ const MUTANTS = [
 	[
 		'keep the element but orphan the weight, so it is a colour-only nudge again',
 		'src/styles/base.css',
-		/font-weight: 700; \}$/m,
-		'}',
+		/^strong, b { color: var\(--ink\); font-weight: 700; \}$/m,
+		'strong, b { color: var(--ink); }',
 	],
 	[
 		// The global-flag trap, hit while writing this file. A non-global
@@ -80,8 +80,8 @@ const MUTANTS = [
 		// correctly reported it as a NO-OP rather than a pass. A pattern
 		// that no longer matches is a broken mutation, not a green one.
 		'remove the <strong> specimen from the prose section',
-		'src/pages/index.astro',
-		/<p class="cm-lede">[\s\S]*?so this\s*\n\s*<strong>[\s\S]*?<\/strong>/,
+		'src/pages/[...family].astro',
+		/<p class="cm-lede">\n[\s\S]*?Emphasis is an element default, not a class, so this\n[\s\S]*?<strong>bold word<\/strong>/,
 		'<p class="cm-lede">\nEmphasis is an element default, not a class, so this\n<em>bold word</em>',
 	],
 	[
@@ -90,21 +90,21 @@ const MUTANTS = [
 		// same colour as its paragraph. The test was green, the page built,
 		// and the specimen was invisible - a no-op that looked like a pass.
 		'move the specimen into .cm-prose, where it renders invisible',
-		'src/pages/index.astro',
-		/<p class="cm-lede">[\s\S]*?<\/p>/,
+		'src/pages/[...family].astro',
+		/<p class="cm-lede">\n[\s\S]*?Emphasis is an element default[\s\S]*?<\/p>/,
 		'<div class="cm-prose"><p>Emphasis is an element default, not a class, so this <strong>bold word</strong> needs nothing on it.</p></div>',
 	],
 	[
 		'put a class on the specimen, so it no longer proves the bare element works',
-		'src/pages/index.astro',
-		/<strong>/,
+		'src/pages/[...family].astro',
+		/<strong>bold word<\/strong>/,
 		'<strong class="cm-em">',
 	],
 	[
 		'flatten --ink onto --ink-dim, so emphasis is indistinguishable',
 		'src/styles/tokens.css',
-		/--ink: #e8e8e8;/,
-		'--ink: #9c9c9c;',
+		/^	--line-soft: #1c1c1c;\n\n	--ink: #e8e8e8;/m,
+		'	--line-soft: #1c1c1c;\n\n	--ink: #9c9c9c;',
 	],
 	[
 		// components.css has no top-level :root, so the anchor is its

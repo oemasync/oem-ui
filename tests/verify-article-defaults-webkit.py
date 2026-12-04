@@ -17,7 +17,7 @@ Before this change, measured at 390px in WebKit:
     ol { list-style-type: none }
     th { font-weight: 400 }           <- same weight as every td beside it
 
-Run: /root/.venvs/mau/bin/python tests/verify-article-defaults-webkit.py
+Run: python3 tests/verify-article-defaults-webkit.py
 """
 import asyncio
 import json

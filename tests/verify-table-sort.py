@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Table sort, driven like a reader in WebKit.
 
 The CSS has always drawn a sort glyph from `aria-sort`, and the showcase

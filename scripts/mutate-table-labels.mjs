@@ -30,7 +30,7 @@ import { dirname, join } from 'node:path';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
 const JS = join(ROOT, 'src/js/cli-mono.js');
-const PAGE = join(ROOT, 'src/pages/index.astro');
+const PAGE = join(ROOT, 'src/pages/[...family].astro');
 
 const MUTATIONS = [
 	{
@@ -87,8 +87,8 @@ const MUTATIONS = [
 	{
 		name: 'the showcase lost the opt-in attribute, so the section demos nothing',
 		file: PAGE,
-		from: 'style="margin-bottom:var(--space-7)" data-cm-table-labels>',
-		to: 'style="margin-bottom:var(--space-7)">',
+		from: 'class="cm-section cm-section--pad" data-cm-table-labels>',
+		to: 'class="cm-section cm-section--pad">',
 		expect: 'opt-in',
 	},
 ];

@@ -22,11 +22,12 @@
 import { readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = '/root/projects/oem-ui';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CSS = join(ROOT, 'src/styles/components.css');
-const ASTRO = join(ROOT, 'src/pages/index.astro');
+const ASTRO = join(ROOT, 'src/pages/[...family].astro');
 const SNAP = join(tmpdir(), 'cm-surface-snap.css');
 const SNAP_A = join(tmpdir(), 'cm-surface-snap.astro');
 
@@ -73,7 +74,7 @@ const MUTATIONS = [
 	{
 		name: 'drop the body font from the paint',
 		file: CSS,
-		old: '\tfont-family: var(--font-body);\n\tfont-size: var(--text);\n\tline-height: 1.7;',
+		old: '\tfont-family: var(--font-body);\n\tfont-size: var(--text);\n\tline-height: var(--leading-body);',
 		new: '',
 	},
 	{

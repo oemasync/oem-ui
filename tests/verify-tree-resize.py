@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 10: the tree and the resizable panels."""
 import sys
 from playwright.sync_api import sync_playwright

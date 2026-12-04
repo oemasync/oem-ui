@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """The chart's INHERITED direction, through the batched init.
 
 WHY THIS FILE EXISTS. `cmInitCharts()` reads every chart's width and

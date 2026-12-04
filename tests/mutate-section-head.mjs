@@ -14,8 +14,10 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
 
-const ROOT = '/root/projects/oem-ui';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const p = (f) => `${ROOT}/${f}`;
 
 /* These tests read the BUILT page, and three of the six mutations change

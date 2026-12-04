@@ -11,6 +11,12 @@
  * tabs: an array of labels (strings) or { label, disabled } objects.
  * orientation: 'horizontal' (default) or 'vertical'.
  * ariaLabel: accessible name for the tablist.
+ * id: the prefix every tab and panel id is built from. Two <Tabs> on one
+ * page used to emit the same `tab-0` / `panel-0`, so the second widget's
+ * aria-controls pointed at the FIRST widget's panel: the runtime showed
+ * and hid the wrong panel, and the second tab list named a panel that a
+ * screen reader found somewhere else on the page. When omitted, a prefix
+ * unique to this render is generated.
  *
  * Panel content is supplied through named slots `panel-0`, `panel-1`,
  * ... in the same order as the tabs array. The first tab and panel
@@ -30,9 +36,18 @@ interface Props {
 	orientation?: 'horizontal' | 'vertical';
 	/** Accessible name for the tablist. */
 	ariaLabel?: string;
+	/** Prefix for the tab and panel ids. Unique per render when omitted. */
+	id?: string;
 }
 
-const { tabs: rawTabs, orientation = 'horizontal', ariaLabel = 'Tabs' } = Astro.props;
+const { tabs: rawTabs, orientation = 'horizontal', ariaLabel = 'Tabs', id } = Astro.props;
+
+// Frontmatter runs once per render, so a counter has to live outside it.
+// It counts renders in this process: deterministic for a static build,
+// and distinct for every <Tabs> on a page, which is all an id needs.
+const seq = globalThis as typeof globalThis & { __cmTabsSeq?: number };
+seq.__cmTabsSeq = (seq.__cmTabsSeq ?? 0) + 1;
+const uid = id ?? `cm-tabs-${seq.__cmTabsSeq}`;
 
 const tabs: TabSpec[] = (rawTabs as (string | TabSpec)[]).map((t) =>
 	typeof t === 'string' ? { label: t } : t
@@ -48,11 +63,11 @@ const vertical = orientation === 'vertical';
 				type="button"
 				class="cm-tabs__tab"
 				role="tab"
-				id={`tab-${i}`}
+				id={`${uid}-tab-${i}`}
 				aria-selected={i === 0 && !t.disabled ? 'true' : 'false'}
 				aria-disabled={t.disabled ? 'true' : undefined}
 				tabindex={i === 0 && !t.disabled ? '0' : '-1'}
-				aria-controls={`panel-${i}`}
+				aria-controls={`${uid}-panel-${i}`}
 			>{t.label}</button>
 		))}
 	</div>
@@ -60,8 +75,8 @@ const vertical = orientation === 'vertical';
 		<div
 			class="cm-tabs__panel"
 			role="tabpanel"
-			id={`panel-${i}`}
-			aria-labelledby={`tab-${i}`}
+			id={`${uid}-panel-${i}`}
+			aria-labelledby={`${uid}-tab-${i}`}
 			tabindex="0"
 			hidden={i !== 0}
 		>

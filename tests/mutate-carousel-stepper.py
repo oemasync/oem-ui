@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for tests/verify-carousel-stepper.py.
 Byte-snapshot restore of CSS and JS, rebuild each time, named failing checks."""
 import pathlib, subprocess, sys
@@ -72,7 +72,7 @@ def run(name, path, old, new):
     path.write_text(src.replace(old, new, 1))
     subprocess.run(['node', '--check', str(JS)], cwd=ROOT, capture_output=True)
     subprocess.run(['npm', 'run', 'build'], cwd=ROOT, capture_output=True)
-    r = subprocess.run(['/root/.venvs/mau/bin/python', str(HARNESS)],
+    r = subprocess.run([sys.executable, str(HARNESS)],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     out = r.stdout + r.stderr
     restore()
@@ -89,7 +89,7 @@ def run(name, path, old, new):
 
 try:
     subprocess.run(['npm', 'run', 'build'], cwd=ROOT, capture_output=True)
-    baseline = subprocess.run(['/root/.venvs/mau/bin/python', str(HARNESS)],
+    baseline = subprocess.run([sys.executable, str(HARNESS)],
                               cwd=ROOT, capture_output=True, text=True, timeout=300)
     ok0 = baseline.returncode == 0
     print(('baseline GREEN' if ok0 else 'baseline RED') + '\n')
