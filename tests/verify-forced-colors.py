@@ -703,8 +703,20 @@ def main():
 			# A resting case with no specimen is broken. A posed case with none
 			# (a table row cannot take focus) is simply not applicable, and is
 			# dropped here, by the control, before any verdict is read.
-			names = [n for n in control if n not in forced_only
-				and not (control[n] is None and n.endswith(')'))]
+			#
+			# A style may also REMOVE a decoration outright - iris hides the
+			# terminal cursor and the header prompt, because a blinking block
+			# is terminal furniture, not a brand mark. That is the style
+			# working, not a specimen gone missing, so a case with no visible
+			# specimen in a NON-default style is not applicable either. The
+			# default style still has to produce every one: that is the
+			# contract the suite was written for, and dropping a case there
+			# would be lowering the bar.
+			def absent(n):
+				if control.get(n) is not None:
+					return False
+				return n.endswith(')') or style not in (None, 'void')
+			names = [n for n in control if n not in forced_only and not absent(n)]
 			# The system-colour cases are only meaningful with forced colors on;
 			# with it off the author colour IS the paint, so they are not part of
 			# the control's "every case measures" contract.
@@ -727,7 +739,7 @@ def main():
 			pre = '' if style is None else '%s/dark: ' % style
 			print('%scontrol (forced colors off): all %d cases measure, noise floor %d px' % (
 				pre, len(names), max(control[n][0] for n in names if isinstance(control[n], tuple))))
-			print('%snot applicable (cannot take that pose): %s' % (pre, ', '.join(skipped) or 'none'))
+			print('%snot applicable (no specimen, or cannot take that pose): %s' % (pre, ', '.join(skipped) or 'none'))
 			# The style the guard applied, and the marks this style removes.
 			# Both are assertions rather than cases, so they are reported
 			# here, once per style, and they are named like every other check.
