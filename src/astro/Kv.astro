@@ -21,9 +21,12 @@
  *
  * entries: a list of { term, value, href? }. `term` is the dt, `value` the
  * dd, and `href` (when set) makes the value a link. In `link` mode the WHOLE
- * row becomes the link and owns both columns - that is the tap-target fix:
- * linking only the dt gives a 14px target against the 44px floor, because
- * min-height is ignored on an inline dt.
+ * row becomes the target - that is the tap-target fix: linking only the dt
+ * gives a 14px target against the 44px floor, because min-height is ignored
+ * on an inline dt. The link sits INSIDE the dt and the library stretches it
+ * over the row; an <a> wrapping the dt/dd pair would be an invalid <dl>
+ * (a dl holds only dt, dd and a div of them), which a screen reader stops
+ * announcing as a list.
  *
  * flush: drops the block's own bottom margin - inside a dialog or a card the
  * surrounding panel already provides that space.
@@ -62,10 +65,8 @@ const { entries, flush = false, link = false, id, class: className } = Astro.pro
 			if (link) {
 				return (
 					<div>
-						<a href={e.href}>
-							<dt>{e.term}</dt>
-							<dd>{e.value}</dd>
-						</a>
+						<dt><a href={e.href}>{e.term}</a></dt>
+						<dd>{e.value}</dd>
 					</div>
 				);
 			}

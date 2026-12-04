@@ -204,9 +204,12 @@ const currentPath = Astro.url.pathname;
 			)
 		}
 
-		<a href={homeHref} class="cm-header__brand" aria-label="Home">
+		{/* No aria-label: "Home" REPLACED the brand the link shows, so a voice
+		    user saying the visible name hit nothing (WCAG 2.5.3). The name stays
+		    the visible brand, and "home" rides after it, unseen. */}
+		<a href={homeHref} class="cm-header__brand">
 			<span class="cm-header__prompt" aria-hidden="true">$</span>
-			<span class="cm-header__name">{brand}</span>
+			<span class="cm-header__name">{brand}</span><span class="cm-sr-only">, home</span>
 			<span class="cm-cursor" aria-hidden="true"></span>
 		</a>
 

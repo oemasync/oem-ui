@@ -334,6 +334,13 @@ PICK = """([sel]) => {
     // picture the mark is drawn in.
     if (frame.namespaceURI === 'http://www.w3.org/2000/svg') frame = el.closest('.cm-spark, .cm-chart') || el.parentElement;
     if (frame === el && el.parentElement && (el.matches('span, div') && r.width * r.height < 40000)) frame = el.parentElement;
+    // `display: contents` generates no box at all, so a locator screenshot
+    // of one waits for a stable bounding box that never arrives and the case
+    // dies on a 120 s timeout instead of reporting a verdict. The a20 table
+    // semantics put `role="row"` on exactly such a wrapper (.cm-guide__row),
+    // so the frame has to be the nearest ancestor that IS painted.
+    while (frame && frame !== document.body && frame.getClientRects().length === 0) frame = frame.parentElement;
+    if (!frame || frame === document.body) return false;
     frame.setAttribute('data-fc-frame', '');
     frame.scrollIntoView({ block: 'center', inline: 'nearest' });
     return true;

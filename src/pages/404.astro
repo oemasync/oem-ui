@@ -1,0 +1,117 @@
+---
+// /404 — what GitHub Pages serves for a path that does not exist.
+//
+// WHY THIS PAGE EXISTS
+// --------------------
+// Without it, an unknown path gets GitHub Pages' own default document: no
+// viewport meta, so a phone lays it out at 980px and scrolls sideways; no
+// header, no theme, no way back into the site. A 404 is the one page every
+// visitor can reach by accident, so it carries the same shell as the rest of
+// the site — the same head (FOUC guard first, viewport, icons, OG), the same
+// header with the theme toggle, the same footer — and it says what happened
+// in the site's own voice instead of the host's.
+//
+// The family list is imported from `src/astro/families.ts`, not restated: a
+// family added to the rail gets a link here with no second edit, and a family
+// removed from the rail cannot leave a dead link behind.
+//
+// The runtime is a real <script src> at the bottom of <body>. A frontmatter
+// import of a side-effect-only file is tree-shaken away and silently does
+// nothing, which is the single easiest way to ship a page with no behaviour.
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/components.css';
+import themeGuard from '../js/cli-mono-theme-guard.js?raw';
+import PageHead from '../astro/PageHead.astro';
+import Header from '../astro/Header.astro';
+import Footer from '../astro/Footer.astro';
+
+import { SITE } from '../astro/config';
+import { FAMILIES } from '../astro/families';
+
+const pageTitle = '404 — nothing at this address';
+const pageDescription = 'the page you asked for is not here. the oem/ui 404, with a way back to the showcase and the family index.';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<!-- The FOUC guard is the FIRST node in <head>, before the charset
+		     declaration and before any stylesheet: a light-theme visitor must
+		     never see a dark flash, not even on the error page. Inlined from
+		     the shared library file, the same guard every other page ships. -->
+		<script is:inline set:html={themeGuard} />
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
+		<link rel="icon" type="image/png" sizes="32x32" href={SITE.faviconPng} />
+		<link rel="shortcut icon" href={SITE.faviconIco} />
+		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? SITE.url)} />
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDescription} />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={Astro.url} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={pageDescription} />
+		<meta property="og:image" content={new URL(SITE.ogImage, SITE.url)} />
+		<meta name="twitter:card" content="summary" />
+	</head>
+	<body>
+		<Header
+			brand={SITE.title}
+			homeHref="/"
+			links={[{ href: '/', label: 'showcase' }]}
+			extraLinks={[{ href: SITE.github, label: 'github' }]}
+			trail
+		/>
+
+		<main class="cm-shell cm-stack cm-stack--section">
+			<PageHead
+				kicker="404"
+				title="nothing at this address"
+				sub="the page is not here. it moved, or the link was wrong."
+			/>
+
+			<div class="cm-prose">
+				<p>
+					This is the site's own 404, not the host's. It carries the same
+					header, the same theme and the same footer as every other page, so a
+					wrong link still lands somewhere you can read. Nothing was deleted
+					here: the address simply does not resolve to a page.
+				</p>
+				<p>
+					Pick a way back in. The showcase is the whole reference document in
+					one page; the family index below is the same content split by
+					family.
+				</p>
+			</div>
+
+			<div class="cm-btn-group">
+				<a class="cm-btn" href="/">home</a>
+				<a class="cm-btn cm-btn--outline" href="#families">family index</a>
+			</div>
+
+			<h2 class="cm-kicker" id="families">families</h2>
+			<ul class="cm-rows">
+				{FAMILIES.map((family) => (
+					<li>
+						<a class="cm-row" href={`/f/${family}/`}>
+							<span class="cm-row__body">
+								<span class="cm-row__title">{family}</span>
+							</span>
+							<span class="cm-row__meta">/f/{family}/</span>
+						</a>
+					</li>
+				))}
+			</ul>
+		</main>
+
+		<Footer
+			items={['astro', 'static', 'zero deps']}
+			contactHref="mailto:omar@mrx.sh"
+			status={['all systems nominal', 'sig: static only', 'no trackers, no cookies']}
+		/>
+	</body>
+</html>
+
+<script src="../js/cli-mono.js"></script>
