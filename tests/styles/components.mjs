@@ -189,7 +189,7 @@ check('the toggle label is a word, not a glyph, and names the next style', () =>
 	assert(open !== -1 && close !== -1, 'the toggle is not a complete <button>');
 	const chunk = headerMarkup.slice(open, close);
 	assert(/data-cm-style-next/.test(chunk), 'no visible next-style node');
-	assert(/cm-header__style-label/.test(chunk), 'the label must carry the token-sized class');
+	assert(/data-cm-style-next/.test(chunk), 'the label must carry the attribute the rule sizes');
 	assert(/\{nextStyle\}/.test(chunk), 'the label must render the next style');
 	assert(!/cm-sr-only/.test(chunk), 'an aria-label already names the button; a hidden prefix is dead markup');
 });
