@@ -1395,13 +1395,16 @@ button.cm-row--on:hover {
 }
 
 /* A meta slot that holds a SENTENCE is prose, and the nowrap strip cut it
-   to one ellipsised line. The fix is the MARKUP: the three call sites that
-   write a sentence carry `.cm-row__meta--wrap` (the #shortcuts hint, the
-   #msglist hint, the #attachment group note). A library rule keyed on the
-   element type would narrow every meta paragraph on the page to the
-   measure - MEASURED, 21 of them shrank from as much as 820px to 245px,
-   including lines that already fit - so there is no `p.cm-row__meta` rule
-   here on purpose. */
+   to one ellipsised line. Keyed on the SLOT rather than the element type:
+   a meta slot that is the row's LAST child and holds no control is prose,
+   and it wraps. An element-type selector (`p.cm-row__meta`) was tried and
+   rejected - MEASURED, it narrowed all 21 meta paragraphs on the showcase
+   to the measure, 820px to 245px, including lines that already fit. */
+.cm-row__meta:last-child:not(:has(.cm-select, .cm-inline, button, input, select, textarea)) {
+	white-space: normal;
+	flex: 0 1 auto;
+	min-width: 0;
+}
 
 /* A meta slot is a fixed, unshrinkable strip by default - correct for a
    status or a timestamp, and it is why the body carries

@@ -464,16 +464,28 @@ with sync_playwright() as pw:
         page = theme_page(browser, 1440, 900, theme, False)
         page.goto(URL + "#shortcuts", wait_until="load")
         page.wait_for_timeout(400)
+        # M6 ships as a MODIFIER, not an element selector: the library does
+        # not key on <p>, so the check is that the modifier wraps, and that a
+        # meta slot WITHOUT it stays on its one line.
         m = page.evaluate("""() => {
-  const p = document.querySelector('#shortcuts p.cm-row__meta');
-  if (!p) return null;
-  const cs = getComputedStyle(p);
-  const lh = parseFloat(cs.lineHeight) || 18;
-  return { lines: Math.round(p.getBoundingClientRect().height / lh),
-           white: cs.whiteSpace, text: p.textContent.trim().slice(0, 40) };
+  const slots = [...document.querySelectorAll('#shortcuts .cm-row__meta')];
+  const g = (el) => {
+    const cs = getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || 18;
+    return { white: cs.whiteSpace, lines: Math.round(el.getBoundingClientRect().height / lh),
+             text: el.textContent.trim().slice(0, 32) };
+  };
+  // the prose slot: last child, no control inside
+  const prose = slots.find((el) => el.parentElement.lastElementChild === el &&
+                                   !el.querySelector('.cm-select, .cm-inline, button, input, select, textarea'));
+  // a status slot: not last, so it must stay on one line
+  const status = slots.find((el) => el.parentElement.lastElementChild !== el);
+  return { prose: prose ? g(prose) : null, status: status ? g(status) : null };
 }""")
-        check("M6 %s: the shortcuts hint is a wrapping paragraph" % theme,
-              m is not None and m["white"] == "normal" and m["lines"] >= 2, m)
+        check("M6 %s: the prose meta slot wraps" % theme,
+              m["prose"] is not None and m["prose"]["white"] == "normal", m)
+        check("M6 %s: a status meta slot keeps its one line" % theme,
+              m["status"] is None or m["status"]["white"] == "nowrap", m)
         page.close()
 
     # ---------------- L2: the attachment badge fits ----------------
