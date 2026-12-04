@@ -152,6 +152,26 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #18181c;
 	--control-hover-fg: #fafafa;
+	/* ---- on-scrim ----
+	   The artwork overlay's wash is dark in BOTH themes, so these are the
+	   same ramp void uses rather than the iris ink. A style that declares
+	   every colour token void declares must declare these too, or an iris
+	   subtree falls back to the void value mid-component. */
+	--on-scrim: #e8e8e8;
+	--on-scrim-dim: #9c9c9c;
+	--on-scrim-line: #262626;
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #f87171;
+	--on-scrim-info: #60a5fa;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(248, 113, 113, 0.14);
+	--on-scrim-info-soft: rgba(96, 165, 250, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(248, 113, 113, 0.4);
+	--on-scrim-info-line: rgba(96, 165, 250, 0.4);
 }
 
 /* ---- light ---- */
@@ -235,6 +255,28 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #f1f1f3;
 	--control-hover-fg: #09090b;
+
+	/* ---- on-scrim ----
+	   The artwork overlay's wash is dark in BOTH themes, so these are the
+	   same ramp void uses rather than the iris ink. A style that declares
+	   every colour token void declares must declare these too, or an iris
+	   subtree falls back to the void value mid-component. */
+	--on-scrim: #e8e8e8;
+	--on-scrim-dim: #9c9c9c;
+	--on-scrim-line: #262626;
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #f87171;
+	--on-scrim-info: #60a5fa;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(248, 113, 113, 0.14);
+	--on-scrim-info-soft: rgba(96, 165, 250, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(248, 113, 113, 0.4);
+	--on-scrim-info-line: rgba(96, 165, 250, 0.4);
+	--control-hover-fg: #09090b;
 }
 
 /* ---- scoped ----
@@ -317,6 +359,26 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #18181c;
 	--control-hover-fg: #fafafa;
+	/* ---- on-scrim ----
+	   The artwork overlay's wash is dark in BOTH themes, so these are the
+	   same ramp void uses rather than the iris ink. A style that declares
+	   every colour token void declares must declare these too, or an iris
+	   subtree falls back to the void value mid-component. */
+	--on-scrim: #e8e8e8;
+	--on-scrim-dim: #9c9c9c;
+	--on-scrim-line: #262626;
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #f87171;
+	--on-scrim-info: #60a5fa;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(248, 113, 113, 0.14);
+	--on-scrim-info-soft: rgba(96, 165, 250, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(248, 113, 113, 0.4);
+	--on-scrim-info-line: rgba(96, 165, 250, 0.4);
 }
 
 /* ---- scoped, light ---- */
@@ -390,6 +452,26 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #f1f1f3;
 	--control-hover-fg: #09090b;
+	/* ---- on-scrim ----
+	   The artwork overlay's wash is dark in BOTH themes, so these are the
+	   same ramp void uses rather than the iris ink. A style that declares
+	   every colour token void declares must declare these too, or an iris
+	   subtree falls back to the void value mid-component. */
+	--on-scrim: #e8e8e8;
+	--on-scrim-dim: #9c9c9c;
+	--on-scrim-line: #262626;
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #f87171;
+	--on-scrim-info: #60a5fa;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(248, 113, 113, 0.14);
+	--on-scrim-info-soft: rgba(96, 165, 250, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(248, 113, 113, 0.4);
+	--on-scrim-info-line: rgba(96, 165, 250, 0.4);
 }
 
 /* ---- print ----
@@ -475,5 +557,24 @@
 		--primary-fg: #ffffff;
 		--control-hover-bg: #f1f1f3;
 		--control-hover-fg: #09090b;
+		/* ---- on-scrim ----
+		   The artwork overlay's wash is dark in BOTH themes, so these are
+		   the same ramp void uses rather than the iris ink. */
+		--on-scrim: #e8e8e8;
+		--on-scrim-dim: #9c9c9c;
+		--on-scrim-line: #262626;
+		--on-scrim-ok: #4ade80;
+		--on-scrim-warn: #facc15;
+		--on-scrim-err: #f87171;
+		--on-scrim-info: #60a5fa;
+		--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+		--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+		--on-scrim-err-soft: rgba(248, 113, 113, 0.14);
+		--on-scrim-info-soft: rgba(96, 165, 250, 0.14);
+		--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+		--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+		--on-scrim-err-line: rgba(248, 113, 113, 0.4);
+		--on-scrim-info-line: rgba(96, 165, 250, 0.4);
 	}
+
 }
