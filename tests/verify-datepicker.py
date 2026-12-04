@@ -70,6 +70,34 @@ def check(name, ok, detail=None):
     print(('ok   ' if ok else 'FAIL ') + name + ('' if ok and detail is None else f'  -> {detail}'))
 
 
+def settle_anchor(page):
+    """Scroll the target into view and wait until the panel stops moving.
+
+    The panel is `position: fixed` and re-anchors to its trigger on every
+    scroll, so a scroll that lands BETWEEN pointerdown and pointerup moves the
+    day out from under the pointer; the click then fires on the tbody instead
+    of the button and the pick is silently lost (MEASURED: 19 of 20 picks lost
+    that way, click target TBODY). Playwright's own click scrolls the target
+    into view, which is exactly that scroll. So scroll first, wait for the
+    anchor to settle, and click at coordinates - no scroll inside the gesture.
+
+    The wait is on POSITIONS, not on a clock: two consecutive frames with the
+    panel in the same place.
+    """
+    page.eval_on_selector(
+        '.cm-datepicker, #dp-panel',
+        "el => el.scrollIntoView({block: 'nearest'})")
+    page.wait_for_function("""() => {
+        const pan = document.getElementById('dp-panel');
+        if (!pan || !pan.matches(':popover-open')) return true;
+        const a = pan.getBoundingClientRect();
+        return new Promise(res => requestAnimationFrame(() => requestAnimationFrame(() => {
+            const b = pan.getBoundingClientRect();
+            res(Math.abs(a.top - b.top) < 0.5 && Math.abs(a.left - b.left) < 0.5);
+        })));
+    }""", timeout=nav_timeout())
+
+
 def press(page, target, opened, why, arg=None):
     """Click, then wait for the state the click is supposed to produce.
 
@@ -84,7 +112,12 @@ def press(page, target, opened, why, arg=None):
     runs, so one broken interaction cannot erase the rest of the report.
     """
     try:
-        page.click(target, timeout=nav_timeout())
+        settle_anchor(page)
+        box = page.eval_on_selector(
+            target,
+            "el => { const r = el.getBoundingClientRect();"
+            " return {x: r.left + r.width / 2, y: r.top + r.height / 2}; }")
+        page.mouse.click(box['x'], box['y'])
     except Exception as e:
         check(f'{why} (the click never landed)', False, str(e).splitlines()[0])
         return page

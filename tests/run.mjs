@@ -25378,8 +25378,13 @@ check('the datepicker harness waits on state, never on a clock', () => {
 	assert(/TURNED\s*=\s*\(\s*"\(m\)\s*=>[^"]*matches\(':popover-open'\)/.test(h)
 		|| /TURNED\s*=\s*\(\s*"\(m\)\s*=>\s*document\.getElementById\('dp-panel'\)\.matches\(':popover-open'\)/.test(h),
 		'the paging predicate must require the panel to still be open');
-	// A click that cannot land is a FAIL line, not an abort that erases the
-	// rest of the report.
+	// The gesture must not scroll. The panel is position:fixed and re-anchors
+	// on every scroll, so a scroll between pointerdown and pointerup moves the
+	// day out from under the pointer and the click lands on the tbody.
+	assert(/settle_anchor/.test(h),
+		'the harness must settle the anchor before clicking');
+	assert(!/page\.click\(/.test(h),
+		'page.click scrolls the target into view, which loses the pick');
 	assert(/the click never landed/.test(h),
 		'a click that cannot land must be reported, not raised');
 	// Boot is a precondition, not an assertion: a load spike past the boot
