@@ -1,6 +1,26 @@
 ## Unreleased — terminal-refined redesign
 
 ### Added
+- `<Head stylesDir="/path/to/styles">` — the directory the three iris
+  stylesheets are linked from. It defaults to `<directory of stylesHref> +
+  "styles/"`, which is the repo layout and byte-identical to before the prop
+  existed. It exists for the FLAT install: `install.sh --styles` puts
+  `iris.tokens.css`, `iris.font.css` and `iris.css` BESIDE `tokens.css`, with
+  no `styles/` subdirectory, so the default links three 404s and the style
+  never paints. A flat adopter passes its own `src/styles/cli-mono` directory.
+  `tests/styles/components.mjs` builds a third fixture page that passes it and
+  asserts the emitted hrefs, and `tests/run.mjs` pins the source shape.
+- The showcase offers both styles: `src/pages/[...family].astro` and
+  `src/pages/testing.astro` declare `<html data-cm-styles="void,iris">`, load
+  the iris layers in the plan's order (tokens, font, then the delta last), and
+  pass `styles={['void','iris']}` to `<Header>` so the style toggle renders
+  beside the theme toggle. `void` stays the default and stays byte-identical in
+  look, proved by `tests/dump-computed.py` against master at 390 and 1280 in
+  both themes (0 property diffs). The foundation swatch specimen parses
+  `iris.tokens.css` as well as `tokens.css`, so it shows the CURRENT style's
+  values rather than void's, and the copy no longer claims the whole library
+  is greyscale. `tests/styles/showcase.mjs` holds the wiring as a static
+  contract and runs through `tests/styles.mjs`.
 - `<Head>` and `<Header>` take an optional `styles?: string[]`. Given, `<Head>` inlines the style FOUC guard right after the theme guard and links the iris token, delta and font CSS in the plan's load order (`tokens → [iris.tokens, iris.font] → base, components → [iris.css]`); `<Header>` renders a `[data-cm-style-toggle]` button beside the theme toggle, labelled with the next style, whose `aria-label`, `aria-pressed`, visible text and title the runtime all keep current. Omitted, both components emit HTML byte-identical to before, proved by `tests/styles/components.mjs` building the same page against the pre-change and post-change components and diffing the output.
 - `install.sh --styles <list>` distributes a style: the style's
   `<name>.tokens.css`, `<name>.css` and (when it has one) `<name>.font.css`
