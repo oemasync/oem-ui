@@ -23810,3 +23810,59 @@ check('the showcase renders the sparkline', () => {
 			`a specimen sparkline label names a style, not data: ${label[1]}`);
 	}
 });
+
+/* ================= tests/datepicker-flake =================
+   The datepicker harness used to end every step in a fixed sleep and then
+   measure, so on a loaded box it read the CLOSED panel and blamed the
+   runtime: `FAIL the panel anchors to the field ... expanded: None`.
+
+   The cause is the platform's ordering, not the product: showPopover()
+   makes the panel :popover-open synchronously, while the `toggle` event -
+   and with it pinPopover() and the aria-expanded write - fires in a later
+   task (measured 3.4 s later at load 200). A sleep cannot wait for that;
+   a predicate can. These checks hold the harness to waiting on the state
+   it asserts, so a future edit cannot quietly put the sleep back.
+   */
+check('the datepicker harness waits on state, never on a clock', () => {
+	const h = read('tests/verify-datepicker.py');
+	// No step may measure after a fixed sleep: that is the flake itself.
+	// The module docstring QUOTES the old call to explain the bug, so the
+	// scan drops strings and comments first - a guard that forbids its own
+	// explanation is a guard somebody will delete. A line filter is not
+	// enough: the quote sits on a docstring line that starts with a word.
+	const code = h.replace(/\/\*[\s\S]*?\*\//g, '')
+		.replace(/(^|[^\w])#[^\n]*/g, '$1')
+		.replace(/'[^'\n]*'/g, "''")
+		.replace(/"[^"\n]*"/g, '""')
+		.replace(/"""[\s\S]*?"""/g, '""');
+	assert(!/wait_for_timeout\s*\(/.test(code),
+		'tests/verify-datepicker.py sleeps before measuring again - that is the flake this replaced');
+	// Each opening step waits for BOTH halves: the panel open AND the
+	// runtime's toggle task (which is what places the anchor and writes
+	// aria-expanded). `:popover-open` alone is the state the bug read.
+	assert(/OPENED\s*=\s*\(OPEN\s*\+[^\n]*\n[^\n]*aria-expanded[^\n]*'true'/.test(h),
+		'the open predicate must require :popover-open AND aria-expanded="true"');
+	assert(/CLOSED\s*=/.test(h), 'the close predicate is missing');
+	// The seam check must NAME the side it measured. A one-sided tolerance
+	// ORed across both sides is satisfied by any panel above the field,
+	// which is how a 40px-offset mutant survived.
+	assert(/seam\s*=/.test(h) && /if above else/.test(h),
+		'the adjacency check must pick a side and demand the 4px seam on it');
+	// Paging waits on the title AND the open panel: after a pick the grid
+	// already reads the next month, so a title-only wait passes before the
+	// click did anything.
+	assert(/TURNED\s*=/.test(h) && /matches\(':popover-open'\)/.test(h),
+		'the paging predicate must require the panel to still be open');
+	// A click that cannot land is a FAIL line, not an abort that erases the
+	// rest of the report.
+	assert(/the click never landed/.test(h),
+		'a click that cannot land must be reported, not raised');
+	// The teeth: the repo's mutation proof still names this harness.
+	const m = read('tests/mutate-datepicker.py');
+	assert(m.includes('verify-datepicker.py'), 'tests/mutate-datepicker.py no longer points at this harness');
+	for (const pin of ['the input is written unconditionally',
+		'the field-click guard inverted',
+		'the init call dropped']) {
+		assert(m.includes(pin), 'the mutation proof lost a datepicker mutant: ' + pin);
+	}
+});

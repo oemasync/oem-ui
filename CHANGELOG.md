@@ -72,6 +72,21 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
+- **`tests/verify-datepicker.py` read the CLOSED panel about one run in three and
+  reported it as a product defect** (`FAIL the panel anchors to the field ... expanded:
+  None`, `FAIL the trigger reports aria-expanded while the panel is open`). The click
+  was never lost and the panel was never broken: `showPopover()` makes the panel
+  `:popover-open` synchronously, but the `toggle` event - and with it
+  `pinPopover()` (the 4px anchor) and the `aria-expanded` write in `onPopoverToggle` -
+  fires in a LATER task, measured 3.4 s later under load (beforetoggle at 52804 ms,
+  toggle at 56239 ms). Every step ended in a `wait_for_timeout(120..200)`, which sits
+  inside that window. Each interaction now waits on the state it asserts (open steps
+  on `:popover-open` AND `aria-expanded="true"`, close steps on `:popover-open` going
+  false, paging on the title AND the panel still being open), a click that cannot land
+  is a FAIL line instead of a 30s abort that erased every later assertion, and no step
+  waits on a clock. 20/20 consecutive runs on one build at load average 205; the
+  three-mutant proof (drop the `aria-expanded` write, drop the field-click open, move
+  the anchor to 40px) still kills all three.
 - Gradient headline (`.cm-grad-text`) painted nothing: the stops fell back to `currentColor` while the same rule sets `color: transparent`, so the "safe" fallback was transparent by construction. The stops now fall back to `var(--ink)`, inside the `@supports` gate that was always the real invariant (without the clip, `color: transparent` is invisible text), and the element declares no stops of its own so the stops a parent sets still win.
 - Closed `<dialog>` sheet previews and the lightbox preview floated over the content instead of sitting in the flow: the root cause was POSITION (the UA sheet is `position: fixed`, the UA dialog is `position: absolute`), so `height: 100%`/`100vw/100vh` resolved against the page. Both specimen rules are now `position: static` with `height: auto`, so a preview is a frame in the column and Dialog.astro's `spec` prop needs no inline style.
 - `.cm-guide` collapsed on phones: the mobile reset only cleared `grid-column`, so the desktop `grid-row` still placed every program on its channel label's row. `grid-row: auto` is reset too, and the now-line is out of flow (`position: absolute`) so it no longer generates an empty fifth row on desktop.
