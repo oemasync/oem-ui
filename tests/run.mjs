@@ -23843,6 +23843,16 @@ check('the datepicker harness waits on state, never on a clock', () => {
 	assert(/OPENED\s*=\s*\(OPEN\s*\+[^\n]*\n[^\n]*aria-expanded[^\n]*'true'/.test(h),
 		'the open predicate must require :popover-open AND aria-expanded="true"');
 	assert(/CLOSED\s*=/.test(h), 'the close predicate is missing');
+	// ...and the close has to be ANNOUNCED before the next open: the panel
+	// goes :popover-open=false synchronously, but the `toggle` task that
+	// writes aria-expanded="false" runs later, so a reopen clicked inside
+	// that window races the pending close task.
+	assert(/SETTLED_CLOSED\s*=/.test(h),
+		'a close must be waited on until it is announced');
+	// A predicate is spelled out, never spliced from another: the spliced
+	// form drops the "() => " head and silently changes what is waited on.
+	assert(!/SETTLED_CLOSED\[/.test(h),
+		'a predicate must not be spliced from another predicate');
 	// The seam check must NAME the side it measured. A one-sided tolerance
 	// ORed across both sides is satisfied by any panel above the field,
 	// which is how a 40px-offset mutant survived.

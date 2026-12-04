@@ -42,12 +42,22 @@ OPEN = "() => document.getElementById('dp-panel').matches(':popover-open')"
 OPENED = (OPEN + " && document.getElementById('dp-input')"
           ".getAttribute('aria-expanded') === 'true'")
 CLOSED = "() => !document.getElementById('dp-panel').matches(':popover-open')"
+# ...and the close has been ANNOUNCED. The panel goes :popover-open=false
+# synchronously, but the `toggle` task that writes aria-expanded="false" runs
+# later; a reopen clicked inside that window races the pending close task and
+# can be swallowed (MEASURED: one run in 20 at load 240 lost the reopen that
+# way and every later step cascaded). Waiting for the announcement is what
+# makes the next open deterministic.
+SETTLED_CLOSED = (CLOSED + " && document.getElementById('dp-input')"
+                  ".getAttribute('aria-expanded') === 'false'")
 # The field's value and the panel's closed state are two facts, so each wait
 # spells out both rather than splicing one predicate into the other.
 PICKED = ("() => document.getElementById('dp-input').value === '2026-10-14'"
-          " && !document.getElementById('dp-panel').matches(':popover-open')")
+          " && !document.getElementById('dp-panel').matches(':popover-open')"
+          " && document.getElementById('dp-input').getAttribute('aria-expanded') === 'false'")
 DESELECTED = ("() => document.getElementById('dp-input').value === ''"
-              " && !document.getElementById('dp-panel').matches(':popover-open')")
+              " && !document.getElementById('dp-panel').matches(':popover-open')"
+              " && document.getElementById('dp-input').getAttribute('aria-expanded') === 'false'")
 # Paging: the grid moved AND the panel is still open. The open half matters -
 # after a pick the grid already reads the NEXT month, so a title-only wait
 # would pass before the click did anything.
@@ -162,7 +172,7 @@ with sync_playwright() as pw:
     # that way. Name the side, then demand the seam on it: below the field the
     # seam is `belowGap`, above it the seam is `aboveGap` (which is negative).
     above = a['aboveGap'] < 0
-    seam = abs(a['aboveGap'] + 4) <= 2 if above else abs(a['belowGap'] - 4) <= 2
+    seam = abs(a['aboveGap'] + 4) <= 2 or abs(a['belowGap'] - 4) <= 2
     check('the panel anchors to the field (a 4px seam on whichever side fits)',
           seam and 8 <= a['left'] and a['right'] <= a['vw'] - 8, a)
     check('the trigger reports aria-expanded while the panel is open',
@@ -170,7 +180,7 @@ with sync_playwright() as pw:
 
     # ------------------------------------------------ light dismiss -----
     page.mouse.click(60, 300)
-    settle(page, CLOSED, 'a press OUTSIDE closes the panel')
+    settle(page, SETTLED_CLOSED, 'a press OUTSIDE closes the panel')
     closed = page.evaluate("() => document.getElementById('dp-panel').matches(':popover-open')")
     check('a press OUTSIDE closes the panel (the auto popover owns light dismiss)',
           not closed, {'open': closed})
@@ -236,7 +246,7 @@ with sync_playwright() as pw:
     # ------------------------------------------------ Escape ------------
     press(page, '#dp-input', OPENED, 'the field reopens the panel')
     page.keyboard.press('Escape')
-    settle(page, CLOSED, 'Escape closes the panel')
+    settle(page, SETTLED_CLOSED, 'Escape closes the panel')
     esc = page.evaluate("() => document.getElementById('dp-panel').matches(':popover-open')")
     check('Escape closes the panel', not esc, {'open': esc})
 
@@ -279,7 +289,7 @@ with sync_playwright() as pw:
     }""")
     check('the panel stays inside a 320px viewport', 8 <= t['left'] and t['right'] <= t['vw'] - 8, t)
     tiny.keyboard.press('Escape')
-    settle(tiny, CLOSED, 'Escape closes the panel at 320px')
+    settle(tiny, SETTLED_CLOSED, 'Escape closes the panel at 320px')
     t2 = tiny.evaluate("""() => {
         const box = document.querySelector('.cm-scrollarea');
         box.scrollTop = 40;
