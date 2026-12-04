@@ -101,13 +101,35 @@ with sync_playwright() as pw:
             # Every mask stop must carry the --sf-on multiplier. With the
             # guard at 0 the whole mask is degenerate (every stop at 0 or
             # 100%), which is the no-fade rest.
-            import re as _re
-            raw = m["mask"]
-            calcs = [raw[i + 5:i + 60].replace(" ", "")
-                     for i in range(len(raw)) if raw.startswith("calc(", i)]
+            # Each stop is `calc(<0 or 100% - > * min(...) * var(--sf-on, 0))`,
+            # two `min()` levels deep, so the argument is read by balanced
+            # parens rather than by a fixed-width slice.
+            raw = m["mask"].replace(" ", "")
+
+            def _arg(i):
+                d, j = 0, i + 5
+                while j < len(raw):
+                    if raw[j] == "(":
+                        d += 1
+                    elif raw[j] == ")":
+                        d -= 1
+                        if d == 0:
+                            return raw[i + 5:j]
+                    j += 1
+                return ""
+
+            calcs = [_arg(i) for i in range(len(raw))
+                     if raw.startswith("calc(", i)]
+            # The shape is `calc(<0 | 100% - (> * min(12%, 40px))`:
+            # the guard multiplies the fade LENGTH, so at --sf-on: 0 every
+            # stop collapses onto 0 or 100% and nothing is faded.
+            import re as _re2
+            shape = _re2.compile(r"^(?:\d+%|100%-%()?\(?0\*min\(12%,40px\)|"
+                                 r"100%-\(0\*min\(12%,40px\))$")
             check("H5 %s: every mask stop is multiplied by --sf-on" % theme,
-                  len(calcs) >= 4 and all("var(--sf-on,0)" in c for c in calcs),
-                  calcs)
+                  len(calcs) >= 4 and all(
+                      c.startswith("0*min(") or c.startswith("100%-(0*min(")
+                      for c in calcs), calcs)
             check("H5 %s: the last numeric cell still holds its value" % theme,
                   (m["lastText"] or "").strip() != "", m)
         page.close()
