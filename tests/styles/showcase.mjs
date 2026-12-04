@@ -165,16 +165,18 @@ check('the swatch parser reads iris.tokens.css as well as tokens.css', () => {
 	const tokens = read('src/styles/styles/iris.tokens.css');
 	const dark = /\[data-cm-theme='dark'\][\s\S]*?--bg:\s*(#[0-9a-f]{6})/i.exec(tokens);
 	assert(dark, 'iris.tokens.css has no dark --bg');
-	const card = irisCards.find((v) => v.startsWith('--bg '));
+	const card = irisCards.find((v) => v.startsWith(dark[1] + ' ·'));
 	assert(card && card.includes(dark[1]),
 		`the iris card does not show iris's own ${dark[1]}: ${card}`);
 });
 
 check('the swatch specimen is one card per token, with a per-style swap', () => {
-	assert(/data-cm-swatch-void=\{s\.voidText\}/.test(familyMarkup),
-		'the card must bake void\'s values as the default text');
-	assert(/data-cm-swatch-iris=\{s\.irisText\}/.test(familyMarkup),
-		'the card must bake iris\'s values for the swap');
+	assert(/data-cm-swatch-void=\{s\.voidVals\}/.test(familyMarkup)
+		&& /data-cm-swatch-void=\{s\.voidRole\}/.test(familyMarkup),
+		'the card must bake void\'s values and role as the default text');
+	assert(/data-cm-swatch-iris=\{s\.irisVals\}/.test(familyMarkup)
+		&& /data-cm-swatch-iris=\{s\.irisRole\}/.test(familyMarkup),
+		'the card must bake iris\'s values and role for the swap');
 	assert(/addEventListener\('cm:style', paintSwatches\)/.test(family),
 		'the specimen must re-swap on the cm:style event');
 	assert(!/swatchesByStyle/.test(family),

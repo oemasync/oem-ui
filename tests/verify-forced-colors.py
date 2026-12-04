@@ -720,7 +720,13 @@ def main():
 			# BROKEN CASE: a regression that hides a component must not be
 			# able to buy its way out by looking like an intentional removal.
 			# The default style still has to produce every one.
-			removed = {sel for _, sel, _ in STYLE_ABSENT.get(style, [])}
+			# STYLE_ABSENT is keyed by (label, selector, pseudo) and the
+			# control by LABEL, and the two spellings differ ("the terminal
+			# cursor" against "terminal cursor") - so the allowlist is
+			# projected onto its SELECTORS and matched through MARK. A
+			# selector that names no case is simply inert.
+			absentSel = {row[1] for row in STYLE_ABSENT.get(style, [])}
+			removed = {row[0] for row in MARK if row[1] in absentSel}
 
 			def absent(n):
 				if control.get(n) is not None:

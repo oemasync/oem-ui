@@ -268,10 +268,16 @@ const swatches = swatchRoles.map(({ token, role }) => {
 		const lightVal = blocks.light[token] ?? themeBlocks.light[token];
 		const darkBg = blocks.dark['--bg'] ?? themeBlocks.dark['--bg'];
 		const lightBg = blocks.light['--bg'] ?? themeBlocks.light['--bg'];
-		return `${token} · ${darkVal} · ${lightVal} · ${role} · ` +
-			`${contrast(darkVal, darkBg).toFixed(2)}:1 / ${contrast(lightVal, lightBg).toFixed(2)}:1`;
+		return {
+			vals: `${darkVal} · ${lightVal}`,
+			role: `${role} · ${contrast(darkVal, darkBg).toFixed(2)}:1 / ` +
+				`${contrast(lightVal, lightBg).toFixed(2)}:1`,
+		};
 	};
-	return { token, role, voidText: row('void'), irisText: row('iris') };
+	const v = row('void');
+	const i = row('iris');
+	return { token, role, voidVals: v.vals, voidRole: v.role,
+		irisVals: i.vals, irisRole: i.role };
 });
 
 const family = (Astro.props as { family?: string | null }).family ?? null;
@@ -719,7 +725,8 @@ The design language, shown as specimens. Every value here is rendered from the t
 					<li class="cm-swatch__item">
 						<span class="cm-swatch__chip" style={`background:var(${s.token})`}></span>
 						<span class="cm-swatch__meta"><code>{s.token}</code></span>
-						<span class="cm-swatch__val" data-cm-swatch-void={s.voidText} data-cm-swatch-iris={s.irisText}><code>{s.voidText}</code></span>
+						<span class="cm-swatch__val" data-cm-swatch-void={s.voidVals} data-cm-swatch-iris={s.irisVals}><code>{s.voidVals}</code></span>
+						<span class="cm-swatch__val" data-cm-swatch-void={s.voidRole} data-cm-swatch-iris={s.irisRole}><code>{s.voidRole}</code></span>
 					</li>
 				))}
 				</ul>

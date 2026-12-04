@@ -25680,9 +25680,14 @@ check('style/showcase: the swatch card carries each style\'s own values', () => 
 	assert(exists('dist/f/foundation/index.html'),
 		'dist/f/foundation/index.html is missing - run `npm run build` first');
 	const html = read('dist/f/foundation/index.html');
-	const voids = [...html.matchAll(/data-cm-swatch-void="([^"]*)"/g)].map((m) => m[1]);
-	const irises = [...html.matchAll(/data-cm-swatch-iris="([^"]*)"/g)].map((m) => m[1]);
-	assert(voids.length === 7, `expected seven swatch cards, found ${voids.length}`);
+	// Two swap spans per card: the VALUES (a hex pair) and the role+contrast.
+	// Only the values are compared across styles - a role string is prose and
+	// two styles may legitimately share one.
+	const cardOf = (attr) => [...html.matchAll(new RegExp(`${attr}="([^"]*)"`, 'g'))
+	].map((m) => m[1]).filter((v) => /#[0-9a-f]{6}/i.test(v));
+	const voids = cardOf('data-cm-swatch-void');
+	const irises = cardOf('data-cm-swatch-iris');
+	assert(voids.length === 7, `expected seven swatch value strings, found ${voids.length}`);
 	assert(irises.length === voids.length, 'a card is missing one of the two style strings');
 	// The bug this pins: the parser read the style off the TOKEN NAME, so the
 	// iris parse deleted its own palette and every iris string was void's.
@@ -25693,7 +25698,7 @@ check('style/showcase: the swatch card carries each style\'s own values', () => 
 	const irisTokens = read('src/styles/styles/iris.tokens.css');
 	const m = /\[data-cm-theme='dark'\][\s\S]*?--bg:\s*(#[0-9a-f]{6})/i.exec(irisTokens);
 	assert(m, 'iris.tokens.css has no dark --bg');
-	const bgCard = irises.find((v) => v.startsWith('--bg '));
+	const bgCard = irises.find((v) => v.startsWith(m[1] + ' ·'));
 	assert(bgCard && bgCard.includes(m[1]),
 		`the iris --bg card does not carry iris's own ${m[1]}: ${bgCard}`);
 	const voidTokens = read('src/styles/tokens.css');
