@@ -22,7 +22,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // reporting anything. The first version did exactly that.
 const p = (f) => (isAbsolute(f) ? f : join(root, f));
 const COMP = 'src/styles/components.css';
-const SHOW = 'src/pages/index.astro';
+const SHOW = 'src/pages/[...family].astro';
 const PORT = '/root/projects/oem-portfolio/src/styles/global.css';
 
 const MUTATIONS = [
@@ -42,7 +42,7 @@ const MUTATIONS = [
 		// The floor deleted outright. The row drops to its text height and
 		// is a 20px target on a phone.
 		//
-		// The pattern is anchored to the `.cm-kv--link a` rule ON PURPOSE.
+		// The pattern is anchored to the `.cm-kv--link > div` rule ON PURPOSE.
 		// The first version was a bare /min-height: var\(--tap\);/, and
 		// `String.replace` with a non-global regex hits the FIRST match in
 		// the file - which belongs to some other component entirely. The
@@ -52,7 +52,7 @@ const MUTATIONS = [
 		// actually a harness pointing at the wrong line.
 		name: 'the tap floor is removed from the row link',
 		file: COMP,
-		from: /(\.cm-kv--link a \{[^}]*?)	min-height: var\(--tap\);\n/,
+		from: /(\.cm-kv--link > div \{[^}]*?)	min-height: var\(--tap\);\n/,
 		to: '$1',
 		expectFail: 'reach the tap floor from var(--tap)',
 		skipBuild: true,
@@ -61,11 +61,11 @@ const MUTATIONS = [
 		// A block link is the obvious "simplification" and it silently
 		// collapses the two-column grid: the term and the value stack and
 		// the component is no longer a key-value list at all.
-		name: 'the row link stops being a grid',
+		name: 'the row stops being a grid',
 		file: COMP,
-		from: 'a {\n\tdisplay: grid;',
-		to: 'a {\n\tdisplay: block;',
-		expectFail: 'the link owns the two columns itself',
+		from: '.cm-kv--link > div {\n\tposition: relative;\n\tdisplay: grid;',
+		to: '.cm-kv--link > div {\n\tposition: relative;\n\tdisplay: block;',
+		expectFail: 'the row owns the two columns itself',
 		skipBuild: true,
 	},
 	{
@@ -110,8 +110,8 @@ const MUTATIONS = [
 		// for.
 		name: 'the pair spacing becomes a descendant selector',
 		file: COMP,
-		from: '.cm-kv--link > div { margin-top: var(--space-2); }',
-		to: '.cm-kv--link div { margin-top: var(--space-2); }',
+		from: '.cm-kv--link > div {\n\tposition: relative;',
+		to: '.cm-kv--link div {\n\tposition: relative;',
 		expectFail: 'child selector',
 		skipBuild: true,
 	},
@@ -122,8 +122,8 @@ const MUTATIONS = [
 		// its job.
 		name: 'the term loses its own colour in a whole-row kv',
 		file: COMP,
-		from: '.cm-kv--link dt { color: var(--ink-faint); }',
-		to: '.cm-kv--link dt { }',
+		from: '.cm-kv--link dt { color: var(--ink-faint); min-width: 0; }',
+		to: '.cm-kv--link dt { min-width: 0; }',
 		expectFail: 'the term in a whole-row kv keeps its own colour',
 		skipBuild: true,
 	},
@@ -132,8 +132,8 @@ const MUTATIONS = [
 		// hovering a row lights up the right half of it.
 		name: 'hovering the row no longer lifts the term',
 		file: COMP,
-		from: '.cm-kv--link a:hover dt,\n.cm-kv--link a:focus-visible dt { color: var(--ink-dim); }',
-		to: '.cm-kv--link a:hover dd,\n.cm-kv--link a:focus-visible dd { color: var(--ink-dim); }',
+		from: '.cm-kv--link > div:hover dt,\n.cm-kv--link > div:has(a:focus-visible) dt { color: var(--ink-dim); }',
+		to: '.cm-kv--link > div:hover dd,\n.cm-kv--link > div:has(a:focus-visible) dd { color: var(--ink-dim); }',
 		expectFail: 'lift the term out of its faint colour',
 		skipBuild: true,
 	},
@@ -143,26 +143,22 @@ const MUTATIONS = [
 		// cannot tell which row they are on.
 		name: 'the row link loses its focus ring',
 		file: COMP,
-		from: '.cm-kv--link a:focus-visible {\n\toutline: 1px solid var(--ink-dim);\n\toutline-offset: -1px;\n}',
-		to: '.cm-kv--link a:focus-visible {\n}',
+		from: '.cm-kv--link dt > a:focus-visible::after {\n\toutline: 1px solid var(--ink-dim);\n\toutline-offset: -1px;\n}',
+		to: '.cm-kv--link dt > a:focus-visible::after {\n}',
 		expectFail: 'the focused whole-row kv row must paint a visible outline',
 		skipBuild: true,
 	},
 	{
-		// The anchor is moved INSIDE the <dd>. Everything still builds,
-		// the classes are all still present, the section still reads as a
-		// key-value list - and the tap target is a 14px value with a
-		// 44px row around it that does nothing. This is the bug the
-		// component exists to fix, shipping as its own specimen.
-		name: 'the specimen moves the anchor inside the dd',
+		// The anchor goes back AROUND the pair: the invalid list the
+		// 2026-11-20 audit found (a <dl> may hold only dt, dd and a div of
+		// them). Everything still builds and still looks right.
+		name: 'the specimen wraps the dt/dd pair in the anchor again',
 		file: SHOW,
-		from: `<a href="#forms">
-							<dt>role</dt>
-							<dd>engineer</dd>
-						</a>`,
-		to: `<dt>role</dt>
-							<dd><a href="#forms">engineer</a></dd>`,
-		expectFail: 'the link must wrap the dt',
+		from: `<dt><a href="#forms">role</a></dt>
+						<dd>engineer</dd>`,
+		to: `<a href="#forms"><dt>role</dt>
+						<dd>engineer</dd></a>`,
+		expectFail: 'every row must be <div><dt><a>term</a></dt><dd>value</dd></div>',
 		skipBuild: true,
 	},
 	{
@@ -198,8 +194,8 @@ const MUTATIONS = [
 		// least want the harness silently reporting a broken test.
 		name: 'the consumer re-declares .cm-kv__* under the reserved prefix',
 		file: PORT,
-		from: /^\.project__stack \{/m,
-		to: '.cm-kv__pair { display: block; }\n.cm-kv__term { color: var(--ink-faint); }\n.project__stack {',
+		from: /^a \{/m,
+		to: '.cm-kv__pair { display: block; }\n.cm-kv__term { color: var(--ink-faint); }\na {',
 		expectFail: 'the .cm- prefix is reserved',
 		skipBuild: true,
 	},
@@ -209,8 +205,8 @@ const MUTATIONS = [
 		// library class.
 		name: 'the consumer re-ships its own copy of the whole-row kv link',
 		file: PORT,
-		from: /^\.project__stack \{/m,
-		to: '.kv-links .cm-kv--link { display: block; }\n.project__stack {',
+		from: /^a \{/m,
+		to: '.kv-links .cm-kv--link { display: block; }\na {',
 		expectFail: 'it must use the library class',
 		skipBuild: true,
 	},

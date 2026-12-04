@@ -151,6 +151,20 @@ def run(engine, p):
 	check(again['intervals'] == boot['intervals'], 'init() x3 arms no interval',
 		'%d -> %d' % (boot['intervals'], again['intervals']))
 
+	# The bare call is documented too ("call it as often as a page likes").
+	# It used to throw in the resize binder and leave every binder after it
+	# unbound (audit 2026-11-20); it must also stay idempotent. Master's
+	# init() already defaults the root, so this pins that, not a new fix.
+	noarg = page.evaluate('''() => { const out = [];
+		for (let i = 0; i < 3; i++) { try { window.cliMono.init(); out.push('ok'); } catch (e) { out.push(String(e)); } }
+		return out; }''')
+	page.wait_for_timeout(500)
+	bare = page.evaluate(SNAP)
+	check(noarg == ['ok', 'ok', 'ok'], 'init() with no argument throws nothing (x3)', str(noarg))
+	check(total(bare) == total(boot), 'init() with no argument x3 adds no long-lived listener', grew(boot, bare))
+	check(bare['observers'] == boot['observers'], 'init() with no argument x3 constructs no observer',
+		'%s -> %s' % (boot['observers'], bare['observers']))
+
 	page.evaluate("() => document.dispatchEvent(new Event('astro:page-load'))")
 	page.wait_for_timeout(500)
 	nav = page.evaluate(SNAP)

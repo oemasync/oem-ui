@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 18: dropdown depth.
 
 Byte-exact patterns, pre-checked with --scan, a build in every window (the
@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ['npm', 'run', 'build']
 SUITE = ['node', 'tests/run.mjs']
-HARNESS = ['/root/.venvs/mau/bin/python', 'tests/verify-dropdown-depth.py']
+HARNESS = [sys.executable, 'tests/verify-dropdown-depth.py']
 
 PATTERNS = [
     ('the menu key handler stops being bound',
@@ -47,7 +47,7 @@ PATTERNS = [
 
     ('Left stops closing the submenu',
      'src/js/cli-mono.js',
-     'if (closeSubmenu(t.closest(POP_SEL))) e.preventDefault();',
+     'if (closeSubmenu(here)) e.preventDefault();',
      'if (false) e.preventDefault();', 'harness'),
 
     ('Left stops returning focus to the parent row',
@@ -107,8 +107,8 @@ PATTERNS = [
 
     ('the child-first step back can no longer see the open panel',
      'src/js/cli-mono.js',
-     "querySelectorAll('[popover]:popover-open')",
-     "querySelectorAll('[popover].never-opened')", 'harness'),
+     "\t\tvar opens = menu.querySelectorAll('[popover]:popover-open');",
+     "\t\tvar opens = menu.querySelectorAll('[popover].never-opened');", 'harness'),
 
     ('stepping out can no longer fall back to popovertarget',
      'src/js/cli-mono.js',
@@ -173,12 +173,12 @@ PATTERNS = [
      '.cm-dropdown__icon {\n\tflex: 1 1 auto;', 'suite'),
 
     ('the shortcut hint stops hiding from the name',
-     'src/pages/index.astro',
+     'src/pages/[...family].astro',
      '<span class="cm-dropdown__shortcut" aria-hidden="true">ctrl i</span>',
      '<span class="cm-dropdown__shortcut">ctrl i</span>', 'suite'),
 
     ('a submenu owner stops advertising its panel',
-     'src/pages/index.astro',
+     'src/pages/[...family].astro',
      'role="menuitem" aria-haspopup="menu" aria-controls="sub-depth-1"',
      'role="menuitem" aria-haspopup="menu"', 'suite'),
 ]

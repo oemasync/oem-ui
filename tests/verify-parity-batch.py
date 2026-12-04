@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Parity batch, measured in WebKit: kbd, pager, avatar, accordion, ratio.
 
 Each claim is an effect a reader sees, not a declaration:

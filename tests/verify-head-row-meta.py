@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """The trailing meta may sit on the title's line, or directly beneath it
 on the TITLE's left edge -- never alone and right-pinned.
 

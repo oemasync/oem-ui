@@ -10,7 +10,7 @@ asserted from the CSS text:
     compact on a fine one
   * both widths of the clear button are what the padding arithmetic assumes
 
-    /root/.venvs/mau/bin/python tests/verify-search-webkit.py
+    python3 tests/verify-search-webkit.py
 """
 import json
 import sys

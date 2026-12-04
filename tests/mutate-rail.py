@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """
 Mutation check for the desktop nav rail contract tests.
 
@@ -29,7 +29,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSS = os.path.join(REPO, 'src/styles/components.css')
 HDR = os.path.join(REPO, 'src/astro/Header.astro')
 TOK = os.path.join(REPO, 'src/styles/tokens.css')
-PAGE = os.path.join(REPO, 'src/pages/index.astro')
+PAGE = os.path.join(REPO, 'src/pages/[...family].astro')
 JS = os.path.join(REPO, 'src/js/cli-mono.js')
 SUITE = os.path.join(REPO, 'tests/run.mjs')
 
@@ -90,12 +90,15 @@ MUTATIONS = [
     # The bug this pins: the nav listed `forms` last, the page rendered it
     # right after `lists`, so the rail highlighted `forms` while you were
     # near the top and then jumped back up to `states`.
+    # The index is ONE long line per family row now, so the old two-line
+    # anchor (`'states', 'surface',\n`) matched nothing. The pair still
+    # exists, on the line that holds the first row.
     ('a section is reordered out of the index order',
-     PAGE, "'states', 'surface',", "'surface', 'states',",
+     PAGE, "'crumbs', 'lists', 'states', 'chroma'", "'crumbs', 'lists', 'chroma', 'states'",
      'the section index is in the order the sections actually appear'),
 
     ('a section is dropped from the index',
-     PAGE, "'states', 'surface',\n", "'surface',\n",
+     PAGE, "'crumbs', 'lists', 'states', 'chroma'", "'crumbs', 'lists', 'chroma'",
      'the section index is in the order the sections actually appear'),
 
     ('a section is dropped from the page but stays in the index',
@@ -103,8 +106,12 @@ MUTATIONS = [
      '<section id="renamed-surface" class="cm-section cm-section--pad"',
      'every id in the section index is a real section in the markup'),
 
+    # The nav is built per GROUP now - the rail is divided into labelled
+    # groups, each a SLICE of SECTION_ORDER - so the old flat
+    # `links={SECTION_ORDER.map` no longer exists and this mutant had
+    # become a no-op. Anchor on the derived slice that feeds the nav.
     ('the nav stops deriving from the index',
-     PAGE, 'links={SECTION_ORDER.map', "links={[{'href': '#foundation', label: 'foundation'}]}",
+     PAGE, 'SECTION_ORDER.slice(at, at + n).map(', "['foundation'].map(",
      'the showcase declares one section index, and the nav is built from it'),
 
     ('the section index is inlined back into the nav',
@@ -120,28 +127,39 @@ MUTATIONS = [
      'the rail ships as a block scoped above the rail breakpoint'),
 
     # --- geometry: the two bugs that actually shipped -------------------
+    # `margin-inline: 0;` occurs TWICE in the rail block (the shell and the
+    # fill shell), so the bare declaration was AMBIGUOUS - the sweep would
+    # have mutated whichever came first and booked a kill about a rule it
+    # never touched. Anchor on the rule that owns it.
     ('main re-centres on the viewport and slides under the rail',
-     CSS, '\t\tmargin-inline: 0;\n', '\t\tmargin-inline: auto;\n',
+     CSS, '\t.cm-shell--rail {\n\t\tpadding-inline-start: calc(var(--rail-w) + var(--gutter));\n\t\tmargin-inline: 0;',
+     '\t.cm-shell--rail {\n\t\tpadding-inline-start: calc(var(--rail-w) + var(--gutter));\n\t\tmargin-inline: auto;',
      'the rail clears the content, and the measure stays centred beside it'),
 
+    # Logical properties: the offset is `padding-inline-start`, not
+    # `padding-left`, so both of these were no-ops.
     ('the content is not offset clear of the rail at all',
-     CSS, 'padding-left: calc(var(--rail-w) + var(--gutter));', 'padding-left: 0;',
+     CSS, 'padding-inline-start: calc(var(--rail-w) + var(--gutter));',
+     'padding-inline-start: 0;',
      'the rail clears the content, and the measure stays centred beside it'),
 
     ('the rail offset stops being derived from the token',
-     CSS, 'padding-left: calc(var(--rail-w) + var(--gutter));',
-     'padding-left: calc(232px + var(--gutter));',
+     CSS, 'padding-inline-start: calc(var(--rail-w) + var(--gutter));',
+     'padding-inline-start: calc(232px + var(--gutter));',
      'the rail clears the content, and the measure stays centred beside it'),
 
     # --- the specimen bug: a descendant selector -----------------------
+    # The rule is a two-selector list now (flat links + grouped links), so
+    # a pattern pinned to the flat selector plus ` {` matched nothing.
     ('the rail link rule goes back to styling the demo specimens',
-     CSS, '.cm-header--rail .cm-header__links > .cm-header__link {',
+     CSS, '\t.cm-header--rail .cm-header__links > .cm-header__link,\n\t.cm-header--rail .cm-header__group .cm-header__link {',
      '.cm-header--rail .cm-header__link {',
-     'the rail link rules are scoped to direct children of the list'),
+     'the rail link rules reach a grouped link without styling a SPECIMEN'),
 
     # --- the tap floor --------------------------------------------------
     ('a rail link keeps the tap floor',
-     CSS, '.cm-header--rail .cm-header__links > .cm-header__link {\n\t\tdisplay: flex;\n\t\talign-items: center;\n\t\tmin-height: var(--tap);', '.cm-header--rail .cm-header__links > .cm-header__link {\n\t\tdisplay: flex;\n\t\talign-items: center;\n\t\tmin-height: 20px;',
+     CSS, '\t.cm-header--rail .cm-header__links > .cm-header__link,\n\t.cm-header--rail .cm-header__group .cm-header__link {\n\t\tdisplay: flex;\n\t\talign-items: center;\n\t\tmin-height: var(--tap);',
+     '\t.cm-header--rail .cm-header__links > .cm-header__link,\n\t.cm-header--rail .cm-header__group .cm-header__link {\n\t\tdisplay: flex;\n\t\talign-items: center;\n\t\tmin-height: 20px;',
      'a rail link keeps the tap floor'),
 
     # --- the unbounded column ------------------------------------------
@@ -182,8 +200,10 @@ MUTATIONS = [
      PAGE, '\t\trail\n', '\t\t{/* rail */}\n',
      'the showcase opts in, and a mobile reader still gets the burger'),
 
+    # The class is a template literal now (the TOC variant is conditional),
+    # so the static `class="cm-shell cm-shell--rail"` matched nothing.
     ('the showcase stops offsetting its own content',
-     PAGE, 'class="cm-shell cm-shell--rail"', 'class="cm-shell"',
+     PAGE, 'cm-shell cm-shell--rail cm-stack', 'cm-shell cm-stack',
      'the showcase opts in, and a mobile reader still gets the burger'),
     # --- the fill shell -------------------------------------------------
     # `width: auto` is the load-bearing half. base.css gives `main`

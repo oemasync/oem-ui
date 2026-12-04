@@ -6,12 +6,14 @@ it watches is broken, and a pattern that no longer matches must report NO-OP
 rather than a pass - a mutation harness that cannot fail is decoration.
 """
 import re, shutil, subprocess, sys
+import pathlib
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-CSS = '/root/projects/oem-ui/src/styles/components.css'
+CSS = str(ROOT / "src/styles/components.css")
 BAK = '/tmp/oemui-components.bak'
 
 def suite():
-    r = subprocess.run(['node', 'tests/run.mjs'], cwd='/root/projects/oem-ui',
+    r = subprocess.run(['node', 'tests/run.mjs'], cwd=str(ROOT),
                        capture_output=True, text=True)
     return r.stdout + r.stderr
 

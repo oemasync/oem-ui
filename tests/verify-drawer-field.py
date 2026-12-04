@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Batch 12, WebKit: the drawer (handle, pull-to-dismiss, snap-back,
 gesture lives on the handle) and the field wiring (ids, for,
 aria-describedby MERGE, aria-required), plus the specimen dialogs that

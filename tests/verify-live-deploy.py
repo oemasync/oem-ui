@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """
 Assert the PUBLISHED site is the build, not the repository.
 

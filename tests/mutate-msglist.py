@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 30: the message list (.cm-msglist).
 
 Each mutant breaks ONE behaviour that a msglist check in tests/run.mjs
@@ -74,12 +74,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TAB = '\t'
 CSS = 'src/styles/components.css'
-ASTRO = 'src/pages/index.astro'
+ASTRO = 'src/pages/[...family].astro'
 TOKENS = 'src/styles/tokens.css'
 
 ADD_REACTION = ('<button type="button" class="cm-icon-btn" '
-                'aria-label="Add a reaction to this message">+</button>')
-BAR = '<div class="cm-msglist__actions">\n' + TAB * 10 + ADD_REACTION + '\n' + TAB * 9 + '</div>'
+                'aria-label="Add reaction">＋</button>')
+BAR = ('<div class="cm-msglist__actions" role="toolbar"'
+       ' aria-label="Message actions">\n' + TAB * 11 + ADD_REACTION + '\n'
+       + TAB * 11 + '<button type="button" class="cm-icon-btn" aria-label="Reply">↩</button>\n'
+       + TAB * 11 + '<button type="button" class="cm-icon-btn" aria-label="More actions">⋯</button>\n'
+       + TAB * 10 + '</div>')
 
 MENTION_OLD = ('.cm-msglist__msg--mention {\n' + TAB + 'border-inline-start: 2px solid var(--ink);\n'
                + TAB + 'padding-inline-start: calc(var(--space-2) - 2px);\n'
@@ -138,13 +142,11 @@ MUTANTS = [
      'the toolbar is not parked on the fourth track, so it would land wherever auto-flow put it',
      None, 'one'],
     ['the last row ships an empty toolbar', ASTRO, BAR,
-     '<div class="cm-msglist__actions"></div>',
-     'the action toolbar carries 0 buttons - the contract wants ONE', 'data-message-id="ml8"', 'one'],
-    ['the last row gives up its action cell', ASTRO,
-     TAB * 9 + '<div class="cm-msglist__actions">\n' + TAB * 10 + ADD_REACTION + '\n' + TAB * 9 + '</div>\n',
+     '<div class="cm-msglist__actions" role="toolbar" aria-label="Message actions"></div>',
+     'an action toolbar renders 0 buttons - every named control needs a real button', 'data-message-id="ml8"', 'one'],
+    ['the last row gives up its action cell', ASTRO, BAR + '\n',
      '',
-     '6 action toolbars for 6 message rows - every row but the system note carries one',
-     'data-message-id="ml8"', 'one'],
+     'action toolbars for message rows - every row but the system note carries one', 'data-message-id="ml8"', 'one'],
 
     # --- B: one stamp per row, and the gutter is a stamp too ---
     ['the gutter stops going quiet under a meta stamp', CSS,
@@ -157,37 +159,45 @@ MUTANTS = [
      'the gutter stamp must be visibility:hidden (not removed): it is still the column the grid reserves',
      None, 'one'],
     ['a continuation row stamps itself a second time', ASTRO,
-     TAB * 9 + '<div class="cm-msglist__main">\n' + TAB * 10
-     + '<div class="cm-msglist__msg">\n' + TAB * 11
-     + '<p class="cm-msglist__text">same author, three minutes on:',
-     TAB * 9 + '<div class="cm-msglist__main">\n' + TAB * 10
-     + '<p class="cm-msglist__meta"><b class="cm-msglist__author">alex</b>'
-     + '<time datetime="2026-10-10T11:13">11:13</time></p>\n' + TAB * 10
-     + '<div class="cm-msglist__msg">\n' + TAB * 11
-     + '<p class="cm-msglist__text">same author, three minutes on:',
+     TAB * 10 + '<div class="cm-msglist__main">\n' + TAB * 11
+     + '<div class="cm-msglist__text">same author, three minutes on:',
+     TAB * 10 + '<div class="cm-msglist__main">\n' + TAB * 11
+     + '<header class="cm-msglist__meta">\n' + TAB * 11
+     + '<span class="cm-msglist__author">alex</span>\n' + TAB * 11
+     + '<time class="cm-msglist__stamp" datetime="2026-10-10T11:13">Today at 11:13 AM</time>\n'
+     + TAB * 11 + '</header>\n' + TAB * 11
+     + '<div class="cm-msglist__text">same author, three minutes on:',
      'a grouped row still stamps itself in a meta line - that is the double stamp this rule exists to stop',
      None, 'one'],
     ['a continuation row loses the stamp that is its only one', ASTRO,
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:14">11:14</time></span>\n',
+     TAB * 10 + '<div class="cm-msglist__gutter"><time class="cm-msglist__hoverstamp"'
+     ' datetime="2026-10-10T11:14">11:14</time></div>\n',
      '',
      'a grouped row has no stamp at all: the header is gone and the gutter is its only one', None, 'one'],
     ['an ungrouped row loses the meta line that stamps it', ASTRO,
-     TAB * 10 + '<p class="cm-msglist__meta"><b class="cm-msglist__author">alex</b>'
-     + '<time datetime="2026-10-10T11:12">11:12</time></p>\n',
+     '<header class="cm-msglist__meta">\n'
+     + TAB * 12 + '<span class="cm-msglist__author">alex</span>\n'
+     + TAB * 12 + '<time class="cm-msglist__stamp" datetime="2026-10-10T11:12">Today at 11:12 AM</time>\n'
+     + TAB * 12 + '<span class="cm-msglist__sent cm-msglist__sent--seen">Seen</span>\n'
+     + TAB * 11 + '</header>\n',
      '',
      'an ungrouped row must carry exactly one meta line, with its own stamp', None, 'one'],
 
     # --- C: the grouped row keeps an EMPTY avatar slot ---
     ['the continuation row drops its empty avatar slot', ASTRO,
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:13">11:13</time></span>\n'
-     + TAB * 9 + '<span class="cm-msglist__avatar"></span>\n',
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:13">11:13</time></span>\n',
+     TAB * 10 + '<div class="cm-msglist__gutter"><time class="cm-msglist__hoverstamp"'
+     ' datetime="2026-10-10T11:13">11:13</time></div>\n'
+     + TAB * 10 + '<span class="cm-msglist__avatar" aria-hidden="true"></span>\n',
+     TAB * 10 + '<div class="cm-msglist__gutter"><time class="cm-msglist__hoverstamp"'
+     ' datetime="2026-10-10T11:13">11:13</time></div>\n',
      'N empty avatar slots for M grouped rows - the slot is what keeps the text aligned', None, 'one'],
     ['the empty slot is dressed as a real avatar', ASTRO,
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:14">11:14</time></span>\n'
-     + TAB * 9 + '<span class="cm-msglist__avatar"></span>\n',
-     TAB * 9 + '<span class="cm-msglist__gutter"><time datetime="2026-10-10T11:14">11:14</time></span>\n'
-     + TAB * 9 + '<span class="cm-avatar cm-msglist__avatar" aria-hidden="true"></span>\n',
+     TAB * 10 + '<div class="cm-msglist__gutter"><time class="cm-msglist__hoverstamp"'
+     ' datetime="2026-10-10T11:14">11:14</time></div>\n'
+     + TAB * 10 + '<span class="cm-msglist__avatar" aria-hidden="true"></span>\n',
+     TAB * 10 + '<div class="cm-msglist__gutter"><time class="cm-msglist__hoverstamp"'
+     ' datetime="2026-10-10T11:14">11:14</time></div>\n'
+     + TAB * 10 + '<span class="cm-avatar cm-avatar--sm cm-msglist__avatar" aria-hidden="true">SK</span>\n',
      'N empty avatar slots for M grouped rows - the slot is what keeps the text aligned', None, 'one'],
     ['the empty slot opens a different width than a real avatar', TOKENS,
      TAB + '--msglist-avatar: 2.5rem;\n',
@@ -195,8 +205,8 @@ MUTANTS = [
      '--msglist-avatar is 3rem but .cm-avatar defaults to 2.5rem - an empty slot and a real avatar would open different widths',
      None, 'one'],
     ['the timeline stops composing .cm-avatar at all', ASTRO,
-     'class="cm-avatar cm-msglist__avatar"',
-     'class="cm-msglist__avatar"',
+     'cm-avatar cm-avatar--sm cm-msglist__avatar',
+     'cm-msglist__avatar',
      'the timeline invents its own avatar instead of composing .cm-avatar', None, 'all'],
 
     # --- D: a mention is a mark and a tint, never a hue alone ---
@@ -242,8 +252,8 @@ MUTANTS = [
      '<span class="cm-msglist__count">two</span>',
      'the count "two" is not a number a reader can select and copy', None, 'one'],
     ['a reaction renders without its count', ASTRO,
-     'aria-pressed="false">👍 <span class="cm-msglist__count">2</span>',
-     'aria-pressed="false">👍',
+     '<span class="cm-msglist__count">4</span>',
+     '',
      'a reaction button renders without a numeric count beside its glyph', None, 'one'],
     ["the reader's own reaction loses its heavier edge", CSS,
      '.cm-msglist__reaction--mine {\n' + TAB + 'border-color: var(--ink);\n',
@@ -260,24 +270,24 @@ MUTANTS = [
 
     # --- F: the frame, the system note and the labelled dividers ---
     ['the rows stop being scroller items', ASTRO,
-     '<div class="cm-scroller__item cm-msglist__msg" data-message-id="ml4" data-scroll-anchor>',
-     '<div class="cm-msglist__msg" data-message-id="ml4" data-scroll-anchor>',
+     '<article class="cm-scroller__item cm-msglist__msg" data-message-id="ml4" data-scroll-anchor>',
+     '<article class="cm-msglist__msg" data-message-id="ml4" data-scroll-anchor>',
      'a row outside cm-scroller__item skips the scroller content-visibility contract', None, 'one'],
     ['the system row stops composing .cm-marker', ASTRO,
      'cm-msglist__msg--system" data-message-id="ml6" data-scroll-anchor>\n' + TAB * 9
-     + '<div class="cm-marker cm-marker--border">',
+     + '<span class="cm-marker cm-marker--border">',
      'cm-msglist__msg--system" data-message-id="ml6" data-scroll-anchor>\n' + TAB * 9
-     + '<div class="cm-msglist__system-note">',
+     + '<span class="cm-msglist__system-note">',
      'the system row does not compose .cm-marker - it would be a second system-note implementation',
      None, 'one'],
     ['the day divider loses its label', ASTRO,
-     '<p class="cm-msglist__day" role="separator"><span>Today</span></p>',
-     '<p class="cm-msglist__day" role="separator"></p>',
-     "the day divider is not the contract's <p role=separator> with a real label", None, 'one'],
+     '<div class="cm-msglist__day" role="separator"><span class="cm-msglist__daylabel">Today</span></div>',
+     '<div class="cm-msglist__day" role="separator"></div>',
+     "the day divider is not the contract's separator carrying a __daylabel", None, 'one'],
     ['the unread divider keeps the rule and loses the words', ASTRO,
-     '<div class="cm-msglist__unread" role="separator"><span>2 unread messages</span></div>',
-     '<div class="cm-msglist__unread" role="separator"><span>2</span></div>',
-     'the unread divider must carry its label as words, not as a rule alone', None, 'one'],
+     '<div class="cm-msglist__unread" role="separator"><span class="cm-msglist__unreadlabel">2 new messages</span></div>',
+     '<div class="cm-msglist__unread" role="separator"><span class="cm-msglist__unreadlabel"></span></div>',
+     'the unread divider must carry its label as text, not as a rule alone', None, 'one'],
     ['the nav index drops the section', ASTRO,
      "'scroller', 'msglist', 'attachment',",
      "'scroller', 'attachment',",
@@ -287,7 +297,7 @@ MUTANTS = [
 SUITE_CMD = 'npm test'
 
 
-def run_check(cmd, timeout=300):
+def run_check(cmd, timeout=1800):
     try:
         r = subprocess.run(cmd, shell=True, cwd=ROOT, capture_output=True,
                            text=True, timeout=timeout)
@@ -302,7 +312,7 @@ def build():
     graded against the markup that was built before it."""
     try:
         r = subprocess.run(['npm', 'run', 'build'], cwd=ROOT, capture_output=True,
-                           text=True, timeout=300)
+                           text=True, timeout=1800)
         return r.returncode == 0
     except subprocess.TimeoutExpired:
         return False

@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 12: the drawer (handle, threshold, clamps,
 handle-only gesture, close cleanup) and the field wiring (ids, for,
 aria-describedby MERGE, aria-required), plus one contract-suite mutant
@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 HARNESS = [str(ROOT / 'tests/verify-drawer-field.py')]
 JS = ROOT / 'src/js/cli-mono.js'
 CSS = ROOT / 'src/styles/components.css'
@@ -77,9 +77,12 @@ MUTANTS = [
     ('spec preview goes full-bleed again', 'src/styles/components.css',
      "dialog.cm-dialog--spec:not([open]) {\n\twidth: min(24rem, 100%);",
      "dialog.cm-dialog--spec:not([open]) {", 1, 'harness'),
-    ('a fixed height crops the preview again', 'src/pages/index.astro',
-     'class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom cm-drawer" style="position:static;margin-top:var(--space-4)"',
-     'class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom cm-drawer" style="position:static;margin-top:var(--space-4);max-height:96px"', 1, 'harness'),
+    # The specimen no longer carries an inline margin-top, so the old
+    # anchor matched nothing. The fixed height is the mutation; the anchor
+    # is the element it must land on.
+    ('a fixed height crops the preview again', 'src/pages/[...family].astro',
+     'class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom cm-drawer" style="position:static"',
+     'class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom cm-drawer" style="position:static;max-height:96px"', 1, 'harness'),
     ('spec dialogs hidden again by the UA', 'src/styles/components.css',
      'dialog.cm-dialog--spec:not([open]) { display: block; }\n', '', 1, 'harness'),
     ('grab strip no longer tap-sized', 'src/styles/components.css',

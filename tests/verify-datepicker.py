@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 13: the date picker (composition over the
 existing popover + calendar machinery) and the scroll area.
 

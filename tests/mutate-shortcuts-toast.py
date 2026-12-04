@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 14: the drawn ⌘K shortcut, the toast
 vocabulary (info / loading / action / promise / sticky), and the
 dialog's sticky head + foot.
@@ -8,11 +8,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 HARNESS = [str(ROOT / 'tests/verify-shortcuts-toast.py')]
 JS = ROOT / 'src/js/cli-mono.js'
 CSS = ROOT / 'src/styles/components.css'
-AST = ROOT / 'src/pages/index.astro'
+AST = ROOT / 'src/pages/[...family].astro'
 SUITE = ['node', 'tests/run.mjs']
 
 NL = "\n"
@@ -70,7 +70,8 @@ MUTANTS = [
      "el.__cmAction();" + NL + TAB + TAB + TAB + TAB + "dismiss(el);",
      "el.__cmAction();" + NL + TAB + TAB + TAB + TAB + "void 0;", 1, 'harness'),
     ('the action floats to the wrong edge', 'src/styles/components.css',
-     ".cm-toast__action {" + NL + TAB + "margin-left: auto;",
+     # Logical property: the action is pushed to the END edge.
+     ".cm-toast__action {" + NL + TAB + "margin-inline-start: auto;",
      ".cm-toast__action {", 1, 'harness'),
     # ---- promise --------------------------------------------------------
     ('promise exports nothing', 'src/js/cli-mono.js',
@@ -89,7 +90,7 @@ MUTANTS = [
      "paints. */" + NL + TAB + "position: sticky;" + NL + TAB + "bottom: 0;",
      "paints. */" + NL + TAB + "bottom: 0;", 1, 'harness'),
     # ---- the showcase binding (suite contract) ---------------------------
-    ('a hand-written toast loses its binding attribute', 'src/pages/index.astro',
+    ('a hand-written toast loses its binding attribute', 'src/pages/[...family].astro',
      'class="cm-toast cm-toast--info" data-cm-toast',
      'class="cm-toast cm-toast--info"', 1, 'suite'),
 ]

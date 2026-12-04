@@ -13,3 +13,10 @@ verify-status-colour
 measure-builder-webkit
 verify-data-table
 verify-visual-d1
+verify-v3-markup
+verify-pie-radial-bands
+verify-a20-tap
+verify-a20-css
+verify-a20-js
+verify-a20-markup
+verify-kv-link-webkit

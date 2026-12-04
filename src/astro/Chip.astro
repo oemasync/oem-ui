@@ -7,14 +7,19 @@
  *
  * variant: 'ok' | 'warn' | 'err' | 'info' | 'set' (default none)
  * action: when true, the chip is an interactive control with the tap floor.
+ *
+ * There is no `label` prop. It used to be declared and never rendered, so
+ * a consumer who passed one shipped a chip with no override at all. It is
+ * not rendered as `aria-label` either: a <span> has no role a label can
+ * name, so the override would be ignored by assistive tech and flagged by
+ * axe. The slot text IS the accessible text; put the words you want read
+ * in the slot.
  */
 interface Props {
 	/** Severity. Defaults to none (plain label). */
 	variant?: 'ok' | 'warn' | 'err' | 'info' | 'set';
 	/** When true, the chip is an interactive control with the tap floor. */
 	action?: boolean;
-	/** Accessible label override (defaults to the slot text). */
-	label?: string;
 }
 
 const { variant, action = false } = Astro.props;

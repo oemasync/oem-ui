@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 17: the message scroller.
 
 Their contract is behavioural, so this measures it: the frame opens at

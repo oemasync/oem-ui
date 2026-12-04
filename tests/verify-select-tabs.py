@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Batch 21 - WebKit proof for select / tabs / accordion depth.
 
 Drives the documented surface, not the CSS: the pick mirrors into the

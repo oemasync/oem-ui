@@ -10,6 +10,11 @@
  * current: the current page (1-based). total: total pages. href: a
  * URL template containing `{page}` (e.g. "/blog/{page}" or
  * "?page={page}"); defaults to "?page={page}". ariaLabel: nav label.
+ * When omitted it is derived from the position ("Pagination, page 2 of
+ * 12"): a fixed "Pagination" gave every pager on a page the SAME
+ * landmark name, so a screen reader's landmark list showed three
+ * identical navs it could not tell apart. Two pagers that show the same
+ * page (above and below one list) still need an ariaLabel each.
  * The first and last pages are always shown; the window around the
  * current page collapses with an ellipsis gap when it would not be
  * contiguous.
@@ -25,10 +30,11 @@ interface Props {
 	ariaLabel?: string;
 }
 
-const { current = 1, total, href = '?page={page}', ariaLabel = 'Pagination' } = Astro.props;
+const { current = 1, total, href = '?page={page}', ariaLabel } = Astro.props;
 
 const safeTotal = Math.max(1, Math.floor(total));
 const safeCurrent = Math.min(safeTotal, Math.max(1, Math.floor(current)));
+const navLabel = ariaLabel ?? `Pagination, page ${safeCurrent} of ${safeTotal}`;
 
 const urlFor = (p: number) => href.replace(/\{page\}/g, String(p));
 
@@ -53,7 +59,7 @@ for (const p of ordered) {
 }
 ---
 
-<nav class="cm-pager" aria-label={ariaLabel}>
+<nav class="cm-pager" aria-label={navLabel}>
 	<ul class="cm-pager__list">
 		<li>
 			{safeCurrent <= 1 ? (

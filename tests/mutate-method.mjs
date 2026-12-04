@@ -72,8 +72,8 @@ const MUTATIONS = [
 		// a neutral label.
 		name: 'DELETE loses the destructive underline',
 		file: CSS,
-		from: '.cm-method--delete {\n	color: var(--ink);\n	text-decoration: underline;\n	text-underline-offset: 0.2em;\n}',
-		to: '.cm-method--delete {\n	color: var(--ink);\n	text-underline-offset: 0.2em;\n}',
+		from: '.cm-method--delete {\n\tcolor: var(--tone, var(--ink));\n\ttext-decoration: underline;\n\ttext-underline-offset: 0.2em;\n}',
+		to: '.cm-method--delete {\n	color: var(--tone, var(--ink));\n	text-underline-offset: 0.2em;\n}',
 		expectFail: 'DELETE must carry the underline',
 		skipBuild: true,
 	},
@@ -84,9 +84,9 @@ const MUTATIONS = [
 		// destructive one.
 		name: 'DELETE reads dim instead of ink',
 		file: CSS,
-		from: '.cm-method--delete {\n	color: var(--ink);\n	text-decoration: underline;',
+		from: '.cm-method--delete {\n	color: var(--tone, var(--ink));\n	text-decoration: underline;',
 		to: '.cm-method--delete {\n	color: var(--ink-dim);\n	text-decoration: underline;',
-		expectFail: 'DELETE must read at full ink with the underline',
+		expectFail: 'DELETE must read in the error tone over full ink, with the underline',
 		skipBuild: true,
 	},
 	{
@@ -105,8 +105,8 @@ const MUTATIONS = [
 		// the demonstration would disagree.
 		name: 'the method badge stops being uppercase',
 		file: CSS,
-		from: 'letter-spacing: 0.04em;\n\ttext-transform: uppercase;',
-		to: 'letter-spacing: 0.04em;\n\ttext-transform: none;',
+		from: 'text-transform: var(--label-case);\n	color: var(--ink-dim);\n	white-space: nowrap;',
+		to: 'text-transform: none;\n	color: var(--ink-dim);\n	white-space: nowrap;',
 		expectFail: 'the method badge must be uppercase',
 		skipBuild: true,
 	},
@@ -117,8 +117,8 @@ const MUTATIONS = [
 		// theme's grey.
 		name: 'the base method paints a raw colour',
 		file: CSS,
-		from: 'text-transform: uppercase;\n\tcolor: var(--ink-dim);',
-		to: 'text-transform: uppercase;\n\tcolor: #888888;',
+		from: 'text-transform: var(--label-case);\n	color: var(--ink-dim);\n	white-space: nowrap;',
+		to: 'text-transform: var(--label-case);\n	color: #888888;\n	white-space: nowrap;',
 		expectFail: 'no raw colour in the method badge base',
 		skipBuild: true,
 	},
@@ -128,8 +128,8 @@ const MUTATIONS = [
 		// re-points at its own stack.
 		name: 'the base method leaves the mono token',
 		file: CSS,
-		from: 'font-family: var(--font-mono);\n\tfont-size: max(var(--min-font), 0.72em);',
-		to: "font-family: 'Courier New', monospace;\n\tfont-size: max(var(--min-font), 0.72em);",
+		from: 'font-family: var(--font-mono);\n\tfont-size: max(var(--min-font), 0.72em);\n\tfont-weight: 700;',
+		to: "font-family: 'Courier New', monospace;\n	font-size: max(var(--min-font), 0.72em);\n	font-weight: 700;",
 		expectFail: 'the method badge must take the --font-mono token',
 		skipBuild: true,
 	},
