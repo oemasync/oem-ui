@@ -188,48 +188,146 @@ with sync_playwright() as pw:
         hi, lo = max(la, lb), min(la, lb)
         return (hi + 0.05) / (lo + 0.05)
 
+    def sample_bg(page, sel, dx=0.5, dy=0.5):
+        """The REAL colour behind an element's text: hide the children,
+        screenshot the element, read the pixel at its centre. Hard-coding
+        the poster colour measures the specimen, not the page."""
+        el = page.query_selector(sel)
+        if el is None:
+            return None
+        box = el.bounding_box()
+        if not box or box["width"] < 2 or box["height"] < 2:
+            return None
+        page.evaluate("""(sel) => {
+  for (const el of document.querySelectorAll(sel)) {
+    for (const c of el.children) c.style.visibility = 'hidden';
+  }
+}""", sel)
+        try:
+            png = el.screenshot(timeout=15000)
+        finally:
+            page.evaluate("""(sel) => {
+  for (const el of document.querySelectorAll(sel)) {
+    for (const c of el.children) c.style.visibility = '';
+  }
+}""", sel)
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        px = im.getpixel((min(im.width - 1, int(im.width * dx)),
+                          min(im.height - 1, int(im.height * dy))))
+        return px
+
+    # H6 runs in BOTH themes at BOTH widths: the wash is fixed, but the
+    # caption under a tile is on the page background, which is not.
     for theme in ("dark", "light"):
-        page = theme_page(browser, 1440, 900, theme, False)
-        page.goto(URL + "#artwork", wait_until="load")
-        page.wait_for_timeout(500)
-        m = page.evaluate("""() => {
+        for w, h, tag in ((1440, 900, "desk"), (390, 844, "mob")):
+            page = theme_page(browser, w, h, theme, w < 500)
+            page.goto(URL + "#artwork", wait_until="load")
+            page.wait_for_timeout(500)
+            m = page.evaluate("""() => {
   const out = [];
   for (const ov of document.querySelectorAll('#artwork .cm-artwork__overlay')) {
     const meta = ov.querySelector('.cm-artwork__meta');
-    const chip = ov.querySelector('.cm-chip');
+    const chips = [...ov.querySelectorAll('.cm-chip')].map((c) => ({
+      text: c.textContent.trim(),
+      color: getComputedStyle(c).color,
+      cls: c.className,
+    }));
     const cs = meta ? getComputedStyle(meta) : null;
     out.push({
       meta: meta ? meta.textContent.trim() : null,
       color: cs ? cs.color : null,
-      chip: chip ? getComputedStyle(chip).color : null,
-      chipBg: chip ? getComputedStyle(chip).backgroundColor : null,
+      chips: chips,
     });
+  }
+  // The caption UNDER a tile: same class, outside the overlay.
+  const caps = [...document.querySelectorAll('#artwork .cm-artwork__item > .cm-artwork__meta')]
+    .map((n) => ({ text: n.textContent.trim().slice(0, 24),
+                   color: getComputedStyle(n).color }));
+  return { overlays: out, captions: caps };
+}""")
+            check("H6 %s/%s: the artwork section has overlays" % (theme, tag),
+                  len(m["overlays"]) >= 1, m["overlays"][:2])
+            for i, row in enumerate(m["overlays"]):
+                if not row["meta"]:
+                    continue
+                bg = sample_bg(page, "#artwork .cm-artwork__overlay:nth-of-type(%d)" % (i + 1))
+                if bg is None:
+                    bg = sample_bg(page, "#artwork .cm-artwork__overlay")
+                if bg is None:
+                    check("H6 %s/%s: a background could be sampled" % (theme, tag), False, row)
+                    continue
+                fg = parse_rgb(row["color"])
+                r = ratio(fg, bg)
+                check("H6 %s/%s: \"%s\" clears 4.5:1 on the MEASURED wash (%.2f:1)"
+                      % (theme, tag, row["meta"], r), r >= 4.5,
+                      {"fg": fg, "bg": bg, "ratio": round(r, 2)})
+                for c in row["chips"]:
+                    rc = ratio(parse_rgb(c["color"]), bg)
+                    check("H6 %s/%s: the %s chip clears 4.5:1 on the wash (%.2f:1)"
+                          % (theme, tag, c["text"], rc), rc >= 4.5,
+                          {"color": c["color"], "bg": bg, "ratio": round(rc, 2)})
+            # The off-overlay caption is on the PAGE, so it must keep the
+            # theme ink and clear 4.5:1 there.
+            for cap in m["captions"]:
+                pbg = page.evaluate("""() => {
+  const b = document.body;
+  return [b.className, getComputedStyle(b).backgroundColor];
+}""")
+                fg = parse_rgb(cap["color"])
+                page_bg = (255, 255, 255) if theme == "light" else (17, 17, 17)
+                rc = ratio(fg, page_bg)
+                check("H6 %s/%s: the off-overlay caption \"%s\" keeps the theme ink (%.2f:1)"
+                      % (theme, tag, cap["text"], rc), rc >= 4.5,
+                      {"color": cap["color"], "page_bg": page_bg, "ratio": round(rc, 2)})
+            # One tone setter PER STATE: a chip that names a state must
+            # resolve to THAT state's hue, not to the ok hue. The audit's
+            # bug was a blanket setter painting the warn chip green.
+            tones = page.evaluate("""() => {
+  const hex = (s) => {
+    const m = /#([0-9a-f]{6})/.exec(s || '');
+    if (!m) return null;
+    return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  };
+  const rgb = (s) => {
+    const n = (s || '').match(/\\d+/g);
+    return n ? n.slice(0, 3).map(Number) : null;
+  };
+  const root = getComputedStyle(document.documentElement);
+  const want = {
+    ok: hex(root.getPropertyValue('--on-scrim-ok')),
+    warn: hex(root.getPropertyValue('--on-scrim-warn')),
+    err: hex(root.getPropertyValue('--on-scrim-err')),
+    info: hex(root.getPropertyValue('--on-scrim-info')),
+  };
+  const out = [];
+  for (const ov of document.querySelectorAll('#artwork .cm-artwork__overlay')) {
+    for (const c of ov.querySelectorAll('.cm-chip')) {
+      const cls = c.className;
+      const st = ['ok', 'warn', 'err', 'info'].find((k) => cls.includes('chip--' + k));
+      if (!st) continue;
+      out.push({ text: c.textContent.trim(), state: st,
+                 color: rgb(getComputedStyle(c).color), want: want[st] });
+    }
   }
   return out;
 }""")
-        check("H6 %s: the artwork section has overlays" % theme, len(m) >= 1, m)
-        for row in m:
-            if not row["meta"]:
-                continue
-            fg = parse_rgb(row["color"])
-            # The overlay's own scrim is dark; measure against the darkest
-            # thing under it (the poster is #242424 under a black wash).
-            bg = (36, 36, 36)
-            r = ratio(fg, bg)
-            check("H6 %s: \"%s\" clears 4.5:1 on the scrim (%.2f:1)" % (theme, row["meta"], r),
-                  r >= 4.5, row)
-            if row["chip"]:
-                c = parse_rgb(row["chip"])
-                rc = ratio(c, bg)
-                check("H6 %s: the %s chip clears 4.5:1 on the scrim (%.2f:1)"
-                      % (theme, row["chip"], rc), rc >= 4.5, row)
-        page.close()
+            check("H6 %s/%s: the overlay has a chip that names a state" % (theme, tag),
+                  len(tones) >= 1, tones)
+            for t in tones:
+                same = t["color"] and t["want"] and \
+                    all(abs(a - b) <= 2 for a, b in zip(t["color"], t["want"]))
+                check("H6 %s/%s: the %s chip resolves to --on-scrim-%s, not another state"
+                      % (theme, tag, t["text"], t["state"]), bool(same), t)
+            page.close()
 
     # ---------------- M1: the touch toolbar ----------------
-    page = theme_page(browser, 390, 844, "dark", True)
-    page.goto(URL + "#msglist", wait_until="load")
-    page.wait_for_timeout(500)
-    m = page.evaluate("""() => {
+    for theme in ("dark", "light"):
+        page = theme_page(browser, 390, 844, theme, True)
+        page.goto(URL + "#msglist", wait_until="load")
+        page.wait_for_timeout(500)
+        m = page.evaluate("""() => {
   const row = document.querySelector('#msglist .cm-msglist__msg');
   if (!row) return null;
   const acts = row.querySelector('.cm-msglist__actions');
@@ -248,23 +346,25 @@ with sync_playwright() as pw:
     cols: getComputedStyle(row).gridTemplateColumns,
   };
 }""")
-    check("M1: a message row exists at 390 touch", m is not None, m)
-    if m:
-        check("M1: the toolbar is in flow, not absolutely positioned over the text",
-              m["pos"] == "static", m)
-        check("M1: the toolbar paints no opaque plate", m["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), m)
-        check("M1: the toolbar does not overlap the message body", not m["overlap"], m)
-        # The text column must be the majority of the row.
-        w = m["body"][2]
-        check("M1: the text column is the majority of the row (%d of %d)" % (w, m["row"][0]),
-              w * 2 >= m["row"][0], m)
-    page.close()
+        check("M1 %s: a message row exists at 390 touch" % theme, m is not None, m)
+        if m:
+            check("M1 %s: the toolbar is in flow, not absolutely positioned over the text" % theme,
+                  m["pos"] == "static", m)
+            check("M1 %s: the toolbar paints no opaque plate" % theme,
+                  m["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), m)
+            check("M1 %s: the toolbar does not overlap the message body" % theme,
+                  not m["overlap"], m)
+            w = m["body"][2]
+            check("M1 %s: the text column is the majority of the row (%d of %d)"
+                  % (theme, w, m["row"][0]), w * 2 >= m["row"][0], m)
+        page.close()
 
     # ---------------- M2: the spec label is not clipped ----------------
-    page = theme_page(browser, 1440, 900, "dark", False)
-    page.goto(URL + "#crumbs", wait_until="load")
-    page.wait_for_timeout(400)
-    m = page.evaluate("""() => {
+    for theme in ("dark", "light"):
+        page = theme_page(browser, 1440, 900, theme, False)
+        page.goto(URL + "#crumbs", wait_until="load")
+        page.wait_for_timeout(400)
+        m = page.evaluate("""() => {
   const bad = [];
   for (const lab of document.querySelectorAll('#crumbs .cm-spec__label')) {
     const code = lab.querySelector('code') || lab;
@@ -274,8 +374,21 @@ with sync_playwright() as pw:
   }
   return bad;
 }""")
-    check("M2: no crumb spec label clips its identifier at 1440", len(m) == 0, m)
-    page.close()
+        check("M2 %s: no crumb spec label clips its identifier at 1440" % theme,
+              len(m) == 0, m)
+        # At 390 the label must be able to SHRINK again: the 680px band
+        # resets min-width, so a phone is not stuck at the 6.5rem floor.
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(300)
+        narrow = page.evaluate("""() => {
+  const lab = document.querySelector('#crumbs .cm-spec__label');
+  if (!lab) return null;
+  const cs = getComputedStyle(lab);
+  return { min: cs.minWidth, w: Math.round(lab.getBoundingClientRect().width) };
+}""")
+        check("M2 %s: the label can shrink below the 6.5rem floor at 390" % theme,
+              narrow is not None and narrow["min"] in ("0px", "auto"), narrow)
+        page.close()
 
     # ---------------- M3: the rail specimen renders ----------------
     page = theme_page(browser, 390, 844, "dark", True)
@@ -290,13 +403,36 @@ with sync_playwright() as pw:
 }""")
     check("M3: the grouped-rail fixture renders its links at 390",
           m is not None and m["total"] > 0 and m["shown"] == m["total"], m)
+    # A header with NO burger keeps its links: the collapse is keyed on the
+    # toggle sibling, so a consumer's plain header is never emptied.
+    plain = page.evaluate("""() => {
+  const hs = [...document.querySelectorAll('.cm-header')];
+  const noToggle = hs.find((h) => !h.querySelector('[data-cm-nav-toggle]'));
+  if (!noToggle) return null;
+  const links = noToggle.querySelector('.cm-header__links');
+  if (!links) return null;
+  return { display: getComputedStyle(links).display,
+           h: links.getBoundingClientRect().height | 0 };
+}""")
+    check("M3: a header without a nav toggle still shows its links",
+          plain is not None and plain["display"] != "none" and plain["h"] > 0, plain)
+    # prefers-reduced-motion must still win over the drawer animation.
+    rm = page.emulate_media(reduced_motion="reduce")
+    page.wait_for_timeout(300)
+    anim = page.evaluate("""() => {
+  const l = document.querySelector('.cm-header__links');
+  return l ? getComputedStyle(l).animationName : null;
+}""")
+    check("M3: the drawer has animation-name none under prefers-reduced-motion",
+          anim == "none", {"animationName": anim})
     page.close()
 
     # ---------------- M4: the prose table keeps table layout ----------------
-    page = theme_page(browser, 1440, 900, "dark", False)
-    page.goto(URL + "#prosetable", wait_until="load")
-    page.wait_for_timeout(400)
-    m = page.evaluate("""() => {
+    for theme in ("dark", "light"):
+        page = theme_page(browser, 1440, 900, theme, False)
+        page.goto(URL + "#prosetable", wait_until="load")
+        page.wait_for_timeout(400)
+        m = page.evaluate("""() => {
   const t = document.querySelector('#prosetable table.cm-prose-table');
   if (!t) return null;
   const cs = getComputedStyle(t);
@@ -312,18 +448,23 @@ with sync_playwright() as pw:
     clipped: lr.right > tr.right + 1,
   };
 }""")
-    check("M4: the prose table is a table, not a block", m is not None and m["display"] == "table", m)
-    if m:
-        check("M4: the prose table keeps table-layout: fixed", m["layout"] == "fixed", m)
-        check("M4: the last column is not clipped by the table box", not m["clipped"], m)
-        check("M4: the table does not overflow its own box", m["scrollW"] <= m["tableW"] + 1, m)
-    page.close()
+        check("M4 %s: the prose table is a table, not a block" % theme,
+              m is not None and m["display"] == "table", m)
+        if m:
+            check("M4 %s: the prose table keeps table-layout: fixed" % theme,
+                  m["layout"] == "fixed", m)
+            check("M4 %s: the last column is not clipped by the table box" % theme,
+                  not m["clipped"], m)
+            check("M4 %s: the table does not overflow its own box" % theme,
+                  m["scrollW"] <= m["tableW"] + 1, m)
+        page.close()
 
     # ---------------- M6: the instruction paragraph wraps ----------------
-    page = theme_page(browser, 1440, 900, "dark", False)
-    page.goto(URL + "#shortcuts", wait_until="load")
-    page.wait_for_timeout(400)
-    m = page.evaluate("""() => {
+    for theme in ("dark", "light"):
+        page = theme_page(browser, 1440, 900, theme, False)
+        page.goto(URL + "#shortcuts", wait_until="load")
+        page.wait_for_timeout(400)
+        m = page.evaluate("""() => {
   const p = document.querySelector('#shortcuts p.cm-row__meta');
   if (!p) return null;
   const cs = getComputedStyle(p);
@@ -331,9 +472,9 @@ with sync_playwright() as pw:
   return { lines: Math.round(p.getBoundingClientRect().height / lh),
            white: cs.whiteSpace, text: p.textContent.trim().slice(0, 40) };
 }""")
-    check("M6: the shortcuts hint is a wrapping paragraph",
-          m is not None and m["white"] == "normal" and m["lines"] >= 2, m)
-    page.close()
+        check("M6 %s: the shortcuts hint is a wrapping paragraph" % theme,
+              m is not None and m["white"] == "normal" and m["lines"] >= 2, m)
+        page.close()
 
     # ---------------- L2: the attachment badge fits ----------------
     page = theme_page(browser, 1440, 900, "dark", False)
@@ -359,6 +500,38 @@ with sync_playwright() as pw:
   return bad;
 }""")
     check("L2: every attachment badge's label fits its own box", len(m) == 0, m)
+    # The floor is a real declaration now: `width: auto` satisfies "the text
+    # fits" trivially, so measure the box against --attach-media-min.
+    floor = page.evaluate("""() => {
+  const cs = getComputedStyle(document.documentElement);
+  const min = parseFloat(cs.getPropertyValue('--attach-media-min')) ||
+              44 * 0.75;
+  const bad = [];
+  for (const b of document.querySelectorAll('#attachment .cm-attach__media')) {
+    if (b.querySelector('img')) continue;
+    if (!b.textContent.trim()) continue;
+    const w = b.getBoundingClientRect().width;
+    if (w + 0.5 < min) bad.push({ label: b.textContent.trim(), w: Math.round(w), min: Math.round(min) });
+  }
+  return { min: Math.round(min), bad: bad };
+}""")
+    check("L2: every badge is at least --attach-media-min wide (%dpx)"
+          % floor["min"], len(floor["bad"]) == 0, floor)
+    # The vertical variant stretches its children; the badge must not
+    # become a full-width bar.
+    vert = page.evaluate("""() => {
+  const v = document.querySelector('#attachment .cm-attach--vertical');
+  if (!v) return null;
+  const b = v.querySelector('.cm-attach__media');
+  if (!b) return null;
+  const vr = v.getBoundingClientRect();
+  const br = b.getBoundingClientRect();
+  return { col: Math.round(vr.width), badge: Math.round(br.width),
+           align: getComputedStyle(b).alignSelf,
+           frac: br.width / vr.width };
+}""")
+    check("L2: the vertical badge is not a full-width bar",
+          vert is not None and vert["frac"] < 0.5, vert)
     page.close()
 
     # ---------------- L3: the search glyph clears the placeholder ----------------
@@ -388,21 +561,22 @@ with sync_playwright() as pw:
         page.close()
 
     # ---------------- L5: print renders the scroller rows ----------------
-    page = theme_page(browser, 1440, 900, "dark", False)
-    page.goto(URL + "#msglist", wait_until="load")
-    page.wait_for_timeout(400)
-    page.emulate_media(media="print")
-    page.wait_for_timeout(300)
-    m = page.evaluate("""() => {
+    for theme in ("dark", "light"):
+        page = theme_page(browser, 1440, 900, theme, False)
+        page.goto(URL + "#msglist", wait_until="load")
+        page.wait_for_timeout(400)
+        page.emulate_media(media="print")
+        page.wait_for_timeout(300)
+        m = page.evaluate("""() => {
   const item = document.querySelector('.cm-scroller__item');
   if (!item) return null;
   const cs = getComputedStyle(item);
   const r = item.getBoundingClientRect();
   return { cv: cs.contentVisibility, h: r.height | 0, w: r.width | 0 };
 }""")
-    check("L5: print renders the scroller rows (content-visibility: visible)",
-          m is not None and m["cv"] == "visible" and m["h"] > 0, m)
-    page.close()
+        check("L5 %s: print renders the scroller rows (content-visibility: visible)" % theme,
+              m is not None and m["cv"] == "visible" and m["h"] > 0, m)
+        page.close()
 
     browser.close()
 

@@ -3804,7 +3804,7 @@ console.log('\nmobile drawer');
 	// become a full-screen drawer), so the lookup accepts the exclusion
 	// rather than matching the bare class name.
 	const drawerBody = ruleBodies(css, '.cm-header__links')
-		.concat(ruleBodies(css, '.cm-header:not([data-cm-grouped-rail-fixture]) .cm-header__links'))
+		.concat(ruleBodies(css, ':where([data-cm-nav-toggle]) ~ .cm-header__links'))
 		.find((b) => /position:\s*fixed/.test(b));
 	const decl = (prop) => {
 		if (!drawerBody) return null;
@@ -7707,12 +7707,12 @@ check('the panel collapse is scoped to .cm-js, not unconditional', () => {
 				`reader whose runtime never ran`
 			);
 	}
-	if (!panelRules.some((r) => /^\.cm-js\b/.test(r.sel) && /display:\s*none/.test(r.body)))
+	if (!panelRules.some((r) => /^\.cm-js\b/.test(r.sel) && /data-cm-nav-toggle/.test(r.sel) && /display:\s*none/.test(r.body)))
 		throw new Error('the panel is never hidden on a phone, even with JS');
 });
 
 check('an open panel is shown via [data-open] under .cm-js', () => {
-	if (!/\.cm-js \.cm-header:not\(\[data-cm-grouped-rail-fixture\]\) \.cm-header__links\[data-open\] \{/.test(MC_COMP_640))
+	if (!/\.cm-js :where\(\[data-cm-nav-toggle\]\) ~ \.cm-header__links\[data-open\] \{/.test(MC_COMP_640))
 		throw new Error('the open state is not gated on .cm-js');
 });
 
@@ -12580,7 +12580,7 @@ for (const [name, fn] of pending.splice(0)) {
 		// The drawer must be position:fixed at mobile width; that is what makes
 		// removing the scroll-lock safe.
 		const drawer = ruleBodies(css, ".cm-header__links")
-			.concat(ruleBodies(css, ".cm-header:not([data-cm-grouped-rail-fixture]) .cm-header__links"))
+			.concat(ruleBodies(css, ":where([data-cm-nav-toggle]) ~ .cm-header__links"))
 			.join("\n");
 		if (!/position:\s*fixed/.test(drawer))
 			throw new Error("the drawer is not position:fixed, so dropping the lock would expose the page");
@@ -22185,6 +22185,12 @@ const STATE_HUES = [
 	['.cm-term__line--info', 'info', '.cm-term__line--info', 'border-inline-start', 'var(--accent)'],
 	['.cm-term__line--warn', 'warn', '.cm-term__line--warn', 'border-inline-start', 'var(--ink-faint)'],
 	['.cm-term__line--error', 'err', '.cm-term__line--error', 'border-inline-start', 'var(--ink)'],
+	// The artwork overlay's chip: one setter per state, so a warn chip is
+	// warn. The reader is the overlay-scoped chip rule.
+	['.cm-chip--ok', 'ok', ':where(.cm-artwork__overlay .cm-chip)', 'color', 'var(--on-scrim)'],
+	['.cm-chip--warn', 'warn', ':where(.cm-artwork__overlay .cm-chip)', 'color', 'var(--on-scrim)'],
+	['.cm-chip--err', 'err', ':where(.cm-artwork__overlay .cm-chip)', 'color', 'var(--on-scrim)'],
+	['.cm-chip--info', 'info', ':where(.cm-artwork__overlay .cm-chip)', 'color', 'var(--on-scrim)'],
 ];
 
 check('chroma: every named state takes its hue, and keeps its grey with colour off', () => {
@@ -25376,8 +25382,11 @@ check('the showcase renders the sparkline', () => {
 	});
 
 	check('v3 H6: the on-scrim ramp is declared in all five theme blocks', () => {
-		const names = ['--on-scrim', '--on-scrim-dim', '--on-scrim-line',
-			'--on-scrim-ok', '--on-scrim-warn', '--on-scrim-err', '--on-scrim-info'];
+		const names = ['--on-scrim', '--on-scrim-line', '--on-scrim-wash',
+			'--on-scrim-ok', '--on-scrim-warn', '--on-scrim-err', '--on-scrim-info',
+			'--on-scrim-ok-soft', '--on-scrim-warn-soft', '--on-scrim-err-soft',
+			'--on-scrim-info-soft', '--on-scrim-ok-line', '--on-scrim-warn-line',
+			'--on-scrim-err-line', '--on-scrim-info-line'];
 		const blocks = [...t3.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
 			.map((m) => ({ sel: m[1].trim(), body: m[2] }))
 			.filter((b) => /--(?:bg|shadow-card):/.test(b.body));
@@ -25396,13 +25405,24 @@ check('the showcase renders the sparkline', () => {
 	});
 
 	check('v3 H6: the artwork overlay content reads the on-scrim ink', () => {
+		// The BASE rule is the theme ink: the same class captions a tile
+		// from OUTSIDE the overlay, on the page background.
 		const meta = /\.cm-artwork__meta\s*\{([^}]*)\}/.exec(c3);
 		assert(meta, 'no .cm-artwork__meta rule');
-		assert(/color:\s*var\(--on-scrim\)/.test(meta[1]),
-			'the overlay meta still uses the theme ink, which is dark-on-dark in light');
-		// The chip inside the overlay takes the on-scrim tone, not the theme's.
-		assert(/:where\(\.cm-artwork__overlay \.cm-chip\)\s*\{[^}]*--tone:\s*var\(--on-scrim-ok\)/.test(c3),
-			'an overlay chip still takes the theme chroma tone');
+		assert(/color:\s*var\(--ink\)/.test(meta[1]),
+			'the base .cm-artwork__meta is not the theme ink, so an off-overlay caption goes near-white');
+		// Only the overlay instance flips to the on-scrim ramp.
+		assert(/\.cm-artwork__overlay \.cm-artwork__meta\s*\{[^}]*color:\s*var\(--on-scrim\)/.test(c3),
+			'the overlay meta does not read the on-scrim ink, which is dark-on-dark in light');
+		// ONE setter per state, each naming its own modifier: a single
+		// blanket setter would paint the warn chip green.
+		for (const st of ['ok', 'warn', 'err', 'info']) {
+			assert(new RegExp(
+				`:where\\(\\.cm-artwork__overlay \\.cm-chip--${st}`).test(c3),
+				`no per-state on-scrim tone setter for --${st}`);
+		}
+		assert(!/:where\(\.cm-artwork__overlay \.cm-chip\)\s*\{[^}]*--tone:/.test(c3),
+			'a blanket overlay-chip tone setter is still there, so every state takes the ok hue');
 	});
 
 	/* ---- M1: the touch toolbar reserves its own row ---- */
@@ -25435,16 +25455,20 @@ check('the showcase renders the sparkline', () => {
 	});
 
 	/* ---- M3: the burger collapse is the site chrome's ---- */
-	check('v3 M3: the burger collapse is scoped to the real header', () => {
-		assert(/\.cm-js\s+\.cm-header:not\(\[data-cm-grouped-rail-fixture\]\)\s+\.cm-header__links\s*\{\s*display:\s*none/.test(c3),
-			'the mobile collapse still hits every .cm-header__links, including the rail specimen');
+	check('v3 M3: the drawer is keyed on the nav toggle, not on a fixture attribute', () => {
+		// The collapse must be the toggle's SIBLING panel: a header with
+		// no burger keeps its links.
+		assert(/\.cm-js\s+:where\(\[data-cm-nav-toggle\]\)\s*~\s*\.cm-header__links\s*\{\s*display:\s*none/.test(c3),
+			'the mobile collapse is not keyed on the nav toggle sibling');
 		assert(!/\.cm-js\s+\.cm-header__links\s*\{\s*display:\s*none/.test(c3),
 			'an unscoped .cm-js .cm-header__links { display: none } is still present');
-		// The drawer rule needs the same opt-out: without it the specimen
-		// is `position: fixed` and 100vh tall, an overlay that intercepts
-		// clicks meant for the page beneath it.
-		assert(/\.cm-header:not\(\[data-cm-grouped-rail-fixture\]\)\s+\.cm-header__links\s*\{[^}]*position:\s*fixed/.test(c3),
-			'the mobile drawer still applies to the rail specimen, so it covers the page');
+		// No shipped rule may key on the showcase's fixture attribute.
+		assert(!/data-cm-grouped-rail-fixture/.test(c3),
+			'a library rule still keys on the showcase fixture attribute');
+		// The drawer rule keeps master's (0,1,0): `:where()` around the
+		// toggle, so the reduced-motion override (0,2,0) still wins.
+		assert(/:where\(\[data-cm-nav-toggle\]\)\s*~\s*\.cm-header__links\s*\{[^}]*position:\s*fixed/.test(c3),
+			'the mobile drawer is not keyed on the nav toggle sibling');
 	});
 
 	/* ---- M4: only a BARE prose table gets the block scrollport ---- */
@@ -25462,17 +25486,17 @@ check('the showcase renders the sparkline', () => {
 	});
 
 	/* ---- M6: an instruction paragraph wraps ---- */
-	check('v3 M6: a .cm-row__meta PARAGRAPH wraps instead of truncating', () => {
-		// CSS-only: the discriminator is the element. A meta STRIP is a
-		// span and keeps nowrap + ellipsis; a meta SENTENCE is a p and
-		// must wrap. No call site changes, which is why this is a rule
-		// and not a modifier class.
-		const m = /p\.cm-row__meta\s*\{([^}]*)\}/.exec(c3);
-		assert(m, 'no p.cm-row__meta rule');
-		assert(/white-space:\s*normal/.test(m[1]),
-			'the meta paragraph still holds nowrap, so the hint truncates');
-		assert(!/overflow:\s*hidden/.test(m[1]) && !/text-overflow:\s*ellipsis/.test(m[1]),
-			'the meta paragraph still clips with an ellipsis');
+	check('v3 M6: the fix is the --wrap modifier, not an element-type rule', () => {
+		// A `p.cm-row__meta` rule would narrow EVERY meta paragraph on
+		// the page to the measure, including lines that already fit, so
+		// the discriminator is the markup: the sentence call sites carry
+		// .cm-row__meta--wrap.
+		assert(!/p\.cm-row__meta\s*\{/.test(c3),
+			'a p.cm-row__meta rule is still there, so every meta paragraph is narrowed to the measure');
+		const wrap = /\.cm-row__meta--wrap\s*\{([^}]*)\}/.exec(c3);
+		assert(wrap, 'no .cm-row__meta--wrap rule');
+		assert(/white-space:\s*normal/.test(wrap[1]) && /flex-wrap:\s*wrap/.test(wrap[1]),
+			'the --wrap modifier no longer wraps, so the hint truncates');
 		// The span strip must be untouched: the fixed meta slot is what
 		// keeps a control column aligned.
 		const strip = /\.cm-row__meta\s*\{([^}]*)\}/.exec(c3);
@@ -25482,10 +25506,21 @@ check('the showcase renders the sparkline', () => {
 
 	/* ---- L2: the attachment badge fits its label ---- */
 	check('v3 L2: the attachment media badge is floored wider than half a tap', () => {
-		const media = /\.cm-attach__media\s*\{([^}]*)\}/.exec(c3);
+		// The FIRST `.cm-attach__media` mention is inside another rule's
+		// selector list, so anchor on the declaration block itself.
+		const media = /\.cm-attach__media\s*\{([^}]*place-items:[^}]*)\}/.exec(c3);
 		assert(media, 'no .cm-attach__media rule');
-		assert(/min-width:\s*max\(var\(--attach-media-min\)[^;]*max-content\)/.test(media[1]),
-			'the badge min-width is not max(--attach-media-min, …, max-content), so a three-letter label clips');
+		// `max-content` is not legal inside `max()`, so the size and the
+		// floor are two declarations.
+		assert(/inline-size:\s*max-content/.test(media[1]),
+			'the badge has no inline-size: max-content, so it is content plus padding only');
+		assert(/min-inline-size:\s*max\(var\(--attach-media-min\),\s*calc\(var\(--tap\)\s*\/\s*2\)\)/.test(media[1]),
+			'the badge min-inline-size is not max(--attach-media-min, half a tap), so a three-letter label clips');
+		assert(!/min-width:\s*max\([^;]*max-content/.test(media[1]),
+			'a min-width with max-content inside max() is invalid CSS and is dropped by the engine');
+		// The vertical variant must not stretch the badge into a bar.
+		assert(/\.cm-attach--vertical \.cm-attach__media\s*\{[^}]*align-self:\s*flex-start/.test(c3),
+			'the vertical badge has no align-self, so it stretches to the full column width');
 		assert(/--attach-media-min:\s*calc\(var\(--tap\)\s*\*\s*0\.75\)/.test(t3),
 			'--attach-media-min is not declared as three quarters of the tap');
 		assert(!/overflow:\s*hidden/.test(media[1]),
@@ -25494,9 +25529,14 @@ check('the showcase renders the sparkline', () => {
 
 	/* ---- L3: a search inside a field keeps its own gutter ---- */
 	check('v3 L3: the field padding rule excludes .cm-search__input', () => {
-		const field = /\.cm-field\s+input:not\(\[type='checkbox'\]\):not\(\[type='radio'\]\):not\(\[type='range'\]\)(:not\(\.cm-search__input\))?\s*,[\s\S]*?\{([^}]*)\}/.exec(c3);
+		const field = /\.cm-field\s+input:not\(\[type='checkbox'\]\):not\(\[type='radio'\]\):not\(\[type='range'\]\)(:where\(:not\(\.cm-search__input\)\))?\s*,[\s\S]*?\{([^}]*)\}/.exec(c3);
 		assert(field, 'no .cm-field input rule');
 		assert(field[1], 'the .cm-field input rule does not exclude .cm-search__input, so its shorthand padding beats the search gutter');
+		// The exclusion is inside `:where()`, so the rule stays (0,4,1):
+		// a bare `:not()` would take it to (0,5,1) and outrank rules in
+		// between that target inputs inside a .cm-field.
+		assert(/:where\(:not\(\.cm-search__input\)\)/.test(c3),
+			'the .cm-search__input exclusion is not wrapped in :where(), so the rule weighs (0,5,1)');
 		// And the search keeps the derived gutter that the exclusion protects.
 		const si = /\.cm-search__input\s*\{([^}]*)\}/.exec(c3);
 		assert(si && /padding-inline-start:\s*calc\(var\(--space-3\)\s*\+\s*1em/.test(si[1]),
@@ -25865,5 +25905,92 @@ check('the Styles docs name only files that exist, in the order the code loads t
 			assert(means[i] > means[i - 1] + 1,
 				`band ${i} mean radius ${means[i].toFixed(2)} is not outside band ${i - 1} ${means[i - 1].toFixed(2)}`);
 		}
+	});
+}
+
+/* ================= fix/v3-css: repo hygiene + on-scrim contrast ================= */
+{
+	const { execFileSync } = await import('node:child_process');
+	const ROOT = new URL('..', import.meta.url).pathname;
+	const t3 = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
+
+	/* A committed merge-conflict marker is a defect no other check sees:
+	   the file is valid text, the build reads it as prose, and the page
+	   ships the marker. The CHANGELOG carried three of them through a
+	   merge, so the check is on the TRACKED text files, not on one file. */
+	check('repo: no tracked text file contains a merge-conflict marker', () => {
+		const tracked = execFileSync('git', ['-C', ROOT, 'ls-files'], { encoding: 'utf8' })
+			.split('\n').filter(Boolean);
+		const textish = tracked.filter((f) =>
+			/\.(?:md|mdx|css|js|mjs|cjs|ts|tsx|jsx|json|astro|html|txt|py|sh|ya?ml|toml)$/.test(f));
+		const bad = [];
+		for (const f of textish) {
+			let body;
+			try {
+				body = execFileSync('git', ['-C', ROOT, 'show', `HEAD:${f}`],
+					{ encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+			} catch { continue; }
+			const lines = body.split('\n');
+			for (let i = 0; i < lines.length; i++) {
+				if (/^(<{7}|={7}|>{7})( |$)/.test(lines[i])) {
+					bad.push(`${f}:${i + 1}: ${lines[i].slice(0, 40)}`);
+				}
+			}
+		}
+		assert(bad.length === 0,
+			`committed conflict marker(s):\n${bad.slice(0, 12).join('\n')}`);
+	});
+
+	/* The on-scrim ramp is the only place the library paints a FIXED ink
+	   on a FIXED wash, so it is the one ramp whose contrast can be graded
+	   without a theme. Nothing else computed it: the checks above only
+	   proved presence and that the values matched per theme. */
+	const hex = (h) => {
+		const m = /^#([0-9a-f]{6})$/i.exec(h.trim());
+		if (!m) return null;
+		return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+	};
+	const lum = (rgb) => {
+		const [r, g, b] = rgb.map((v) => {
+			const c = v / 255;
+			return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		});
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const ratio = (a, b) => {
+		const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+		return (hi + 0.05) / (lo + 0.05);
+	};
+
+	check('v3 H6: the on-scrim ramp clears 4.5:1 on the darkest wash it can sit on', () => {
+		// The wash is rgba(0,0,0,0.72) over the image. The WORST case for
+		// light text is a WHITE image: 0.72 black over #fff is #474747.
+		// If the ramp clears 4.5:1 there, it clears it on every image.
+		const wash = 0.86;
+		const over = (255 * (1 - wash));
+		const worst = [over, over, over];
+		const ramp = [...t3.matchAll(/--on-scrim(-ok|-warn|-err|-info)?:\s*(#[0-9a-f]{6})/gi)]
+			.map((m) => ({ name: m[1] || '', hex: m[2] }));
+		assert(ramp.length >= 5, `expected the on-scrim ramp, saw ${ramp.length}`);
+		const seen = new Set();
+		for (const r of ramp) {
+			if (seen.has(r.name)) continue;
+			seen.add(r.name);
+			const rgb = hex(r.hex);
+			assert(rgb, `${r.name || '--on-scrim'} is not a 6-digit hex: ${r.hex}`);
+			const cr = ratio(rgb, worst);
+			assert(cr >= 4.5,
+				`${r.name || '--on-scrim'} (${r.hex}) is ${cr.toFixed(2)}:1 on the worst-case wash, under 4.5`);
+		}
+	});
+
+	check('v3 H6: the on-scrim hairline clears 3:1 on the wash (a mark, not text)', () => {
+		const wash = 0.86;
+		const worst = [255 * (1 - wash), 255 * (1 - wash), 255 * (1 - wash)];
+		const m = /--on-scrim-line:\s*(#[0-9a-f]{6})/.exec(t3);
+		assert(m, 'no --on-scrim-line');
+		const cr = ratio(hex(m[1]), worst);
+		assert(cr >= 3,
+			`--on-scrim-line (${m[1]}) is ${cr.toFixed(2)}:1 on the worst-case wash, under 3:1 for a mark`);
 	});
 }

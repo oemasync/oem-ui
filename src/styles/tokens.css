@@ -538,8 +538,8 @@
 	--msglist-avatar: 2.5rem;
 	/* The narrow-screen pair. MEASURED at 390px: the 60px stamp column
 	   plus the 40px avatar left the message 144px of a 284px row, so a
-	   phone gave a third of the row to chrome. Under --msglist-narrow
-	   the stamp column steps down and the text takes the majority. */
+	   phone gave a third of the row to chrome. Under the 680px band the
+	   stamp column steps down and the text takes the majority. */
 	--msglist-gutter-narrow: 2.5rem;
 	--msglist-avatar-narrow: 2rem;
 
@@ -712,8 +712,8 @@
 	   named for the surface they are read on rather than for a theme -
 	   and a second LOOK re-values them like any other colour. */
 	--on-scrim: #e8e8e8;
-	--on-scrim-dim: #9c9c9c;
-	--on-scrim-line: #262626;
+	--on-scrim-wash: rgba(0, 0, 0, 0.86);
+	--on-scrim-line: #6e6e6e;
 	/* The status hues as they read ON a scrim: the dark theme's own
 	   values, because the wash is dark in both themes. */
 	--on-scrim-ok: #4ade80;
@@ -834,8 +834,8 @@
 	/* On-scrim ink is the SAME in both themes: the wash is dark either
 	   way, so the readable ink on it is light either way. */
 	--on-scrim: #e8e8e8;
-	--on-scrim-dim: #9c9c9c;
-	--on-scrim-line: #262626;
+	--on-scrim-wash: rgba(0, 0, 0, 0.86);
+	--on-scrim-line: #6e6e6e;
 	/* The status hues as they read ON a scrim: the dark theme's own
 	   values, because the wash is dark in both themes. */
 	--on-scrim-ok: #4ade80;
@@ -958,8 +958,8 @@
 	--shadow-card: 0 20px 50px -24px rgba(0, 0, 0, 0.8);
 	--scrim: rgba(0, 0, 0, 0.72);
 	--on-scrim: #e8e8e8;
-	--on-scrim-dim: #9c9c9c;
-	--on-scrim-line: #262626;
+	--on-scrim-wash: rgba(0, 0, 0, 0.86);
+	--on-scrim-line: #6e6e6e;
 	/* The status hues as they read ON a scrim: the dark theme's own
 	   values, because the wash is dark in both themes. */
 	--on-scrim-ok: #4ade80;
@@ -1068,8 +1068,8 @@
 	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
 	--scrim: rgba(24, 24, 24, 0.42);
 	--on-scrim: #e8e8e8;
-	--on-scrim-dim: #9c9c9c;
-	--on-scrim-line: #262626;
+	--on-scrim-wash: rgba(0, 0, 0, 0.86);
+	--on-scrim-line: #6e6e6e;
 	/* The status hues as they read ON a scrim: the dark theme's own
 	   values, because the wash is dark in both themes. */
 	--on-scrim-ok: #4ade80;
@@ -1187,8 +1187,9 @@
 		   backdrop is a hidden dialog - so this is consistency, not ink. */
 		--scrim: rgba(24, 24, 24, 0.42);
 		--on-scrim: #e8e8e8;
-		--on-scrim-dim: #9c9c9c;
-		--on-scrim-line: #262626;
+		--on-scrim-wash: rgba(0, 0, 0, 0.86);
+	--on-scrim-wash: rgba(0, 0, 0, 0.86);
+		--on-scrim-line: #6e6e6e;
 		--on-scrim-ok: #4ade80;
 		--on-scrim-warn: #facc15;
 		--on-scrim-err: #ff7b72;
