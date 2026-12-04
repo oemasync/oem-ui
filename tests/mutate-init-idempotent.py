@@ -76,7 +76,7 @@ def mutants(source):
 		once(source, 'if (header.__cmHeaderBound) return;', '', 'drop the header re-bind guard'),
 		once(source, 'if (nav.__cmSpyRefresh) {', 'if (false) {', 'drop the scroll-spy re-bind guard'),
 		once(source, 'if (spec.__cmMeasure) {', 'if (false) {', 'drop the measure-readout re-bind guard'),
-		once(source, 'if (bar.__cmNavSpied) {', 'if (false) {', 'drop the navigation-menu re-bind guard'),
+		once(source, "if (bar.getAttribute('data-cm-navmenu-bound')) {", 'if (false) {', 'drop the navigation-menu re-bind guard'),
 	]
 	call = re.compile(r'cmWhileConnected\(\s*([^,()]+),\s*([^,()]+(?:\|\|[^,()]+)?),\s*')
 	sites = [m for m in call.finditer(source) if not source[:m.start()].rstrip().endswith('function')]

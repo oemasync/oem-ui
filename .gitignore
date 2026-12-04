@@ -1,4 +1,7 @@
 node_modules/
+# The same-path symlink this repo's tooling uses (see /oem-ui below): a
+# trailing-slash pattern does not match a symlink, so name it too.
+node_modules
 dist/
 .astro/
 .DS_Store

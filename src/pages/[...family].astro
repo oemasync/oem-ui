@@ -308,6 +308,13 @@ const LOG_ROWS = [
 	{ t: '1m ago',  m: 'GET',  host: 'plex.mrx.sh',      path: '/library/tokens',                       k: 'ok',   g: '✓', s: '200', d: '9.8ms',  ip: '10.0.0.9' },
 ] as const;
 const LOG = Array.from({ length: 12 }, (_, i) => LOG_ROWS[i % LOG_ROWS.length]);
+/* The sort key the TEXT cannot give. "1m ago" collates before "2s ago"
+   (1 < 2), so the time column sorts by age in seconds; the status cell
+   reads "✓ 200", so it sorts by the bare code, not by the glyph. */
+const agoSeconds = (t: string) => {
+	const m = /^(\d+)([sm])/.exec(t);
+	return m ? Number(m[1]) * (m[2] === 'm' ? 60 : 1) : 0;
+};
 
 /* The data-table specimen: 23 rows so pagination has somewhere to GO
    (three pages of ten), four statuses so filtering has something to
@@ -339,6 +346,9 @@ const DEPLOY_ROWS = [
 	['live', 'oem-ui-site', 'omar', 521],
 	['live', 'fcm-relay', 'ci', 389],
 ] as const;
+/* The status word is the cue; the tone is the hue on top of it (AGENTS
+   rule 11). "queued" names no outcome yet, so it stays grey. */
+const DEPLOY_TONE: Record<string, string> = { live: 'ok', rolling: 'warn', failed: 'err' };
 
 import { SITE } from '../astro/config';
 const pageTitle = 'oem/ui — component library';
@@ -923,7 +933,7 @@ Two states, two different questions. <code>active</code> marks the page you are 
 					button next to an unoutlined icon reads as a mistake, not a
 					control. Both are the same component; only the framing differs.
 				</p>
-				<div class="cm-spec" data-cm-spec-label="nav">
+				<div class="cm-spec" data-cm-spec-label="nav" role="list">
 					<div class="cm-spec__row">
 						<span class="cm-spec__label"><code>boxed</code></span>
 						<span class="cm-spec__sample" style="display:flex;align-items:center;gap:var(--space-3)">
@@ -1176,7 +1186,7 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 				</nav>
 
 				<h3 class="cm-kicker">the rules</h3>
-				<div class="cm-spec" data-cm-spec-label="crumbs">
+				<div class="cm-spec" data-cm-spec-label="crumbs" role="list">
 					<div class="cm-spec__row" role="listitem">
 						<span class="cm-spec__label"><code>cm-crumbs</code></span>
 						<span class="cm-spec__sample"><code>nav[aria-label]</code></span>
@@ -2420,7 +2430,7 @@ The title row every page starts with: a square glyph, the name, one line of what
 															<span class="cm-head__sub">all read — no badge, quiet trigger</span>
 														</div>
 														<div style="display:flex;gap:var(--space-4);align-items:center;flex-wrap:wrap">
-															<button class="cm-bell cm-bell--off" type="button" aria-label="Notifications, disconnected">
+															<button class="cm-bell cm-bell--off" type="button" aria-label="Notifications, disconnected, 99+ unread">
 																<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18"><path d="M6 8a6 6 0 0 1 9.3-5"/><path d="M18 8c0 7 3 9 3 9H8"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></svg>
 																<span class="cm-bell__count" data-overflow>99+</span>
 															</button>
@@ -2728,11 +2738,11 @@ For records a person scans <em>across</em> rather than one at a time - a log is 
 									<tbody>
 										{LOG.map(r => (
 											<tr>
-												<td>{r.t}</td>
+												<td data-cm-sort-value={agoSeconds(r.t)}>{r.t}</td>
 												<td>{r.m}</td>
 												<td class="cm-table__truncate">{r.host}</td>
 												<td class="cm-table__truncate">{r.path}</td>
-												<td><span class={`cm-status-code cm-status-code--${r.k}`}>{r.g} {r.s}</span></td>
+												<td data-cm-sort-value={r.s}><span class={`cm-status-code cm-status-code--${r.k}`}>{r.g} {r.s}</span></td>
 												<td class="cm-table__num">{r.d}</td>
 												<td>{r.ip}</td>
 											</tr>
@@ -2803,7 +2813,7 @@ For records a person scans <em>across</em> rather than one at a time - a log is 
 											<td class="cm-table__check">
 												<input type="checkbox" data-cm-select aria-label={`select ${project}`}>
 											</td>
-											<td data-col="status">{status}</td>
+											<td data-col="status"><span class={`cm-chip${DEPLOY_TONE[status] ? ` cm-chip--${DEPLOY_TONE[status]}` : ''}`}>{status}</span></td>
 											<td data-col="project">{project}</td>
 											<td data-col="by">{by}</td>
 											<td class="cm-table__num" data-col="size">{size}</td>
@@ -2878,7 +2888,9 @@ For records a person scans <em>across</em> rather than one at a time - a log is 
 									{ name: 'alpha', count: 3, size: '12 kb' },
 									{ name: 'beta', count: 0, size: '4 kb' },
 								]}
-							/>
+							>
+								{(row: Record<string, unknown>, key: string) => key === 'size' ? <code>{String(row.size)}</code> : undefined}
+							</DataTable>
 							<DataTable
 								columns={[
 									{ key: 'name', label: 'name' },
@@ -3041,11 +3053,11 @@ The monospace surface for structured text, in the two forms it is always used: a
 									</label>
 									<div class="cm-row" style="justify-content:space-between">
 										<div class="cm-row__title">
-											WebSocket upgrade
-											<div class="cm-row__meta">rewrite the Host header</div>
+											<span id="sw-ws-name">WebSocket upgrade</span>
+											<div class="cm-row__meta" id="sw-ws-note">rewrite the Host header</div>
 										</div>
 										<label class="cm-switch">
-											<input type="checkbox" checked />
+											<input type="checkbox" role="switch" checked aria-labelledby="sw-ws-name" aria-describedby="sw-ws-note" />
 											<span class="cm-switch__track">
 												<span class="cm-switch__knob"></span>
 											</span>
@@ -3053,11 +3065,11 @@ The monospace surface for structured text, in the two forms it is always used: a
 									</div>
 									<div class="cm-row" style="justify-content:space-between">
 										<div class="cm-row__title">
-											Force a trailing slash
-											<div class="cm-row__meta">off by default</div>
+											<span id="sw-slash-name">Force a trailing slash</span>
+											<div class="cm-row__meta" id="sw-slash-note">off by default</div>
 										</div>
 										<label class="cm-switch">
-											<input type="checkbox" />
+											<input type="checkbox" role="switch" aria-labelledby="sw-slash-name" aria-describedby="sw-slash-note" />
 											<span class="cm-switch__track">
 												<span class="cm-switch__knob"></span>
 											</span>
@@ -3072,7 +3084,7 @@ The monospace surface for structured text, in the two forms it is always used: a
 							<SectionHead title="dialog, as a side sheet">
 The same native <code>&lt;dialog&gt;</code> as the confirm modal, anchored to the right edge instead of the centre. Only the frame changes, so it keeps the focus trap, Escape, the top layer and the inertness of the page behind it - all of which a hand-rolled <code>position: fixed</code> panel gives up. Full-width and flush below 640px.
 							</SectionHead>
-							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet" style="position:static">
+							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet" style="position:static" role="dialog">
 								<div class="cm-dialog__head">
 									<div>
 										<div class="cm-dialog__title">app.example.com</div>
@@ -3086,13 +3098,13 @@ The same native <code>&lt;dialog&gt;</code> as the confirm modal, anchored to th
 									</p>
 								</div>
 							</dialog>
-							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-left" style="position:static">
+							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-left" style="position:static" role="dialog">
 								<div class="cm-dialog__head"><div class="cm-dialog__title">left sheet</div></div>
 							</dialog>
-							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-top" style="position:static">
+							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-top" style="position:static" role="dialog">
 								<div class="cm-dialog__head"><div class="cm-dialog__title">top sheet</div></div>
 							</dialog>
-							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom" style="position:static">
+							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom" style="position:static" role="dialog">
 								<div class="cm-dialog__head"><div class="cm-dialog__title">bottom sheet</div></div>
 							</dialog>
 						</section>
@@ -3102,7 +3114,7 @@ The same native <code>&lt;dialog&gt;</code> as the confirm modal, anchored to th
 							<SectionHead title="drawer">
 The bottom sheet with a handle on it. Grab the strip and pull: past the threshold the drawer closes for real, so focus lands back on whatever opened it; short of the threshold it snaps home - a half-pull is a no-op, not a stuck drawer. The drag is transform against the pointer itself, so the sheet sits exactly under your finger with no easing of its own. Only the HANDLE drags: the body scrolls underneath, and a gesture that began in the content would fight that scroll. The frame is still the native <code>&lt;dialog&gt;</code> from the sheet above - focus trap, Escape, top layer, inert page - because a pull-to-dismiss drawer that gives those up is a worse trade than a drawer without a handle.
 							</SectionHead>
-							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom cm-drawer" style="position:static">
+							<dialog class="cm-dialog--spec cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom cm-drawer" style="position:static" role="dialog">
 								<div class="cm-drawer__handle" aria-hidden="true"></div>
 								<div class="cm-dialog__head">
 									<div class="cm-dialog__title">pull me down</div>
@@ -3119,7 +3131,7 @@ The bottom sheet with a handle on it. Grab the strip and pull: past the threshol
 							<div>
 								<button type="button" class="cm-btn" data-cm-open="drawer-demo">open drawer</button>
 							</div>
-							<dialog id="drawer-demo" class="cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom cm-drawer">
+							<dialog id="drawer-demo" class="cm-dialog cm-dialog--sheet cm-dialog--sheet-bottom cm-drawer" role="dialog">
 								<div class="cm-drawer__handle" aria-hidden="true"></div>
 								<form method="dialog" class="cm-dialog__head">
 									<div class="cm-dialog__title">drawer</div>
@@ -3159,20 +3171,23 @@ A compact set of exclusive choices, and a summary row that reveals a panel. Both
 						</div>
 						<span class="cm-field__help"><code>data-cm-seg="single"</code> keeps one pressed; <code>"multi"</code> toggles each. Without the attribute the runtime leaves <code>aria-pressed</code> to you.</span>
 					</div>
-					<details class="cm-disclosure">
-						<summary class="cm-disclosure__summary">
-							<span class="cm-disclosure__mark" aria-hidden="true">&#9656;</span>
-							<span class="cm-disclosure__title">10.0.0.0/8</span>
-							<span class="cm-chip cm-chip--ok">allow</span>
-							<button
-								class="cm-icon-btn cm-icon-btn--bare cm-disclosure__action"
-								title="Delete"
-								aria-label="Delete rule">&#215;</button>
-						</summary>
-						<div class="cm-disclosure__body">
-							<p class="cm-row__meta">The body is hidden until the summary is activated.</p>
-						</div>
-					</details>
+					<div class="cm-disclosure-wrap">
+						<details class="cm-disclosure">
+							<summary class="cm-disclosure__summary">
+								<span class="cm-disclosure__mark" aria-hidden="true">&#9656;</span>
+								<span class="cm-disclosure__title">10.0.0.0/8</span>
+								<span class="cm-chip cm-chip--ok">allow</span>
+							</summary>
+							<div class="cm-disclosure__body">
+								<p class="cm-row__meta">The body is hidden until the summary is activated.</p>
+							</div>
+						</details>
+						<button
+							type="button"
+							class="cm-icon-btn cm-icon-btn--bare cm-disclosure__action"
+							title="Delete"
+							aria-label="Delete rule 10.0.0.0/8">&#215;</button>
+					</div>
 				</div>
 			</section>
 						)}
@@ -3651,19 +3666,19 @@ Five surfaces that sit on top of the page. Four of the five are native elements 
 							<input class="cm-command__input" type="text" placeholder="type a command or search" aria-label="command" aria-controls="cmd-list" />
 							<kbd class="cm-kbd">esc</kbd>
 						</div>
-						<ul class="cm-command__list" role="listbox" aria-label="commands" id="cmd-list">
-							<li class="cm-command__group" role="group" aria-label="go to">
-								<span class="cm-command__label">go to</span>
+						<div class="cm-command__list" role="listbox" aria-label="commands" id="cmd-list" tabindex="0">
+							<div class="cm-command__group" role="group" aria-labelledby="cmd-g-goto">
+								<span class="cm-command__label" role="presentation" id="cmd-g-goto">go to</span>
 								<div class="cm-command__item" role="option" id="cmd-dash" aria-selected="false"><span>open dashboard</span><kbd class="cm-kbd">g d</kbd></div>
 								<div class="cm-command__item" role="option" id="cmd-theme" aria-selected="false"><span>toggle theme</span><kbd class="cm-kbd">t</kbd></div>
 								<div class="cm-command__item" role="option" id="cmd-docs" aria-selected="false"><span>read the docs</span><kbd class="cm-kbd">?</kbd></div>
-							</li>
-							<li class="cm-command__group" role="group" aria-label="actions">
-								<span class="cm-command__label">actions</span>
+							</div>
+							<div class="cm-command__group" role="group" aria-labelledby="cmd-g-actions">
+								<span class="cm-command__label" role="presentation" id="cmd-g-actions">actions</span>
 								<div class="cm-command__item" role="option" id="cmd-copy" aria-selected="false"><span>copy install command</span><kbd class="cm-kbd">c i</kbd></div>
 								<div class="cm-command__item" role="option" id="cmd-submit" aria-selected="false"><span>submit a site</span><kbd class="cm-kbd">s</kbd></div>
-							</li>
-						</ul>
+							</div>
+						</div>
 						<p class="cm-command__empty" hidden>no matches.</p>
 						<div class="cm-command__foot">
 							<span><kbd class="cm-kbd">&#8593;</kbd><kbd class="cm-kbd">&#8595;</kbd> move</span>
@@ -4053,7 +4068,7 @@ Stat tiles and a dated timeline. The tile count is data, so <code>.cm-stats</cod
 					<Stat value="1" label="proxy host" />
 					<Stat value="1" label="redirection" />
 					<Stat value="3" label="streams" />
-					<Stat value="1" label="dead host" />
+					<Stat value="1" label="dead host" tone="err" />
 					<Stat value="9" label="access lists" />
 					<Stat value="24" label="certificates" />
 					<Stat value="1" label="user" />
@@ -4264,27 +4279,32 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 				<SectionHead title="Guide grid">
 					<Fragment slot="sub">
 						Channels × time. The now-line position comes from a single
-						injected timestamp; arrows pan, Home/End jump to the ends.
+						injected timestamp. The grid is one tab stop: focus it and the
+						arrow keys pan it, because it is a native scroll box.
 					</Fragment>
 				</SectionHead>
-				<div class="cm-guide" role="grid" aria-label="TV guide, four channels, four hours"
+				<div class="cm-guide" role="table" aria-label="TV guide, four channels, four hours" tabindex="0"
 					style="--guide-hours: 4; --guide-now-x: 9.5rem;">
-					<!-- row 1 -->
-					<div class="cm-guide__channel-label" style="--guide-row: 1;" role="rowheader">KEXP-HD</div>
-					<div class="cm-guide__program" style="--guide-row: 1; --guide-col-start: 2; --guide-col-span: 2;" role="gridcell">Morning Edition</div>
-					<div class="cm-guide__program cm-guide__program--now" style="--guide-row: 1; --guide-col-start: 4; --guide-col-span: 2;" role="gridcell">The Midday Show</div>
-					<!-- row 2 -->
-					<div class="cm-guide__channel-label" style="--guide-row: 2;" role="rowheader">PBS-1080i</div>
-					<div class="cm-guide__program" style="--guide-row: 2; --guide-col-start: 2; --guide-col-span: 3;" role="gridcell">Nature: Rivers of Ice</div>
-					<div class="cm-guide__program" style="--guide-row: 2; --guide-col-start: 5; --guide-col-span: 1;" role="gridcell">Newshour</div>
-					<!-- row 3 -->
-					<div class="cm-guide__channel-label" style="--guide-row: 3;" role="rowheader">BRVO-720p</div>
-					<div class="cm-guide__program cm-guide__program--now" style="--guide-row: 3; --guide-col-start: 2; --guide-col-span: 1;" role="gridcell">Top Chef</div>
-					<div class="cm-guide__program" style="--guide-row: 3; --guide-col-start: 3; --guide-col-span: 3;" role="gridcell">A Very British Scandal</div>
-					<!-- row 4 -->
-					<div class="cm-guide__channel-label" style="--guide-row: 4;" role="rowheader">TCM-1080p</div>
-					<div class="cm-guide__program" style="--guide-row: 4; --guide-col-start: 2; --guide-col-span: 2;" role="gridcell">The Third Man</div>
-					<div class="cm-guide__program" style="--guide-row: 4; --guide-col-start: 4; --guide-col-span: 2;" role="gridcell">Casablanca</div>
+					<div class="cm-guide__row" role="row">
+						<div class="cm-guide__channel-label" style="--guide-row: 1;" role="rowheader">KEXP-HD</div>
+						<div class="cm-guide__program" style="--guide-row: 1; --guide-col-start: 2; --guide-col-span: 2;" role="cell">Morning Edition</div>
+						<div class="cm-guide__program cm-guide__program--now" style="--guide-row: 1; --guide-col-start: 4; --guide-col-span: 2;" role="cell" aria-current="time">The Midday Show<span class="cm-sr-only">, on now</span></div>
+					</div>
+					<div class="cm-guide__row" role="row">
+						<div class="cm-guide__channel-label" style="--guide-row: 2;" role="rowheader">PBS-1080i</div>
+						<div class="cm-guide__program" style="--guide-row: 2; --guide-col-start: 2; --guide-col-span: 3;" role="cell">Nature: Rivers of Ice</div>
+						<div class="cm-guide__program" style="--guide-row: 2; --guide-col-start: 5; --guide-col-span: 1;" role="cell">Newshour</div>
+					</div>
+					<div class="cm-guide__row" role="row">
+						<div class="cm-guide__channel-label" style="--guide-row: 3;" role="rowheader">BRVO-720p</div>
+						<div class="cm-guide__program cm-guide__program--now" style="--guide-row: 3; --guide-col-start: 2; --guide-col-span: 1;" role="cell" aria-current="time">Top Chef<span class="cm-sr-only">, on now</span></div>
+						<div class="cm-guide__program" style="--guide-row: 3; --guide-col-start: 3; --guide-col-span: 3;" role="cell">A Very British Scandal</div>
+					</div>
+					<div class="cm-guide__row" role="row">
+						<div class="cm-guide__channel-label" style="--guide-row: 4;" role="rowheader">TCM-1080p</div>
+						<div class="cm-guide__program" style="--guide-row: 4; --guide-col-start: 2; --guide-col-span: 2;" role="cell">The Third Man</div>
+						<div class="cm-guide__program" style="--guide-row: 4; --guide-col-start: 4; --guide-col-span: 2;" role="cell">Casablanca</div>
+					</div>
 					<!-- the now-line: x is computed by the app, injected here -->
 					<div class="cm-guide__now-line" aria-hidden="true"></div>
 				</div>
@@ -4312,13 +4332,29 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 									</button>
 									<span class="cm-term__status" aria-live="polite">Following tail</span>
 								</div>
-								<div class="cm-term__body cm-term__body--following" data-cm-term-body tabindex="0">
-									<!-- No whitespace between the line spans: inside a
-									     <pre> a newline is a rendered blank line, so the
-									     pretty-printed source put an empty line between
-									     every log row. `.cm-term__line` is `display: block`
-									     and supplies the break itself. -->
-									<pre><span class="cm-term__line cm-term__line--info">[INFO] Starting pipeline run #4821</span><span class="cm-term__line cm-term__line--debug">[DEBUG] Loading configuration from /etc/app/config.yaml</span><span class="cm-term__line cm-term__line--info">[INFO] Connected to database (latency: 12ms)</span><span class="cm-term__line cm-term__line--warn">[WARN] Cache miss for key "user:1847:profile"</span><span class="cm-term__line cm-term__line--error">[ERROR] Failed to fetch artwork for media_id=92847: timeout after 5s</span><span class="cm-term__line cm-term__line--info">[INFO] Processing 1,847 library items...</span><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 500/1847 (27%)</span><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 1000/1847 (54%)</span><span class="cm-term__line cm-term__line--info">[INFO] Pipeline complete. 3 warnings, 1 error.</span></pre>
+								<div class="cm-term__body cm-term__body--following" data-cm-term-body tabindex="0" role="region" aria-label="pipeline.log">
+								<!-- No whitespace between the line spans: inside a
+								     <pre> a newline is a rendered blank line, so the
+								     pretty-printed source put an empty line between
+								     every log row. `.cm-term__line` is `display: block`
+								     and supplies the break itself. -->
+									<pre><span class="cm-term__line cm-term__line--info">[INFO] Starting pipeline run #4821</span
+										><span class="cm-term__line cm-term__line--debug">[DEBUG] Loading configuration from /etc/app/config.yaml</span
+										><span class="cm-term__line cm-term__line--info">[INFO] Connected to database (latency: 12ms)</span
+										><span class="cm-term__line cm-term__line--warn">[WARN] Cache miss for key "user:1847:profile"</span
+										><span class="cm-term__line cm-term__line--error">[ERROR] Failed to fetch artwork for media_id=92847: timeout after 5s</span
+										><span class="cm-term__line cm-term__line--info">[INFO] Processing 1,847 library items...</span
+										><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 500/1847 (27%)</span
+										><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 1000/1847 (54%)</span
+										><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 1500/1847 (81%)</span
+										><span class="cm-term__line cm-term__line--debug">[DEBUG] Scanned 1847/1847 (100%)</span
+										><span class="cm-term__line cm-term__line--info">[INFO] Scan finished: 1,847 items, 0 skipped</span
+										><span class="cm-term__line cm-term__line--info">[INFO] Writing index (12.4 MB)</span
+										><span class="cm-term__line cm-term__line--debug">[DEBUG] Index flushed in 184ms</span
+										><span class="cm-term__line cm-term__line--info">[INFO] Notifying 2 subscribers</span
+										><span class="cm-term__line cm-term__line--debug">[DEBUG] Subscriber hook returned 204</span
+										><span class="cm-term__line cm-term__line--info">[INFO] Next run scheduled in 15 minutes</span
+										><span class="cm-term__line cm-term__line--info">[INFO] Pipeline complete. 3 warnings, 1 error.</span></pre>
 								</div>
 								<button type="button" class="cm-term__jump-tail" aria-hidden="true" data-cm-jump-tail>
 									<span aria-hidden="true">⬇</span>
@@ -4756,7 +4792,7 @@ A card is a unit of content with a title, so <code>.cm-cards</code> is a grid an
 						<h2>A heading</h2>
 						<p>oem-ui is the design language: sharp, flat, mono, high-contrast, dark by default. Transitions are <code>0.12s</code>, corners stay square, and borders do the lifting.</p>
 						<blockquote>Only touch a line if you can explain why it moved. The layout must be stable between scrolling and non-scrolling pages.</blockquote>
-						<pre><code>{`:root { --maxw: 860px; --gutter: 1.25rem; }`}</code></pre>
+						<pre tabindex="0" role="region" aria-label="code: layout tokens"><code>{`:root { --maxw: 860px; --gutter: 1.25rem; }`}</code></pre>
 
 						<Callout variant="info" title="Note">
 							<p>A callout sits IN the reading flow, not above it like <code>.cm-alert</code>: it takes the same bottom-margin-only rhythm as the paragraph before and after it, so dropping one into an article needs no spacing rule at the call site.</p>
@@ -5429,29 +5465,25 @@ A markdown renderer emits <code>&lt;figure&gt;</code>, <code>&lt;figcaption&gt;<
 					14px tall in WebKit at an iPhone viewport, a third of the
 					44px floor, because <code>dt</code> is inline and
 					<code>min-height</code> is ignored on an inline box. So
-					the link wraps the row and owns the two columns, and the
-					grid moves down one level onto it. <strong>Tap the
-					gap between the term and the value</strong> and the
-					row goes, not the term alone.
+					the pair wrapper owns the two columns and the link in the
+					<code>dt</code> is stretched over the whole row (an
+					<code>&lt;a&gt;</code> may not wrap a <code>dt</code>: the
+					list would stop being a list to assistive tech).
+					<strong>Tap the gap between the term and the value</strong>
+					and the row goes, not the term alone.
 				</p>
 				<dl class="cm-kv cm-kv--link">
 					<div>
-						<a href="#forms">
-							<dt>role</dt>
-							<dd>engineer</dd>
-						</a>
+						<dt><a href="#forms">role</a></dt>
+						<dd>engineer</dd>
 					</div>
 					<div>
-						<a href="#forms">
-							<dt>since</dt>
-							<dd>2014</dd>
-						</a>
+						<dt><a href="#forms">since</a></dt>
+						<dd>2014</dd>
 					</div>
 					<div>
-						<a href="#forms">
-							<dt>based</dt>
-							<dd>remote</dd>
-						</a>
+						<dt><a href="#forms">based</a></dt>
+						<dd>remote</dd>
 					</div>
 				</dl>
 
@@ -6244,7 +6276,7 @@ A bounded vertical scrollport: the box grows to <code>--scroll-h</code> (14rem
 					same containment a capped table wrapper gets, as a class you can
 					put on any list.
 				</SectionHead>
-				<div class="cm-scrollarea" style="--scroll-h: 14rem;
+				<div class="cm-scrollarea" tabindex="0" role="region" aria-label="hosts, a long list" style="--scroll-h: 14rem;
 						border: 1px solid var(--line); padding: var(--space-2) 0;">
 					<ul style="list-style: none; margin: 0; padding: 0;">
 					<li class="cm-row"><span class="cm-row__title">node-01.example.internal</span><span class="cm-row__meta">10.0.1.1</span></li>
@@ -6438,7 +6470,7 @@ A bounded vertical scrollport: the box grows to <code>--scroll-h</code> (14rem
 											<span class="cm-term__title">chart.html</span>
 										</div>
 										<div class="cm-term__body">
-											<pre>{CHART_SNIPPET}</pre>
+											<pre tabindex="0" role="region" aria-label="chart markup">{CHART_SNIPPET}</pre>
 										</div>
 									</div>
 								</section>
@@ -6459,7 +6491,7 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 					off under reduced motion, and absent (not invisible) where
 					<code>background-clip: text</code> is unsupported.
 				</SectionHead>
-				<div class="cm-scrollarea cm-scroll-fade" style="--scroll-h: 12rem; border: 1px solid var(--line); padding: var(--space-2) 0;">
+				<div class="cm-scrollarea cm-scroll-fade" tabindex="0" role="region" aria-label="scroll area with faded edges" style="--scroll-h: 12rem; border: 1px solid var(--line); padding: var(--space-2) 0;">
 					<ul style="list-style: none; margin: 0; padding: 0;">
 					<li class="cm-row"><span class="cm-row__title">node-01.example.internal</span><span class="cm-row__meta">10.0.1.1</span></li>
 					<li class="cm-row"><span class="cm-row__title">node-02.example.internal</span><span class="cm-row__meta">10.0.2.2</span></li>
@@ -6490,19 +6522,19 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 					behaviour.
 				</p>
 				<div style="display: flex;flex-wrap: wrap;gap: var(--space-2)">
-					<div class="cm-scroll-fade-y cm-scroll-fade--t" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">top edge only<br>line two<br>line three<br>line four<br>line five</div>
-					<div class="cm-scroll-fade cm-scroll-fade--b" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">bottom edge only<br>line two<br>line three<br>line four<br>line five</div>
-					<div class="cm-scroll-fade-x cm-scroll-fade--l" style="width: 7rem; height: 2.6rem; overflow-x: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);"><span style="white-space: nowrap;">left edge: the long row scrolls on in this direction and fades behind</span></div>
-					<div class="cm-scroll-fade-x cm-scroll-fade--r" style="width: 7rem; height: 2.6rem; overflow-x: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);"><span style="white-space: nowrap;">right edge: the long row scrolls on in this direction and fades ahead</span></div>
-					<div class="cm-scroll-fade-x cm-scroll-fade--s" style="width: 7rem; height: 2.6rem; overflow-x: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);"><span style="white-space: nowrap;">logical start: in LTR this is the left edge, the same single-sided fade</span></div>
-					<div class="cm-scroll-fade-x cm-scroll-fade--e" style="width: 7rem; height: 2.6rem; overflow-x: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);"><span style="white-space: nowrap;">logical end: in LTR this is the right edge, the fade that hints more</span></div>
-					<div class="cm-scroll-fade cm-scroll-fade--4" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--4: a 4px fade<br>line two<br>line three<br>line four</div>
-					<div class="cm-scroll-fade cm-scroll-fade--8" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--8: an 8px fade<br>line two<br>line three<br>line four</div>
-					<div class="cm-scroll-fade cm-scroll-fade--16" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--16: a 16px fade<br>line two<br>line three<br>line four</div>
-					<div class="cm-scroll-fade cm-scroll-fade--32" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--32: a 32px fade<br>line two<br>line three<br>line four</div>
-					<div class="cm-scroll-fade cm-scroll-fade--none" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--none: no mask at all<br>line two<br>line three<br>line four</div>
+					<div class="cm-scroll-fade-y cm-scroll-fade--t" tabindex="0" role="region" aria-label="fade --t specimen" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">top edge only<br>line two<br>line three<br>line four<br>line five</div>
+					<div class="cm-scroll-fade cm-scroll-fade--b" tabindex="0" role="region" aria-label="fade --b specimen" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">bottom edge only<br>line two<br>line three<br>line four<br>line five</div>
+					<div class="cm-scroll-fade-x cm-scroll-fade--l" tabindex="0" role="region" aria-label="fade --l specimen" style="width: 7rem; height: 2.6rem; overflow-x: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);"><span style="white-space: nowrap;">left edge: the long row scrolls on in this direction and fades behind</span></div>
+					<div class="cm-scroll-fade-x cm-scroll-fade--r" tabindex="0" role="region" aria-label="fade --r specimen" style="width: 7rem; height: 2.6rem; overflow-x: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);"><span style="white-space: nowrap;">right edge: the long row scrolls on in this direction and fades ahead</span></div>
+					<div class="cm-scroll-fade-x cm-scroll-fade--s" tabindex="0" role="region" aria-label="fade --s specimen" style="width: 7rem; height: 2.6rem; overflow-x: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);"><span style="white-space: nowrap;">logical start: in LTR this is the left edge, the same single-sided fade</span></div>
+					<div class="cm-scroll-fade-x cm-scroll-fade--e" tabindex="0" role="region" aria-label="fade --e specimen" style="width: 7rem; height: 2.6rem; overflow-x: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);"><span style="white-space: nowrap;">logical end: in LTR this is the right edge, the fade that hints more</span></div>
+					<div class="cm-scroll-fade cm-scroll-fade--4" tabindex="0" role="region" aria-label="fade --4 specimen" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--4: a 4px fade<br>line two<br>line three<br>line four</div>
+					<div class="cm-scroll-fade cm-scroll-fade--8" tabindex="0" role="region" aria-label="fade --8 specimen" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--8: an 8px fade<br>line two<br>line three<br>line four</div>
+					<div class="cm-scroll-fade cm-scroll-fade--16" tabindex="0" role="region" aria-label="fade --16 specimen" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--16: a 16px fade<br>line two<br>line three<br>line four</div>
+					<div class="cm-scroll-fade cm-scroll-fade--32" tabindex="0" role="region" aria-label="fade --32 specimen" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--32: a 32px fade<br>line two<br>line three<br>line four</div>
+					<div class="cm-scroll-fade cm-scroll-fade--none" tabindex="0" role="region" aria-label="fade --none specimen" style="width: 7rem; height: 4rem; overflow-y: auto; border: 1px solid var(--line); padding: var(--space-1); font-size: var(--text-xs);">--none: no mask at all<br>line two<br>line three<br>line four</div>
 				</div>
-				<div class="cm-scroll-fade-x" style="overflow-x: auto; border: 1px solid var(--line); padding: var(--space-2);">
+				<div class="cm-scroll-fade-x" tabindex="0" role="region" aria-label="horizontal fade specimen" style="overflow-x: auto; border: 1px solid var(--line); padding: var(--space-2);">
 					<span style="white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-xs);">GET https://cdn.mrx.sh/assets/app.9f2c1a.js -> 200 in 4.2ms (cache hit, edge eu-west) | GET https://cdn.mrx.sh/assets/app.9f2c1a.css -> 200 in 1.1ms | GET https://links.mrx.sh/ -> 200 in 88ms | HEAD plex.mrx.sh/library/sections/ -> 304 in 0.9ms | GET https://cdn.mrx.sh/assets/app.9f2c1a.js -> 200 in 4.2ms (cache hit, edge eu-west)</span>
 				</div>
 				<p class="cm-head__sub">
@@ -6940,12 +6972,16 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 								<!-- NavigationMenu.Sub: the root parts used nested. A
 								     vertical list inside THIS content, one viewport of
 								     its own, the bar machinery unchanged - a sub root is
-								     a root, not a second component. -->
-								<div class="cm-navmenu cm-navmenu--sub" data-cm-navmenu data-cm-navmenu-sub data-cm-navmenu-viewport="nav-sub-viewport" data-orientation="vertical" role="navigation" aria-label="product submenu">
-									<button type="button" class="cm-navmenu__trigger" popovertarget="nav-sub-viewport" data-cm-navmenu-content="#nav-sub-tpl-depth" aria-haspopup="true" aria-expanded="false">
+								     a root, not a second component. Inside a role=menu
+								     panel it is a GROUP and its words are MENUITEMS: a
+								     menu may own only items and groups of items, so a
+								     nested navigation landmark here is a broken tree, and
+								     a word that is not an item is one the arrows skip. -->
+								<div class="cm-navmenu cm-navmenu--sub" data-cm-navmenu data-cm-navmenu-sub data-cm-navmenu-viewport="nav-sub-viewport" data-orientation="vertical" role="group" aria-label="product submenu">
+									<button type="button" class="cm-navmenu__trigger" role="menuitem" popovertarget="nav-sub-viewport" data-cm-navmenu-content="#nav-sub-tpl-depth" aria-haspopup="true" aria-expanded="false">
 										deep dive <span class="cm-navmenu__chev" aria-hidden="true"></span>
 									</button>
-									<button type="button" class="cm-navmenu__trigger" popovertarget="nav-sub-viewport" data-cm-navmenu-content="#nav-sub-tpl-guides" aria-haspopup="true" aria-expanded="false">
+									<button type="button" class="cm-navmenu__trigger" role="menuitem" popovertarget="nav-sub-viewport" data-cm-navmenu-content="#nav-sub-tpl-guides" aria-haspopup="true" aria-expanded="false">
 										guides <span class="cm-navmenu__chev" aria-hidden="true"></span>
 									</button>
 									<div class="cm-dropdown__menu cm-navmenu__panel cm-navmenu__subpanel" id="nav-sub-viewport" popover data-cm-viewport data-state="closed" role="menu" aria-label="submenu viewport"></div>
@@ -7351,8 +7387,8 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 												<span class="cm-msglist__author">priya</span>
 												<time class="cm-msglist__stamp" datetime="2026-10-10T11:52">Today at 11:52 AM</time>
 											</header>
-											<a class="cm-msglist__file" href="#msglist" aria-label="Download sales-dashboard.pdf">
-												<span class="cm-msglist__filetitle">sales-dashboard.pdf</span>
+											<a class="cm-msglist__file" href="#msglist">
+												<span class="cm-msglist__filetitle"><span class="cm-sr-only">Download </span>sales-dashboard.pdf</span>
 												<span class="cm-msglist__filenote">4.2 MB · PDF</span>
 											</a>
 											</div>
@@ -7622,7 +7658,7 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 					</div>
 				</div>
 				<div style="display: grid; gap: var(--space-3);">
-					<div class="cm-dropzone" role="button" tabindex="0" aria-label="Import a ROM">
+					<div class="cm-dropzone" role="button" tabindex="0">
 						<span class="cm-dropzone__mark" aria-hidden="true">&#8595;</span>
 						<p class="cm-dropzone__title">Drop a ROM to start</p>
 						<p class="cm-dropzone__text">or press Enter to pick a file</p>
@@ -7633,12 +7669,12 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 						</ul>
 						<p class="cm-dropzone__note">Read locally. Nothing is uploaded.</p>
 					</div>
-					<div class="cm-dropzone cm-dropzone--over" role="button" tabindex="0" aria-label="Import a ROM, drag over">
+					<div class="cm-dropzone cm-dropzone--over" role="button" tabindex="0">
 						<span class="cm-dropzone__mark" aria-hidden="true">&#8595;</span>
 						<p class="cm-dropzone__title">Release to import</p>
 						<p class="cm-dropzone__text">the frame goes solid while the drag is over it</p>
 					</div>
-					<div class="cm-dropzone cm-dropzone--picked" role="button" tabindex="0" aria-label="Import a ROM, file chosen">
+					<div class="cm-dropzone cm-dropzone--picked" role="button" tabindex="0">
 						<span class="cm-dropzone__mark" aria-hidden="true">&#10003;</span>
 						<p class="cm-dropzone__title">pokemon-red.gba</p>
 						<p class="cm-dropzone__text">1.2 MB - ready to match</p>
@@ -7647,12 +7683,12 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 							<li class="cm-chip">AGB-A03</li>
 						</ul>
 					</div>
-					<div class="cm-dropzone cm-dropzone--busy" role="button" tabindex="0" aria-label="Import a ROM, working">
+					<div class="cm-dropzone cm-dropzone--busy" role="button" tabindex="0">
 						<span class="cm-dropzone__mark" aria-hidden="true">&#8230;</span>
 						<p class="cm-dropzone__title">Reading the ROM header</p>
 						<p class="cm-dropzone__text">the frame stays put, so nothing shifts under the pointer</p>
 					</div>
-					<div class="cm-dropzone cm-dropzone--err" role="button" tabindex="0" aria-label="Import a ROM, failed">
+					<div class="cm-dropzone cm-dropzone--err" role="button" tabindex="0">
 						<span class="cm-dropzone__mark" aria-hidden="true">&#10007;</span>
 						<p class="cm-dropzone__title">That is not a ROM we recognise</p>
 						<p class="cm-dropzone__text">The file is a 4 MB save, not a cartridge image. Pick the .gba file itself.</p>
@@ -7897,7 +7933,7 @@ Every class below except <code>.cm-auth</code>, <code>.cm-card--auth</code>, <co
 									<div class="cm-field">
 										<label class="cm-field__label" for="a-code">authenticator code</label>
 										<input id="a-code" class="cm-code-input" type="text" inputmode="numeric"
-											maxlength="6" autocomplete="one-time-code" placeholder="000000" />
+											pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" />
 										<span class="cm-field__help">6 digits, from your authenticator app.</span>
 									</div>
 									<div class="cm-divider">or continue with</div>
@@ -7968,7 +8004,7 @@ Every class below except <code>.cm-auth</code>, <code>.cm-card--auth</code>, <co
 						<span class="cm-term__title">README</span>
 					</div>
 					<div class="cm-term__body">
-						<pre># oem-ui
+						<pre tabindex="0" role="region" aria-label="README.md"># oem-ui
 npm i -D oem-ui@workspace or copy src/ into your project.
 Include tokens.css, base.css, components.css and cli-mono.js.
 Astro: import Header/Footer/Head/PageHead/PostHead from 'oem-ui/astro'.</pre>

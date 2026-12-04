@@ -28,6 +28,16 @@ tests/run.mjs               contract tests
    `src/styles/styles/*.tokens.css`. No hex, px, or timing literals in
    `components.css`, and none in a style's `*.css` either. A hardcoded value
    is a rebrand bug.
+
+   One documented exception: a component that reads a value the BASE layer
+   declares on an element (not on `:root`) repeats it as a `var()` fallback,
+   because a scoped adoption installs `components.css` without `base.css`
+   and the token is then undefined. `--cm-box` is the case:
+   `.cm-table__check input[type='checkbox']` uses
+   `var(--cm-box, 1.05rem)`. The fallback is not a second source of truth -
+   it is the same value, and moving the token to `:root` would widen the
+   base rule's scope. Keep the pair in step; there must be exactly one such
+   fallback per value.
 2. **Load order is `tokens → [style.tokens, style.font] → base → components →
    [style.css]`.** Each layer must work with only the layers above it
    present. The style block is optional: a consumer that installs no style

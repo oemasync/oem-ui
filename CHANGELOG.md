@@ -16,11 +16,9 @@
 - `tests/styles/tokens.mjs` — the style-palette contract suite (completeness against void, AA on every text surface, focus at 3:1, chroma on its own tint and 30° apart, print == light, aliases resolved, a seven-mutant proof), runnable alone or via `tests/styles.mjs`.
 - Multi-style: `src/styles/styles/iris.css` (the iris component deltas — decorations hidden, one structural gap, no colour and no specificity) with `tests/styles/delta.mjs` to hold that contract.
 - Multi-style axis: `data-cm-style="void|iris"` on `<html>`, independent of `data-theme`. `src/js/cli-mono-style-guard.js` (a second FOUC guard, separate from the byte-synced theme guard), `cliMono.getStyle/applyStyle/cycleStyle/styleInitScript`, a `[data-cm-style-toggle]` binder, and `tests/styles.mjs` + `tests/styles/runtime.mjs` wired into `npm test`. A page that declares no `data-cm-styles` is unchanged.
-- `Sparkline.astro` and the `.cm-spark*` family: one series, no axes, for a table cell. The points arrive in the markup (no runtime), the scale is computed in the component, and `label` + `summary` are required props so the shape always carries an accessible name and the trend in words. The last-value dot is a zero-length line with a round cap (a radius would be stretched into an ellipse by the chart's non-uniform viewBox), width from the new `--spark-dot` token. New `--spark-h` token; the line/dot draw in the chart scale (`--chart-c1`/`c2`/`c4`) and clear 3:1 on every surface in both themes; forced-colors rules keep the mark in system colours.
 - The `theme-color` meta is now the computed `--bg` token instead of a hardcoded hex, so a second style's palette reaches the browser chrome.
-- New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-width`, `--focus-width-coarse`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--spark-dot`, `--spark-h`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
+- New design tokens in `src/styles/tokens.css`: `--callout-mark`, `--caret-blink`, `--cm-slider-thumb-h`/`--cm-slider-track-h`, `--dot-grid`/`--dot-grid-size`, `--family-grid-track`, `--focus-offset`, `--focus-offset-inset`, `--focus-offset-inset-coarse`, `--focus-width`, `--focus-width-coarse`, `--hairline`, `--head-display`, `--header-pad-y`, `--leading-display`, `--leading-snug`, `--leading-tight`, `--media-grid-demo-min`, `--nudge-x`, `--scanline`, `--spark-dot`, `--spark-h`, `--swatch-chip`, `--tracking-snug`, `--tracking-tight`, `--tracking-wide`, `--underline-offset`, `--underline-thickness`, `--underline-thickness-strong`. See `docs/contrast-2026-11-27.md` for the measured contrast impact.
 - `scripts/measure-contrast.mjs` for regenerating the contrast document from `tokens.css`.
-- `tests/verify-visual-d1.py` browser harness (added to `tests/browser-harnesses.txt`): the seven D1 defects measured in WebKit at 1440 and 390 in both themes, because each of them shipped with a green source-level suite.
 - `tests/verify-data-table.py` browser harness (added to `tests/browser-harnesses.txt`).
 - Site pages (`src/pages/[...family].astro`, `src/pages/testing.astro`) carry favicon + OG tags; `src/astro/Head.astro` reads favicon/og image from `SITE` config with prop overrides.
 - Opt-in `.cm-hero__title--caret` modifier for the blinking caret.
@@ -73,6 +71,8 @@
 - Light `--surface-raised` raised from #f5f5f5 to #ffffff.
 
 ### Fixed
+- Pie slices painted chord segments, not wedges: `chArc()` with a zero inner radius closed the path with a bare `Z`, so the arc ran from the outer start to the outer end and a straight chord closed it back — every slice left the centre triangle unpainted and a pie read as a ring of segments around an invisible wedge. A zero-inner-radius slice is now a true sector, `M centre L outer-start A … L centre Z`; the donut path (inner radius > 0) is unchanged. (`src/js/cli-mono.js`.)
+- The radial chart drew every band in the same 12-o'clock wedge: `chRadial()` confined both the track and the value to one `slot = 2π/n` slice with no per-band offset, so all n bands overprinted and the chart read as a thin spike. Each band now gets its own full-ring track (a 0.875-turn span) at its own radius, and its sweep is that span times `value/peak`, every band starting at 12 o'clock, so the chart reads as concentric bands whose length encodes the value. (`src/js/cli-mono.js`; `tests/verify-pie-radial-bands.py`, `tests/run.mjs`.)
 - Gradient headline (`.cm-grad-text`) painted nothing: the stops fell back to `currentColor` while the same rule sets `color: transparent`, so the "safe" fallback was transparent by construction. The stops now fall back to `var(--ink)`, inside the `@supports` gate that was always the real invariant (without the clip, `color: transparent` is invisible text), and the element declares no stops of its own so the stops a parent sets still win.
 - Closed `<dialog>` sheet previews and the lightbox preview floated over the content instead of sitting in the flow: the root cause was POSITION (the UA sheet is `position: fixed`, the UA dialog is `position: absolute`), so `height: 100%`/`100vw/100vh` resolved against the page. Both specimen rules are now `position: static` with `height: auto`, so a preview is a frame in the column and Dialog.astro's `spec` prop needs no inline style.
 - `.cm-guide` collapsed on phones: the mobile reset only cleared `grid-column`, so the desktop `grid-row` still placed every program on its channel label's row. `grid-row: auto` is reset too, and the now-line is out of flow (`position: absolute`) so it no longer generates an empty fifth row on desktop.
@@ -105,6 +105,71 @@
 - Showcase markup, message list (`src/pages/[...family].astro`): ml10's `</article>` sat after ml11 and after a second actions toolbar, so ml11 (kai's message) was a CHILD of ml10 — priya's file card collapsed to a 26px column (one word per line) and kai's message landed in the reserved actions track, a 16px sliver at 390. ml10 now closes before ml11, every message row is a sibling `<article>` in `.cm-msglist`, and the specimen's tags balance (ten rows, ten closes, no row inside a row).
 - Artwork caption (`.cm-artwork__meta` in the same file): the caption that can overflow was an inline `<span>`, and `text-overflow: ellipsis` applies to a block container only, so "Harbour Lights — watched 62%" was clipped mid-word with no ellipsis. The captions are `<div>`s now, which is the markup the truncating rule expects; the computed display, the hidden-overflow pair and the real overflow are measured at 1440 and 390.
 - `public/video-poster.svg` carried a solid 24px `#e8e8e8` bar down its left edge, which read as a rendering glitch on the video specimen. The bar is gone; the harness samples the decoded poster's pixels either side of x=24.
+- a20 audit follow-up: the 2026-11-20 audit's four lanes (CSS, JS, markup,
+  accessibility) landed as one change. CSS: control edges move off `--line`
+  (MEASURED 1.15-1.45:1) to `--ink-faint` (3:1 on every surface, both themes)
+  on base fields, `.cm-select`, the combobox input, quiz input, input-group
+  addon, the composer bar, dropzone, slider track, set chip, inline underline
+  and accent tag, and the composer shows focus with the house ring rather than
+  a colour step; active combobox/command/mention rows draw an `--ink`
+  inline-start edge and calendar range/preview days an `--ink-faint` foot
+  (solid / dashed), so a selected state is no longer a 1.05:1 fill; an invalid
+  quiz item marks its choice frames `var(--tone, var(--ink-dim))`;
+  `.cm-findbar__hit` carries a 3:1 underline (the wash alone is 1.09:1);
+  `.cm-dropdown__item--danger` keeps its underline on hover and keyboard focus.
+  `.cm-shimmer` hides the glyph fill with `-webkit-text-fill-color` instead of
+  `color: transparent`, so `currentColor` stays the ink and the text reads at
+  every frame (the light theme painted 0 ink pixels); `.cm-prose table`
+  excludes `.cm-prose-table`, which stays a fixed-layout table inside prose;
+  `.cm-term` is `position: relative`, so jump-to-tail sits on its own terminal
+  (MEASURED: ~4,900px above it, on the first screen); the sidebar
+  transition's invalid `ease-linear` timing uses the motion tokens; and the
+  forced-colors block covers pressed toolbar views, active
+  combobox/command/mention rows, reactions, find hits, `.cm-section--on`,
+  calendar ranges and previews, the scroll-fade mask, the switch's checked
+  outline, meter segments and `--faint`, the navmenu indicator, the sort
+  triangle, the spinner, the danger bubble and skeletons - with every selector
+  in the Highlight rule in the `:where(...) *` half too, so a selected state's
+  children keep the selection colour (master left
+  `.cm-btn[aria-pressed='true']` painted but not cleared). JS: cm-term follow
+  no longer pauses itself on load and on every `termAppend`; navigation menu
+  ArrowDown on an open word moves into its panel and the nested sub-bar is a
+  `role="group"` of `role="menuitem"`s; cm-quiz letter shortcuts stand down in
+  text inputs, textareas, selects, contenteditable and mid-composition; the
+  data table's "no results" row clears its `hidden` attribute; the search
+  clear button follows the value; the datepicker opens on the roving day and
+  Escape on a day closes the panel; the scroller binder guards on
+  `data-cm-scroller-bound`; and the command palette list is a focusable
+  `div[role=listbox]` of named `div[role=group]`s with the active row on
+  `aria-activedescendant`. Markup: the trace step says its state in words;
+  `<Dialog variant="alert">` is `role="alertdialog"`; `<Tabs>` builds ids from
+  a per-widget prefix; `<DataTable>` renders sortable headers as real
+  `button.cm-table__sort` controls with `aria-sort` and takes per-row cell
+  content from a function slot; `<Header>`/`<Pager>`/`<Progress>` no longer
+  emit an empty `cm-pagehead__row`; `<Stat>`/`<Meter>` take a `tone`;
+  `<Chip>`'s dead `label` prop is gone; `<Kv link>` is a valid `<dl>` with the
+  link inside the `<dt>`, stretched over the row by its `::after`; the guide is
+  a `role="table"` of `role="row"`s; a row action is the summary's SIBLING in a
+  `.cm-disclosure-wrap`; the sortable `th` no longer draws a decorative `↕`
+  glyph; and every `.cm-spec` holding `role="listitem"` rows is itself
+  `role="list"`. Accessibility: coarse-pointer tap floors on the message
+  action and reaction (44px on BOTH axes - MEASURED 28.8 and 36.2), the
+  sidebar group label / group action / row action, the table pager,
+  the switch, the edit-in-place value, the context-menu trigger, the
+  command-palette option and the audio transport, with a transparent `--tap`
+  hit square where the paint is the point (the resize seam, the checkbox mark)
+  and master's `--space-3` ring kept on the chip remove; focus-ring geometry
+  driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`/
+  `--focus-offset-inset(-coarse)` and underline weight and offset by
+  `--underline-thickness(-strong)`/`--underline-offset`, so no ring or underline
+  OFFSET is a typed length - the forced-colors block included, because that mode
+  repaints colours and leaves geometry alone, so a `var()` length resolves there
+  exactly as it does outside it. An outline WIDTH in that block is still written
+  `1px solid CanvasText`: the shorthand is the only way to name a system colour
+  there, and the colour is the part the mode owns. `tests/run.mjs` gains the a20 tap, CSS,
+  JS and markup blocks, `tests/verify-a20-{tap,css,js,markup}.py` are new
+  browser harnesses listed in `tests/browser-harnesses.txt`, and
+  `tests/mutate-a20-*.mjs` takes each fix back out in turn.
 
 ### Accessibility
 - Focus-ring geometry driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`, including coarse-pointer tap floors.
@@ -4989,6 +5054,30 @@ per-trigger, shared viewport, vertical).
   nine widths.
 
 ## [Unreleased]
+
+- **README: a `Styles` section — the adopter's end-to-end path for a second
+  LOOK.** The runtime API (`getStyle`/`applyStyle`, `data-cm-styles`,
+  `?cm-style=`, the `cm-style` storage key) was already documented under
+  *JS API*; what was missing was how a consumer actually adopts a style.
+  The new section covers what a style is (independent of the theme), the two
+  shipped styles, the exact load order with `<link>` tags, the two inline
+  `<head>` guards and their order, `install.sh --styles iris` and the files
+  it lands, the Astro `Head`/`Header` `styles` prop, scoped adoption
+  (`data-cm-theme` + `data-cm-style`), the shape-hook tokens a new style
+  re-values (pointing at the existing table), and how to add a style. The
+  install snippet's "load order" comment now mentions the style layers.
+  One new `tests/run.mjs` check holds the section to the tree: every repo
+  path it names must exist; the load order it states must match
+  `src/astro/Head.astro`'s styles branch (S6 has not landed, so the
+  showcase page is not the source yet — noted in the check); and the
+  `<link>` sample must be the INSTALLED flat `cli-mono/` layout, with
+  every path it names read from `install.sh`'s own `--styles` branch
+  rather than a hard-coded list. The section states the real precedence
+  mechanism (iris wins on selector specificity,
+  `:root[data-cm-style='iris']` (0,2,0) over `:root` (0,1,0); only
+  `iris.css` must follow `components.css`) and documents `stylesHref`
+  resolution exactly as `Head.astro:78` does it today — which matches the
+  repo layout, not the installed one (the S6 worker has the bug).
 
 - **`<Trace>`/`<TraceStep>` — the Astro wrapper for `cm-trace`**, "a record
   of what a run did, one step per line". The showcase hand-typed three
