@@ -7410,7 +7410,7 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 											<p>Rolling it back now — <strong>redaction wins</strong> over the edit, and the <code class="cm-inline-code">m.replace</code> event stays on the wire.</p>
 											<p><span class="cm-msglist__mention">@omiinaya</span> can you confirm the read marker lands before I close this out?</p>
 											<blockquote>the sync was already delivering this row before the receipt went out</blockquote>
-											<pre><code>curl -XPOST /rooms/$ROOM/receipt/m.read/$EVENT -d '{}'</code></pre>
+											<pre tabindex="0" role="region" aria-label="code: send a read receipt"><code>curl -XPOST /rooms/$ROOM/receipt/m.read/$EVENT -d '{}'</code></pre>
 											<ul><li>re-receipt with <code>room.getEventReadUpTo</code></li><li>then the divider</li></ul>
 											<p>Full trace in the <a class="cm-inline-link" href="#msglist">runbook</a>.</p>
 										</div>
