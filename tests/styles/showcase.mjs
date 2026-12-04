@@ -27,7 +27,7 @@
  * Runnable alone (`node tests/styles/showcase.mjs`) or through
  * tests/styles.mjs.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -77,8 +77,11 @@ check('testing.astro declares both styles on <html>', () => {
 /* ---------------- the layers load in the plan order ---------------- */
 check('the showcase links the iris layers in order: tokens, font, delta', () => {
 	// Astro hoists frontmatter CSS imports into <head> in source order, so
-	// the source order of the imports IS the emitted link order.
-	const order = ['styles/iris.tokens.css', 'styles/iris.font.css', 'styles/iris.css'];
+	// the source order of the imports IS the emitted link order. The whole
+	// chain is asserted, not just the iris span: a delta that loads last
+	// only wins if tokens and the style's own tokens came FIRST.
+	const order = ['styles/tokens.css', 'styles/iris.tokens.css', 'styles/iris.font.css',
+		'styles/base.css', 'styles/components.css', 'styles/iris.css'];
 	let at = -1;
 	for (const needle of order) {
 		const i = family.indexOf(needle);
@@ -92,7 +95,8 @@ check('the showcase links the iris layers in order: tokens, font, delta', () => 
 });
 
 check('testing.astro links the iris layers in order: tokens, font, delta', () => {
-	const order = ['styles/iris.tokens.css', 'styles/iris.font.css', 'styles/iris.css'];
+	const order = ['styles/tokens.css', 'styles/iris.tokens.css', 'styles/iris.font.css',
+		'styles/base.css', 'styles/components.css', 'styles/iris.css'];
 	let at = -1;
 	for (const needle of order) {
 		const i = testing.indexOf(needle);
@@ -150,13 +154,31 @@ check('the swatch parser reads iris.tokens.css as well as tokens.css', () => {
 		'the showcase must parse iris.tokens.css for the swatch specimen');
 	assert(/parseThemeBlocks\(irisTokensSrc,\s*'iris'\)/.test(family),
 		'the iris blocks must be parsed as the iris style, not void');
+	// The BEHAVIOURAL half, because the shape above stayed green while the
+	// parser was dropping every iris value: the built card must print iris's
+	// own --bg and must not print void's.
+	assert(existsSync(join(root, 'dist/f/foundation/index.html')),
+		'dist/f/foundation/index.html is missing - run `npm run build` first');
+	const html = readFileSync(join(root, 'dist/f/foundation/index.html'), 'utf8');
+	const irisCards = [...html.matchAll(/data-cm-swatch-iris="([^"]*)"/g)].map((m) => m[1]);
+	assert(irisCards.length > 0, 'the built page has no iris swatch strings');
+	const tokens = read('src/styles/styles/iris.tokens.css');
+	const dark = /\[data-cm-theme='dark'\][\s\S]*?--bg:\s*(#[0-9a-f]{6})/i.exec(tokens);
+	assert(dark, 'iris.tokens.css has no dark --bg');
+	const card = irisCards.find((v) => v.startsWith('--bg '));
+	assert(card && card.includes(dark[1]),
+		`the iris card does not show iris's own ${dark[1]}: ${card}`);
 });
 
-check('the swatch specimen renders one row per style', () => {
-	assert(/swatchesByStyle\s*=\s*\['void',\s*'iris'\]\.map/.test(family),
-		'the specimen must build rows for both styles');
-	assert(/data-cm-swatch-style=\{style\}/.test(familyMarkup),
-		'the rendered swatch items must name their style');
+check('the swatch specimen is one card per token, with a per-style swap', () => {
+	assert(/data-cm-swatch-void=\{s\.voidText\}/.test(familyMarkup),
+		'the card must bake void\'s values as the default text');
+	assert(/data-cm-swatch-iris=\{s\.irisText\}/.test(familyMarkup),
+		'the card must bake iris\'s values for the swap');
+	assert(/addEventListener\('cm:style', paintSwatches\)/.test(family),
+		'the specimen must re-swap on the cm:style event');
+	assert(!/swatchesByStyle/.test(family),
+		'the two-card-per-style markup is back; void must keep its own cards');
 });
 
 /* ---------------- the copy is style-neutral where it counts ---------------- */
@@ -170,13 +192,17 @@ check('the foundation copy names both styles', () => {
 		'the colour specimen still claims the whole library is greyscale');
 });
 
-/* ---------------- Head.astro's stylesDir, the flat-install fix ---------------- */
-check('Head.astro declares stylesDir and defaults it to the repo layout', () => {
-	assert(/stylesDir\?:\s*string/.test(headSrc), 'no `stylesDir?: string` in Props');
-	assert(/stylesDir\s*!==\s*undefined/.test(headSrc),
-		'stylesDir must be honoured when given');
-	assert(headSrc.includes("stylesHref ? stylesHref.replace(/[^/]*$/, '') + 'styles/' : ''"),
-		'the default must append the styles/ subdirectory');
+/* ---------------- Head.astro's stylesDir ---------------- */
+// The source shape and the resolved hrefs are tests/styles/components.mjs's,
+// asserted there on BUILT html for both the default and the flat layout.
+// The half that belongs here is the showcase's own wiring: it offers both
+// styles, and it must NOT pass stylesDir - the repo layout is the default,
+// and a showcase that passed it would stop exercising that default.
+check('the showcase relies on the default stylesDir', () => {
+	assert(/styles=\{\['void',\s*'iris'\]\}/.test(familyMarkup),
+		'the showcase must offer both styles to Head.astro');
+	assert(!/stylesDir=/.test(familyMarkup),
+		'the showcase passes stylesDir; the repo layout is the default and must stay exercised');
 });
 
 /* ---------------- result ---------------- */

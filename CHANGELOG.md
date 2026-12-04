@@ -1,26 +1,32 @@
 ## Unreleased — terminal-refined redesign
 
 ### Added
-- `<Head stylesDir="/path/to/styles">` — the directory the three iris
-  stylesheets are linked from. It defaults to `<directory of stylesHref> +
-  "styles/"`, which is the repo layout and byte-identical to before the prop
-  existed. It exists for the FLAT install: `install.sh --styles` puts
+- `<Head stylesDir="/cli-mono">` — the URL prefix the three iris stylesheets
+  are linked from. Omit it and `irisBase` is the `styles/` subdirectory of
+  `stylesHref`'s own directory: the repo layout, byte-identical to before the
+  prop existed. It exists for the FLAT install: `install.sh --styles` puts
   `iris.tokens.css`, `iris.font.css` and `iris.css` BESIDE `tokens.css`, with
   no `styles/` subdirectory, so the default links three 404s and the style
-  never paints. A flat adopter passes its own `src/styles/cli-mono` directory.
-  `tests/styles/components.mjs` builds a third fixture page that passes it and
-  asserts the emitted hrefs, and `tests/run.mjs` pins the source shape.
+  never paints. A flat adopter passes the tokens' own URL directory. It is a
+  URL prefix, not a path: a leading slash is kept, a trailing one is dropped,
+  and `stylesDir=""` is the site root. The iris links are emitted only when
+  `stylesHref` is set. `tests/styles/components.mjs` builds a third fixture
+  page that passes it and asserts the emitted hrefs on BUILT html, for both the
+  default and the flat layout.
 - The showcase offers both styles: `src/pages/[...family].astro` and
   `src/pages/testing.astro` declare `<html data-cm-styles="void,iris">`, load
-  the iris layers in the plan's order (tokens, font, then the delta last), and
-  pass `styles={['void','iris']}` to `<Header>` so the style toggle renders
-  beside the theme toggle. `void` stays the default and stays byte-identical in
-  look, proved by `tests/dump-computed.py` against master at 390 and 1280 in
-  both themes (0 property diffs). The foundation swatch specimen parses
-  `iris.tokens.css` as well as `tokens.css`, so it shows the CURRENT style's
-  values rather than void's, and the copy no longer claims the whole library
-  is greyscale. `tests/styles/showcase.mjs` holds the wiring as a static
-  contract and runs through `tests/styles.mjs`.
+  the iris layers in the plan's order (tokens, iris.tokens, iris.font, base,
+  components, then the delta last), and pass `styles={['void','iris']}` to
+  `<Header>` so the style toggle renders beside the theme toggle. `void` stays
+  the default and keeps its own seven per-token swatch cards, unchanged. The
+  foundation swatch specimen parses `iris.tokens.css` as well as `tokens.css`
+  and bakes BOTH styles' value strings into each card; a page script swaps the
+  text to the current style on load and on `cm:style`, while the chip keeps
+  `var(--token)` and follows the style by itself. The copy that named void's
+  palette as the library's is now style-neutral.
+  `tests/styles/showcase.mjs` holds the wiring as a static contract plus a
+  behavioural one that reads the built card, and runs through
+  `tests/styles.mjs`.
 - `<Head>` and `<Header>` take an optional `styles?: string[]`. Given, `<Head>` inlines the style FOUC guard right after the theme guard and links the iris token, delta and font CSS in the plan's load order (`tokens → [iris.tokens, iris.font] → base, components → [iris.css]`); `<Header>` renders a `[data-cm-style-toggle]` button beside the theme toggle, labelled with the next style, whose `aria-label`, `aria-pressed`, visible text and title the runtime all keep current. Omitted, both components emit HTML byte-identical to before, proved by `tests/styles/components.mjs` building the same page against the pre-change and post-change components and diffing the output.
 - `install.sh --styles <list>` distributes a style: the style's
   `<name>.tokens.css`, `<name>.css` and (when it has one) `<name>.font.css`
@@ -82,7 +88,9 @@
   measure a page that did not take it: the diff against master's build is empty
   in both themes.
 - `tests/verify-status-colour.py` sweeps every style the page names on `<html data-cm-styles>` times every theme: the choice is seeded in `localStorage` under `cm-style` the way a returning visitor's arrives, and `<html data-cm-style>` is asserted to have taken it. Every check name carries the style, so a failure names the style that broke. A page that names no styles still runs once, with byte-identical output to the single-style run.
-- `tests/verify-forced-colors.py` runs its control sweep and its forced sweep for every style the page names times every scheme, seeded and asserted the same way, and a mark the style removes is asserted absent (`STYLE_ABSENT`) instead of skipped. A page that names no styles still runs once, with byte-identical output to the single-style run.
+- `tests/verify-forced-colors.py` runs its control sweep and its forced sweep for every style the page names times every scheme, seeded and asserted the same way, and a mark the style removes is asserted absent (`STYLE_ABSENT`) instead of skipped. The skip is tied to that allowlist by SELECTOR: a case with no specimen in a non-default style is dropped only when its selector is one `STYLE_ABSENT` names, so an iris.css regression that hides a component is still a BROKEN CASE rather than a free pass. The style-removed cases print on their own `skip` line, apart from the posed cases that cannot apply. A page that names no styles still runs once, with byte-identical output to the single-style run.
+- `tests/verify-calendar.py` and `tests/verify-visual-d1.py` loop over every style the page names, reloading per style, re-pinning the clock and asserting the style took, so the calendar's colour, radius and layout claims are measured in both palettes rather than only void's. `verify-calendar.py` resolves `--radius-sm` and `--ink` through the same computed-value probe it already used for the ink tokens, so the claim is "the day wears the current style's small radius" and "the selection is the current style's ink" instead of two literals only void satisfies.
+- `tests/dump-computed.py` budgets 180s for a navigation and names the width and theme in the timeout message: a navigation timeout is a HOST result (load average, a busy port), not a diff, and reporting it as one sent the first S6 comparison after a build that was not the control.
 - `tests/verify-forced-colors.py` also asserts the base layer's own background images (`body`, `pre`, `.cm-surface`) resolve to `none` in the forced sweep, which is what the forced-colors block's `background-image: none` promises. They are assertions on the computed value, not pixel cases: Chromium drops `background-image` itself in forced colors (measured: forcing the three tokens to bright gradients changes the picture by 0 px), so no pixel case can carry them. The `body` rules are now killed by name; `pre` and `.cm-surface` stay equivalent in Chromium because the first `pre` and the panel already compute `none` from their own component rules.
 - Terminal-refined restyle across components: sheet/drawer/alert panels, calendar, charts, code blocks, dialogs, dropdowns, popovers, tooltips, toasts, hovercards, chat, navigation, search, quiz, auth cards, readme blocks, prose, hero, cards, tiles, term, artwork.
 - Showcase page (`src/pages/[...family].astro`) reorganised into family pages with section heads, family grid on `/`, install snippet, display-size page head.

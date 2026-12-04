@@ -714,16 +714,21 @@ def main():
 			# A style may also REMOVE a decoration outright - iris hides the
 			# terminal cursor and the header prompt, because a blinking block
 			# is terminal furniture, not a brand mark. That is the style
-			# working, not a specimen gone missing, so a case with no visible
-			# specimen in a NON-default style is not applicable either. The
-			# default style still has to produce every one: that is the
-			# contract the suite was written for, and dropping a case there
-			# would be lowering the bar.
+			# working, not a specimen gone missing, so a case is dropped in a
+			# NON-default style only when its selector is the one STYLE_ABSENT
+			# asserts iris removes. Anything else missing in iris is still a
+			# BROKEN CASE: a regression that hides a component must not be
+			# able to buy its way out by looking like an intentional removal.
+			# The default style still has to produce every one.
+			removed = {sel for _, sel, _ in STYLE_ABSENT.get(style, [])}
+
 			def absent(n):
 				if control.get(n) is not None:
 					return False
-				return n.endswith(')') or style not in (None, 'void')
+				return n.endswith(')') or n in removed
 			names = [n for n in control if n not in forced_only and not absent(n)]
+			style_removed = [n for n in control if n not in forced_only and n in removed
+				and control.get(n) is None]
 			# The system-colour cases are only meaningful with forced colors on;
 			# with it off the author colour IS the paint, so they are not part of
 			# the control's "every case measures" contract.
@@ -777,6 +782,11 @@ def main():
 					failures += 0 if ok else 1
 					print('%s  forced/%-5s %-34s %s' % ('ok  ' if ok else 'FAIL', scheme, n, describe(got.get(n))))
 					total += 1
+				# Printed apart from the posed cases above, because the reason
+				# is different: a pose that cannot apply, versus a decoration
+				# the style deliberately does not draw.
+				for n in style_removed:
+					print('skip  forced/%-5s %-34s removed by style %s' % (scheme, n, style))
 		browser.close()
 	print('\n%d/%d forced-colors checks passed' % (total - failures, total))
 	return 1 if failures else 0

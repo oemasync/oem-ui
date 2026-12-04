@@ -152,9 +152,20 @@ with sync_playwright() as pw:
             const uniform = rows.every(r => JSON.stringify(cellsOf(r)) === JSON.stringify(first));
             const pitch = first.slice(1).map((c, i) => Math.round((c[0] - first[i][0]) * 10) / 10);
             const cs = getComputedStyle(document.querySelector('#cal-single .cm-cal__day'));
+            // resolve the radius TOKEN the same way, so the claim is "the
+            // day wears the current style's small radius" in both styles
+            const probe = (v) => {
+                const s = document.createElement('span');
+                s.style.borderRadius = v;
+                document.body.appendChild(s);
+                const r = getComputedStyle(s).borderRadius;
+                s.remove();
+                return r;
+            };
             return {
                 uniform, pitch, cellW: first[0][1], dayW: first[0][2], dayH: first[0][3],
                 radius: cs.borderRadius,
+                wantRadius: probe('var(--radius-sm)'),
                 nav: getComputedStyle(document.querySelector('.cm-cal__nav')).width
             };
         }""")
@@ -165,7 +176,7 @@ with sync_playwright() as pw:
         # square (0) and iris rounds it to --radius-sm. Read the token the
         # component actually uses rather than a literal, so the check is
         # "the day wears the current style's small radius" in both.
-        want_radius = '0px' if style in (None, 'void') else '5px'
+        want_radius = metrics['wantRadius']
         check('every row shares one column pattern and the day fills a --tap cell' + tag,
               metrics['uniform'] and len(set(metrics['pitch'])) == 1 and
               metrics['pitch'][0] == metrics['cellW'] and
@@ -200,14 +211,15 @@ with sync_playwright() as pw:
                 outsideInk: out && getComputedStyle(out).color,
                 plainInk: plain && getComputedStyle(plain).color,
                 faint: probe('var(--ink-faint)'),
-                dim: probe('var(--ink-dim)')
+                dim: probe('var(--ink-dim)'),
+                ink: probe('var(--ink)')
             };
         }""")
         # Inversion is `background: var(--ink)`, so the selected day's fill
         # is the current style's ink: void's #e8e8e8, iris's #fafafa in
         # dark. The invariant is that the fill IS --ink and the text is
         # --bg, which is what "inversion" means in either palette.
-        want_sel_bg = 'rgb(232, 232, 232)' if style in (None, 'void') else 'rgb(250, 250, 250)'
+        want_sel_bg = paint['ink']
         check('selection is inversion, today wears a ring, outside days read faint' + tag,
               paint['selBg'] == want_sel_bg and
               paint['selInk'] != paint['plainInk'] and

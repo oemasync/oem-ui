@@ -91,11 +91,10 @@ check('Head.astro sets nothing on <html>', () => {
 });
 
 check('the iris links are in the plan order: tokens, font, page sheet, delta', () => {
-	// irisBase is `<stylesDir>/` when the page passes one, and the
-	// directory of `stylesHref` otherwise; the links append
-	// `styles/<leaf>`. The assertion is on the FILE names and their
-	// order, not on the prefix, because the prefix is exactly what the
-	// stylesDir prop varies.
+	// The assertion is on the FILE names and their order, not on the
+	// prefix: the prefix is exactly what the stylesDir prop varies. Where
+	// the prefix lands is asserted on BUILT html below, which is the only
+	// place the resolved href exists.
 	const order = ['iris.tokens.css', 'iris.font.css', 'rel="stylesheet" href={stylesHref}', 'iris.css'];
 	let at = -1;
 	for (const needle of order) {
@@ -104,35 +103,6 @@ check('the iris links are in the plan order: tokens, font, page sheet, delta', (
 		assert(i > at, `${needle} is out of order (at ${i}, previous at ${at})`);
 		at = i;
 	}
-});
-
-check('the iris links hang off irisBase, with the styles/ segment in the href', () => {
-	// The hrefs are `${irisBase}<leaf>`, so `irisBase` carries the whole
-	// directory: `<dir of stylesHref>/styles` by default (the repo layout),
-	// or `stylesDir` for the flat install, where the files sit BESIDE
-	// tokens.css and there is no styles/ subdirectory.
-	const links = [...headMarkup.matchAll(/<link[^>]*href=\{`([^`]*)`\}/g)].map((m) => m[1]);
-	const iris = links.filter((h) => /iris\./.test(h));
-	assert(iris.length === 3, `expected three iris links, found ${iris.length}: ${iris.join(', ')}`);
-	for (const h of iris) {
-		assert(h.startsWith('${irisBase}'), `an iris link is not built from irisBase: ${h}`);
-	}
-});
-
-check('stylesDir defaults to the styles/ subdirectory of stylesHref', () => {
-	// The default has to leave the repo layout alone, so a page that
-	// passes no stylesDir is byte-identical to one written before the
-	// prop existed. Prose, not a pretty-print regex: the ternary is
-	// formatted across three lines and a whitespace-sensitive pattern
-	// would pin the formatter instead of the behaviour.
-	assert(/stylesDir\s*!==\s*undefined/.test(headSrc),
-		'stylesDir must be honoured when given');
-	assert(headSrc.includes("stylesHref ? stylesHref.replace(/[^/]*$/, '') + 'styles/' : ''"),
-		'the default must append the styles/ subdirectory');
-});
-
-check('Head.astro declares the optional stylesDir prop', () => {
-	assert(/stylesDir\?:\s*string/.test(headSrc), 'no `stylesDir?: string` in Props');
 });
 
 /* ---------------- source: Header.astro ---------------- */
@@ -356,6 +326,17 @@ check('with the prop, the four stylesheets are in the plan order', () => {
 		assert(i > at, `${needle} is out of order`);
 		at = i;
 	}
+});
+
+check('with no stylesDir, the iris links hang off the styles/ subdirectory', () => {
+	// The DEFAULT, asserted on built html rather than on the source: this
+	// is the shape every existing consumer gets, and the flat-install fix
+	// must not have moved it. `<dir of stylesHref>` + `styles/<leaf>`.
+	const p = now('styled');
+	for (const leaf of ['iris.tokens.css', 'iris.font.css', 'iris.css']) {
+		assert(p.includes(`href="/styles/${leaf}"`), `no /styles/${leaf} link in the default page`);
+	}
+	assert(p.includes('href="/global.css"'), 'the page sheet link moved');
 });
 
 check('with stylesDir, the iris links hang off that directory', () => {
