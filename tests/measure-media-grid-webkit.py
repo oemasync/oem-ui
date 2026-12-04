@@ -26,7 +26,7 @@ exists to falsify, both of which are wrong in the obvious implementation:
    measures.
 
 Runs against the LAN preview (Omar's rule: bind 0.0.0.0, verify over the
-LAN). Usage: /root/.venvs/mau/bin/python tests/measure-media-grid-webkit.py
+LAN). Usage: python3 tests/measure-media-grid-webkit.py
 """
 from __future__ import annotations
 

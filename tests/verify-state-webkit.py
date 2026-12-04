@@ -13,7 +13,7 @@ tap floor on the actions row only holds where (pointer: coarse)
 matches, and a context that silently keeps pointer: fine would let the
 mutant through.
 
-    /root/.venvs/mau/bin/python tests/verify-state-webkit.py
+    python3 tests/verify-state-webkit.py
 """
 import os
 

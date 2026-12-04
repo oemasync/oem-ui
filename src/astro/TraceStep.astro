@@ -56,6 +56,16 @@ const GLYPH: Record<string, string> = {
 	error: '\u2717',
 };
 
+// The state word is for the READER, not the eye: the glyph is aria-hidden,
+// so without this a step announced only its title and the state existed
+// only as a shape and a colour (audit 2026-11-20, lane C).
+const STATE_WORD: Record<string, string> = {
+	running: 'running',
+	done: 'done',
+	error: 'failed',
+	idle: 'not started',
+};
+
 const { title, state = 'idle', id, open = false } = Astro.props;
 const hasBody = Astro.slots.has('default');
 const collapsible = hasBody && Boolean(id);
@@ -73,7 +83,7 @@ const collapsible = hasBody && Boolean(id);
 						aria-expanded={open ? 'true' : 'false'}
 						aria-controls={id}
 					>
-						<span class="cm-trace__title">{title}</span>
+						<span class="cm-trace__title"><span class="cm-sr-only">{STATE_WORD[state]}: </span>{title}</span>
 					</button>
 					<div class="cm-trace__body" id={id} {...(!open && { hidden: true })}>
 						<slot />
@@ -81,13 +91,13 @@ const collapsible = hasBody && Boolean(id);
 				</>
 			) : hasBody ? (
 				<>
-					<p class="cm-trace__title">{title}</p>
+					<p class="cm-trace__title"><span class="cm-sr-only">{STATE_WORD[state]}: </span>{title}</p>
 					<p class="cm-trace__desc">
 						<slot />
 					</p>
 				</>
 			) : (
-				<p class="cm-trace__title">{title}</p>
+				<p class="cm-trace__title"><span class="cm-sr-only">{STATE_WORD[state]}: </span>{title}</p>
 			)
 		}
 	</div>

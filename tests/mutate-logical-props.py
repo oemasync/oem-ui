@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for the Direction baseline (logical properties).
 
 The claim under test: the guard appended to tests/run.mjs catches ANY
@@ -18,7 +18,7 @@ recent correct runner in this repo):
   - the file is snapshotted BEFORE the first mutation and restored with
     a real copy - `git checkout --` is never used on a shared file
 
-Run: /root/.venvs/mau/bin/python tests/mutate-logical-props.py
+Run: python3 tests/mutate-logical-props.py
 """
 import re
 import shutil

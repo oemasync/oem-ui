@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 10: the tree and the resizable panels.
 
 Every mutant restores the byte-exact file first, PRE-CHECKS that its pattern
@@ -11,8 +11,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
 
-REPO = Path('/root/projects/oem-ui')
+REPO = ROOT
 JS = REPO / 'src/js/cli-mono.js'
 CSS = REPO / 'src/styles/components.css'
 LOG = Path('/root/.hermes/cache/scratch/mut10.txt')
@@ -91,7 +92,7 @@ def build():
 
 def run_harness():
     try:
-        r = subprocess.run(['/root/.venvs/mau/bin/python', str(HARNESS)],
+        r = subprocess.run([sys.executable, str(HARNESS)],
                            cwd=REPO, capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired:
         return False, 'HARNESS TIMEOUT (treated as a kill)'

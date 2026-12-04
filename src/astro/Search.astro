@@ -18,11 +18,14 @@
  * the magnifier by the glyph's width. The wrapper keeps the two in the same
  * rule, so they cannot drift.
  *
- * What the wrapper owns is the SHAPE. The clear button is mounted by the
- * runtime only when there is a value, so `value` is the switch: pass a value
- * and the X appears, pass none and nothing is mounted to be pressed. The
- * icon is the library's own four-line svg, because a search field's leading
- * glyph is not a consumer decision — it is the affordance.
+ * What the wrapper owns is the SHAPE. The clear button is always rendered
+ * and starts `hidden` unless there is a value, so `value` is the initial
+ * switch: pass a value and the X shows, pass none and there is nothing to
+ * press. From then on the runtime keeps it in step with the field
+ * (cli-mono.js onSearchInput): typing into an empty field shows it, and
+ * clearing - by the X or by hand - hides it again. The icon is the
+ * library's own four-line svg, because a search field's leading glyph is
+ * not a consumer decision — it is the affordance.
  *
  * The runtime binds `.cm-search__clear` once, delegated at the document
  * (cli-mono.js onSearchClear), so this component needs no JS of its own:
@@ -36,7 +39,7 @@
 interface Props {
   /** Visible hint. Defaults to 'search…'. */
   placeholder?: string;
-  /** Initial value. When set, the clear button is mounted. */
+  /** Initial value. When set, the clear button starts visible. */
   value?: string;
   /** When true, the field takes 100% of its row instead of its min-width. */
   wide?: boolean;
@@ -49,6 +52,7 @@ interface Props {
 }
 
 const { placeholder = 'search…', value, wide = false, id, clearLabel = 'clear search', autocomplete = 'off' } = Astro.props;
+const hasValue = value !== undefined && value !== '';
 ---
 
 <div class="cm-search" class:list={wide && 'cm-search--wide'}>
@@ -66,16 +70,15 @@ const { placeholder = 'search…', value, wide = false, id, clearLabel = 'clear 
     {...value !== undefined && { value }}
     autocomplete={autocomplete}
   />
-  {value !== undefined && value !== '' && (
-    <button
-      type="button"
-      class="cm-search__clear"
-      aria-label={clearLabel}
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-        <line x1="6" y1="6" x2="18" y2="18" />
-        <line x1="18" y1="6" x2="6" y2="18" />
-      </svg>
-    </button>
-  )}
+  <button
+    type="button"
+    class="cm-search__clear"
+    aria-label={clearLabel}
+    hidden={!hasValue}
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <line x1="6" y1="6" x2="18" y2="18" />
+      <line x1="18" y1="6" x2="6" y2="18" />
+    </svg>
+  </button>
 </div>

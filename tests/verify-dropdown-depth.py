@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for batch 18: dropdown depth.
 
 The features are all keyboard, so this drives keys rather than reads CSS:

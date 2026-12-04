@@ -3,6 +3,11 @@
  * oem-ui <Stat> — one metric tile inside a .cm-stats list.
  * Value first, label under it, optional note. No hardcoded identity:
  * every string arrives as a prop.
+ *
+ * tone: 'ok' | 'warn' | 'err' | 'info' adds `.cm-tone--<tone>`, which
+ * colours the tile's top edge (the status colour block). The label is the
+ * word that carries the state; the edge is only the hue on top of it, so
+ * a toned tile still needs a label that says what the state is.
  */
 interface Props {
 	/** The number or short figure. Keep it short; it is set at 1.35rem. */
@@ -11,12 +16,14 @@ interface Props {
 	label: string;
 	/** Optional qualifier: the scope that makes the number honest. */
 	note?: string;
+	/** Status hue for the tile's top edge. Defaults to none (grey). */
+	tone?: 'ok' | 'warn' | 'err' | 'info';
 }
 
-const { value, label, note } = Astro.props;
+const { value, label, note, tone } = Astro.props;
 ---
 
-<li class="cm-stat">
+<li class:list={['cm-stat', tone && `cm-tone--${tone}`]}>
 	<span class="cm-stat__val">{value}</span>
 	<span class="cm-stat__label">{label}</span>
 	{note && <span class="cm-stat__note">{note}</span>}

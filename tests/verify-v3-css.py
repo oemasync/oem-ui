@@ -82,7 +82,7 @@ with sync_playwright() as pw:
   const last = cells.length ? cells[cells.length - 1] : null;
   return {
     client: wrap.clientWidth, scroll: wrap.scrollWidth,
-    s: cs.getPropertyValue('--sf-s').trim(), e: cs.getPropertyValue('--sf-e').trim(),
+    on: cs.getPropertyValue('--sf-on').trim(),
     mask: cs.maskImage || cs.webkitMaskImage,
     lastText: last ? last.textContent.trim() : null,
   };
@@ -92,24 +92,22 @@ with sync_playwright() as pw:
         if m:
             check("H5 %s: the table does NOT overflow, so no edge is cut" % theme,
                   m["scroll"] <= m["client"] + 1, m)
-            check("H5 %s: both scroll-fade edges rest at 0 (sharp)" % theme,
-                  m["s"] == "0" and m["e"] == "0", m)
-            # The mask must be the no-fade rest: both edges are 0, so
-            # every stop sits at an extreme. `rgba(0, 0, 0, 0)` contains
-            # commas, so the stops are found by their `calc(...)` position
-            # arguments instead of by splitting the whole string.
+            # --sf-on is 1 only while the scroll timeline is DRIVING the
+            # element. A box whose content fits has an inactive timeline,
+            # so the guard is 0 and the mask multiplies every fade length
+            # by 0 - no fade, no cut. That is the defect, measured.
+            check("H5 %s: an inactive timeline fades nothing (--sf-on 0)" % theme,
+                  m["on"] == "0", m)
+            # Every mask stop must carry the --sf-on multiplier. With the
+            # guard at 0 the whole mask is degenerate (every stop at 0 or
+            # 100%), which is the no-fade rest.
             import re as _re
-            # Four stops, two of them nested two `min()` levels deep, so a
-            # balanced-paren regex is the wrong tool. Each stop is read by
-            # the text that follows its `calc(` - a resting edge is `0 * …`
-            # and a resting far edge is `100% - (0 * …)`.
             raw = m["mask"]
-            starts = [raw[i + 5:i + 20].replace(" ", "")
-                      for i in range(len(raw)) if raw.startswith("calc(", i)]
-            check("H5 %s: the mask's stops are all at the extremes" % theme,
-                  len(starts) == 4 and all(
-                      s.startswith("0*") or s.startswith("100%-(0*")
-                      for s in starts), starts)
+            calcs = [raw[i + 5:i + 60].replace(" ", "")
+                     for i in range(len(raw)) if raw.startswith("calc(", i)]
+            check("H5 %s: every mask stop is multiplied by --sf-on" % theme,
+                  len(calcs) >= 4 and all("var(--sf-on,0)" in c for c in calcs),
+                  calcs)
             check("H5 %s: the last numeric cell still holds its value" % theme,
                   (m["lastText"] or "").strip() != "", m)
         page.close()

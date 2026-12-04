@@ -39,7 +39,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright  # noqa: E402
 
-BASE = os.environ.get("CM_BASE", "http://127.0.0.1:4471/")
+BASE = os.environ.get("OEM_UI_URL") or os.environ.get("CM_BASE", "http://127.0.0.1:4471/")
 TIMEOUT = int(os.environ.get("CM_NAV_TIMEOUT", "90000"))
 
 results = []

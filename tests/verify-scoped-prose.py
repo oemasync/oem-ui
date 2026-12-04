@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Prove a SCOPED adoption renders `.cm-prose` like a full install.
 
 THE GAP THIS MEASURES

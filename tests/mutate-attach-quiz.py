@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 16b: attachment + questionnaire.
 
 Byte-exact patterns, pre-checked (--scan), baselines with a build each,
@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path('/root/projects/oem-ui')
+ROOT = Path(__file__).resolve().parent.parent
 TAB = '\t'
 
 MUTANTS = [
@@ -22,9 +22,11 @@ MUTANTS = [
     ('the media icon slot loses its frame', 'src/styles/components.css',
      '\tborder: 1px solid var(--line-soft);\n\tbackground: var(--panel-nested);',
      '\tbackground: var(--panel-nested);', 'suite'),
+    # The error state reads --tone now (grey fallback) and the second rule
+    # is an outline, not an inset shadow.
     ('error loses the double-rule', 'src/styles/components.css',
-     '.cm-attach--error { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }',
-     '.cm-attach--error { border-color: var(--ink); }', 'suite'),
+     '.cm-attach--error {\n\tborder-color: var(--tone, var(--ink));\n\toutline: 1px solid var(--tone, var(--ink));',
+     '.cm-attach--error {\n\tborder-color: var(--tone, var(--ink));', 'suite'),
     ('the group stops snapping', 'src/styles/components.css',
      '\tscroll-snap-type: x mandatory;\n\tpadding-block: var(--space-1);',
      '\tscroll-snap-type: none;\n\tpadding-block: var(--space-1);', 'harness'),
@@ -56,30 +58,30 @@ MUTANTS = [
      "if (skip) skip.hidden = false;", 'harness'),
     ('the shortcut stops selecting', 'src/js/cli-mono.js',
      "\t\t\t\t\t\tchoice.checked = true;", '', 'harness'),
-    ('the freeform input loses its name', 'src/pages/index.astro',
+    ('the freeform input loses its name', 'src/pages/[...family].astro',
      'class="cm-quiz__input" type="text" name="direction_other" aria-label="Another answer"',
      'class="cm-quiz__input" type="text" name="direction_other"', 'suite'),
-    ('the progressbar loses its name', 'src/pages/index.astro',
+    ('the progressbar loses its name', 'src/pages/[...family].astro',
      'role="progressbar" aria-label="Questionnaire progress"',
      'role="progressbar"', 'suite'),
-    ('the legend stops being focusable', 'src/pages/index.astro',
+    ('the legend stops being focusable', 'src/pages/[...family].astro',
      '<legend class="cm-quiz__title" tabindex="-1">What should',
      '<legend class="cm-quiz__title">What should', 'suite'),
-    ('the error stops being an alert', 'src/pages/index.astro',
+    ('the error stops being an alert', 'src/pages/[...family].astro',
      '<p class="cm-quiz__error" role="alert" hidden>pick an answer',
      '<p class="cm-quiz__error" hidden>pick an answer', 'suite'),
-    ('an action loses its accessible name', 'src/pages/index.astro',
+    ('an action loses its accessible name', 'src/pages/[...family].astro',
      'aria-label="Remove assets.zip"', 'title="x"', 'suite'),
-    ('the group loses its keyboard reach', 'src/pages/index.astro',
+    ('the group loses its keyboard reach', 'src/pages/[...family].astro',
      'class="cm-attach-group cm-scroll-fade" tabindex="0" role="group"',
      'class="cm-attach-group cm-scroll-fade" role="group"', 'suite'),
-    ('the section leaves the nav', 'src/pages/index.astro',
-     "'chat', 'attachment', 'quiz', 'search',",
-     "'chat', 'attachment', 'search',", 'suite'),
+    ('the section leaves the nav', 'src/pages/[...family].astro',
+     "'attachment', 'dropzone', 'shortcuts', 'quiz', 'search', 'auth', 'readme',",
+     "'attachment', 'dropzone', 'shortcuts', 'search', 'auth', 'readme',", 'suite'),
 ]
 
 SUITE_CMD = 'npm test'
-HARNESS_CMD = '/root/.venvs/mau/bin/python tests/verify-attach-quiz.py'
+HARNESS_CMD = 'python3 tests/verify-attach-quiz.py'
 
 
 def run_check(cmd, timeout=240):

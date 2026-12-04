@@ -1,9 +1,17 @@
-#!/root/.venvs/mau/bin/python
-"""WebKit proof for batch 6: the OTP group and the command palette."""
+#!/usr/bin/env python3
+"""WebKit proof for batch 6: the OTP group and the command palette.
+
+Usage: verify-otp-palette.py [URL]   (or OEM_UI_URL)
+"""
+import os
 import sys
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else 'http://192.168.1.68:4321/'
+# OEM_UI_URL like every other harness: the runner serves THIS checkout's
+# dist/ and passes its port, so a hard-coded fallback would measure some
+# other build - or nothing at all.
+URL = (sys.argv[1] if len(sys.argv) > 1
+       else os.environ.get('OEM_UI_URL', 'http://127.0.0.1:4321/'))
 results = []
 
 
@@ -151,7 +159,11 @@ with sync_playwright() as p:
         hiddenText: items.filter(i => getComputedStyle(i).display !== 'none' && i.hidden)
                          .map(i => i.id),
         shownNotHidden: shown.filter(i => i.hidden).map(i => i.id),
-        groups: groups.map(g => [g.getAttribute('aria-label'), g.hidden]),
+        // the group's name: its visible heading (aria-labelledby), or an
+        // aria-label on markup that has no heading to point at
+        groups: groups.map(g => [(g.getAttribute('aria-labelledby') &&
+                                  (document.getElementById(g.getAttribute('aria-labelledby')) || {}).textContent)
+                                 || g.getAttribute('aria-label'), g.hidden]),
         empty: empty.hidden,
       };
     }""")

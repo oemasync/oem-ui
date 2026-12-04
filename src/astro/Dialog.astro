@@ -8,7 +8,10 @@
  * and lose one of those.
  *
  * variant: '' (default modal) | 'alert' (decision dialog) | 'sheet'
- * (side-anchored). open: renders the dialog open (specimen use).
+ * (side-anchored). `alert` renders role="alertdialog": a decision that
+ * interrupts must be announced as one, and a screen reader treats a plain
+ * `dialog` as a place to browse rather than a question to answer.
+ * open: renders the dialog open (specimen use).
  * spec: renders the dialog in-flow as a specimen (visible even when
  *   closed). Prefer this over `open` for showcase frames.
  * title: optional title rendered in the head. ariaLabel: accessible name
@@ -37,7 +40,7 @@ if (spec) classes.push('cm-dialog--spec');
 <dialog
 	class:list={classes}
 	open={open && !spec}
-	role="dialog"
+	role={variant === 'alert' ? 'alertdialog' : 'dialog'}
 	aria-label={ariaLabel ?? title}
 >
 	<div class="cm-dialog__head">

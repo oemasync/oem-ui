@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GUARD = ROOT / "tests/contract-enclosure.py"
-PY = "/root/.venvs/mau/bin/python"
+PY = sys.executable
 TOK = ROOT / "src/styles/tokens.css"
 CSS = ROOT / "src/styles/components.css"
 

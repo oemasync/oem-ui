@@ -1,19 +1,19 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for batch 9: context menu + menubar.
 
 Logs each result to stdout AND /root/.hermes/cache/scratch/mut9.txt so a
 long run that outlives its caller still reports."""
 import pathlib, subprocess, sys, time
 
-ROOT = pathlib.Path('/root/projects/oem-ui')
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 CSS = ROOT / 'src/styles/components.css'
 JS = ROOT / 'src/js/cli-mono.js'
-PAGE = ROOT / 'src/pages/index.astro'
+PAGE = ROOT / 'src/pages/[...family].astro'
 CLI = ROOT / 'tests/verify-ctxmenu-menubar.py'
 LOG = pathlib.Path('/root/.hermes/cache/scratch/mut9.txt')
 
 HARNESS = [str(ROOT / 'tests/verify-ctxmenu-menubar.py')]
-PY = '/root/.venvs/mau/bin/python'
+PY = sys.executable
 
 MUTANTS = [
     # --- context menu (WebKit) ---

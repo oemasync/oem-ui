@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """Mutation proof for the header-geometry checks (bar vs rail).
 
 Byte-exact patterns, pre-checked with --scan, a build in EVERY window
@@ -54,7 +54,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ['npm', 'run', 'build']
 SUITE = ['node', 'tests/run.mjs']
-HARNESS = ['/root/.venvs/mau/bin/python', 'tests/verify-header-geometry.py']
+HARNESS = [sys.executable, 'tests/verify-header-geometry.py']
 
 CSS = 'src/styles/components.css'
 GEO = 'tests/verify-header-geometry.py'
@@ -121,10 +121,11 @@ PATTERNS = [
     # ---- the content must clear the rail ----
     ('the content stops clearing the rail',
      CSS,
+     # Logical property: the offset is `padding-inline-start`.
      "\t.cm-shell--rail {\n"
-     "\t\tpadding-left: calc(var(--rail-w) + var(--gutter));\n",
+     "\t\tpadding-inline-start: calc(var(--rail-w) + var(--gutter));\n",
      "\t.cm-shell--rail {\n"
-     "\t\tpadding-left: 0;\n",
+     "\t\tpadding-inline-start: 0;\n",
      'suite+harness'),
 
     # ---- the harness's own coverage ----

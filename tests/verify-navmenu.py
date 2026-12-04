@@ -1,4 +1,4 @@
-#!/root/.venvs/mau/bin/python
+#!/usr/bin/env python3
 """WebKit proof for the navigation menu (batch 20).
 
 Everything here is measured in the engine Omar actually reads on: WebKit at

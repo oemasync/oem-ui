@@ -18,7 +18,7 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const p = (f) => join(root, f);
 const COMP = 'src/styles/components.css';
-const SHOW = 'src/pages/index.astro';
+const SHOW = 'src/pages/[...family].astro';
 const TESTS = 'tests/run.mjs';
 const SYNC = 'scripts/check-design-sync.sh';
 
@@ -49,7 +49,7 @@ const MUTATIONS = [
 		// a modifier that renders like its base.
 		name: '--bare stops dropping the border (renders like its base)',
 		file: COMP,
-		from: /\.cm-icon-btn--bare \{\n\tborder: 0;\n\tborder-radius: 0;\n\}/,
+		from: /\.cm-icon-btn--bare \{\n\tborder: 0;\n\tborder-radius: var\(--radius\);\n\}/,
 		to: '.cm-icon-btn--bare {\n\tcolor: var(--ink-dim);\n}',
 		expectFail: 'renders DIFFERENTLY from its base',
 	},
@@ -89,8 +89,8 @@ const MUTATIONS = [
 		// to fail, or the sweep silently stops covering the component.
 		name: 'the tap sweep stops covering --bare',
 		file: TESTS,
-		from: "'cm-chip--action', 'cm-icon-btn--bare']",
-		to: "'cm-chip--action']",
+		from: "'cm-chip--action', 'cm-icon-btn--bare', 'cm-header__icon-link']",
+		to: "'cm-chip--action', 'cm-header__icon-link']",
 		expectFail: 'reaches the tap floor like every other control',
 	},
 	{
@@ -109,8 +109,8 @@ const MUTATIONS = [
 		// it, so the case is unproven.
 		name: 'the bare specimen is rendered without the variant class',
 		file: SHOW,
-		from: 'class="cm-icon-btn cm-icon-btn--bare"',
-		to: 'class="cm-icon-btn"',
+		from: 'class="cm-icon-btn cm-icon-btn--bare"\n',
+		to: 'class="cm-icon-btn"\n',
 		expectFail: 'is a defined, demonstrated variant',
 	},
 
@@ -131,8 +131,8 @@ const MUTATIONS = [
 		// must catch the half-fix, not just the whole one.
 		name: 'the no-argument sweep stops normalising a trailing slash',
 		file: SYNC,
-		from: 'targets+=("$(strip_slash "$d")")',
-		to: 'targets+=("$d")',
+		from: 'for d in "$CONSUMER_ROOT"/*/; do\n		prefix_for "$(strip_slash "$d")" >/dev/null 2>&1 && targets+=("$(strip_slash "$d")")',
+		to: 'for d in "$CONSUMER_ROOT"/*/; do\n		prefix_for "$(strip_slash "$d")" >/dev/null 2>&1 && targets+=("$d")',
 		expectFail: 'a trailing slash on the target does not invent drift',
 	},
 ];
