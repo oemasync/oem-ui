@@ -3,17 +3,17 @@
 // bundles the runtime — a frontmatter `import` of a side-effect-only file
 // gets tree-shaken away, so use the tag form.
 import '../styles/tokens.css';
-import '../styles/base.css';
-import '../styles/components.css';
 // The second style's layers, in the plan's load order: tokens, then the
-// font, then base/components above, then the delta LAST. Astro hoists
-// these imports into <head> in source order, so the emitted links are
-// tokens -> base -> components -> iris.tokens -> iris.font -> iris.css.
-// The delta has to be last: it only ever ties on specificity (every
-// selector is `:where(...)`), so source order is the whole mechanism.
+// style's own tokens, then its font, then base and components, then the
+// delta LAST. Astro hoists these imports into <head> in source order, so
+// the emitted links are tokens -> iris.tokens -> iris.font -> base ->
+// components -> iris.css. The delta has to be last: it only ever ties on
+// specificity (every selector is `:where(...)`), so source order is the
+// whole mechanism.
 import '../styles/styles/iris.tokens.css';
 import '../styles/styles/iris.font.css';
-import '../styles/styles/iris.css';
+import '../styles/base.css';
+import '../styles/components.css';
 // The FOUC guard, inlined verbatim into <head> with ?raw. A <script src>
 // would run after the stylesheets, which is the flash it prevents.
 import themeGuard from '../js/cli-mono-theme-guard.js?raw';
@@ -181,9 +181,14 @@ function styleOf(line) {
 function parseThemeBlocks(src, style) {
 	const out = { dark: {}, light: {} };
 	let mode = null;
+	/* The style is a property of the SELECTOR line, not of the token name:
+	 * `--bg` is spelled the same in both files, so asking `styleOf('--bg')`
+	 * answers 'void' for every key and an iris parse would delete its own
+	 * palette. Read it where the theme is read, off the same line. */
+	let blockStyle = null;
 	for (const line of src.split(/\r?\n/)) {
-		if (/\[data-cm-theme='dark'\]/.test(line)) { mode = 'dark'; continue; }
-		if (/\[data-cm-theme='light'\]/.test(line)) { mode = 'light'; continue; }
+		if (/\[data-cm-theme='dark'\]/.test(line)) { mode = 'dark'; blockStyle = styleOf(line); continue; }
+		if (/\[data-cm-theme='light'\]/.test(line)) { mode = 'light'; blockStyle = styleOf(line); continue; }
 		if (mode) {
 			const m = line.match(/^\s*(--[a-z0-9-]+)\s*:\s*(.+?)\s*;?\s*$/i);
 			if (m) out[mode][m[1]] = m[2].replace(/;$/, '').trim();
@@ -196,7 +201,7 @@ function parseThemeBlocks(src, style) {
 	if (style) {
 		for (const mode of ['dark', 'light']) {
 			for (const k of Object.keys(out[mode])) {
-				if (styleOf(k) !== style) delete out[mode][k];
+				if (blockStyle !== style) delete out[mode][k];
 			}
 		}
 	}
@@ -250,26 +255,22 @@ const swatchRoles = [
 	{ token: '--accent-bright', role: 'highlight' },
 ];
 
-/* One row per style, each carrying both themes: the specimen renders the
- * style that is current in the browser, and the build bakes both so the
- * page cannot drift from the tokens it documents. */
-const swatchesByStyle = ['void', 'iris'].map((style) => {
-	const blocks = blocksFor(style);
-	const rows = swatchRoles.map(({ token, role }) => {
+/* One card per token, exactly the card void has always had, with BOTH
+ * styles' values baked in: `data-cm-swatch-void` is the default text and
+ * `data-cm-swatch-iris` is what the inline swapper at the foot of the page
+ * writes when the current style is iris. The chip keeps `var(--token)`, so
+ * it follows the current style by itself. */
+const swatches = swatchRoles.map(({ token, role }) => {
+	const row = (style) => {
+		const blocks = blocksFor(style);
 		const darkVal = blocks.dark[token] ?? themeBlocks.dark[token];
 		const lightVal = blocks.light[token] ?? themeBlocks.light[token];
 		const darkBg = blocks.dark['--bg'] ?? themeBlocks.dark['--bg'];
 		const lightBg = blocks.light['--bg'] ?? themeBlocks.light['--bg'];
-		return {
-			token,
-			role,
-			darkVal,
-			lightVal,
-			darkContrast: contrast(darkVal, darkBg).toFixed(2),
-			lightContrast: contrast(lightVal, lightBg).toFixed(2),
-		};
-	});
-	return { style, rows };
+		return `${token} · ${darkVal} · ${lightVal} · ${role} · ` +
+			`${contrast(darkVal, darkBg).toFixed(2)}:1 / ${contrast(lightVal, lightBg).toFixed(2)}:1`;
+	};
+	return { token, role, voidText: row('void'), irisText: row('iris') };
 });
 
 const family = (Astro.props as { family?: string | null }).family ?? null;
@@ -653,7 +654,7 @@ const CHART_SNIPPET = `<div class="cm-chart" data-cm-chart data-cm-chart-type="a
 			rail
 		/>
 		<main class={`cm-shell cm-shell--rail cm-stack cm-stack--section${TOC_IDS.length > 0 ? ' cm-shell--toc' : ''}`}>
-			<PageHead kicker="design system" title="oem/ui" sub="mono/terminal components. dark default. works anywhere." caret />
+			<PageHead kicker="design system" title="oem/ui" sub="mono/terminal components. two styles, one contract. works anywhere." caret />
 			<StatusStrip label="status" status="ok">
 				css, js and astro components verified. build-testable.
 			</StatusStrip>
@@ -713,15 +714,11 @@ The design language, shown as specimens. Every value here is rendered from the t
 					and it still clears WCAG AA.
 				</p>
 				<ul class="cm-swatch" role="list">
-				{swatchesByStyle.map(({ style, rows }) => (
-					<li class="cm-swatch__item" data-cm-swatch-style={style}>
-						<span class="cm-swatch__meta"><code>{style}</code></span>
-						{rows.map((s) => (
-							<span class="cm-swatch__val">
-								<span class="cm-swatch__chip" style={`background:var(${s.token})`}></span>
-								<code>{s.token}</code> · {s.darkVal} · {s.lightVal} · {s.role} · {s.darkContrast}:1 / {s.lightContrast}:1
-							</span>
-						))}
+				{swatches.map((s) => (
+					<li class="cm-swatch__item">
+						<span class="cm-swatch__chip" style={`background:var(${s.token})`}></span>
+						<span class="cm-swatch__meta"><code>{s.token}</code></span>
+						<span class="cm-swatch__val" data-cm-swatch-void={s.voidText} data-cm-swatch-iris={s.irisText}><code>{s.voidText}</code></span>
 					</li>
 				))}
 				</ul>
@@ -3377,7 +3374,7 @@ Four small parts a shadcn user reaches for first. <code>.cm-kbd</code> is a key,
 			</section>
 <section id="code" class="cm-section cm-section--pad">
 				<SectionHead title="code">
-A <code>&lt;pre&gt;</code> is an element default, so it is on-brand before you add a class. <code>.cm-codebar</code> is the wrapper that gives it a label row and a home for a copy button, and <code>.cm-copy</code> is the button. Press one: the label changes, and the state class is the only feedback &mdash; this system has no chroma, so the change has to be legible in greyscale.
+A <code>&lt;pre&gt;</code> is an element default, so it is on-brand before you add a class. <code>.cm-codebar</code> is the wrapper that gives it a label row and a home for a copy button, and <code>.cm-copy</code> is the button. Press one: the label changes, and the state class is the only feedback &mdash; void has no chroma, so the change has to be legible in greyscale.
 				</SectionHead>
 
 				<CodeBlock
@@ -4244,7 +4241,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 
 				<h3 class="cm-kicker">steps and state</h3>
 				<p class="cm-head__sub">
-					There is no chroma in this system, so a state is a <em>shape</em>
+					Void has no chroma, so a state is a <em>shape</em>
 					and a weight: an outline dot is idle, a filled dot is working, a
 					filled dot with a glyph is finished. Every one of those reads the
 					same in greyscale, and the state is also in the markup rather than
@@ -8193,6 +8190,23 @@ Astro: import Header/Footer/Head/PageHead/PostHead from 'oem-ui/astro'.</pre>
 			window.cliMono.toast('restored', 'ok');
 		}
 	});
+
+	// The swatch specimen prints the CURRENT style's values. Both are
+	// baked into each card at build time (the build cannot see a
+	// client-side attribute), so the swap is a text write: on load, and
+	// again on every `cm:style` the runtime dispatches.
+	const paintSwatches = () => {
+		const style = document.documentElement.getAttribute('data-cm-style') === 'iris' ? 'iris' : 'void';
+		for (const el of document.querySelectorAll('[data-cm-swatch-void]')) {
+			const text = el.getAttribute(`data-cm-swatch-${style}`);
+			if (text === null) continue;
+			const code = el.querySelector('code');
+			if (code) code.textContent = text;
+			else el.textContent = text;
+		}
+	};
+	paintSwatches();
+	document.addEventListener('cm:style', paintSwatches);
 </script>
 	</body>
 	</html>

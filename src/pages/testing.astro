@@ -27,12 +27,12 @@
  * check in tests/run.mjs says so.
  */
 import '../styles/tokens.css';
-import '../styles/base.css';
-import '../styles/components.css';
-// iris, in the plan's load order (tokens, font, then the delta last).
+// iris, in the plan's load order: tokens, the style's own tokens, its
+// font, then base and components, then the delta last.
 import '../styles/styles/iris.tokens.css';
 import '../styles/styles/iris.font.css';
-import '../styles/styles/iris.css';
+import '../styles/base.css';
+import '../styles/components.css';
 import themeGuard from '../js/cli-mono-theme-guard.js?raw';
 import styleGuard from '../js/cli-mono-style-guard.js?raw';
 import PageHead from '../astro/PageHead.astro';
