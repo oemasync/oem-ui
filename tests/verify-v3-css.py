@@ -94,11 +94,22 @@ with sync_playwright() as pw:
                   m["scroll"] <= m["client"] + 1, m)
             check("H5 %s: both scroll-fade edges rest at 0 (sharp)" % theme,
                   m["s"] == "0" and m["e"] == "0", m)
-            # The mask must be the no-fade rest: every stop is 0 or 100%.
-            stops = [s.strip() for s in m["mask"].split(",")]
+            # The mask must be the no-fade rest: both edges are 0, so
+            # every stop sits at an extreme. `rgba(0, 0, 0, 0)` contains
+            # commas, so the stops are found by their `calc(...)` position
+            # arguments instead of by splitting the whole string.
+            import re as _re
+            # Four stops, two of them nested two `min()` levels deep, so a
+            # balanced-paren regex is the wrong tool. Each stop is read by
+            # the text that follows its `calc(` - a resting edge is `0 * …`
+            # and a resting far edge is `100% - (0 * …)`.
+            raw = m["mask"]
+            starts = [raw[i + 5:i + 20].replace(" ", "")
+                      for i in range(len(raw)) if raw.startswith("calc(", i)]
             check("H5 %s: the mask's stops are all at the extremes" % theme,
-                  all(s.endswith(" 0px") or s.endswith(" 100%") or s == "black"
-                      or s == "transparent" for s in stops), stops)
+                  len(starts) == 4 and all(
+                      s.startswith("0*") or s.startswith("100%-(0*")
+                      for s in starts), starts)
             check("H5 %s: the last numeric cell still holds its value" % theme,
                   (m["lastText"] or "").strip() != "", m)
         page.close()
@@ -311,13 +322,19 @@ with sync_playwright() as pw:
     m = page.evaluate("""() => {
   const bad = [];
   for (const b of document.querySelectorAll('#attachment .cm-attach__media')) {
-    if (b.querySelector('img')) continue;
-    const label = b.textContent.trim();
-    // The glyph must fit inside the content box (the border is 1px each side).
-    const cs = getComputedStyle(b);
-    const inner = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    const text = b.scrollWidth;
-    if (label && text > inner + 1) bad.push({ label: label, text: text, inner: inner });
+  if (b.querySelector('img')) continue;
+  const label = b.textContent.trim();
+  if (!label) continue;
+  // The glyph must fit inside the CONTENT box. `scrollWidth` includes the
+  // element's own padding, so comparing it with a padding-subtracted inner
+  // width fails on every badge that has padding at all. The text node's own
+  // rect is the thing that has to fit.
+  const cs = getComputedStyle(b);
+  const inner = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const range = document.createRange();
+  range.selectNodeContents(b);
+  const text = range.getBoundingClientRect().width;
+  if (text > inner + 1) bad.push({ label: label, text: Math.round(text), inner: Math.round(inner) });
   }
   return bad;
 }""")

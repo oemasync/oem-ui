@@ -1436,20 +1436,8 @@ p.cm-row__meta {
 
 }
 /* An INSTRUCTION is prose, not a status strip: it is several sentences
-   long and it used the nowrap meta slot, so it truncated to one line
-   with an ellipsis - MEASURED, the shortcuts hint ended at "…a local
-   scope fires only w…" with its `code` chips 2300px to the right inside
-   the clipped line. Same normalisation as --wrap, but a BLOCK: a
-   paragraph that wraps must not also be a flex row that centres its
-   wrapped lines. */
-.cm-row__meta--prose {
-	white-space: normal;
-	flex: 1 1 auto;
-	min-width: 0;
-	display: block;
-	overflow: visible;
-	text-overflow: clip;
-}
+   long and it used the nowrap meta slot, so it truncated to one line.
+   The `p.cm-row__meta` rule above is that fix. */
 .cm-row__meta--wrap > * { min-width: 0; }
 .cm-row__meta--wrap > * { min-width: 0; }
 
@@ -4017,7 +4005,12 @@ p.cm-row__meta {
 	   escape the header's box. `.cm-header` gets `overflow: visible` here so
 	   the drawer is not clipped, and the header's own paint is preserved by
 	   moving the filter to the inner nav row instead of the bar. */
-	.cm-header__links {
+	/* The grouped-rail FIXTURE opts out of the drawer as well as of the
+	   collapse below: it is `position: static` inline, but this rule's
+	   `position: fixed` would still win over the inline `inset: auto` and
+	   turn the specimen into a full-height overlay that swallowed clicks
+	   meant for the page under it. */
+	.cm-header:not([data-cm-grouped-rail-fixture]) .cm-header__links {
 		order: 3;
 		position: fixed;
 		inset-inline-start: 0;
@@ -5916,17 +5909,10 @@ dialog.cm-dialog--spec:not([open]) {
 	white-space: nowrap;
 	min-width: 0;
 }
-/* A chip inside the overlay carries its own tone; on a scrim that tone
-   is the on-scrim hue, not the theme's. The setter is all `:where()` and
-   sets nothing but the three tone properties, so `data-cm-chroma='off'`
-   still beats it and the reader below is the one that paints. */
-:where(.cm-artwork__overlay .cm-chip) {
-	--tone: var(--on-scrim-ok);
-	--tone-soft: var(--on-scrim-ok-soft);
-	--tone-line: var(--on-scrim-ok-line);
-}
 /* The reader: the same pair the ordinary chip takes, on the on-scrim
-   tints. Zero specificity, so a drawn mark above it still wins. */
+   tints. Zero specificity, so a drawn mark above it still wins. The tone
+   it reads is set by the `:where()` setter in the status-colour block,
+   which is the last word on --tone in source order. */
 :where(.cm-artwork__overlay .cm-chip) {
 	color: var(--tone, var(--on-scrim));
 	background-color: var(--tone-soft, transparent);
@@ -9837,8 +9823,12 @@ input.cm-slider:disabled {
 	display: grid;
 	place-items: center;
 	/* A min-width, not a width: the badge is a three-letter label and
-	   the half-tap square clipped it. */
-	width: max(var(--attach-media-min), calc(var(--tap) / 2));
+	   the half-tap square clipped it. `max-content` is the floor's
+	   partner - the box is never narrower than the word inside it,
+	   whatever the label (CSV, FIG, PNG, ZIP) and whatever the font.
+	   It has to be `min-width`: `width` is a definite size the grid
+	   then shrinks, so the floor never reached the used value. */
+	min-width: max(var(--attach-media-min), calc(var(--tap) / 2), max-content);
 	height: calc(var(--tap) / 2);
 	border: 1px solid var(--line-soft);
 	background: var(--panel-nested);
@@ -9851,7 +9841,7 @@ input.cm-slider:disabled {
 	white-space: nowrap;
 }
 .cm-attach--sm .cm-attach__media,
-.cm-attach--xs .cm-attach__media { width: max(var(--attach-media-min), calc(var(--tap) / 2)); }
+.cm-attach--xs .cm-attach__media { min-width: max(var(--attach-media-min), calc(var(--tap) / 2), max-content); }
 .cm-attach--image .cm-attach__media { width: calc(var(--tap) * 1.6); height: calc(var(--tap) * 1.2); }
 .cm-attach__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cm-attach__content {
@@ -13137,6 +13127,18 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	--tone: initial;
 	--tone-soft: initial;
 	--tone-line: initial;
+}
+
+/* The artwork overlay's chip tone. It sits HERE, after the ordinary tone
+   setters, because those are all `:where()` too: at equal weight the last
+   one in source order wins, and before this move the light theme's
+   --chroma-ok (#166534) reached a chip on the always-dark scrim - MEASURED
+   2.18:1. Still all `:where()`, so `data-cm-chroma='off'` above keeps
+   beating it. */
+:where(.cm-artwork__overlay .cm-chip) {
+	--tone: var(--on-scrim-ok);
+	--tone-soft: var(--on-scrim-ok-soft);
+	--tone-line: var(--on-scrim-ok-line);
 }
 
 /* A chip: the tone as text, its soft tint behind, a hairline between.

@@ -3689,8 +3689,12 @@ console.log('\nmobile drawer');
 	// order reads the BAND's `nowrap`, so the test passed with the
 	// drawer's own `nowrap` deleted -- it was asserting a sibling.
 	// The drawer is the rule that is `position: fixed`, so scope to
-	// that body and read the winner inside it.
+	// that body and read the winner inside it. Its selector carries
+	// `:not([data-cm-grouped-rail-fixture])` (the rail specimen must not
+	// become a full-screen drawer), so the lookup accepts the exclusion
+	// rather than matching the bare class name.
 	const drawerBody = ruleBodies(css, '.cm-header__links')
+		.concat(ruleBodies(css, '.cm-header:not([data-cm-grouped-rail-fixture]) .cm-header__links'))
 		.find((b) => /position:\s*fixed/.test(b));
 	const decl = (prop) => {
 		if (!drawerBody) return null;
@@ -12417,7 +12421,9 @@ for (const [name, fn] of pending.splice(0)) {
 		const css = read("src/styles/components.css");
 		// The drawer must be position:fixed at mobile width; that is what makes
 		// removing the scroll-lock safe.
-		const drawer = ruleBodies(css, ".cm-header__links").join("\n");
+		const drawer = ruleBodies(css, ".cm-header__links")
+			.concat(ruleBodies(css, ".cm-header:not([data-cm-grouped-rail-fixture]) .cm-header__links"))
+			.join("\n");
 		if (!/position:\s*fixed/.test(drawer))
 			throw new Error("the drawer is not position:fixed, so dropping the lock would expose the page");
 	});
@@ -23989,6 +23995,11 @@ check('the showcase renders the sparkline', () => {
 			'the mobile collapse still hits every .cm-header__links, including the rail specimen');
 		assert(!/\.cm-js\s+\.cm-header__links\s*\{\s*display:\s*none/.test(c3),
 			'an unscoped .cm-js .cm-header__links { display: none } is still present');
+		// The drawer rule needs the same opt-out: without it the specimen
+		// is `position: fixed` and 100vh tall, an overlay that intercepts
+		// clicks meant for the page beneath it.
+		assert(/\.cm-header:not\(\[data-cm-grouped-rail-fixture\]\)\s+\.cm-header__links\s*\{[^}]*position:\s*fixed/.test(c3),
+			'the mobile drawer still applies to the rail specimen, so it covers the page');
 	});
 
 	/* ---- M4: only a BARE prose table gets the block scrollport ---- */
@@ -24028,8 +24039,8 @@ check('the showcase renders the sparkline', () => {
 	check('v3 L2: the attachment media badge is floored wider than half a tap', () => {
 		const media = /\.cm-attach__media\s*\{([^}]*)\}/.exec(c3);
 		assert(media, 'no .cm-attach__media rule');
-		assert(/width:\s*max\(var\(--attach-media-min\)/.test(media[1]),
-			'the badge width is not max(--attach-media-min, …), so a three-letter label clips');
+		assert(/min-width:\s*max\(var\(--attach-media-min\)[^;]*max-content\)/.test(media[1]),
+			'the badge min-width is not max(--attach-media-min, …, max-content), so a three-letter label clips');
 		assert(/--attach-media-min:\s*calc\(var\(--tap\)\s*\*\s*0\.75\)/.test(t3),
 			'--attach-media-min is not declared as three quarters of the tap');
 		assert(!/overflow:\s*hidden/.test(media[1]),
