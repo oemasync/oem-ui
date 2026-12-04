@@ -23830,11 +23830,14 @@ check('the datepicker harness waits on state, never on a clock', () => {
 	// scan drops strings and comments first - a guard that forbids its own
 	// explanation is a guard somebody will delete. A line filter is not
 	// enough: the quote sits on a docstring line that starts with a word.
-	const code = h.replace(/\/\*[\s\S]*?\*\//g, '')
+	// Triple-quoted strings must go FIRST: stripping the single-quoted ones
+	// first shatters a docstring's `''` pairs and leaves its words behind, so
+	// a docstring that QUOTES the old call would defeat the scan.
+	const code = h.replace(/"""[\s\S]*?"""/g, '""')
+		.replace(/\/\*[\s\S]*?\*\//g, '')
 		.replace(/(^|[^\w])#[^\n]*/g, '$1')
 		.replace(/'[^'\n]*'/g, "''")
-		.replace(/"[^"\n]*"/g, '""')
-		.replace(/"""[\s\S]*?"""/g, '""');
+		.replace(/"[^"\n]*"/g, '""');
 	assert(!/wait_for_timeout\s*\(/.test(code),
 		'tests/verify-datepicker.py sleeps before measuring again - that is the flake this replaced');
 	// Each opening step waits for BOTH halves: the panel open AND the
