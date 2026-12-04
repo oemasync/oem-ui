@@ -8,7 +8,9 @@
  * draws it.
  *
  * value: current value (default 0). max: maximum (default 100). label:
- * accessible name (aria-label). scroll: when true, the bar tracks page
+ * accessible name (aria-label), REQUIRED: a `progressbar` with no name is
+ * announced as "progress bar, 33%" of nothing (axe: aria-progressbar-name),
+ * so the type refuses a bar without one. scroll: when true, the bar tracks page
  * scroll via the runtime; when a string, it tracks that selector's own
  * scroll box. A scroll bar still renders its initial value until the
  * runtime paints.
@@ -18,8 +20,9 @@ interface Props {
 	value?: number;
 	/** Maximum value. Defaults to 100. */
 	max?: number;
-	/** Accessible name for the progressbar. */
-	label?: string;
+	/** Accessible name for the progressbar. Required: an unnamed
+	 *  progressbar announces a number with nothing it measures. */
+	label: string;
 	/** Track page scroll (true) or a selector's scroll box (string). */
 	scroll?: boolean | string;
 }

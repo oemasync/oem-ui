@@ -1349,7 +1349,9 @@ check('the element default and the class agree, or a full and a scoped adoption 
 		['font-size', /font-size:\s*max\(var\(--min-font\),\s*1rem\)/, /font-size:\s*max\(var\(--min-font\),\s*1rem\)/],
 		['colour', /color:\s*var\(--ink\);/, /color:\s*var\(--ink\);/],
 		['fill', /background-color:\s*var\(--bg-2\)/, /background-color:\s*var\(--bg-2\)/],
-		['border', /border:\s*1px solid var\(--line\)/, /border:\s*1px solid var\(--line\)/],
+		// `--ink-faint` in BOTH halves: the edge is the control's boundary
+		// and clears 3:1 (a20 audit: `--line` measured 1.31:1 / 1.39:1).
+		['border', /border:\s*1px solid var\(--ink-faint\)/, /border:\s*1px solid var\(--ink-faint\)/],
 		['radius', /border-radius:\s*var\(--radius-sm\)/, /border-radius:\s*var\(--radius-sm\)/],
 		['tap floor', /min-height:\s*var\(--tap\)/, /min-height:\s*var\(--tap\)/],
 		['line-height', /line-height:\s*1\.5/, /line-height:\s*1\.5/],
@@ -1786,8 +1788,17 @@ check('the whole-row kv link reaches the tap floor from the token', () => {
 	// The rule has to exist as its own rule. A bare `.cm-kv--link`
 	// substring is satisfied by the comment above it and by the media
 	// query, so the anchor is the selector list.
-	const rule = /(^|[},])\s*\.cm-kv--link a\s*\{([^}]*)\}/m.exec(comp);
-	assert(rule, 'the library does not style the link inside a whole-row kv');
+	// The ROW is the box now, not an <a> around the pair. `dl > div > a >
+	// dt + dd` was the audit 2026-11-20 finding (lane A, "cm-kv --link /
+	// Kv.astro link: invalid list structure", axe definition-list and
+	// dlitem): the pair wrapper <div> owns the grid and the floor, and the
+	// link in the <dt> is stretched over it.
+	const rule = /(^|[},])\s*\.cm-kv--link > div\s*\{([^}]*)\}/m.exec(comp);
+	assert(rule, 'the library does not style the row of a whole-row kv');
+	assert(/\.cm-kv--link dt > a::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0/.test(comp),
+		'the link in the term is not stretched over the row, so the target is the term alone');
+	assert(/(^|[},])\s*\.cm-kv--link > div\s*\{[^}]*position:\s*relative/m.test(comp),
+		'the row is not the containing block, so the stretched link covers the wrong box');
 	const body = rule[2];
 
 	// The floor comes from the token. A literal 44px measures the same
@@ -1800,9 +1811,9 @@ check('the whole-row kv link reaches the tap floor from the token', () => {
 	// It must be a GRID, or it stops being a two-column list and the
 	// term and the value stack with no way back.
 	assert(/display:\s*grid/.test(body),
-		'the link owns the two columns itself - a block link collapses the kv grid');
+		'the row owns the two columns itself - a block row collapses the kv grid');
 	assert(/grid-template-columns:\s*minmax\(/.test(body),
-		'the link must declare the term/value column split');
+		'the row must declare the term/value column split');
 
 	// The padding/margin cancellation. Both or neither: padding alone
 	// pushes the text away from the term above it, and a negative
@@ -1823,7 +1834,7 @@ check('the whole-row kv link is not a second grid owner', () => {
 	const block = /(^|[},])\s*\.cm-kv--link\s*\{([^}]*)\}/m.exec(comp);
 	assert(block, 'the library never neutralises .cm-kv for the whole-row variant');
 	assert(/display:\s*block/.test(block[2]),
-		'the whole-row variant must take the base kv grid out of the layout - the link owns the columns');
+		'the whole-row variant must take the base kv grid out of the layout - the row owns the columns');
 
 	// Spacing between rows belongs to the pairs. `> div` and not a
 	// descendant: a descendant also matches a div nested inside a dd.
@@ -1857,7 +1868,9 @@ check('the whole-row kv link keeps a term reading as a term', () => {
 	// the first, which is the one with no outline in it. That is the
 	// ordering trap: the check was green against a rule that could never
 	// satisfy it. Same shape as the anchor-count bug below.
-	const focusRules = [...comp.matchAll(/\.cm-kv--link a:focus-visible\s*\{([^}]*)\}/g)].map((m) => m[1]);
+	// The ring is drawn on the stretched ::after, around the row, since the
+	// <a> itself is only the term word (lane A finding, see above).
+	const focusRules = [...comp.matchAll(/\.cm-kv--link dt > a:focus-visible::after\s*\{([^}]*)\}/g)].map((m) => m[1]);
 	assert(focusRules.length > 0, 'the whole-row kv link has no focus-visible rule, so a keyboard user cannot see the row they are on');
 	assert(focusRules.some((b) => /outline:/.test(b)),
 		'the focused whole-row kv row must paint a visible outline');
@@ -1866,17 +1879,20 @@ check('the whole-row kv link keeps a term reading as a term', () => {
 
 	// And the hover state has to move BOTH parts, or hovering lights up
 	// half a row and the other half looks broken.
-	assert(/a:hover\s+dt/.test(comp),
+	assert(/\.cm-kv--link > div:hover\s+dt/.test(comp),
 		'hovering a whole-row kv must also lift the term out of its faint colour');
-	assert(/a:hover\s+dd/.test(comp),
+	assert(/\.cm-kv--link > div:hover\s+dd/.test(comp),
 		'hovering a whole-row kv must also lift the value');
+	assert(/\.cm-kv--link > div:has\(a:focus-visible\)\s+dt/.test(comp),
+		'focusing a whole-row kv must lift the term the way hovering does');
 });
 
 check('the showcase demonstrates a whole-row kv link', () => {
-	// Presence is not demonstration, and neither is the wrong markup:
-	// the <a> has to WRAP the dt/dd, because the entire point is that
-	// the target is the row. A class on the dd, or an <a> inside the
-	// dd, builds, renders, and is exactly the bug this component fixes.
+	// Presence is not demonstration, and neither is the wrong markup. The
+	// <a> used to have to WRAP the dt/dd; that is the audit 2026-11-20
+	// finding (lane A, "cm-kv --link: invalid list structure dl > div > a >
+	// dt+dd"). Now every row is `<div><dt><a>term</a></dt><dd>value</dd>`,
+	// and the stylesheet stretches the link over the row.
 	const show = read('src/pages/[...family].astro');
 	const start = show.indexOf('key-value, whole row is the link');
 	assert(start !== -1, 'the showcase has no section demonstrating a whole-row kv link');
@@ -1897,12 +1913,12 @@ check('the showcase demonstrates a whole-row kv link', () => {
 	const rows = (block.match(/<div>/g) || []).length;
 	assert(anchors.length === rows,
 		'every row in the whole-row kv specimen must be a link, or the untested ones are the ones that break');
+	const pairs = block.match(/<div>\s*<dt><a\b[^>]*>[^<]*<\/a><\/dt>\s*<dd>[^<]*<\/dd>\s*<\/div>/g) || [];
+	assert(pairs.length === rows,
+		`every row must be <div><dt><a>term</a></dt><dd>value</dd></div>; ${pairs.length} of ${rows} are`);
 	for (const a of anchors) {
-		const inner = a.replace(/<a\b[^>]*>/, '').replace(/<\/a>$/, '');
-		assert(/^\s*<dt>/.test(inner),
-			'the link must wrap the dt, or the tap target is the term alone and 14px tall');
-		assert(/<dd>/.test(inner),
-			'the link must wrap the dt AND the dd, or only half the row is a target');
+		assert(!/<dt>|<dd>/.test(a),
+			'an <a> wraps a dt or dd: a <dl> may hold only dt, dd and a div of them');
 	}
 	// A real href, not a placeholder: an <a> with no href is not focusable
 	// and not a target, so the specimen would demonstrate nothing.
@@ -2277,6 +2293,59 @@ check('no layer hardcodes a raw rem/px spacing value', () => {
 		for (const m of css.matchAll(dec)) {
 			assert(false, `${f}: ${m[1]}${m[2]}: ${m[3]}${m[4]} is a raw spacing value; use var(--space-*)`);
 		}
+	}
+});
+
+check('components.css states geometry through tokens, not typed lengths', () => {
+	// AGENTS rule 1: a value lives in tokens.css. The spacing scan above
+	// covers margin/padding/gap; these are the geometry literals that
+	// slipped past it, and each is a rebrand bug: retune --focus-width or
+	// the scale and the component keeps the number it was written with.
+	//
+	// Scoped to the declarations the a20 audit introduced, which is what
+	// item 7 of the salvage brief names: the composer's ring, the find
+	// hit's underline, the disclosure action's hairline padding. A
+	// file-wide ban on every outline-offset would rewrite 27 pre-existing
+	// rules outside this lane's scope. Each entry is checked by READING the
+	// rule, so a literal anywhere in the named property fails.
+	const SCOPES = [
+		['.cm-composer__bar:focus-within', 'outline-offset'],
+		['.cm-chart__svg:focus-visible', 'outline-offset'],
+		['.cm-command .cm-command__bar:focus-within', 'outline-offset'],
+		['.cm-findbar__hit', 'text-decoration-thickness'],
+		['.cm-findbar__hit', 'text-underline-offset'],
+		['.cm-tile--warn .cm-tile__val', 'text-decoration-thickness'],
+		['.cm-method--delete', 'text-underline-offset'],
+		['.cm-status-code--err', 'text-underline-offset'],
+		// The forced-colors block draws its marks with an inset OUTLINE, and
+		// forced colors repaints colours only - the geometry resolves there
+		// exactly as it does outside the mode, so a literal here is the same
+		// rebrand bug as anywhere else.
+		['.cm-meter--faint .cm-meter__fill', 'outline-offset'],
+		['.cm-bubble--danger', 'outline-offset'],
+		['.cm-msglist__reaction--mine', 'outline-offset'],
+	];
+	const bad = [];
+	for (const [sel, prop] of SCOPES) {
+		const body = ruleBodies(compSrc, sel).join('\n');
+		const m = new RegExp(`(?:^|[;\\s])${prop}:\\s*([^;]+)`).exec(body);
+		if (!m) { bad.push(`${sel}: no ${prop}`); continue; }
+		if (/[\d.]/.test(m[1])) bad.push(`${sel} ${prop}: ${m[1].trim()}`);
+	}
+	assert(bad.length === 0,
+		`components.css types a length instead of taking the token: ${bad.join('; ')}`);
+	// `calc(var(--space-N) + 1px)`: the 1px is the hairline a rule sitting
+	// on a border adds to the step. It is --hairline, like every other.
+	const hair = [...compSrc.matchAll(/calc\(var\(--space-\d+\)\s*\+\s*([\d.]+)px\)/g)].map((m) => m[1]);
+	assert(hair.length === 0,
+		`a spacing step is padded with a typed hairline (${hair.join(', ')}px); use var(--hairline)`);
+	// The tokens those rules read must exist, or every declaration above
+	// resolves to nothing at computed-value time and paints no ring at all.
+	const t = read('src/styles/tokens.css');
+	for (const name of ['--focus-width', '--focus-width-coarse', '--focus-offset', '--focus-offset-inset',
+		'--focus-offset-inset-coarse',
+		'--hairline', '--underline-offset', '--underline-thickness']) {
+		assert(new RegExp(`\\${name}:`).test(t), `tokens.css does not declare ${name}`);
 	}
 });
 
@@ -2782,7 +2851,14 @@ check('forced colors: the blocks paint with system colours only', () => {
 	const bad = [];
 	let seen = 0;
 	for (const { body } of blocks) {
-		assert(!/var\(/.test(body), 'a forced-colors block references a token; the mode discards it, so the rule paints nothing');
+		// var() is banned in COLOUR position only. Forced colors repaints
+		// colours and leaves geometry alone, so an outline-offset may name a
+		// token - the length resolves and the ring is drawn where it says.
+		// A blanket `var()` ban here read as "the mode discards author
+		// values", which is true of colours and false of lengths, and it is
+		// the claim the a20 lane had to withdraw.
+		const noColour = body.replace(/(?:^|[;{])\s*(outline-offset|outline-width|outline-style|border(?:-[a-z]+)*-(?:width|style)|(?:margin|padding|gap|row-gap|column-gap)(?:-[a-z]+)*|inset(?:-[a-z]+)*|width|height|min-inline-size|min-block-size|max-inline-size|max-block-size|block-size|inline-size)\s*:\s*[^;}]*/g, '$1');
+		assert(!/var\(/.test(noColour), 'a forced-colors block references a token in a colour; the mode discards it, so the rule paints nothing');
 		assert(!/#[0-9a-f]{3,8}\b/i.test(body), 'a forced-colors block carries a hex colour; the mode discards it');
 		for (const m of body.matchAll(/(?:^|[;{])\s*((?:background|border|outline|text-decoration)(?:-[a-z]+)*-color|color|background|fill|stroke)\s*:\s*([^;}]+)/g)) {
 			seen++;
@@ -5963,14 +6039,20 @@ check('cm-dialog: the markup is a real <dialog>, not a div with role=dialog', ()
 	// gets no focus trap from the engine. Each of those is the entire
 	// reason to use the element.
 	assert(/<dialog class="cm-dialog"/.test(showcase), 'the showcase has no <dialog class="cm-dialog">');
-	// A div pretending to be a MODAL gets no top layer, no inert-behind and
-	// no focus trap from the engine. The exception is an element that is
-	// already a top-layer [popover] and is not modal - that is the
-	// platform's own non-modal dialog, and the whole point of the popover
-	// API. Each match is checked as a whole tag, not as a bare attribute.
-	for (const tag of showcase.match(/<[a-z]+[^>]*role="dialog"[^>]*>/g) || []) {
-		assert(/\bpopover\b/.test(tag),
-			`a role="dialog" is a hand-rolled modal unless the tag is a top-layer [popover]: ${tag.slice(0, 90)}`);
+	/* A div pretending to be a MODAL gets no top layer, no inert-behind and
+	   no focus trap from the engine. The element that DOES get all three is
+	   <dialog>, and since a20 it carries role="dialog" explicitly (the
+	   alert variant carries role="alertdialog"), so the old blanket ban on
+	   role="dialog" would now reject the correct markup. The rule is
+	   therefore the STRICTER one: every role="dialog" must sit on a real
+	   <dialog> or on a top-layer [popover] - the platform's own non-modal
+	   dialog, which is the whole point of the popover API - and anything
+	   else is still the hand-rolled modal this check exists to stop. */
+	const dialogRoles = showcase.match(/<[a-z]+[^>]*role="dialog"[^>]*>/g) || [];
+	assert(dialogRoles.length > 0, 'no role="dialog" anywhere in the showcase: the check would pass on nothing');
+	for (const tag of dialogRoles) {
+		assert(/^<dialog\b/.test(tag) || /\bpopover\b/.test(tag),
+			`a role="dialog" must be a real <dialog> or a top-layer [popover]: ${tag.slice(0, 90)}`);
 	}
 	assert(/\.cm-dialog::backdrop/.test(compSrc), 'the dialog has no ::backdrop rule');
 });
@@ -11068,20 +11150,32 @@ check('no rule is declared inside another rule body', () => {
 });
 
 check('a disclosure action is walked to the end of the summary row', () => {
-	// The delete button is the one legal interactive child a <summary> may
-	// hold. Without `margin-left: auto` it sits hard against the last
-	// chip, and the row stops reading as one line of summary text.
-	const comp = read('src/styles/components.css');
-	const m = /((?:^|[,{}\s])[^{}\n]*\.cm-disclosure__action[^{}\n]*)\{([^}]*)\}/.exec(comp);
-	assert(m, 'the disclosure action slot must have its own rule');
-	assert(/margin-inline-start:\s*auto/.test(m[2]),
-		`the action must be walked to the far end of the row, got: ${m[2].trim()}`);
-	// `align-self` only matters once the summary is allowed to wrap, and at
-	// 390px it is: without it the button sits on the first line while the
-	// text flows to the second, which looks detached rather than aligned.
-	assert(/align-self:\s*center/.test(m[2]),
-		`the action must stay centred on its own line when the summary wraps, got: ${m[2].trim()}`);
+	// The action used to sit INSIDE the <summary>, walked to its end with
+	// `margin-inline-start: auto`. That is the audit 2026-11-20 finding
+	// (lane C, "disclosure: interactive control nested inside <summary>",
+	// axe nested-interactive): a summary is a button, and a button in it is
+	// two controls in one. So the action is the summary's sibling in
+	// `.cm-disclosure-wrap`, laid over the end of the summary row, and the
+	// summary reserves its width so the title never runs under it.
+	const comp = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	const own = /(^|[},])\s*\.cm-disclosure__action\s*\{([^}]*)\}/m.exec(comp);
+	assert(own, 'the disclosure action slot must have its own rule');
+	assert(/position:\s*absolute/.test(own[2]) && /inset-inline-end:/.test(own[2]),
+		`the action must be placed at the inline end of the row, got: ${own[2].trim()}`);
+	assert(/(^|[},])\s*\.cm-disclosure-wrap\s*\{[^}]*position:\s*relative/m.test(comp),
+		'the wrap is not the containing block, so the action is placed against the page');
+	const reserve = [...comp.matchAll(/\.cm-disclosure-wrap > \.cm-disclosure > \.cm-disclosure__summary\s*\{([^}]*)\}/g)].map((m) => m[1]);
+	assert(reserve.some((b) => /padding-inline-end:\s*calc\([^;]*var\(--space-7\)/.test(b)),
+		'the summary does not reserve the action\'s width, so a long title runs under the button');
+	assert(reserve.some((b) => /padding-inline-end:\s*calc\([^;]*var\(--tap\)/.test(b)),
+		'under a coarse pointer the action grows to --tap and the summary must reserve that too');
+	for (const src of ['src/pages/[...family].astro', 'README.md']) {
+		const text = read(src);
+		const nested = [...text.matchAll(/<summary\b[\s\S]*?<\/summary>/g)].filter((m) => /cm-disclosure__action/.test(m[0]));
+		assert(nested.length === 0, `${src} still puts a .cm-disclosure__action inside a <summary>`);
+	}
 });
+
 
 /* ---------- page head badge: ink only, and it holds its box ---------- */
 
@@ -15626,8 +15720,17 @@ check('shadcn-parity: the navmenu bar walks and the panel swaps', () => {
 	const walk = js.slice(js.indexOf('function onNavmenuKey'),
 		js.indexOf("document.addEventListener('keydown', onNavmenuKey)"));
 	assert(walk.length > 0, 'the walk handler body must be findable');
-	assert(walk.indexOf('if (!wasOpen) return;') < walk.indexOf('e.preventDefault();'),
+	// The walk's own preventDefault is the first one after the `next`
+	// bail-out. The ONE earlier take is the ArrowDown-into row, and that
+	// row is gated tighter than the bar gate: it is only ever armed when
+	// THIS word reports its own panel open (audit 2026-11-20: with the
+	// bail-out first it could never run at all).
+	const walkTake = walk.indexOf('e.preventDefault();', walk.indexOf('if (!next) return;'));
+	assert(walk.indexOf('if (!wasOpen) return;') < walkTake,
 		'the gate is decided BEFORE the key is taken from the page');
+	const intoArm = /if \(e\.key === 'ArrowDown' && trigger\.getAttribute\('aria-expanded'\) === 'true'\) \{[\s\S]*?into = ownItems\[0\] \|\| null;/.exec(walk);
+	assert(intoArm && (walk.match(/into = /g) || []).length === 2,
+		'the into row may only be armed by an OPEN word (into is set once besides its null default)');
 	// Scoped to its OWN bar: a page with two navmenus must not have the
 	// arrow keys jump between them.
 	assert(/trigger\.closest\('\[data-cm-navmenu\]'\)/.test(js),
@@ -17406,8 +17509,11 @@ console.log('\nshadcn-parity: guildrail + composer');
 
 	check('batch 29: the composer bar is the focus affordance', () => {
 		const bar = ruleBodies(block, '.cm-composer__bar').join('\n');
-		assert(/border:\s*1px solid var\(--line\)/.test(bar),
-			'the bar is not a hairline frame, so there is nothing to light up');
+		// `--ink-faint`, not `--line`: the bar's frame is the composer's only
+		// boundary (the field inside draws none), so it clears 3:1 - a20
+		// audit measured `--line` at 1.31:1 dark / 1.39:1 light.
+		assert(/border:\s*1px solid var\(--ink-faint\)/.test(bar),
+			'the bar is not a 3:1 frame, so there is nothing to light up');
 		const focus = ruleBodies(block, '.cm-composer__bar:focus-within').join('\n');
 		assert(focus, 'no :focus-within rule on the bar');
 		assert(/border-color:\s*var\(--focus\)/.test(focus),
@@ -18346,7 +18452,27 @@ console.log('\ncontract: typeset (the markdown styling system)');
 	});
 
 	check('hero: the gradient stops fall back to an opaque ink, never to transparent', () => {
-		const body = ruleBody('.cm-grad-text') || '';
+		// The GATED rule, not the first `.cm-grad-text {` in the file. The
+		// file's own `ruleBody` returns the first match, which is a
+		// different rule entirely - so every assertion below was reading
+		// a body that does not paint the gradient, and a mutant that
+		// declared the stops on the real rule changed nothing they saw.
+		// There are TWO background-clip gates (shimmer and the gradient
+		// primitive); take the one that actually holds `.cm-grad-text`.
+		let gradRule = null;
+		for (const m of heroCss.matchAll(/@supports \(\(background-clip: text\)[\s\S]*?\{/g)) {
+			const open = m.index + m[0].length - 1;
+			let depth = 0, close = -1;
+			for (let i = open; i < heroCss.length; i++) {
+				if (heroCss[i] === '{') depth++;
+				else if (heroCss[i] === '}' && --depth === 0) { close = i; break; }
+			}
+			if (close < 0) continue;
+			gradRule = /\.cm-grad-text \{([^}]*)\}/.exec(heroCss.slice(open, close));
+			if (gradRule) break;
+		}
+		assert(gradRule, 'no background-clip gate holds the .cm-grad-text rule');
+		const body = gradRule[1];
 		assert(body.includes('--cm-grad-from'), 'the from stop is not a knob');
 		assert(body.includes('--cm-grad-to'), 'the to stop is not a knob');
 		// The COLOUR stops must degrade to something that renders.
@@ -21023,8 +21149,15 @@ check('cm-dialog: the Astro wrapper ships and renders the library classes', () =
 		'Dialog.astro does not expose the sheet variant');
 	assert(/<dialog\s+class/.test(d), 'Dialog.astro does not render a native <dialog>');
 	const dialogTag = d.match(/<dialog\s+class[\s\S]*?>/m)[0];
-	assert(/role="dialog"/.test(dialogTag),
-		'Dialog.astro puts role="dialog" on a child instead of the native element');
+	// The role lives on the native element. It used to be pinned to the
+	// literal role="dialog", which is the audit 2026-11-20 finding (lane C,
+	// "Dialog.astro: wrapper always renders role=dialog, including
+	// variant='alert'"): a decision dialog has to be an alertdialog. So the
+	// role is on <dialog> itself and maps alert to alertdialog.
+	assert(/\srole=/.test(dialogTag),
+		'Dialog.astro puts the dialog role on a child instead of the native element');
+	assert(/role=\{variant === 'alert' \? 'alertdialog' : 'dialog'\}/.test(dialogTag),
+		'Dialog.astro does not render role="alertdialog" for variant="alert" (and role="dialog" otherwise)');
 	assert(/aria-label=/.test(dialogTag),
 		'Dialog.astro is missing the accessible name on the native element');
 	const show = read('src/pages/[...family].astro');
@@ -22134,7 +22267,34 @@ check('chroma: a reader never out-ranks a state rule', () => {
 	// STATE_HUES. Every other reader sits BESIDE a rule and must weigh one class.
 	// The exemption is named, not sniffed from the text: filtering on
 	// ':where(' let a reader rewritten with :is() fall out of the check.
+	// TWO kinds of reader may weigh more than one class, and both are named
+	// here rather than sniffed from the text:
+	//   1. a state rule (`.cm-status--ok .cm-status__value::before`) - the
+	//      reader IS the state, pinned in STATE_HUES;
+	//   2. a reader that has to BEAT a shared rule it sits under. The a20
+	//      audit's are `.cm-quiz__item[data-invalid] .cm-quiz__choice` (3),
+	//      which must outrank `.cm-quiz__choice:has(input:checked)` (0,2,1)
+	//      so an answered choice of an invalid item is still marked, and
+	//      `.cm-dropdown__item--danger:hover` / `:focus-visible` (2), which
+	//      tie the shared `.cm-dropdown__item:hover` (0,2,0) and win on source
+	//      order to keep the destructive item's underline. Each is pinned with
+	//      the rule it must beat, so the claim is checkable: drop the rival
+	//      and the entry fails.
 	const pinned = new Set(STATE_HUES.flatMap(([, , readSel]) => splitSelectors(readSel)));
+	const mustBeat = [
+		['.cm-quiz__item[data-invalid] .cm-quiz__choice', '.cm-quiz__choice:has(input:checked)'],
+		['.cm-dropdown__item--danger:hover', '.cm-dropdown__item:hover'],
+		['.cm-dropdown__item--danger:focus-visible', '.cm-dropdown__item:focus-visible'],
+	];
+	for (const [reader, rival] of mustBeat) {
+		assert(allCompRules.some((r) => splitSelectors(r.sel).includes(reader)),
+			`${reader} is gone, so this check no longer proves what it says`);
+		assert(allCompRules.some((r) => splitSelectors(r.sel).includes(rival)),
+			`${rival} is gone, so there is nothing for ${reader} to out-weigh`);
+		assert(weight(reader) >= weight(rival) && weight(reader) > 1,
+			`${reader} weighs ${weight(reader)} against ${rival}'s ${weight(rival)}`);
+		pinned.add(reader);
+	}
 	const isStateRule = (r) => splitSelectors(r.sel).some((s) => pinned.has(s));
 	const beside = toneReaders.filter((r) => !isStateRule(r));
 	assert(beside.length >= 8, `only ${beside.length} reader(s) are written beside a rule, so the scan is reading too little`);
@@ -22144,7 +22304,7 @@ check('chroma: a reader never out-ranks a state rule', () => {
 			if (weight(s) > 1) heavy.push(`"${s}" (${weight(s)})`);
 		}
 	}
-	assert(heavy.length === 0, `${heavy.length} reader(s) out-weigh one class and are not a state rule pinned in STATE_HUES, so they beat the hover and accent rules they sit beside: ${heavy.join(', ')}`);
+	assert(heavy.length === 0, `${heavy.length} reader(s) out-weigh one class and are not a state rule pinned in STATE_HUES nor a reader pinned in mustBeat, so they beat the hover and accent rules they sit beside: ${heavy.join(', ')}`);
 	for (const [sel, n] of [['.cm-chip--action:hover', 2], ['.cm-meter--accent .cm-meter__fill', 2]]) {
 		assert(allCompRules.some((r) => splitSelectors(r.sel).includes(sel)), `${sel} is gone, so this check no longer proves what it says`);
 		assert(weight(sel) === n, `${sel} was expected to weigh ${n}, got ${weight(sel)}`);
@@ -23093,13 +23253,1269 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 		'the toast close hit area reaches past its own box (inset is negative), which is what made the × overflow');
 });
 
+/* ================= a20 tap: coarse-pointer floors =================
+   Audit 2026-11-20 measured these controls under 44px on a touch phone
+   (WebKit, 390 and 320). Each floor is a rule inside a
+   `(pointer: coarse)` block of components.css, beside the component rule
+   it corrects; tests/verify-a20-tap.py measures the hit box they produce
+   and tests/mutate-a20-tap.mjs takes each one back out in turn.
+
+   The blocks are found by walking the at-rule BODIES, not by matching the
+   first `@media (pointer: coarse) {` in the file: there are twenty-two of
+   them, and `indexOf` would read whichever came first - the same defect
+   `allAtRuleBodies` exists to avoid. */
+{
+	// Every `pointer: coarse` block, as its own body. `allAtRuleBodies`
+	// CONCATENATES them, which is right for "somewhere in a coarse block"
+	// and wrong here: the run-together text opens a phantom rule at the
+	// seam, so a selector that starts a block (`.cm-resize__handle::before`)
+	// reads as absent. The blocks are also walked in order, because the
+	// source-order check below compares positions.
+	// compSrc with comments stripped WITHOUT touching string literals: a
+	// naive /\/\*[\s\S]*?\*\// eats from `content: ''` to the next `*/`
+	// and silently deletes the rule that follows - which is exactly how the
+	// first version of this block read `.cm-chip__x::before` as absent.
+	const compNoComments = (() => {
+		const raw = read('src/styles/components.css');
+		let out = '', i = 0;
+		while (i < raw.length) {
+			const q = raw[i];
+			if (q === '"' || q === "'") {
+				const end = raw.indexOf(q, i + 1);
+				out += raw.slice(i, end + 1);
+				i = end + 1;
+				continue;
+			}
+			if (q === '/' && raw[i + 1] === '*') {
+				const end = raw.indexOf('*/', i + 2);
+				i = end < 0 ? raw.length : end + 2;
+				continue;
+			}
+			out += q;
+			i++;
+		}
+		return out;
+	})();
+	const coarseBlocks = (() => {
+		const bare = compNoComments;
+		const out = [];
+		const needle = '@media (pointer: coarse)';
+		let at = bare.indexOf(needle);
+		while (at >= 0) {
+			const open = bare.indexOf('{', at);
+			let depth = 0;
+			for (let i = open; i < bare.length; i++) {
+				if (bare[i] === '{') depth++;
+				else if (bare[i] === '}') {
+					depth--;
+					if (depth === 0) { out.push({ at, body: bare.slice(open + 1, i) }); break; }
+				}
+			}
+			at = bare.indexOf(needle, at + 1);
+		}
+		return out;
+	})();
+	// The declarations of every coarse rule whose selector list carries
+	// `sel` as one whole entry, merged in source order.
+	const coarseDecls = (sel) => {
+		const out = {};
+		for (const { body } of coarseBlocks) {
+			for (const m of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+				if (!m[1].split(',').some((s) => s.trim() === sel)) continue;
+				for (const d of m[2].split(';')) {
+					const i = d.indexOf(':');
+					if (i > 0) out[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+				}
+			}
+		}
+		return out;
+	};
+	const TAPV = 'var(--tap)';
+	const HIT = 'calc((100% - var(--tap)) / 2)';
+	const floors = (sel, props) => {
+		const d = coarseDecls(sel);
+		for (const prop of props) {
+			assert(d[prop] === TAPV,
+				`${sel} declares ${prop}: ${d[prop] ?? '(nothing)'} on a coarse pointer, expected ${TAPV}`);
+		}
+	};
+	// The hit-area extension is a --tap square. Two shapes reach it and both
+	// are legal: a pseudo-element that draws its own box (content + position
+	// + an inset that centres a --tap square on the control), and one that
+	// only grows the box it already has - master's `.cm-chip__x::before`,
+	// whose base rule carries content and position and whose coarse rule is
+	// a ring of --space-3 (20px + 2 x 12px = 44px). The ring form is read
+	// as arithmetic on the spacing scale, so a retune of --tap or of the
+	// scale cannot leave a 28px target behind unnoticed.
+	const HIT_RING = 'calc(var(--space-3) * -1)';
+	// A length token as CSS px: the scale is in rem, --tap is in px, and the
+	// comparison has to be in one unit.
+	const pxOfToken = (name) => {
+		const m = new RegExp(`${name}:\\s*([\\d.]+)(rem|px)`).exec(tokens);
+		return m ? Number(m[1]) * (m[2] === 'rem' ? 16 : 1) : null;
+	};
+	const extends44 = (sel) => {
+		const d = coarseDecls(sel + '::before');
+		if (d.inset === HIT_RING) {
+			// A ring grows the box on BOTH sides, so the side it adds is
+			// half the difference between the floor and the glyph box.
+			const step = pxOfToken('--space-3');
+			const tap = pxOfToken('--tap');
+			const box = pxOfToken('--space-5');
+			assert(step !== null && tap !== null && box !== null && Math.abs(box + 2 * step - tap) < 0.01,
+				`${sel}::before extends by --space-3 (${step}px a side) around a ${box}px box, a ${box === null ? '?' : box + 2 * step}px square - not the ${tap}px --tap floor`);
+			return;
+		}
+		assert(d.content === "''", `${sel}::before has no content on a coarse pointer, so there is no hit-area extension`);
+		assert(d.position === 'absolute', `${sel}::before is not absolutely positioned, so it takes layout space instead of extending the target`);
+		assert(d.inset === HIT, `${sel}::before inset is ${d.inset ?? '(nothing)'}, expected ${HIT} (a --tap square centred on the control) or ${HIT_RING} (master's --space-3 ring)`);
+	};
+
+	check('tap: a chip remove button takes a 44px hit square on a coarse pointer, and the filter row makes room for it', () => {
+		// The button's own `position: relative` is on the BASE rule, not in a
+		// coarse block (master already had it there), so this reads the base
+		// rule and the coarse inset separately.
+		const base = compNoComments.match(/\.cm-chip__x \{([^}]*)\}/);
+		assert(base && /position:\s*relative/.test(base[1]),
+			'.cm-chip__x is not position: relative, so its ::before is sized against some ancestor');
+		extends44('.cm-chip__x');
+		const f = coarseDecls('.cm-toolbar__filters');
+		assert(f['min-block-size'] === TAPV, '.cm-toolbar__filters is not --tap tall, so a remove square spills onto the next row');
+		assert(f['row-gap'] === 'var(--space-5)',
+			`.cm-toolbar__filters row-gap is ${f['row-gap'] ?? '(nothing)'}, expected var(--space-5): wrapped chip lines must be --tap apart (25.6 + 20)`);
+	});
+	check('tap: the resize handle takes a 44px hit square on a coarse pointer', () => extends44('.cm-resize__handle'));
+	check('tap: a data-table checkbox takes a 44px hit square inside a cell that holds it whole', () => {
+		const sel = ".cm-table__check input[type='checkbox']";
+		extends44(sel);
+		assert(coarseDecls('.cm-table__check').height === TAPV, '.cm-table__check is not --tap tall, so the next row covers the square');
+		assert(coarseDecls('.cm-table__check')['padding-inline'] === '0', '.cm-table__check keeps its inline padding, so the column is wider than the square it holds');
+		const i = coarseDecls(sel);
+		assert(i.display === 'block', 'the table checkbox is still inline on a coarse pointer, so it rides the baseline and the scroll edge clips its square');
+		assert(i['margin-inline'] === 'calc((var(--tap) - var(--cm-box, 1.05rem)) / 2)',
+			`the table checkbox margin-inline is ${i['margin-inline'] ?? '(nothing)'}: the column must be exactly --tap wide`);
+	});
+	check('tap: a toolbar view button is 44px tall on a coarse pointer', () => floors('.cm-toolbar__view', ['min-height']));
+	check('tap: the notification bell is 44x44 on a coarse pointer', () => floors('.cm-bell', ['min-inline-size', 'min-block-size']));
+	check('tap: a toast or dialog close button is a --tap box on every pointer, with no coarse twin', () => {
+		// master's form: the close IS the --tap target at every pointer, so the
+		// floor is the base rule's own inline-size/block-size and a coarse twin
+		// that set the same size would be dead code reading as a live rule.
+		const base = ruleBodies(compSrc, '.cm-toast__close');
+		assert(base.some((b) => /inline-size:\s*var\(--tap\)/.test(b) && /block-size:\s*var\(--tap\)/.test(b)),
+			'.cm-toast__close does not size itself to --tap on both axes in the base rule');
+		assert(!coarseDecls('.cm-toast__close')['inline-size'],
+			'.cm-toast__close has a (pointer: coarse) twin again; the base box is already the floor');
+	});
+	check('tap: a command palette option is 44px tall on a coarse pointer', () => floors('.cm-command .cm-command__item', ['min-block-size']));
+	check('tap: an edit-in-place value is 44px tall on a coarse pointer, with its text kept on the underline', () => {
+		floors('.cm-inline', ['min-block-size']);
+		assert(coarseDecls('.cm-inline')['align-content'] === 'end', '.cm-inline does not keep its text at the end of the taller box, so the word floats off its dotted underline');
+	});
+	check('tap: a context-menu trigger is 44px tall on a coarse pointer', () => {
+		floors('[data-cm-ctx]', ['min-block-size']);
+		assert(coarseDecls('[data-cm-ctx]')['align-content'] === 'center', '[data-cm-ctx] does not centre its text in the taller row');
+	});
+	check('tap: the sidebar group label, group action and row action are 44px on a coarse pointer', () => {
+		floors('.cm-sidebar__grouplabel', ['min-height']);
+		floors('.cm-sidebar__groupaction', ['min-inline-size', 'min-block-size']);
+		floors('.cm-sidebar__action', ['min-inline-size', 'min-block-size']);
+	});
+	check('tap: a message action and a reaction are 44px on both axes on a coarse pointer', () => {
+		// master floors their HEIGHT (min-height: var(--tap)) in a list that
+		// also carries .cm-navmenu__trigger; the audit measured their WIDTH
+		// (28.8 and 36.2), which is the word or the emoji. Both axes are
+		// their own declaration, so both are read off the selector's own
+		// coarse declarations - a regex over the concatenated coarse bodies
+		// reached the navmenu trigger's line instead and passed vacuously.
+		floors('.cm-msg__action', ['min-height', 'min-inline-size']);
+		floors('.cm-msglist__reaction', ['min-height', 'min-inline-size']);
+		assert(coarseDecls('.cm-msg__action')['justify-content'] === 'center',
+			'.cm-msg__action does not centre its label in the wider box');
+		assert(coarseDecls('.cm-msglist__reaction')['justify-content'] === 'center',
+			'.cm-msglist__reaction does not centre its label in the wider box');
+		// and the trigger master floored with them keeps its own floor, so a
+		// fix that restored the height by deleting the third selector fails.
+		floors('.cm-navmenu__trigger', ['min-height']);
+	});
+	check('tap: a pager button is 44px wide on a coarse pointer', () => {
+		floors('.cm-table__pages .cm-btn', ['min-inline-size']);
+		assert(coarseDecls('.cm-table__pages .cm-btn')['justify-content'] === 'center',
+			'.cm-table__pages .cm-btn does not centre its label in the wider box');
+	});
+	check('tap: a switch is 44px wide on a coarse pointer', () => floors('.cm-switch', ['min-inline-size']));
+	check('tap: the audio transport is 44px tall on a coarse pointer, as a height because WebKit ignores min-height on it', () => {
+		const d = coarseDecls('.cm-audio audio');
+		assert(d.height === TAPV, `.cm-audio audio height is ${d.height ?? '(nothing)'} on a coarse pointer, expected ${TAPV}`);
+		assert(!d['min-height'], '.cm-audio audio also declares min-height, which WebKit ignores - the height is the floor');
+	});
+	// The offset in components.css of the coarse rule whose selector list
+	// carries `sel` as one whole entry, or -1. That is the position the
+	// component's own rule has to come before.
+	const coarseAt = (sel) => {
+		let best = -1;
+		for (const { at, body } of coarseBlocks) {
+			for (const m of body.matchAll(/([^{}]+)\{/g)) {
+				if (!m[1].split(',').some((s) => s.trim() === sel)) continue;
+				const abs = at + m.index;
+				if (best < 0 || abs < best) best = abs;
+			}
+		}
+		return best;
+	};
+	check('tap: every floor comes after the component rule it floors, so source order breaks the tie', () => {
+		// `.cm-chip__x` floors its ::before, not itself, so its floor is
+		// looked up under the pseudo-element's selector.
+		const pairs = [
+			['.cm-chip__x', '.cm-chip__x::before'],
+			['.cm-toolbar__view', null], ['.cm-bell', null],
+			['.cm-command .cm-command__item', null], ['.cm-inline', null],
+			['.cm-sidebar__grouplabel', null], ['.cm-sidebar__groupaction', null],
+			['.cm-sidebar__action', null], ['.cm-msg__action', null],
+			['.cm-msglist__reaction', null], ['.cm-switch', null],
+			['.cm-table__check', null], ['.cm-audio audio', null],
+			['.cm-resize__handle', '.cm-resize__handle::before'],
+			['.cm-toolbar__filters', null],
+		];
+		for (const [own, floored] of pairs) {
+			// The LAST top-level rule for it: a re-declaration further down
+			// is the one that would win the tie.
+			const at = compNoComments.lastIndexOf('\n' + own + ' {');
+			assert(at >= 0, `the component rule \`${own}\` was not found`);
+			const floor = coarseAt(floored || own);
+			assert(floor > at, `\`${own}\` has no coarse-pointer floor after its own rule (floor at ${floor}, rule at ${at}), so the rule wins the tie and the control stays under 44px`);
+		}
+		// The toast close is the one control that is its own --tap box at
+		// EVERY pointer (master's form), so it has no coarse twin to order.
+		// What it must not have is a dead one: a re-added twin would set the
+		// size the base rule already sets and read as a live rule.
+		assert(!coarseDecls('.cm-toast__close')['inline-size'],
+			'.cm-toast__close has a (pointer: coarse) twin again; its base box is already the --tap floor, so the twin is dead code');
+	});
+	check('tap: the WebKit tap harness is in the browser battery', () => {
+		const list = read('tests/browser-harnesses.txt').split('\n').map((l) => l.trim());
+		assert(list.includes('verify-a20-tap'), 'tests/browser-harnesses.txt does not list verify-a20-tap');
+	});
+}
+
+/* ================= a20 audit, lane css: paint and cascade fixes =================
+   One check per fix. The WebKit half (painted pixels, tab order, masks,
+   forced-colour matching) is tests/verify-a20-css.py; these pin the rules
+   so a revert fails here without a browser. */
+{
+	const a20Tokens = (() => {
+		const raw = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
+		const block = (sel) => {
+			const at = raw.indexOf(sel);
+			assert(at > -1, `tokens.css has no ${sel} block`);
+			const body = raw.slice(raw.indexOf('{', at) + 1, raw.indexOf('}', at));
+			const out = {};
+			for (const m of body.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/gi)) out[m[1]] = m[2];
+			return out;
+		};
+		return { dark: block(":root,\n:root[data-theme='dark'] {"), light: block(":root[data-theme='light'] {") };
+	})();
+	const a20Lum = (hex) => {
+		const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+			.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+	};
+	const a20Ratio = (a, b) => {
+		const [x, y] = [a20Lum(a), a20Lum(b)];
+		return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+	};
+	// Every surface a control in this library sits on.
+	const A20_SURFACES = ['--bg', '--bg-2', '--bg-3', '--panel', '--panel-nested'];
+	const a20Body = (src, sel) => ruleBodies(src, sel).join('\n');
+
+	check('a20: shimmer hides the glyph fill, not the colour, so currentColor stays the ink', () => {
+		const at = compSrc.indexOf('.cm-shimmer {');
+		assert(at > -1, 'no .cm-shimmer rule');
+		const body = compSrc.slice(at, compSrc.indexOf('}', at));
+		assert(/-webkit-text-fill-color:\s*transparent/.test(body),
+			'shimmer does not hide the fill with -webkit-text-fill-color');
+		assert(!/(^|[;\s{])color:\s*transparent/.test(body),
+			'shimmer sets color: transparent, which makes every currentColor stop transparent - invisible text (light theme painted 0 ink pixels)');
+		assert(!/,\s*white\)/.test(body), 'the sweep mixes toward a literal white; use the theme token');
+		assert(/-webkit-text-fill-color:\s*currentColor/.test(a20Body(compSrc, '.cm-shimmer--none')),
+			'shimmer --none does not restore the glyph fill');
+	});
+
+	check('a20: every text control edge clears 3:1 on every surface, in both themes', () => {
+		const field = /(?:^|\n)input:not\(\[type='checkbox'\]\)[^{]*\{([^}]*)\}/.exec(baseSrc);
+		assert(field, 'base.css field block not found');
+		const targets = [
+			['base field block', field[1], 'border'],
+			['.cm-select', a20Body(compSrc, '.cm-select'), 'border'],
+			['.cm-combobox__input', a20Body(compSrc, '.cm-combobox__input'), 'border'],
+			['.cm-input-group__addon', a20Body(compSrc, '.cm-input-group__addon'), 'border'],
+			['.cm-quiz__input', a20Body(compSrc, '.cm-quiz__input'), 'border'],
+			['.cm-composer__bar', a20Body(compSrc, '.cm-composer__bar'), 'border'],
+			['.cm-dropzone', a20Body(compSrc, '.cm-dropzone'), 'border'],
+			['slider track (webkit)', a20Body(compSrc, 'input.cm-slider::-webkit-slider-runnable-track'), 'border'],
+			['slider track (moz)', a20Body(compSrc, 'input.cm-slider::-moz-range-track'), 'border'],
+			['.cm-chip--set', a20Body(compSrc, '.cm-chip--set'), 'border-color'],
+			['.cm-inline rest underline', a20Body(compSrc, '.cm-inline'), 'border-bottom'],
+			// The accent tag's edge has to be the 3:1 token AND a colour a
+			// reader can see: --accent-dim MEASURES 3.31:1 on the worst
+			// surface, so it clears 1.4.11 while being a rebrand of the
+			// edge back to the accent ramp. Pin the token by name.
+			['.cm-tag--accent', a20Body(compSrc, '.cm-tag--accent'), 'border-color'],
+			// The wrapper's own rule is (0,2,1) and outranks both the base
+			// field block and `.cm-select`, so a 3:1 token on those two
+			// never reaches a control that sits in a `.cm-field`. That is
+			// what the CSS lane harness MEASURED: every `.cm-field`
+			// control at 1.31:1 dark / 1.39:1 light while the bare
+			// controls beside them were correct.
+			['.cm-field control', a20Body(compSrc, '.cm-field select'), 'border'],
+		];
+		const bad = [];
+		for (const [label, body, prop] of targets) {
+			const m = new RegExp('(?:^|[;\\s])' + prop + ':\\s*[^;]*var\\((--[a-z0-9-]+)\\)').exec(body);
+			if (!m) { bad.push(`${label}: no ${prop} token`); continue; }
+			for (const theme of ['dark', 'light']) {
+				const edge = a20Tokens[theme][m[1]];
+				if (!edge) { bad.push(`${label}: ${m[1]} is not a palette token`); continue; }
+				for (const s of A20_SURFACES) {
+					const r = a20Ratio(edge, a20Tokens[theme][s]);
+					if (r < 3) bad.push(`${label} ${m[1]} on ${s} (${theme}) ${r.toFixed(2)}:1`);
+				}
+			}
+		}
+		assert(bad.length === 0, `control boundaries under WCAG 1.4.11 3:1: ${bad.join('; ')}`);
+		// 3:1 is the floor, not the design: the accent tag's edge is the
+		// same grey as every other control edge. --accent-dim MEASURES
+		// 3.31:1 on the worst surface, so a mutant that swaps the token
+		// for the ramp still clears the ratio above and reads as a pass.
+		assert(/border-color:\s*var\(--ink-faint\)/.test(a20Body(compSrc, '.cm-tag--accent')),
+			'the accent tag edge is back on the accent ramp; every control edge is --ink-faint');
+	});
+
+	check('a20: the base field block steps aside for .cm-inline__input, which keeps the 16px floor', () => {
+		// Every rule in the chain, not just the first: the fill/edge live in
+		// the second (the width rule), and a `:not()` added to one part only
+		// would leave the other two painting over the inline editor.
+		const sels = [/(?:^|\n)(input:not\(\[type='checkbox'\]\)[^{]*)\{[^}]*font-family/.exec(baseSrc),
+			/(?:^|\n)(input:not\(\[type='checkbox'\]\)[^{]*)\{[^}]*width:\s*100%/.exec(baseSrc)]
+			.filter(Boolean).map((m) => m[1]);
+		assert(sels.length === 2, `expected the field block and its width rule, found ${sels.length}`);
+		const sel = sels.join('\n');
+		assert(sel, 'base.css field block not found');
+		for (const part of sel.split(',')) {
+			assert(part.includes(':not(.cm-inline__input)'),
+				`the field block selector \`${part.trim()}\` does not exclude .cm-inline__input, so its border, fill and padding beat the inline editor's own (measured --line, 1.31:1)`);
+		}
+		const inp = (compSrc.match(/^\.cm-inline__input\s*\{([^}]*)\}/m) || [, ''])[1];
+		assert(/font-size:\s*max\(var\(--min-font\),\s*1rem\)/.test(inp),
+			'.cm-inline__input lost the 16px form-text floor the field block used to give it - iOS zooms on focus');
+	});
+
+	check('a20: a closed sidebar leaves the tab order, and its transition is a real easing', () => {
+		const panel = a20Body(compSrc, '.cm-sidebar__panel');
+		assert(!/ease-linear/.test(compSrc), '`ease-linear` is not a CSS easing; WebKit drops the whole transition');
+		assert(/transition:\s*width var\(--cm-t-slow\) var\(--cm-ease\)/.test(panel),
+			'the panel transition is not on the motion tokens');
+		assert(/visibility 0s/.test(panel), 'the panel does not transition visibility, so a hide cannot wait for the slide');
+		const mob = allAtRuleBodies(compSrc, '@media (max-width: 767px)');
+		const closed = /\.cm-sidebar:not\(\[data-mobile-open='true'\]\):not\(\[data-collapsible='none'\]\)\s*\.cm-sidebar__panel\s*\{([^}]*)\}/.exec(mob);
+		assert(closed && /visibility:\s*hidden/.test(closed[1]),
+			'the closed phone sheet is not visibility: hidden - its links stay in the tab order at x=-276');
+		assert(/transition-delay:\s*0s,\s*0s,\s*var\(--cm-t-slow\)/.test(closed[1]),
+			'the closed sheet hides at once instead of after the slide');
+		const desk = allAtRuleBodies(compSrc, '@media (min-width: 768px)');
+		assert(/\[data-collapsible='offcanvas'\]\[data-state='collapsed'\]\s*\.cm-sidebar__panel\s*\{[^}]*visibility:\s*hidden/.test(desk),
+			'a collapsed off-canvas panel stays in the tab order on desktop');
+		for (const sel of ['.cm-sidebar__grouplabel::after', '.cm-sidebar__rail::after']) {
+			assert(/transition:[^;]*var\(--cm-t\) var\(--cm-ease\)/.test(a20Body(compSrc, sel)),
+				`${sel} uses a timing literal`);
+		}
+	});
+
+	check('a20: the terminal anchors its jump-to-tail button', () => {
+		assert(/position:\s*relative/.test(a20Body(compSrc, '.cm-term')),
+			'.cm-term is static, so the absolute jump button floats over the first screen of the page');
+		assert(/z-index:\s*var\(--z-/.test(a20Body(compSrc, '.cm-term__jump-tail')),
+			'the jump button z-index is a literal');
+	});
+
+	check('a20: scroll-fade masks only while the scroll timeline drives it', () => {
+		assert(compSrc.includes('@property --sf-on { syntax: "<number>"; inherits: false; initial-value: 0; }'),
+			'--sf-on is not registered with initial 0');
+		const lens = (compSrc.match(/var\(--fade-size, min\(12%, 40px\)\) \* var\(--sf-[a-z]+-k, 1\)( \* var\(--sf-on, 0\))?\)/g) || []);
+		assert(lens.length === 16, `expected 16 fade lengths, found ${lens.length}`);
+		assert(lens.every((l) => l.includes('var(--sf-on, 0)')),
+			'a fade length is not gated on --sf-on: a table that fits (or one under reduced motion, at the scroll end) is masked');
+		assert(/@keyframes cm-sf \{ from \{ --sf-p: 0; --sf-on: 1; \} to \{ --sf-p: 1; --sf-on: 1; \} \}/.test(compSrc),
+			'the scroll animation does not switch --sf-on on');
+	});
+
+	check('a20: a .cm-prose-table inside .cm-prose stays a table', () => {
+		assert(ruleBodies(compSrc, '.cm-prose table').length === 0,
+			'a bare `.cm-prose table` rule (0,1,1) beats .cm-prose-table (0,1,0) and turns it into a block scroller');
+		assert(/display:\s*block/.test(a20Body(compSrc, '.cm-prose table:not(.cm-prose-table)')),
+			'a plain prose table no longer gets its own scrollport');
+	});
+
+	check('a20: a hint is a token grey that passes 4.5:1, not half-opacity ink', () => {
+		const body = a20Body(compSrc, '.cm-hint');
+		assert(!/opacity/.test(body), '.cm-hint still fades with opacity (measured 2.03-3.51:1)');
+		const m = /color:\s*var\((--[a-z-]+)\)/.exec(body);
+		assert(m, '.cm-hint has no token colour');
+		for (const theme of ['dark', 'light']) {
+			for (const s of A20_SURFACES) {
+				const r = a20Ratio(a20Tokens[theme][m[1]], a20Tokens[theme][s]);
+				assert(r >= 4.5, `.cm-hint ${m[1]} on ${s} (${theme}) is ${r.toFixed(2)}:1`);
+			}
+		}
+	});
+
+	check('a20: a find match carries a 3:1 underline, not only a 1.09:1 wash', () => {
+		// The plain rule only: the forced-colors override is
+		// `.cm-findbar__hit:not(--current)` and `!important`, and concatenating
+		// both bodies hid the real one behind a rule that cannot apply here.
+		const body = ruleBodies(compSrc, '.cm-findbar__hit').find((b) => !/!important/.test(b)) || '';
+		assert(body, 'no plain .cm-findbar__hit rule');
+		assert(/text-decoration-line:\s*underline/.test(body), 'a non-current hit has no underline');
+		assert(/text-decoration-color:\s*var\(--ink-(faint|dim)\)/.test(body),
+			'the hit underline is not a 3:1 grey');
+	});
+
+	check('a20: the danger menu item keeps its underline on hover and focus', () => {
+		for (const sel of ['.cm-dropdown__item--danger:hover', '.cm-dropdown__item--danger:focus-visible']) {
+			assert(/text-decoration:\s*underline/.test(a20Body(compSrc, sel)),
+				`${sel} does not restore the underline; the shared hover rule clears it at (0,2,0)`);
+		}
+	});
+
+	check('a20: active list rows and calendar ranges carry a mark, not a 1.05:1 fill', () => {
+		for (const sel of ['.cm-combobox__option', '.cm-mention__option']) {
+			assert(/border-inline-start:\s*2px solid transparent/.test(a20Body(compSrc, sel)),
+				`${sel} does not reserve the edge, so the active row would shift`);
+		}
+		assert(/border-inline-start-color:\s*var\(--ink\)/.test(a20Body(compSrc, '.cm-combobox__option.is-active')),
+			'the active combobox option has no edge');
+		assert(/border-inline-start-color:\s*var\(--ink\)/.test(a20Body(compSrc, ".cm-mention__option[aria-selected='true']")),
+			'the selected mention option has no edge');
+		assert(/border-block-end-color:\s*var\(--ink-faint\)/.test(a20Body(compSrc, ".cm-cal__day[data-in-range='true']")),
+			'an in-range day has no drawn mark (fill 1.01:1)');
+		const prev = a20Body(compSrc, ".cm-cal__day[data-preview='true']");
+		assert(/border-block-end-color:\s*var\(--ink-faint\)/.test(prev) && /border-block-end-style:\s*dashed/.test(prev),
+			'a preview day has no dashed mark');
+	});
+
+	check('a20: an invalid quiz item marks its choice frames', () => {
+		assert(/border-color:\s*var\(--tone,\s*var\(--ink-dim\)\)/.test(a20Body(compSrc, '.cm-quiz__item[data-invalid] .cm-quiz__choice')),
+			'an unanswered required item leaves its choices at --line-soft (1.16:1)');
+	});
+
+	check('a20: the composer frame shows focus with the ring, not a colour step', () => {
+		const f = a20Body(compSrc, '.cm-composer__bar:focus-within');
+		assert(/outline:\s*var\(--focus-width\) solid var\(--focus\)/.test(f),
+			'the bar rests at --ink-faint (= --focus), so a border colour change alone shows no focus');
+	});
+
+	check('a20: the forced-colors block covers every state the audit found erased', () => {
+		const body = forcedColorsBlocks(compSrc).map((b) => b.body).join('\n');
+		const need = [
+			".cm-toolbar__view[aria-pressed='true']", '.cm-combobox__option.is-active',
+			".cm-cal__day[data-in-range='true']", ".cm-cal__day[data-preview='true']",
+			'.cm-command .cm-command__item.is-active', '.cm-meter__seg,', '.cm-meter__seg + .cm-meter__seg',
+			".cm-mention__option[aria-selected='true']", '.cm-bubble--danger {',
+			".cm-msglist__reaction[aria-pressed='true']", '.cm-msglist__reaction--mine',
+			'.cm-navmenu__indicator::after', "th[aria-sort='ascending'] button.cm-table__sort::after",
+			'.cm-findbar__hit:not(.cm-findbar__hit--current)', '.cm-findbar__hit--current', '.cm-section--on', '.cm-spinner {',
+			'.cm-meter--faint .cm-meter__fill', '.cm-skeleton__line',
+			// The two the a20 audit added last that this list never named: a
+			// scroll-fade's mask fades system-coloured text toward
+			// transparent, and the switch's checked state was a fill and a
+			// transform and nothing else. (The calendar PREVIEW day is
+			// already named above, beside the range foot it shares.)
+			'.cm-scroll-fade,', '.cm-switch > input:checked ~ .cm-switch__track',
+		];
+		const missing = need.filter((n) => !body.includes(n));
+		assert(missing.length === 0, `not in the forced-colors block: ${missing.join(', ')}`);
+		// A selected state must be in BOTH halves: the Highlight rule paints
+		// it, the `:where(...) *` rule keeps its children readable on it. A
+		// name surviving in one half only reads as present to a substring scan.
+		// Strip the at-rule prelude first: `@media (...) {` is itself a
+		// `[^{}]+{` match, so the first "selector" read was the prelude and
+		// the real first entry (`.cm-tabs__tab[aria-selected='true']`) was
+		// swallowed into it - the check then failed on a state that IS covered.
+		const inner = body.slice(body.indexOf('{') + 1);
+		const hl = [...inner.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+			.filter((m) => /background-color:\s*Highlight/.test(m[2]) && !/:where\(/.test(m[1]))
+			.flatMap((m) => m[1].split(',').map((x) => x.trim()))
+			.filter((x) => x.startsWith('.'));
+		// `[\s\S]*?` not `[^)]*`: the selector list is preceded by a comment
+		// whose prose contains `)`, so a negated class stopped the match at the
+		// comment and the list read as one bogus entry - the check then failed
+		// for a reason that was not true. The rule must still END in the
+		// `:where(...) *` shape, so this is stricter, not looser.
+		const kids = (/:where\(([\s\S]*?)\)\s*\*\s*\{[^}]*HighlightText/.exec(body) || [, ''])[1]
+			.split(',').map((x) => x.trim())
+			.filter((x) => x.startsWith('.'));
+		for (const sel of [".cm-toolbar__view[aria-pressed='true']", '.cm-combobox__option.is-active',
+			'.cm-command .cm-command__item.is-active', ".cm-mention__option[aria-selected='true']",
+			".cm-msglist__reaction[aria-pressed='true']", '.cm-findbar__hit--current', '.cm-section--on']) {
+			assert(hl.includes(sel), `${sel} is not in the forced-colors Highlight rule`);
+			assert(kids.includes(sel), `${sel} is not in the forced-colors :where(...) * rule, so its children lose the selection colour`);
+		}
+		// The converse, which the list above cannot see: a selector in the
+		// Highlight rule but NOT in the children rule is a half-covered state -
+		// its own text is HighlightText on Highlight, but every child with its
+		// own colour is forced to CanvasText on it (MEASURED 1.53:1). Master
+		// left `.cm-btn[aria-pressed='true']` exactly there; the a20 pass adds
+		// it to the children rule, so no exemption list is needed.
+		const half = hl.filter((x) => !kids.includes(x));
+		assert(half.length === 0, `painted by the Highlight rule but absent from the children rule: ${half.join(', ')}`);
+		// And the whole Highlight list is covered, not just the seven named
+		// above: a new selected state added to one half fails here.
+		for (const sel of hl) assert(kids.includes(sel), `${sel} is painted but its children are not cleared`);
+	});
+
+	// The two VALUE probes in tests/verify-a20-css.py assert a computed
+	// value, not an off/on difference: the UA forces colours by itself, so a
+	// difference proves nothing about our rule. That only works if the
+	// declared value is the one the harness names, so read it here - a
+	// mutant that paints the wrong colour, or drops the mask reset, fails
+	// this check and the matching mutant in mutate-a20-css.mjs is caught.
+	check('a20: the forced-colors value probes read what the block declares', () => {
+		const css = read('src/styles/components.css');
+		// The LAST such rule: master has a base one at :7309 that paints the
+		// fill, and an unanchored regex reads that and never sees the
+		// forced-colors block at all.
+		const sw = [...css.matchAll(/\.cm-switch > input:checked ~ \.cm-switch__track \{([^}]*)\}/g)].pop();
+		assert(sw, '.cm-switch checked track has no forced-colors rule to read');
+		assert(/outline-color:\s*Highlight\s*;?/.test(sw[1]),
+			'the switch\'s checked outline is not Highlight, so verify-a20-css.py\'s value probe has nothing to assert');
+		const sf = /\.cm-scroll-fade,\s*\n\t\.cm-scroll-fade-x,\s*\n\t\.cm-scroll-fade-y \{([^}]*)\}/.exec(css);
+		assert(sf, 'the scroll-fade forced-colors rule is missing, so the mask is never cleared');
+		// The standard property must be a WHOLE declaration:
+		// `-webkit-mask-image` contains `mask-image` as a substring, so an
+		// unanchored pattern reads the prefixed reset and passes with the
+		// standard property gone.
+		assert(/(?:^|[\s;{])mask-image:\s*none\s*!important/.test(sf[1]),
+			'the scroll-fade forced-colors rule does not reset mask-image, so the fade survives into High Contrast');
+	});
+}
+
+/* ================= audit 2026-11-20, lane js: runtime behaviour =================
+   Every check below fails with its fix reverted (tests/mutate-a20-js.mjs).
+   Where the behaviour can be executed, the check RUNS the real runtime in a
+   fake DOM rather than reading its spelling; the WebKit half of each is in
+   tests/verify-a20-js.py. */
+console.log('\naudit 2026-11-20: runtime (lane js)');
+const a20js = read('src/js/cli-mono.js');
+const a20show = read('src/pages/[...family].astro');
+const a20readme = read('README.md');
+const a20comp = read('src/styles/components.css');
+
+// A fake element just rich enough for the binders under test. `q` maps a
+// selector to what querySelector(All) answers; `up` maps a selector to what
+// closest() answers. Listeners are recorded so a check can fire them.
+function a20El(tag, o = {}) {
+	const cls = new Set(o.cls || []);
+	const el = {
+		nodeType: 1, tagName: tag.toUpperCase(), attrs: { ...(o.attrs || {}) }, listeners: {},
+		style: {}, dataset: {}, hidden: false, value: o.value || '', checked: false, textContent: '',
+		children: [], isContentEditable: false,
+		classList: {
+			add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c),
+			toggle: (c, on) => { if (on === undefined) on = !cls.has(c); if (on) cls.add(c); else cls.delete(c); return on; },
+		},
+		getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+		setAttribute(k, v) { this.attrs[k] = String(v); },
+		removeAttribute(k) { delete this.attrs[k]; },
+		hasAttribute(k) { return k in this.attrs; },
+		addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+		removeEventListener() {},
+		dispatchEvent(e) { (this.listeners[e.type] || []).forEach((f) => f(e)); return true; },
+		fire(t, extra = {}) {
+			const ev = { type: t, target: this, defaultPrevented: false, ...extra };
+			ev.preventDefault = () => { ev.defaultPrevented = true; };
+			ev.stopPropagation = () => {};
+			(this.listeners[t] || []).slice().forEach((f) => f(ev));
+			return ev;
+		},
+		q: o.q || {},
+		querySelector(s) { const v = this.q[s]; return Array.isArray(v) ? (v[0] || null) : (v || null); },
+		querySelectorAll(s) { const v = this.q[s]; return Array.isArray(v) ? v : (v ? [v] : []); },
+		up: o.up || {},
+		closest(s) { return this.up[s] || null; },
+		matches() { return false; },
+		contains() { return false; },
+		focus() { a20Focus.el = this; },
+		getClientRects() { return [{}]; },
+		getBoundingClientRect() { return { top: 0, left: 0, width: 100, height: 20, right: 100, bottom: 20 }; },
+		appendChild(c) { this.children.push(c); return c; },
+		removeChild(c) { this.children.splice(this.children.indexOf(c), 1); return c; },
+		get firstChild() { return this.children[0] || null; },
+	};
+	return el;
+}
+const a20Focus = { el: null };
+
+// Boot the real runtime over a fake document. `all` maps a selector to the
+// elements document.querySelectorAll answers; every other selector is empty.
+function a20Boot(all = {}, byId = {}) {
+	const docL = {};
+	const doc = {
+		readyState: 'complete',
+		documentElement: a20El('html'),
+		body: a20El('body'),
+		querySelector: (s) => (all[s] || [])[0] || null,
+		querySelectorAll: (s) => all[s] || [],
+		getElementById: (id) => byId[id] || null,
+		addEventListener: (t, fn, opt) => { (docL[t] = docL[t] || []).push({ fn, capture: opt === true || !!(opt && opt.capture) }); },
+		removeEventListener() {},
+		createElement: (t) => a20El(t),
+		get activeElement() { return a20Focus.el; },
+	};
+	const win = {
+		addEventListener() {}, removeEventListener() {}, scrollY: 0, innerHeight: 800, innerWidth: 1280,
+		requestAnimationFrame: () => 0, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
+		getComputedStyle: () => ({ getPropertyValue: () => '' }),
+	};
+	class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }
+	const ctx = {
+		document: doc, window: win, CustomEvent, Event: CustomEvent,
+		getComputedStyle: win.getComputedStyle,
+		localStorage: { getItem: () => null, setItem() {} },
+		navigator: {}, module: { exports: {} }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
+		Date, Math, JSON, Array, Object, String, Number, Infinity,
+	};
+	ctx.globalThis = ctx;
+	vm.createContext(ctx);
+	vm.runInContext(a20js, ctx);
+	// Dispatch like the platform: capture listeners first, then bubble, one
+	// shared event. A handler that trips over the fake DOM is skipped, the
+	// way one throwing listener does not stop the next.
+	const fireDoc = (type, extra) => {
+		const ev = { type, defaultPrevented: false, ...extra };
+		ev.preventDefault = () => { ev.defaultPrevented = true; };
+		ev.stopPropagation = () => {};
+		const ls = docL[type] || [];
+		for (const l of ls.filter((x) => x.capture).concat(ls.filter((x) => !x.capture))) {
+			try { l.fn(ev); } catch (e) { /* the fake DOM, not the product */ }
+		}
+		return ev;
+	};
+	return { api: ctx.window.cliMono, fireDoc };
+}
+
+
+function a20Term() {
+	const toggle = a20El('button', { attrs: { 'data-cm-follow-toggle': '', 'aria-pressed': 'true' } });
+	const jump = a20El('button', { attrs: { 'data-cm-jump-tail': '' } });
+	const status = a20El('span');
+	const pre = a20El('pre');
+	const term = a20El('div', { cls: ['cm-term'], q: { '[data-cm-follow-toggle]': toggle, '[data-cm-jump-tail]': jump, '.cm-term__status': status } });
+	const body = a20El('div', { attrs: { 'data-cm-term-body': '' }, cls: ['cm-term__body', 'cm-term__body--following'], q: { pre }, up: { '.cm-term': term } });
+	// A clamped scroll offset, like the platform's: 1000 tall in a 400 box.
+	let top = 0;
+	Object.defineProperty(body, 'scrollHeight', { get: () => 1000 });
+	Object.defineProperty(body, 'clientHeight', { get: () => 400 });
+	Object.defineProperty(body, 'scrollTop', { get: () => top, set: (v) => { top = Math.max(0, Math.min(600, v)); } });
+	body.scrollTo = (o) => { body.scrollTop = o.top; };
+	const events = [];
+	term.dispatchEvent = (e) => { events.push(e.detail && e.detail.following); return true; };
+	return { toggle, status, body, events };
+}
+
+check('a20 js: cm-term follow is paused only by the reader, never by its own or a layout scroll', () => {
+	const t = a20Term();
+	const { api } = a20Boot({ '[data-cm-term-body]': [t.body] });
+	assert(t.toggle.getAttribute('aria-pressed') === 'true', 'follow is not on after boot');
+	assert(t.body.scrollTop === 600, 'boot did not put the body at the tail: ' + t.body.scrollTop);
+	// No input: a script or layout moves the offset.
+	t.body.scrollTop = 0;
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'true' && t.events.indexOf(false) === -1,
+		'a scroll nobody made paused follow (this is how it paused itself on load and on every termAppend)');
+	assert(t.body.scrollTop === 600, 'follow did not put the body back at the tail after a layout scroll');
+	api.termAppend('[INFO] appended', 'info');
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'true', 'termAppend while following paused follow');
+	// The reader scrolls up.
+	t.body.fire('wheel');
+	t.body.scrollTop = 100;
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'false' && /paused/i.test(t.status.textContent),
+		'the reader scrolling up did not pause follow');
+	// ...and back down to the bottom.
+	t.body.fire('wheel');
+	t.body.scrollTop = 600;
+	t.body.fire('scroll');
+	assert(t.toggle.getAttribute('aria-pressed') === 'true', 'scrolling back to the bottom did not re-engage follow');
+});
+
+check('a20 js: the cm-term binder guards on data-cm-term-bound', () => {
+	const t = a20Term();
+	const { api } = a20Boot({ '[data-cm-term-body]': [t.body] });
+	api.init(); api.init();
+	assert(t.body.getAttribute('data-cm-term-bound') === '1', 'the body carries no data-cm-term-bound');
+	assert((t.body.listeners.scroll || []).length === 1, 'three init() passes bound ' + (t.body.listeners.scroll || []).length + ' scroll listeners');
+	const f = a20js.slice(a20js.indexOf('function initTermFollow'), a20js.indexOf('/* ---------- measure specimen readout'));
+	assert(!/__cmTermArmed/.test(f), 'the binder still guards on the __cmTermArmed expando');
+});
+
+check('a20 js: the cm-term body is a scroll box whether or not it is following, and never scrolls smoothly', () => {
+	const rules = [...a20comp.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.filter((m) => /\.cm-term__body/.test(m[1]));
+	const box = rules.find((m) => m[1].split(',').some((s) => /\.cm-term__body/.test(s) && /\[data-cm-term-body\]/.test(s) && !/--following/.test(s))
+		&& /overflow-y:\s*auto/.test(m[2]) && /max-height:/.test(m[2]));
+	assert(box, 'no rule keys the scroll box on [data-cm-term-body] alone, so a paused body grows to its full height and there is no bottom to scroll back to');
+	assert(!rules.some((m) => /scroll-behavior:\s*smooth/.test(m[2])),
+		'a cm-term__body rule scrolls smoothly; an animated jump is a run of scroll events short of the tail');
+});
+
+
+// ---- navmenu
+
+check('a20 js: ArrowDown on an open navmenu word moves focus into its panel', () => {
+	const link = a20El('a', { attrs: { role: 'menuitem', href: '#x' } });
+	const panel = a20El('div', { attrs: { role: 'menu' }, q: { '[role^="menuitem"], .cm-dropdown__item': [link] } });
+	link.up['.cm-dropdown__menu[popover], .cm-popover[popover]'] = panel;
+	const bar = a20El('nav', { attrs: { 'data-cm-navmenu': '' } });
+	const word = a20El('button', { attrs: { 'aria-expanded': 'true', 'aria-haspopup': 'true', popovertarget: 'p1' } });
+	const other = a20El('button', { attrs: { 'aria-expanded': 'false', popovertarget: 'p2' } });
+	for (const w of [word, other]) w.up = { '.cm-navmenu__trigger': w, '[data-cm-navmenu]': bar };
+	bar.q = { '.cm-navmenu__trigger': [word, other], '.cm-navmenu__trigger[aria-expanded="true"]': [word] };
+	const { fireDoc } = a20Boot({}, { p1: panel });
+	a20Focus.el = word;
+	const ev = fireDoc('keydown', { key: 'ArrowDown', target: word });
+	assert(a20Focus.el === link, 'focus stayed on the word; the into branch never ran');
+	assert(ev.defaultPrevented, 'the key that moved focus into the panel was left to scroll the page');
+	// One press, one step: a key the panel already took is not walked again.
+	a20Focus.el = word;
+	fireDoc('keydown', { key: 'ArrowDown', target: word, defaultPrevented: true });
+	assert(a20Focus.el === word, 'the bar walked a key the panel had already handled (two moves for one press)');
+});
+
+
+check('a20 js: a sub-bar inside a role=menu panel is a group of menuitems, not a navigation landmark', () => {
+	for (const [where, src] of [['the showcase', a20show], ['the README', a20readme]]) {
+		const sub = /<div class="cm-navmenu cm-navmenu--sub"[^>]*>/.exec(src);
+		assert(sub, where + ' has no sub-bar');
+		assert(/role="group"/.test(sub[0]) && !/role="navigation"/.test(sub[0]),
+			where + ': the nested root inside the menu panel must be role="group" (a menu owns only items and groups; axe aria-required-children)');
+	}
+	const at = a20show.indexOf('id="nav-product"');
+	const panel = a20show.slice(at, a20show.indexOf('id="nav-sub-viewport"', at));
+	assert(!/role="navigation"/.test(panel), 'the product panel still holds a navigation landmark');
+	const words = panel.match(/<button[^>]*class="cm-navmenu__trigger"[^>]*>/g) || [];
+	assert(words.length >= 2 && words.every((w) => /role="menuitem"/.test(w)),
+		'the sub-bar words are not menuitems, so the panel arrow walk never reaches them');
+	const rmSub = a20readme.slice(a20readme.indexOf('### Navigation menu submenu'));
+	assert(/<button class="cm-navmenu__trigger" role="menuitem"/.test(rmSub), 'the README sub-bar word is not a menuitem');
+});
+
+
+check('a20 js: the navmenu binder guards on data-cm-navmenu-bound', () => {
+	const f = a20js.slice(a20js.indexOf('function cmInitNavmenu(root)'), a20js.indexOf('/* ---------- navigation menu: the submenu path'));
+	assert(/if \(bar\.getAttribute\('data-cm-navmenu-bound'\)\)/.test(f) && /bar\.setAttribute\('data-cm-navmenu-bound', '1'\)/.test(f),
+		'cmInitNavmenu does not guard on, and set, data-cm-navmenu-bound');
+	assert(!/__cmNavSpied/.test(f), 'cmInitNavmenu still guards on the __cmNavSpied expando');
+});
+
+// ---- quiz
+
+check('a20 js: cm-quiz letter shortcuts stand down while the reader types, and the binder guards on data-cm-quiz-bound', () => {
+	const radio = a20El('input', { attrs: { type: 'radio' } });
+	const text = a20El('input', { attrs: { type: 'text' }, cls: ['cm-quiz__input'] });
+	const item = a20El('fieldset', { cls: ['cm-quiz__item'], q: {
+		'.cm-quiz__choice[data-shortcut="b"] input': radio,
+		'input[type=radio], input[type=checkbox], .cm-quiz__input': [radio, text],
+		'input[type=radio], input[type=checkbox]': [radio],
+		'.cm-quiz__input': text,
+	} });
+	const form = a20El('form', { attrs: { 'data-cm-quiz': '' }, q: { '.cm-quiz__item': [item] } });
+	const { api } = a20Boot({ '[data-cm-quiz]': [form] });
+	api.init();
+	assert(form.getAttribute('data-cm-quiz-bound') === '1', 'the form carries no data-cm-quiz-bound');
+	assert((form.listeners.keydown || []).length === 1, 'two init() passes bound ' + (form.listeners.keydown || []).length + ' keydown listeners');
+	form.fire('keydown', { key: 'b', target: text });
+	assert(radio.checked === false, 'typing "b" in the free answer ticked the "b" choice');
+	const ta = a20El('textarea');
+	form.fire('keydown', { key: 'b', target: ta });
+	assert(radio.checked === false, 'typing "b" in a textarea ticked the "b" choice');
+	form.fire('keydown', { key: 'b', target: radio, isComposing: true });
+	assert(radio.checked === false, 'a keydown mid-composition ticked a choice');
+	form.fire('keydown', { key: 'b', target: radio });
+	assert(radio.checked === true, 'control: the shortcut no longer works on a choice at all');
+});
+
+// ---- data table
+
+check('a20 js: the data table empty row clears its hidden attribute when nothing matches', () => {
+	const f = a20js.slice(a20js.indexOf("var empty = table.querySelector('[data-cm-empty]');"));
+	assert(/if \(empty\) empty\.hidden = matched\.length > 0;/.test(f.slice(0, 800)),
+		'the refresh only writes style.display, and the shipped `hidden` keeps the "no results" row at display:none');
+	assert(/<tr data-cm-empty hidden>/.test(a20show), 'control: the specimen no longer ships the row hidden, so this check proves nothing');
+});
+
+// ---- search clear
+
+check('a20 js: the search clear button follows the value', () => {
+	const btn = a20El('button', { cls: ['cm-search__clear'] });
+	const box = a20El('div', { cls: ['cm-search'], q: { '.cm-search__clear': btn } });
+	const input = a20El('input', { cls: ['cm-search__input'], up: { '.cm-search': box } });
+	const { fireDoc } = a20Boot();
+	input.value = 'abc';
+	fireDoc('input', { target: input });
+	assert(btn.hidden === false, 'typing into the field did not show the clear button');
+	input.value = '';
+	fireDoc('input', { target: input });
+	assert(btn.hidden === true, 'emptying the field did not hide the clear button');
+	const s = read('src/astro/Search.astro');
+	assert(/hidden=\{!hasValue\}/.test(s), 'Search.astro does not render the button hidden on an empty field');
+	assert(!/mounted by the\s+\*?\s*runtime only when there is a value/.test(s), 'Search.astro still claims the runtime mounts the button');
+	assert(/\.cm-search__clear\[hidden\]\s*\{\s*display:\s*none;\s*\}/.test(a20comp),
+		'no .cm-search__clear[hidden] rule; the button\'s own display beats the UA [hidden]');
+});
+
+// ---- datepicker
+
+check('a20 js: a popover holding a calendar opens on the roving day, not on its first button', () => {
+	const f = a20js.slice(a20js.indexOf('function onPopoverToggle(e)'));
+	const head = f.slice(0, f.indexOf('} else {'));
+	assert(/var calDay = menu\.querySelector\('\[data-cm-cal\] \.cm-cal__day\[tabindex="0"\]'\);/.test(head),
+		'the open path never looks for the calendar\'s roving day');
+	assert(/var first = calDay \|\| menuItems\(menu\)\[0\]/.test(head),
+		'the roving day is not the first choice for focus on open, so a datepicker opens on "previous month"');
+});
+
+
+check('a20 js: Escape on a day inside an open datepicker is left to the popover', () => {
+	const f = a20js.slice(a20js.indexOf('function onCalKey(e)'));
+	const esc = f.slice(f.indexOf("else if (e.key === 'Escape') {"), f.indexOf('e.preventDefault();', f.indexOf("else if (e.key === 'Escape') {")));
+	assert(/var host = cal\.closest\('\[popover\]'\);\s*if \(host && host\.matches\(':popover-open'\)\) return;/.test(esc),
+		'the grid takes Escape before the popover sees it; with focus on a day the datepicker can no longer be closed from the keyboard');
+});
+
+// ---- scroller
+
+check('a20 js: the scroller binder guards on data-cm-scroller-bound', () => {
+	const f = a20js.slice(a20js.indexOf('function cmInitScroller(root)'));
+	const head = f.slice(0, 600);
+	assert(/if \(frame\.getAttribute\('data-cm-scroller-bound'\)\) return;/.test(head) &&
+		/frame\.setAttribute\('data-cm-scroller-bound', '1'\);/.test(head),
+		'cmInitScroller does not guard on, and set, data-cm-scroller-bound');
+});
+
+// ---- command palette
+
+check('a20 js: the palette list is a focusable div listbox of div groups named by their heading', () => {
+	const at = a20show.indexOf('id="cmd-demo"');
+	const dlg = a20show.slice(at, a20show.indexOf('</dialog>', at));
+	const list = /<(\w+) class="cm-command__list"([^>]*)>/.exec(dlg);
+	assert(list && list[1] === 'div' && /role="listbox"/.test(list[2]) && /tabindex="0"/.test(list[2]),
+		'the list is not a focusable div[role=listbox]: ' + (list && list[0]));
+	assert(!/<li\b/.test(dlg) && !/<ul\b/.test(dlg), 'the palette still uses ul/li; group is not a role an li may take (axe aria-allowed-role)');
+	const groups = dlg.match(/<div class="cm-command__group"[^>]*>/g) || [];
+	assert(groups.length >= 2 && groups.every((g) => /role="group"/.test(g)), 'the groups are not div[role=group]');
+	for (const g of groups) {
+		const id = /aria-labelledby="([^"]+)"/.exec(g);
+		assert(id && dlg.includes('id="' + id[1] + '"'), 'a group is not named by its heading: ' + g);
+	}
+	const f = a20js.slice(a20js.indexOf('function cmInitCommand(root)'));
+	assert(/if \(listbox\) listbox\.setAttribute\('aria-activedescendant', el\.id\);/.test(f.slice(0, 3000)),
+		'the active row is not published on the listbox, so a focused list announces nothing');
+	assert(/<div class="cm-command__list" role="listbox"/.test(a20readme), 'the README palette markup is not the div listbox');
+});
+
+
+/* ============================================================ audit 2026-11-20, lane markup
+   Semantics and ARIA in the showcase, the Astro wrappers and the README.
+   Each check names the defect the audit measured (axe rule in brackets)
+   and fails when that fix is reverted. tests/mutate-a20-markup.mjs proves
+   it; tests/verify-a20-markup.py runs axe on the built pages in WebKit. */
+{
+	const SHOW = read('src/pages/[...family].astro');
+	const RM = read('README.md');
+	const CSS = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	// The source of one showcase section: from its id to the next <section.
+	// The body is taken from the section's own opening tag, not from after
+	// the id: an inline style or a class before the id is part of the
+	// element under test, and starting after it hid a <main> there.
+	const sec = (id) => {
+		const at = SHOW.indexOf(`id="${id}"`);
+		assert(at >= 0, `the showcase has no #${id} section`);
+		const open = SHOW.lastIndexOf('<section', at);
+		assert(open >= 0, `#${id} has no <section> opening tag before its id`);
+		const body = SHOW.indexOf('>', at) + 1;
+		// The next SIBLING section, not the next <section> string: the
+		// sidebar specimen contains an <aside> whose comment mentions the
+		// word, and a plain indexOf ended the slice inside that comment -
+		// the check then read the comment as markup.
+		const end = SHOW.indexOf('<section', body);
+		// Comments are stripped: the sidebar specimen's own comment says
+		// "not a <main>", and a check that reads comment prose as markup
+		// fails on the sentence that documents the fix.
+		return SHOW.slice(open, end < 0 ? undefined : end)
+			.replace(/<!--[\s\S]*?-->/g, '');
+	};
+	// One README section: from its heading to the next heading of any level <= 3.
+	const rmSec = (heading) => {
+		const at = RM.indexOf(heading);
+		assert(at >= 0, `the README has no "${heading}" section`);
+		const rest = RM.slice(at + heading.length);
+		const end = rest.search(/\n#{2,3} /);
+		return rest.slice(0, end < 0 ? undefined : end);
+	};
+	const built = (fam) => {
+		const f = join(root, `dist/f/${fam}/index.html`);
+		return existsSync(f) ? readFileSync(f, 'utf8') : '';
+	};
+
+	check('a20 markup: the guide is a table of rows, not a grid without rows [aria-required-children]', () => {
+		const g = sec('guide');
+		const open = /<div class="cm-guide"[^>]*>/.exec(g);
+		assert(open, 'no .cm-guide in #guide');
+		assert(/role="table"/.test(open[0]), `the guide must be role="table" (a grid promises cell arrow keys it does not have): ${open[0]}`);
+		assert(!/role="(grid|gridcell)"/.test(g), 'the guide still uses grid / gridcell roles');
+		const rows = (g.match(/<div class="cm-guide__row" role="row">/g) || []).length;
+		const heads = (g.match(/role="rowheader"/g) || []).length;
+		assert(rows === 4 && heads === 4, `every channel must be a role="row" holding its rowheader: ${rows} rows, ${heads} rowheaders`);
+		const progs = (g.match(/class="cm-guide__program[^"]*"[^>]*>/g) || []);
+		assert(progs.length >= 2 && progs.every((p) => /role="cell"/.test(p)), 'every programme must be role="cell"');
+		assert(/(^|[},])\s*\.cm-guide__row\s*\{\s*display:\s*contents;\s*\}/m.test(CSS),
+			'.cm-guide__row must be display: contents, or every channel becomes its own grid and the time columns stop lining up');
+	});
+
+	check('a20 markup: the programme on air is announced as now, not only filled', () => {
+		const g = sec('guide');
+		const now = g.match(/<div class="cm-guide__program cm-guide__program--now"[^>]*>[^<]*<span class="cm-sr-only">[^<]*<\/span><\/div>/g) || [];
+		const all = (g.match(/cm-guide__program--now/g) || []).length;
+		assert(all >= 1 && now.length === all, `every --now programme must carry a visually hidden "on now" (${now.length} of ${all})`);
+		assert(now.every((n) => /aria-current="time"/.test(n)), 'every --now programme must carry aria-current="time"');
+	});
+
+	check('a20 markup: the guide is one tab stop, so its arrow-key claim is true [scrollable-region-focusable]', () => {
+		const open = /<div class="cm-guide"[^>]*>/.exec(sec('guide'))[0];
+		assert(/tabindex="0"/.test(open) && /aria-label="/.test(open), 'the guide scroll box must be tabindex="0" with an aria-label');
+		const r = rmSec('### Guide grid — `cm-guide`');
+		const rOpen = /<div class="cm-guide"[^>]*>/.exec(r);
+		assert(rOpen && /role="table"/.test(rOpen[0]) && /tabindex="0"/.test(rOpen[0]),
+			'the README guide markup must ship role="table" and tabindex="0"');
+		assert(/role="row"/.test(r) && /aria-current="time"/.test(r) && !/role="grid"/.test(r),
+			'the README guide markup must ship the row wrapper and aria-current, and no grid role');
+	});
+
+	check('a20 markup: every switch has a name [label]', () => {
+		const s = sec('switch');
+		const inputs = s.match(/<label class="cm-switch">\s*<input[^>]*>/g) || [];
+		assert(inputs.length >= 2, `#switch renders ${inputs.length} switches`);
+		for (const i of inputs) {
+			const id = /aria-labelledby="([^"]+)"/.exec(i);
+			assert(id, `a switch has no aria-labelledby, so it is an unnamed checkbox: ${i.replace(/\s+/g, ' ')}`);
+			assert(new RegExp(`id="${id[1]}"`).test(s), `aria-labelledby="${id[1]}" points at nothing`);
+		}
+		const r = rmSec('### Switch — `.cm-switch`');
+		assert(/<label class="cm-switch">[\s\S]*?aria-labelledby="sw-ws-name"/.test(r) && /id="sw-ws-name"/.test(r),
+			'the README Switch section must show the aria-labelledby pattern');
+	});
+
+	check('a20 markup: a trace step says its state in words, not only in a hidden glyph', () => {
+		/* The steps are <TraceStep> output now, so read the BUILT page: the
+		   specimen's own markup is one wrapper call, and the state word is
+		   emitted by the component. The source check below still guards the
+		   README pattern, which is hand-typed. */
+		const t = builtHtml();
+		const items = [...t.matchAll(/<div class="cm-trace__item(?: (is-[a-z]+))?">([\s\S]*?)<(?:p|span) class="cm-trace__title">(<span class="cm-sr-only">[^<]*<\/span>)?/g)];
+		assert(items.length > 0, 'the trace section renders no steps to check');
+		// The specimen may be hand-typed or the <TraceStep> wrapper's output;
+		// what matters is that every step on the page carries the word.
+		const bare = [...t.matchAll(/<div class="cm-trace__item(?: is-[a-z]+)?"/g)].length;
+		assert(items.length === bare, `${bare - items.length} of ${bare} steps have no title to read a state word from`);
+		assert(items.length >= 5, `found ${items.length} trace steps`);
+		const word = { 'is-done': 'done', 'is-running': 'running', 'is-error': 'failed', '': 'not started' };
+		for (const m of items) {
+			const want = word[m[1] || ''];
+			assert(m[3] === `<span class="cm-sr-only">${want}: </span>`,
+				`a ${m[1] || 'idle'} step does not start its title with a hidden "${want}:" (got ${m[3] || 'nothing'})`);
+		}
+		assert(/<span class="cm-trace__title"><span class="cm-sr-only">done: <\/span>/.test(rmSec('### Trace — `.cm-trace`')),
+			'the README trace pattern must carry the state word');
+		/* The built page proves the specimen; the MAP proves the component.
+		   A step's word comes from TraceStep.astro's STATE_WORD, so a map
+		   that loses a state (or maps it to an empty string) is the same
+		   defect one level up, and the built page would still pass. */
+		const ts = read('src/astro/TraceStep.astro');
+		for (const [state, want] of [['running', 'running'], ['done', 'done'], ['error', 'failed'], ['idle', 'not started']])
+			assert(new RegExp(`${state}: '[^']*${want}[^']*'`).test(ts),
+				`TraceStep.astro's STATE_WORD has no "${want}" for the ${state} state`);
+	});
+
+	check('a20 markup: <Kv link> renders a valid list: the link is inside the dt [definition-list, dlitem]', () => {
+		const k = read('src/astro/Kv.astro');
+		assert(/<dt><a href=\{e\.href\}>\{e\.term\}<\/a><\/dt>\s*<dd>\{e\.value\}<\/dd>/.test(k),
+			'Kv.astro link mode must render <dt><a>term</a></dt><dd>value</dd>');
+		assert(!/<a href=\{e\.href\}>\s*<dt>/.test(k), 'Kv.astro link mode wraps the dt/dd pair in an <a> again');
+		const r = RM.slice(RM.indexOf('A key/value row that is **one big link**'));
+		assert(/<div><dt><a href="\/work">role<\/a><\/dt><dd>engineer<\/dd><\/div>/.test(r.slice(0, 1500)),
+			'the README kv-link markup must put the link in the dt');
+	});
+
+	check('a20 markup: every scroll box in the showcase is reachable and named [scrollable-region-focusable]', () => {
+		const boxes = [
+			...sec('scrollarea').matchAll(/<div class="cm-scrollarea"[^>]*>/g),
+			...sec('utilities').matchAll(/<div class="cm-scroll(?:area|-fade)[^"]*"[^>]*>/g),
+		].map((m) => m[0]);
+		assert(boxes.length >= 13, `found ${boxes.length} scroll boxes`);
+		for (const b of boxes) {
+			assert(/tabindex="0"/.test(b) && /role="region"/.test(b) && /aria-label="[^"]+"/.test(b),
+				`a scroll box is not tabindex="0" role="region" aria-label: ${b.slice(0, 120)}`);
+		}
+		const r = RM.slice(RM.indexOf('**A scroll box a keyboard can reach.**') - 400);
+		assert(/<div class="cm-scrollarea" tabindex="0" role="region" aria-label="Hosts"/.test(r.slice(0, 700)),
+			'the README scroll area markup must ship tabindex, role and name');
+		assert(/<div class="cm-scrollarea cm-scroll-fade" tabindex="0" role="region"/.test(rmSec('#### Utilities: scroll-fade + shimmer')),
+			'the README scroll-fade section must show a reachable scrollport');
+	});
+
+	check('a20 markup: a long <pre> and the follow log are reachable by keyboard [scrollable-region-focusable]', () => {
+		for (const [needle, what] of [
+			['<pre tabindex="0" role="region" aria-label="code: layout tokens">', 'the prose layout-token pre'],
+			['<pre tabindex="0" role="region" aria-label="chart markup">{CHART_SNIPPET}', 'the chart snippet pre'],
+			['<pre tabindex="0" role="region" aria-label="code: send a read receipt">', 'the message-list receipt pre'],
+			['<pre tabindex="0" role="region" aria-label="README.md"># oem-ui', 'the README pre'],
+			['data-cm-term-body tabindex="0" role="region" aria-label="pipeline.log"', 'the follow log body'],
+		]) assert(SHOW.includes(needle), `${what} is not tabindex="0" role="region" with a name`);
+		assert(/<pre tabindex="0" role="region" aria-label="install script">/.test(RM),
+			'the README must show the attributes a long pre takes');
+	});
+
+	check('a20 markup: the follow log puts no whitespace between its block lines', () => {
+		const t = sec('term');
+		const at = t.indexOf('data-cm-term-body');
+		const pre = t.slice(t.indexOf('<pre>', at), t.indexOf('</pre>', at));
+		const lines = pre.match(/<span class="cm-term__line[^"]*">/g) || [];
+		assert(lines.length >= 15, `the follow log has ${lines.length} lines; it must overflow its 25rem box to prove follow mode`);
+		assert(!/<\/span>\s+<span/.test(pre) && !/<pre>\s+</.test(pre),
+			'source whitespace between .cm-term__line blocks renders as blank rows inside a <pre>');
+		assert(/<pre><span class="cm-term__line cm-term__line--info">\[INFO\] Starting pipeline<\/span\n\s*><span/.test(rmSec('### Terminal follow mode — `cm-term`')),
+			'the README follow-log markup must break lines inside the closing tag');
+	});
+
+	check('a20 markup: the dropzone is named by the words it shows [label-content-name-mismatch]', () => {
+		// Named by its content: an aria-label replaced the visible title, and
+		// aria-labelledby on the title alone still fails axe's rule, because
+		// the zone's visible text is ALL of its text (measured in WebKit).
+		const d = sec('dropzone');
+		const zones = d.match(/<div class="cm-dropzone[^"]*" role="button"[^>]*>/g) || [];
+		assert(zones.length === 5, `found ${zones.length} dropzones`);
+		for (const z of zones) {
+			assert(!/aria-label(ledby)?=/.test(z), `a dropzone overrides the name its visible text gives it: ${z}`);
+		}
+		const r = rmSec('### The drop target — `.cm-dropzone`');
+		const rz = /<div class="cm-dropzone" role="button"[^>]*>/.exec(r);
+		assert(rz && !/aria-label/.test(rz[0]) && /\*\*Give the zone no `aria-label`/.test(r),
+			'the README dropzone markup must leave the zone named by its content, and say why');
+	});
+
+
+	check('a20 markup: the disconnected bell says the count it paints [label-content-name-mismatch]', () => {
+		const b = /<button class="cm-bell cm-bell--off"[^>]*aria-label="([^"]+)"[^>]*>[\s\S]*?<span class="cm-bell__count"[^>]*>([^<]+)<\/span>/.exec(SHOW);
+		assert(b, 'no disconnected bell with a count');
+		assert(b[1].includes(b[2]), `the bell's label "${b[1]}" does not contain the visible "${b[2]}"`);
+	});
+
+	check('a20 markup: <Tabs> builds its ids from a per-widget prefix', () => {
+		const t = read('src/astro/Tabs.astro');
+		assert(/\bid\?: string;/.test(t), 'Tabs.astro has no id prop');
+		for (const a of ['id={`${uid}-tab-${i}`}', 'aria-controls={`${uid}-panel-${i}`}', 'id={`${uid}-panel-${i}`}', 'aria-labelledby={`${uid}-tab-${i}`}'])
+			assert(t.includes(a), `Tabs.astro does not emit ${a}`);
+		assert(/const uid = id \?\? `cm-tabs-\$\{seq\.__cmTabsSeq\}`;/.test(t), 'Tabs.astro has no generated prefix when id is omitted');
+		const b = builtHtml();
+		if (!b) return;
+		const ids = [...b.matchAll(/<button[^>]*class="cm-tabs__tab"[^>]*>/g)].map((m) => (/\sid="([^"]+)"/.exec(m[0]) || [])[1]).filter(Boolean);
+		assert(new Set(ids).size === ids.length, `two tabs on the built page share an id: ${ids.join(' ')}`);
+		assert(!ids.includes('tab-0'), 'the wrapper still emits the bare tab-0 id');
+	});
+
+	check('a20 markup: <Dialog variant="alert"> is an alertdialog on the built page', () => {
+		const b = built('panels');
+		if (!b) return;
+		const d = /<dialog[^>]*class="cm-dialog cm-dialog--alert"[^>]*>/.exec(b);
+		assert(d, 'no alert dialog on the panels page');
+		assert(/role="alertdialog"/.test(d[0]), `the alert variant renders ${d[0]}`);
+		/* The sheet is the non-alert variant, so it must be role="dialog" and
+		   never alertdialog: the two are different promises to a screen
+		   reader (browse vs answer). Checked on the class order the
+		   component actually emits, and on every sheet on the page. */
+		const sheets = [...b.matchAll(/<dialog[^>]*class="[^"]*cm-dialog--sheet[^"]*"[^>]*>/g)].map((m) => m[0]);
+		assert(sheets.length > 0, 'no sheet dialog on the panels page');
+		for (const t of sheets)
+			assert(/role="dialog"/.test(t) && !/role="alertdialog"/.test(t),
+				`a sheet dialog must stay role="dialog": ${t.slice(0, 90)}`);
+	});
+
+	check('a20 markup: <DataTable> sortable columns are real sort controls', () => {
+		const d = read('src/astro/DataTable.astro');
+		assert(/aria-sort="none"/.test(d) && /<button type="button" class="cm-table__sort">\{c\.label\}<\/button>/.test(d),
+			'DataTable.astro does not render aria-sort and a button.cm-table__sort for a sortable column');
+		assert(/data-cm-sort=\{sortable \? '' : undefined\}/.test(d), 'DataTable.astro does not opt a sortable table into data-cm-sort');
+		assert((d.match(/scope="col"/g) || []).length >= 2, 'DataTable.astro headers are not scope="col"');
+		assert(!/cm-table__th--sortable/.test(d + CSS), 'the decorative sortable arrow is back');
+		const b = built('tables');
+		if (!b) return;
+		// Whitespace-tolerant: the built HTML is pretty-printed, so the
+		// exact spelling of the original one-liner depends on the printer.
+		// Every class, the scope, the sort state and the real button are
+		// still required, in that order, inside one th.
+		assert(/<th\s+scope="col"\s+class="cm-table__th cm-table__th--left cm-table__sortcol"\s+aria-sort="none"\s*>\s*<button type="button" class="cm-table__sort">name<\/button>\s*<\/th>/.test(b),
+			'the built DataTable does not render the sortable header');
+	});
+
+	check('a20 markup: <DataTable> renders per-row cell content from a function slot', () => {
+		const d = read('src/astro/DataTable.astro');
+		assert(/Astro\.slots\.render\('default', \[r, c\.key\]\)/.test(d), 'DataTable.astro does not call the default slot per row');
+		assert(!/<slot name=\{c\.key\} row=\{r\} \/>/.test(d), 'DataTable.astro is back to a slot that cannot receive the row');
+		const b = built('tables');
+		if (!b) return;
+		assert(b.includes('<code>12 kb</code>') && b.includes('<code>4 kb</code>'),
+			'the built DataTable does not render a different cell per row from the function slot');
+	});
+
+	check('a20 markup: the header brand is named by the brand it shows [label-content-name-mismatch]', () => {
+		const h = read('src/astro/Header.astro');
+		const a = /<a href=\{homeHref\} class="cm-header__brand"[^>]*>/.exec(h);
+		assert(a && !/aria-label/.test(a[0]), `the brand link replaces its visible name: ${a && a[0]}`);
+		assert(/<span class="cm-header__name">\{brand\}<\/span><span class="cm-sr-only">, home<\/span>/.test(h),
+			'the brand link lost the hidden ", home"');
+	});
+
+	check('a20 markup: the sidebar specimen nests no second <main> [landmark-main-is-top-level]', () => {
+		const s = sec('sidebar');
+		assert(!/<main\b/.test(s), 'the sidebar inset specimen is a <main> inside the page <main>');
+		assert(/<div class="cm-sidebar__inset">/.test(s), 'the sidebar inset specimen is missing');
+	});
+
+	check('a20 markup: a listitem row always sits in a list [aria-required-parent]', () => {
+		const re = /<div class="cm-spec"([^>]*)>([\s\S]*?)(?=<div class="cm-spec"|<\/section>)/g;
+		let n = 0;
+		for (const m of SHOW.matchAll(re)) {
+			if (!/role="listitem"/.test(m[2].split(/<h3\b/)[0])) continue;
+			n++;
+			assert(/role="list"/.test(m[1]), `a .cm-spec holding role="listitem" rows has no role="list": <div class="cm-spec"${m[1]}>`);
+		}
+		assert(n >= 2, `found ${n} listitem specs`);
+	});
+
+	check('a20 markup: the message-list file card keeps its visible name [label-content-name-mismatch]', () => {
+		const f = /<a class="cm-msglist__file"[^>]*>\s*<span class="cm-msglist__filetitle">([\s\S]*?)<\/span>\s*<span/.exec(SHOW);
+		assert(f, 'no message-list file card');
+		assert(!/aria-label/.test(f[0].split('>')[0]), 'the file card replaces its visible text with an aria-label');
+		assert(/<span class="cm-sr-only">Download <\/span>sales-dashboard\.pdf/.test(f[1]), 'the file card lost the hidden "Download"');
+	});
+
+	check('a20 markup: <Pager> derives a distinct name when none is given [landmark-unique]', () => {
+		const p = read('src/astro/Pager.astro');
+		assert(/const navLabel = ariaLabel \?\? `Pagination, page \$\{safeCurrent\} of \$\{safeTotal\}`;/.test(p) && /aria-label=\{navLabel\}/.test(p),
+			'Pager.astro gives every pager the same fixed name');
+	});
+
+	check('a20 markup: <Chip> declares no prop it does not render', () => {
+		const c = read('src/astro/Chip.astro');
+		const props = /interface Props \{([\s\S]*?)\n\}/.exec(c)[1];
+		const names = [...props.matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1]);
+		const body = c.slice(c.indexOf('---', 4));
+		for (const n of names) assert(new RegExp(`\\b${n}\\b`).test(c.slice(c.indexOf('const {'))), `Chip.astro declares "${n}" and never reads it`);
+		assert(!names.includes('label'), 'Chip.astro declares a label prop again');
+		assert(body.length > 0);
+	});
+
+	check('a20 markup: <Stat> and <Meter> emit the tone hook the status colour block reads', () => {
+		const s = read('src/astro/Stat.astro');
+		assert(/tone\?: 'ok' \| 'warn' \| 'err' \| 'info';/.test(s) && /class:list=\{\['cm-stat', tone && `cm-tone--\$\{tone\}`\]\}/.test(s),
+			'Stat.astro has no tone prop emitting cm-tone--*');
+		const m = read('src/astro/Meter.astro');
+		assert(/tone\?: 'ok' \| 'warn' \| 'err' \| 'info';/.test(m) && /tone && `cm-tone--\$\{tone\}`/.test(m),
+			'Meter.astro has no tone prop emitting cm-tone--*');
+		assert(/<Stat value="1" label="dead host" tone="err" \/>/.test(SHOW), 'the showcase never renders a toned <Stat>');
+	});
+
+	check('a20 markup: <Progress> cannot render an unnamed progressbar [aria-progressbar-name]', () => {
+		const p = read('src/astro/Progress.astro');
+		assert(/^\tlabel: string;/m.test(p), 'Progress.astro makes label optional again');
+	});
+
+	check('a20 markup: the one-time code accepts digits only', () => {
+		const i = /<input id="a-code" class="cm-code-input"[^>]*>/.exec(SHOW);
+		assert(i && /pattern="\[0-9\]\*"/.test(i[0]), 'the showcase code input has no pattern="[0-9]*"');
+		const r = /<input id="code" class="cm-code-input"[^>]*>/.exec(RM);
+		assert(r && /pattern="\[0-9\]\*"/.test(r[0]), 'the README code input has no pattern="[0-9]*"');
+	});
+
+	check('a20 markup: #table sorts time and status by value, not by text', () => {
+		const t = sec('table');
+		assert(/<td data-cm-sort-value=\{agoSeconds\(r\.t\)\}>\{r\.t\}<\/td>/.test(t), 'the time column has no data-cm-sort-value ("1m ago" sorts before "2s ago")');
+		assert(/<td data-cm-sort-value=\{r\.s\}><span class=\{`cm-status-code/.test(t), 'the status column has no data-cm-sort-value');
+		assert(/const agoSeconds = /.test(SHOW), 'the age helper is gone');
+	});
+
+	check('a20 markup: the data-table status cells are toned chips', () => {
+		const t = sec('data-table');
+		assert(/<td data-col="status"><span class=\{`cm-chip\$\{DEPLOY_TONE\[status\]/.test(t), 'the status cell is bare text, so it takes no status colour');
+		assert(/const DEPLOY_TONE: Record<string, string> = \{ live: 'ok', rolling: 'warn', failed: 'err' \};/.test(SHOW), 'the status-to-tone map is wrong or gone');
+	});
+
+	check('a20 markup: no family page jumps from the h1 to an h3 [heading-order]', () => {
+		for (const fam of ['layout', 'content', 'tables', 'reference']) {
+			const b = built(fam);
+			if (!b) return;
+			const main = b.slice(b.indexOf('<main'));
+			const first = /<h([2-6])\b/.exec(main);
+			assert(first && first[1] === '2', `the first heading in ${fam}'s <main> is an h${first && first[1]}, not an h2`);
+		}
+		const s = sec('selection');
+		assert(/<h3 class="cm-kicker">check row<\/h3>/.test(s) && /<h3 class="cm-kicker">inline edit<\/h3>/.test(s),
+			'the check-row .. inline-edit specimens are outside #selection again');
+	});
+
+	check('a20 markup: the README documents the scroller hooks', () => {
+		const r = rmSec('### Message scroller');
+		for (const h of ['data-cm-scroller', 'data-scroller-start', 'data-scroller-end', 'data-scroller-pill', 'data-scroller-status', 'data-jump-to', 'data-track-visible', 'data-start-at-end', 'data-message-id', 'data-scroll-anchor'])
+			assert(new RegExp(`^\\|[^\\n]*?\`${h}[\`=" ][^\\n]*\\|[^\\n]*\\|`, 'm').test(r), `the scroller hook table has no row for ${h}`);
+		assert(/<div class="cm-scroller__viewport" role="region" aria-label="Messages"\s+tabindex="0"/.test(r), 'the scroller markup is missing its viewport');
+	});
+
+	check('a20 markup: the README documents the data table hooks', () => {
+		const r = rmSec('### Data table depth');
+		for (const h of ['data-cm-datatable', 'data-cm-filter', 'data-cm-select', 'data-cm-selectall', 'data-cm-selcount', 'data-cm-pagesize', 'data-cm-page', 'data-cm-pageinfo', 'data-cm-empty', 'data-cm-col', 'data-col', 'data-cm-size'])
+			assert(new RegExp(`\\| \`(button\\[)?${h}[\`=\\]" ]`).test(r), `the data table hook table has no row for ${h}`);
+		assert(/<section data-cm-datatable>/.test(r), 'the data table section shows no markup');
+	});
+
+	check('a20 markup: the README has a section for every documented-only pattern', () => {
+		for (const h of ['### Section head row — `.cm-head-row`', '### Count tiles — `.cm-tile`', '### Project cards — `.cm-project`',
+			'### Post head and byline — `.cm-post-head`, `.cm-byline`', '### Inline edit — `.cm-inline`', '### Table row action — `.cm-table__action`',
+			'### Attachment parts and upload states', '### Page table of contents — `.cm-doc__toc`', '### Switch — `.cm-switch`'])
+			assert(RM.includes('\n' + h + '\n'), `the README has no "${h}" section`);
+		const att = rmSec('### Attachment parts and upload states');
+		for (const s of ['--uploading', '--processing', '--error', '--done']) assert(att.includes(s), `the attachment section misses ${s}`);
+	});
+
+	check('a20 markup: the README Astro table lists every wrapper in src/astro', () => {
+		const table = rmSec('## Astro components');
+		const files = readdirSync(join(root, 'src/astro')).filter((f) => f.endsWith('.astro'));
+		for (const f of files) assert(table.includes('| `' + f + '` |'), `README Astro components table has no row for ${f}`);
+		assert(/`Tabs\.astro`[^\n]*`id`/.test(table) && /`Dialog\.astro`[^\n]*alertdialog/.test(table),
+			'the Tabs and Dialog rows do not document the id prop and the alertdialog role');
+	});
+}
+
 /* ================= chart geometry: the radial stays in its card, and
-   the slices are told apart (worker D3: H6, M3) =================
+   the slices are told apart (worker D3: H6, M3; H2 by worker V3a) =====
    Both claims are pure geometry and paint over `chartMarkup()` output,
    so they need no browser: the radial's radius bug was arithmetic in
    the runtime (a band sized 2r/n walked the rings out to 2r, twice the
    radius the plot was sized for, and the chart drew over its card's
-   own border), and the pie's flat disc was one fill for every slice. */
+   own border), and the pie's flat disc was one fill for every slice.
+   V3a/H2 changed the radial from one 0.76*slot wedge at 12 o'clock to
+   concentric full rings whose SWEEP encodes the value, so the sweep
+   assertion below reads the full-turn span, not the old slot. */
 {
 	const ctx = { module: { exports: {} }, window: {} };
 	vm.runInNewContext(runtimeSrc, ctx);
@@ -23152,32 +24568,36 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 		assert(worst <= r + 0.5, `a mark reaches ${worst.toFixed(2)} against r=${r}`);
 	});
 
-	const bands = polarPaths(radial).filter((p) => p.cls === 'slice');
-	check('a radial band encodes its value as the arc SWEEP, not as a length that leaves its slot', () => {
-		// H6, second half. A band that grew radially described a radius
+	check('a radial band encodes its value as the arc SWEEP, not as a length that leaves its ring', () => {
+		// H2 (V3a) / H6. A band that grew radially described a radius
 		// and left the ring it was given; every band keeps one [r0,r1]
-		// and differs only in how far round it runs.
-		const slot = (Math.PI * 2) / 5;
+		// and differs only in how far round it runs. The sweep is the
+		// full-turn span times value/peak (was slot*0.76 for one wedge).
+		const span = Math.PI * 2 * 0.875;
 		const peak = 9;
-		const want = [5, 9, 2, 7, 4].map((v) => slot * 0.76 * (v / peak));
-		assert(bands.length === 5, `expected 5 bands, got ${bands.length}`);
-		bands.forEach((b, i) => {
-			/* The band's own sweep, from its OUTER arc's chord. The arc is
-			   drawn out along the start radius and back along the end one,
-			   so the chord between the two outer endpoints subtends
-			   exactly the swept angle at the centre - and unlike an
-			   atan2 difference it cannot come out as 2pi minus the answer,
-			   which is what the inner return arc (drawn counter-clockwise)
-			   does. The radii differ by the band's inset, so the chord is
-			   measured against the MEAN of the two. */
-			// pts is [outerStart, outerEnd, innerEnd, innerStart]: the
-			// outer arc is the one that runs from a0 to a0+sweep, so its
-			// chord is pts[0]..pts[1].
-			const [p0, p1] = b.pts;
+		const want = [5, 9, 2, 7, 4].map((v) => span * (v / peak));
+		const bandPaths = [...radial.matchAll(/<path class="cm-chart__slice"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+		assert(bandPaths.length === 5, `expected 5 bands, got ${bandPaths.length}`);
+		bandPaths.forEach((d, i) => {
+			/* The band's own sweep, from its OUTER arc's chord. The outer
+			   arc is the one drawn clockwise (sweep flag 1); the inner
+			   return arc is counter-clockwise (flag 0). The chord between
+			   the outer arc's two endpoints subtends exactly the swept
+			   angle at the centre, and unlike an atan2 difference it
+			   cannot come out as 2pi minus the answer. Measured against
+			   the mean of the two endpoint radii, so the band's inset
+			   cancels. Isolating the outer arc by its flag also survives
+			   the sector's L-to-centre, which a flat point list does not. */
+			const arc = /A\d*\.?\d+ \d*\.?\d+ 0 ([01]) ([01]) (\d*\.?\d+),(\d*\.?\d+)/.exec(d);
+			const start = d.match(/^M(\d*\.?\d+),(\d*\.?\d+)/);
+			assert(arc && start && arc[2] === '1', `band ${i} has no clockwise outer arc: ${d}`);
+			const p0 = [+start[1], +start[2]], p1 = [+arc[3], +arc[4]];
 			const chord = Math.hypot(p0[0] - p1[0], p0[1] - p1[1]);
 			const mean = (Math.hypot(p0[0] - cx, p0[1] - cy)
 				+ Math.hypot(p1[0] - cx, p1[1] - cy)) / 2;
-			const sw = 2 * Math.asin(Math.min(1, chord / (2 * mean)));
+			const chordAngle = 2 * Math.asin(Math.min(1, chord / (2 * mean)));
+			// large-arc-flag 1 means the arc is the MAJOR one (> pi).
+			const sw = arc[1] === '1' ? 2 * Math.PI - chordAngle : chordAngle;
 			assert(Math.abs(sw - want[i]) < 0.01,
 				`band ${i} sweeps ${sw.toFixed(4)}rad, want ${want[i].toFixed(4)}`);
 		});
@@ -24042,3 +25462,97 @@ check('the Styles docs name only files that exist, in the order the code loads t
 		assert(ok, `the Styles <link> sample names ${p}, which install.sh --styles does not install`);
 	}
 });
+/* ================= fix/v3-charts (worker V3a): H1 pie sectors, H2 radial bands =================
+   H1: a pie slice with r0=0 must be a CLOSED SECTOR through the centre
+   (M centre L outer-start A … L centre Z). The old code closed with a
+   bare `Z` (a chord), so every slice left the centre triangle unpainted
+   and read as an invisible wedge. These read chartMarkup() output, so
+   they need no browser, and they fail on origin/master's runtime. */
+{
+	const ctx = { module: { exports: {} }, window: {} };
+	vm.runInNewContext(runtimeSrc, ctx);
+	const markup = ctx.module.exports.chartMarkup;
+
+	const pie = markup({
+		type: 'pie', title: 'p', h: 260, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	const pieSlices = [...pie.matchAll(/<path class="cm-chart__slice[^"]*"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+	const nums = (d) => (d.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(Number);
+	check('H1: every pie slice is a closed sector through the centre, not a chord segment', () => {
+		assert(pieSlices.length === 4, `expected 4 slices, got ${pieSlices.length}`);
+		pieSlices.forEach((d, i) => {
+			const cx = 320, cy = 130; // w=640, h=260
+			// The command sequence must be M L A L Z (a radial line in,
+			// an arc, a radial line back to the centre, close).
+			const cmds = (d.match(/[MLAZ]/g) || []).join('');
+			assert(cmds === 'MLALZ', `slice ${i} is "${cmds}", want MLALZ: ${d}`);
+			const ns = nums(d);
+			// ns = [cx,cy, o0x,o0y, rx,ry,rot,large,sweep, o1x,o1y, cx,cy]
+			assert(Math.abs(ns[0] - cx) < 0.01 && Math.abs(ns[1] - cy) < 0.01,
+				`slice ${i} does not start at the centre: ${ns[0]},${ns[1]}`);
+			const o0r = Math.hypot(ns[2] - cx, ns[3] - cy);
+			const o1r = Math.hypot(ns[9] - cx, ns[10] - cy);
+			assert(Math.abs(o0r - o1r) < 0.02 && o0r > 4,
+				`slice ${i} outer radii differ: ${o0r.toFixed(2)} vs ${o1r.toFixed(2)}`);
+			assert(Math.abs(ns[11] - cx) < 0.01 && Math.abs(ns[12] - cy) < 0.01,
+				`slice ${i} does not return to the centre: ${ns[11]},${ns[12]}`);
+		});
+	});
+
+	const donut = markup({
+		type: 'pie', title: 'd', h: 260, innerRadius: 58, series: [{ key: 's', label: 'S' }],
+		data: [{ x: 'a', s: 30 }, { x: 'b', s: 20 }, { x: 'c', s: 15 }, { x: 'd', s: 10 }],
+	}, 640);
+	const donutSlices = [...donut.matchAll(/<path class="cm-chart__slice[^"]*"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+	check('H1: a donut slice (r0>0) keeps its inner arc and is NOT forced through the centre', () => {
+		assert(donutSlices.length === 4, `expected 4 donut slices, got ${donutSlices.length}`);
+		donutSlices.forEach((d, i) => {
+			const cmds = (d.match(/[MLAZ]/g) || []).join('');
+			// Donut = M outer-start A outer-end L inner-end A inner-start Z
+			assert(cmds === 'MALAZ', `donut slice ${i} is "${cmds}", want MALAZ: ${d}`);
+			// Two arcs of DIFFERENT radii: the inner one is r0>0.
+			const radii = (d.match(/A(\d*\.?\d+) \d*\.?\d+/g) || []).map((a) => parseFloat(a.slice(1)));
+			assert(radii.length === 2 && radii[0] > radii[1] + 1,
+				`donut slice ${i} arc radii are ${radii.join(',')}, want outer>inner`);
+		});
+	});
+
+	const radial = markup({
+		type: 'radial', title: 'r', h: 260, series: [{ key: 'a', label: 'A' }],
+		data: [{ x: 'jan', a: 5 }, { x: 'feb', a: 9 }, { x: 'mar', a: 2 },
+			{ x: 'apr', a: 7 }, { x: 'may', a: 4 }],
+	}, 640);
+	const rings = [...radial.matchAll(/<path class="cm-chart__ring"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+	const bands = [...radial.matchAll(/<path class="cm-chart__slice[^"]*"[^>]* d="([^"]+)"/g)].map((m) => m[1]);
+	const meanR = (d) => {
+		const cx = 320, cy = 130;
+		// every point on the path, mean distance from the centre
+		const rs = [];
+		for (const seg of d.matchAll(/([MLAZ])([^MLAZ]*)/g)) {
+			const ns = (seg[2].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/g) || []).map(Number);
+			if (seg[1] === 'M' || seg[1] === 'L') {
+				for (let i = 0; i + 1 < ns.length; i += 2) rs.push(Math.hypot(ns[i] - cx, ns[i + 1] - cy));
+			} else if (seg[1] === 'A') {
+				for (let i = 0; i + 6 < ns.length; i += 7) rs.push(Math.hypot(ns[i + 5] - cx, ns[i + 6] - cy));
+			}
+		}
+		return rs.reduce((a, b) => a + b, 0) / rs.length;
+	};
+	check('H2: the radial draws one concentric ring track per row, each at its own radius', () => {
+		assert(rings.length === 5, `expected 5 ring tracks, got ${rings.length}`);
+		const means = rings.map(meanR);
+		for (let i = 1; i < means.length; i++) {
+			assert(means[i] > means[i - 1] + 1,
+				`ring ${i} mean radius ${means[i].toFixed(2)} is not outside ring ${i - 1} ${means[i - 1].toFixed(2)}`);
+		}
+	});
+	check('H2: each radial band sits in its own ring (nested, non-overlapping radii)', () => {
+		assert(bands.length === 5, `expected 5 bands, got ${bands.length}`);
+		const means = bands.map(meanR);
+		for (let i = 1; i < means.length; i++) {
+			assert(means[i] > means[i - 1] + 1,
+				`band ${i} mean radius ${means[i].toFixed(2)} is not outside band ${i - 1} ${means[i - 1].toFixed(2)}`);
+		}
+	});
+}
