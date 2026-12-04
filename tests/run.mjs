@@ -23857,6 +23857,11 @@ check('the datepicker harness waits on state, never on a clock', () => {
 	// rest of the report.
 	assert(/the click never landed/.test(h),
 		'a click that cannot land must be reported, not raised');
+	// Boot is a precondition, not an assertion: a load spike past the boot
+	// ceiling must cost one FAIL line, not abort the run and erase all 17
+	// real checks. The 320px page follows the same rule.
+	assert(/the runtime booted \(cm-js\)/.test(h),
+		'a boot timeout must be reported, not raised');
 	// The teeth: the repo's mutation proof still names this harness.
 	const m = read('tests/mutate-datepicker.py');
 	assert(m.includes('verify-datepicker.py'), 'tests/mutate-datepicker.py no longer points at this harness');

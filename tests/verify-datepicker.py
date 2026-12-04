@@ -100,7 +100,18 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(URL, wait_until='networkidle', timeout=nav_timeout())
-    page.wait_for_function("() => document.documentElement.classList.contains('cm-js')", timeout=nav_timeout())
+    # Boot is a PRECONDITION, not an assertion: on this host a load spike can
+    # push the runtime's boot past any ceiling (tests/harness_wait.py), and a
+    # traceback here used to abort the run and erase all 17 real checks. It is
+    # reported as its own FAIL line and the run continues, so a boot timeout
+    # costs one line instead of the whole report.
+    booted = True
+    try:
+        page.wait_for_function("() => document.documentElement.classList.contains('cm-js')",
+                               timeout=nav_timeout())
+    except Exception as e:
+        booted = False
+        check('the runtime booted (cm-js)', False, str(e).splitlines()[0])
     page.add_style_tag(content='html { scroll-behavior: auto !important; }')
 
     # ------------------------------------------------ specimen shape ----
@@ -252,7 +263,14 @@ with sync_playwright() as pw:
     # ------------------------------------------------ 320px -------------
     tiny = browser.new_page(viewport={'width': 320, 'height': 667})
     tiny.goto(URL, wait_until='networkidle', timeout=nav_timeout())
-    tiny.wait_for_function("() => document.documentElement.classList.contains('cm-js')", timeout=nav_timeout())
+    try:
+        tiny.wait_for_function("() => document.documentElement.classList.contains('cm-js')",
+                               timeout=nav_timeout())
+    except Exception:
+        # Same precondition rule as the desktop page: a load spike past the
+        # boot ceiling is reported by the checks that follow (they wait on
+        # the panel), not raised as a traceback that erases them.
+        pass
     tiny.add_style_tag(content='html { scroll-behavior: auto !important; }')
     press(tiny, '#dp-input', OPENED, 'the field opens the panel at 320px')
     t = tiny.evaluate("""() => {
