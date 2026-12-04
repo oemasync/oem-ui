@@ -23918,10 +23918,11 @@ check('Head.astro stylesDir: the iris links hang off the given directory', () =>
 	const iris = [...h.matchAll(/<link[^>]*href=\{`([^`]*)`\}/g)].map((m) => m[1]).filter((x) => /iris\./.test(x));
 	assert(iris.length === 3, `expected three iris links, found ${iris.length}`);
 	for (const href of iris) {
-		assert(href.startsWith('${irisBase}'), `an iris link is not built from irisBase: ${href}`);
+		assert(href.startsWith('${irisBase}styles/'), `an iris link is not built from irisBase + styles/: ${href}`);
 	}
-	// The default is the repo layout, so a page that passes no stylesDir
-	// is byte-identical to one written before the prop existed.
+	// The default is the stylesHref's own directory, so a page that passes
+	// no stylesDir is byte-identical to one written before the prop existed.
 	assert(/stylesDir\s*!==\s*undefined/.test(h), 'stylesDir must be honoured when given');
-	assert(/\+\s*'styles\/'/.test(h), "the default must append 'styles/' to the directory of stylesHref");
+	assert(h.includes("stylesHref ? stylesHref.replace(/[^/]*$/, '') : ''"),
+		'the default must be the directory of stylesHref');
 });

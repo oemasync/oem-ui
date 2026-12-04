@@ -91,9 +91,11 @@ check('Head.astro sets nothing on <html>', () => {
 });
 
 check('the iris links are in the plan order: tokens, font, page sheet, delta', () => {
-	// irisBase is `<stylesDir>/` or `<dir of stylesHref>/styles/`; the
-	// assertion is on the FILE names and their order, not on the prefix,
-	// because the prefix is exactly what the stylesDir prop varies.
+	// irisBase is `<stylesDir>/` when the page passes one, and the
+	// directory of `stylesHref` otherwise; the links append
+	// `styles/<leaf>`. The assertion is on the FILE names and their
+	// order, not on the prefix, because the prefix is exactly what the
+	// stylesDir prop varies.
 	const order = ['iris.tokens.css', 'iris.font.css', 'rel="stylesheet" href={stylesHref}', 'iris.css'];
 	let at = -1;
 	for (const needle of order) {
@@ -104,29 +106,29 @@ check('the iris links are in the plan order: tokens, font, page sheet, delta', (
 	}
 });
 
-check('the iris links hang off irisBase, not off stylesHref', () => {
-	// The flat-install bug: the links used to be
-	// `<dir of stylesHref> + 'styles/iris.css'`, which is right for the
-	// repo layout and three 404s for `install.sh --styles`. Every iris
-	// href must be built from irisBase.
+check('the iris links hang off irisBase, with the styles/ segment in the href', () => {
+	// The flat-install fix keeps the `styles/` segment inside the href and
+	// varies only the BASE: `${irisBase}styles/iris.css`. That is what
+	// makes `stylesDir` a drop-in for the repo layout's base, and what the
+	// docs check in run.mjs reads.
 	const links = [...headMarkup.matchAll(/<link[^>]*href=\{`([^`]*)`\}/g)].map((m) => m[1]);
 	const iris = links.filter((h) => /iris\./.test(h));
 	assert(iris.length === 3, `expected three iris links, found ${iris.length}: ${iris.join(', ')}`);
 	for (const h of iris) {
-		assert(h.startsWith('${irisBase}'), `an iris link is not built from irisBase: ${h}`);
+		assert(h.startsWith('${irisBase}styles/'), `an iris link is not built from irisBase + styles/: ${h}`);
 	}
 });
 
-check('stylesDir defaults to the styles/ subdirectory of stylesHref', () => {
-	// The default has to be the repo layout, so a page that passes no
-	// stylesDir is byte-identical to one written before the prop existed.
-	// Prose, not a pretty-print regex: the ternary is formatted across
-	// three lines and a whitespace-sensitive pattern would pin the
-	// formatter instead of the behaviour.
+check('stylesDir defaults to the stylesHref directory (repo layout)', () => {
+	// The default has to leave the repo layout alone, so a page that
+	// passes no stylesDir is byte-identical to one written before the
+	// prop existed. Prose, not a pretty-print regex: the ternary is
+	// formatted across three lines and a whitespace-sensitive pattern
+	// would pin the formatter instead of the behaviour.
 	assert(/stylesDir\s*!==\s*undefined/.test(headSrc),
 		'stylesDir must be honoured when given');
-	assert(/\+\s*'styles\/'/.test(headSrc),
-		"the default must append 'styles/' to the directory of stylesHref");
+	assert(headSrc.includes("stylesHref ? stylesHref.replace(/[^/]*$/, '') : ''"),
+		'the default must be the directory of stylesHref');
 });
 
 check('Head.astro declares the optional stylesDir prop', () => {
@@ -358,9 +360,10 @@ check('with the prop, the four stylesheets are in the plan order', () => {
 
 check('with stylesDir, the iris links hang off that directory', () => {
 	// The flat install: `install.sh --styles` copies iris.*.css next to
-	// tokens.css, so the links must be `/cli-mono/iris.css` and NOT
-	// `/cli-mono/styles/iris.css` (which is what the stylesHref-derived
-	// default would emit, and which 404s there).
+	// tokens.css, so the page passes stylesDir="/cli-mono" and the links
+	// must be `/cli-mono/iris.css` and NOT `/cli-mono/styles/iris.css`
+	// (which is what the stylesHref-derived default would emit, and which
+	// 404s there).
 	const p = now('flat');
 	for (const leaf of ['iris.tokens.css', 'iris.font.css', 'iris.css']) {
 		assert(p.includes(`/cli-mono/${leaf}`), `no /cli-mono/${leaf} link`);

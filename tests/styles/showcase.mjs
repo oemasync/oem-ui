@@ -171,12 +171,12 @@ check('the foundation copy names both styles', () => {
 });
 
 /* ---------------- Head.astro's stylesDir, the flat-install fix ---------------- */
-check('Head.astro declares stylesDir and defaults it to the repo layout', () => {
+check('Head.astro declares stylesDir and defaults it to the stylesHref directory', () => {
 	assert(/stylesDir\?:\s*string/.test(headSrc), 'no `stylesDir?: string` in Props');
 	assert(/stylesDir\s*!==\s*undefined/.test(headSrc),
 		'stylesDir must be honoured when given');
-	assert(/\+\s*'styles\/'/.test(headSrc),
-		"the default must stay <dir of stylesHref>/styles/");
+	assert(headSrc.includes("stylesHref ? stylesHref.replace(/[^/]*$/, '') : ''"),
+		'the default must be the directory of stylesHref');
 });
 
 /* ---------------- result ---------------- */

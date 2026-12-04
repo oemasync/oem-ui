@@ -93,14 +93,15 @@ const hasIris = styleList.indexOf('iris') !== -1;
    given: a consumer who copies `src/styles/` keeps the layout, and a
    consumer who does not can pass `stylesHref` pointing anywhere.
 
-   `stylesDir` overrides that DERIVATION, it does not replace the base:
-   the repo layout keeps `<dir of stylesHref>/styles`, and a flat
-   install (`install.sh --styles`, which puts iris.css next to
-   tokens.css) passes the tokens' own directory so the three links
-   resolve instead of 404ing. */
+   `irisBase` is the DIRECTORY the three `styles/iris.*` links hang off.
+   It defaults to the directory of `stylesHref`, so the repo layout is
+   unchanged. `stylesDir` overrides it for the flat install
+   (`install.sh --styles`, which puts the iris files BESIDE tokens.css):
+   there the default would link three 404s, and the page passes the
+   tokens' own directory instead. */
 const irisBase = stylesDir !== undefined
 	? `${String(stylesDir).replace(/\/$/, '')}/`
-	: stylesHref ? stylesHref.replace(/[^/]*$/, '') + 'styles/' : '';
+	: stylesHref ? stylesHref.replace(/[^/]*$/, '') : '';
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://example.com');
 const ogImageURL = ogImage ? new URL(ogImage, Astro.site ?? SITE.url) : null;
 const fullTitle = title === SITE.title ? title : `${title} — ${SITE.title}`;
@@ -181,7 +182,7 @@ const guard =
     (`install.sh --styles`) is the case the prop exists for: there the
     style files sit BESIDE tokens.css, so the default would link three
     404s and the style would never paint. */}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.tokens.css`} />}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.font.css`} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.tokens.css`} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.font.css`} />}
 {stylesHref && <link rel="stylesheet" href={stylesHref} />}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.css`} />}
+{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}styles/iris.css`} />}
