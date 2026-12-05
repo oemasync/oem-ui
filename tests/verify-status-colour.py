@@ -81,7 +81,7 @@ PROBES = [
     ('.cm-btn--danger', 'err', 'border-top-color', False),
     ('.cm-field__error', 'err', 'color', True),
     ('.cm-stat.cm-tone--ok', 'ok', 'border-top-color', False),
-    ('.cm-dot.cm-tone--err', 'err', 'background-color', False),
+    ('.cm-dot.cm-tone--err', 'err', 'background-color', False, '.cm-dot--on'),
 ]
 
 READ = r"""([sel, prop]) => {
@@ -167,7 +167,9 @@ def sweep(browser, style, theme):
     check(f'{label}: only the second column is off', offs == [None, 'off'], offs)
     tok = {k: rgb(v)[0] for k, v in pg.evaluate(TOKENS).items()}
     check(f'{label}: the four tokens resolve to colours', all(tok.values()), tok)
-    for sel, role, prop, text in PROBES:
+    for probe in PROBES:
+        sel, role, prop, text = probe[:4]
+        plain = probe[4] if len(probe) > 4 else None
         on, off = pg.evaluate(READ, [sel, prop])
         if not on or not off:
             check(f'{label}: {sel} is in both columns', False, (on, off))
@@ -175,7 +177,19 @@ def sweep(browser, style, theme):
         c_on, _ = rgb(on['v'])
         c_off, _ = rgb(off['v'])
         check(f'{label}: {sel} {prop} is --chroma-{role} by default', c_on == tok[role], f"{on['v']} vs {tok[role]}")
-        check(f'{label}: {sel} {prop} is grey with data-cm-chroma="off"', c_off is not None and is_grey(c_off), off['v'])
+        if plain:
+            # The dot's fallback is the SELECTION fill, because that is what
+            # the untoned `.cm-dot--on` paints: grey in void, indigo in iris.
+            # The claim is unchanged - without chroma the element is exactly
+            # the colour it would have been - so it is measured against the
+            # plain element rather than against a literal grey.
+            p_on, _ = pg.evaluate(READ, [plain, prop])
+            c_plain, _ = rgb(p_on['v']) if p_on else (None, None)
+            check(f'{label}: {sel} {prop} is the plain colour with data-cm-chroma="off"',
+                  c_off is not None and c_plain is not None and c_off == c_plain,
+                  f"{off['v']} vs plain {p_on['v'] if p_on else None}")
+        else:
+            check(f'{label}: {sel} {prop} is grey with data-cm-chroma="off"', c_off is not None and is_grey(c_off), off['v'])
         if text and on['bg']:
             bg_c, _ = rgb(on['bg'])
             r = ratio(c_on, bg_c)

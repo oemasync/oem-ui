@@ -1438,6 +1438,12 @@ button.cm-row--on:hover {
 .cm-row__meta--wrap > * { min-width: 0; }
 
 .cm-row:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover :is(.cm-row__title, .cm-row__idx, .cm-row__meta, .cm-row__desc) { color: var(--bg); }
+/* A SELECTED row inverts on hover onto the SELECTION pair, so its
+   descendants reset to the selection text. The rule above resets them to
+   the page background, which is the right answer on the plain hover fill
+   and unreadable on iris's indigo - measured 3.16:1 for the title. Same
+   specificity, later in source order, so it wins the tie. */
+.cm-row--on:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover :is(.cm-row__title, .cm-row__idx, .cm-row__meta, .cm-row__desc) { color: var(--selected-fg); }
 /* The other direction: a meta slot whose contents are ONE string that
    must not break across lines. MEASURED on rpm in WebKit at 390px:
    the `→ ip : port` slot was left wrappable and broke into two rows -

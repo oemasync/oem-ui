@@ -212,16 +212,19 @@ with sync_playwright() as pw:
                 plainInk: plain && getComputedStyle(plain).color,
                 faint: probe('var(--ink-faint)'),
                 dim: probe('var(--ink-dim)'),
-                ink: probe('var(--ink)')
+                ink: probe('var(--ink)'),
+                selToken: probe('var(--selected-bg)'),
+                selFgToken: probe('var(--selected-fg)')
             };
-        }""")
-        # Inversion is `background: var(--ink)`, so the selected day's fill
-        # is the current style's ink: void's #e8e8e8, iris's #fafafa in
-        # dark. The invariant is that the fill IS --ink and the text is
-        # --bg, which is what "inversion" means in either palette.
-        want_sel_bg = paint['ink']
+       }""")
+        # The selected day's fill is the SELECTION fill: void's --ink
+        # (#e8e8e8) and iris's indigo. The invariant is that the fill IS
+        # --selected-bg and the text IS --selected-fg, which is what a
+        # filled selection means in either palette - it used to be spelled
+        # --ink / --bg, and iris is exactly the style that needs the name.
         check('selection is inversion, today wears a ring, outside days read faint' + tag,
-              paint['selBg'] == want_sel_bg and
+              paint['selBg'] == paint['selToken'] and
+              paint['selInk'] == paint['selFgToken'] and
               paint['selInk'] != paint['plainInk'] and
               paint['todayRing'] is not None and
               paint['todayRing'] not in ('rgba(0, 0, 0, 0)', 'transparent') and
