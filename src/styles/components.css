@@ -1210,30 +1210,33 @@ html {
    code follows the inversion; only controls that cannot be inverted (inputs,
    selects, textareas, summaries, pre blocks, switches, disclosures) make the
    row tint instead. */
-/* M4: the inversion is VOID's behaviour, so the reset is scoped to void.
-   In iris the row takes the quiet control-hover fill and the descendants
-   keep their own paint - a chip's tone is information, and stripping it
-   left a near-black chip on the indigo hover fill at 3.16:1. The text
-   parts are reset by the tokenized rules below instead. */
-:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover,
-:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *,
-:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::before,
-:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::after,
-:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::before,
-:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::after {
-	background-color: transparent;
-	color: var(--bg);
-	border-color: currentColor;
-}
-/* A page that declares no style at all is today's single-style build, and
-   it painted the inversion: the void-scoped reset above would not reach
-   it, so the unscoped rule stays for that case only. */
-:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover,
-:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *,
-:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::before,
-:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::after,
-:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::before,
-:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::after {
+/* M4: the inversion is VOID's behaviour, so the reset is gated on the style
+   of the row's NEAREST style root, not on any style ancestor. In iris the row
+   takes the quiet control-hover fill and the descendants keep their own paint
+   - a chip's tone is information, and stripping it left a near-black chip on
+   the indigo hover fill at 3.16:1. The text parts are reset by the tokenized
+   rules below instead.
+
+   The gate is `:where()`, so it adds NO specificity: the whole selector stays
+   (0,2,1), exactly what the unprefixed rule was before this branch, and the
+   fill rule below - same weight, later in source order - still wins the
+   background. A prefixed `[data-cm-style='void'] .cm-row` would be (0,3,1)
+   and would beat that fill, which is the void-hover regression this replaces.
+
+   Two levels, because that is what "nearest style root" needs:
+     1. NOT a descendant of a non-void style root - no style root at all
+        (today's single-style build), or a void root;
+     2. a void root INSIDE a non-void style root - a void subtree on an iris
+        page.
+   An iris row on a void page and an iris row on a page with no style
+   attribute both fail branch 1 and match neither, so the void reset cannot
+   reach into iris and strip its chips. */
+:is(.cm-row, button.cm-row):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover,
+:is(.cm-row, button.cm-row):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *,
+:is(.cm-row, button.cm-row):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::before,
+:is(.cm-row, button.cm-row):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::after,
+:is(.cm-row, button.cm-row):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::before,
+:is(.cm-row, button.cm-row):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::after {
 	background-color: transparent;
 	color: var(--bg);
 	border-color: currentColor;
@@ -7425,11 +7428,13 @@ button.cm-link:focus-visible {
 	width: var(--track-w);
 	height: var(--track-h);
 	border-radius: var(--radius-pill);
-	/* M4: the OFF track is a neutral fill, not the ink-dim the void
-	   theme used, and its ring is a token so the boundary survives a
-	   second LOOK. The checked track below reads --control-checked. */
+	/* M4: the OFF track and its ring are hooks. Void's off track is the
+	   ink-dim it always was and its ring is `none` - the knob's border is
+	   the whole boundary - so the void build is unchanged; iris spends a
+	   neutral and a ring. The checked track below reads
+	   --control-checked. */
 	background: var(--control-off);
-	box-shadow: inset 0 0 0 1px var(--control-off-line);
+	box-shadow: var(--control-off-ring);
 	transition: background var(--cm-t) var(--cm-ease);
 }
 /* The knob is a hair shorter than the track, so the 1px ring around it
