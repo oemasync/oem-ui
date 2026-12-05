@@ -37,6 +37,8 @@
 	--radius-pill: 999px;
 	/* L1: iris's thumb is wider, and round. */
 	--slider-thumb-w: 14px;
+	/* L3: a fine pointer does not need a 44px rail row. */
+	--rail-row-h: 2rem;
 
 	/* ---- type ----
 	 * One face for the chrome (`--font-ui`) and the body, mono kept for code.
@@ -176,6 +178,8 @@
 	/* M4: the OFF track is a neutral and the ring is its boundary - it
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #27272a;
+	--sidebar-accent: #27272a;
+	--sidebar-accent-foreground: #fafafa;
 	--control-off-line: #a1a1aa;
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
@@ -292,6 +296,8 @@
 	/* M4: the OFF track is a neutral and the ring is its boundary - it
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #f1f1f3;
+	--sidebar-accent: #f1f1f3;
+	--sidebar-accent-foreground: #09090b;
 	--control-off-line: #71717a;
 
 	/* ---- on-scrim ----
@@ -408,6 +414,8 @@
 	/* M4: the OFF track is a neutral and the ring is its boundary - it
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #27272a;
+	--sidebar-accent: #27272a;
+	--sidebar-accent-foreground: #fafafa;
 	--control-off-line: #a1a1aa;
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
@@ -514,6 +522,8 @@
 	/* M4: the OFF track is a neutral and the ring is its boundary - it
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #f1f1f3;
+	--sidebar-accent: #f1f1f3;
+	--sidebar-accent-foreground: #09090b;
 	--control-off-line: #71717a;
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
@@ -625,6 +635,10 @@
 		--meter-fill: #4f46e5;
 		--control-checked: #4f46e5;
 		--control-off: #f1f1f3;
+		--sidebar-accent: #f1f1f3;
+		--sidebar-accent-foreground: #09090b;
+	--sidebar-accent: #f1f1f3;
+	--sidebar-accent-foreground: #09090b;
 		--control-off-line: #71717a;
 		/* ---- on-scrim ----
 		   The artwork overlay's wash is dark in BOTH themes, so these are

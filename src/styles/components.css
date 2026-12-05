@@ -3758,7 +3758,7 @@ button.cm-row--on:hover {
 	font-size: var(--text-xs);
 	color: var(--ink-dim);
 	padding: 0 var(--space-3);
-	min-height: var(--space-6);
+	min-height: var(--rail-row-h);
 	display: inline-flex;
 	align-items: center;
 	text-decoration: none;
@@ -3794,6 +3794,17 @@ button.cm-row--on:hover {
 	   marker is the weight plus the colour step, which read correctly in
 	   both, and an underline here would underline the whole row. */
 	text-decoration: none;
+}
+/* L3: in iris the active rail item is a soft fill rather than a 700-weight
+   word with an ink start border. It is gated on the style because the void
+   treatment is the one void has always had, and the delta file may not
+   declare a colour property at all - the fill is a token either way. */
+[data-cm-style='iris'] .cm-header__link.is-active,
+[data-cm-style='iris'] .cm-header__link[aria-current='page'] {
+	background: var(--sidebar-accent);
+	color: var(--sidebar-accent-foreground);
+	font-weight: 500;
+	border-inline-start-width: 0;
 }
 .cm-header__controls { display: flex; align-items: center; gap: var(--space-3); }
 .cm-icon-btn {

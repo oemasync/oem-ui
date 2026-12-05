@@ -473,6 +473,7 @@
 	--tracking-tight: -0.04em;
 	--tracking-wide: 0.12em;
 	--slider-thumb-w: 10px;
+	--rail-row-h: 44px;
 	--tracking-snug: -0.02em;
 	/* ---- display head (fluid, page-title scale) --------------------
 	   W02 applies this to page-title h1 elements; the token is defined
@@ -625,6 +626,9 @@
 	   here or it inherits iris's 0. */
 	--tracking-wide: 0.12em;
 	--slider-thumb-w: 10px;
+	/* L3: a rail row's height. It was --space-6 (44px, the finger floor)
+	   at every pointer; iris shortens it for a fine pointer. */
+	--rail-row-h: 44px;
 
 	--measure: 68ch;
 	--measure-narrow: 34ch;
