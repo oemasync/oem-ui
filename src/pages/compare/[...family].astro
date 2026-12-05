@@ -30,9 +30,21 @@
 // inert. Both frames are same-origin, so one write reaches both, and a
 // reload is what makes the guard re-read it before first paint.
 import '../../styles/tokens.css';
+// The second style's layers, in the same load order the showcase uses:
+// tokens, the style's own tokens, its font, base and components, then the
+// delta LAST - it only ever ties on specificity, so source order is the
+// whole mechanism. Without these the compare chrome is void-only and
+// `?cm-style=iris` is inert on it.
+import '../../styles/styles/iris.tokens.css';
+import '../../styles/styles/iris.font.css';
 import '../../styles/base.css';
 import '../../styles/components.css';
+import '../../styles/styles/iris.css';
 import themeGuard from '../../js/cli-mono-theme-guard.js?raw';
+// The style guard, second and for the same reason as the theme guard: it
+// writes data-cm-style before first paint, so a visitor who chose iris
+// never sees one frame of void on the compare chrome either.
+import styleGuard from '../../js/cli-mono-style-guard.js?raw';
 import { SITE } from '../../astro/config';
 import PageHead from '../../astro/PageHead.astro';
 // The family list is the showcase's, imported rather than restated: a
@@ -40,9 +52,9 @@ import PageHead from '../../astro/PageHead.astro';
 // silently not get a compare page.
 import { FAMILIES } from '../../astro/families';
 
-/* The two styles the compare view exists to show. `void` is the default
-   and the only one that ships today; `iris` is listed now so the page is
-   correct the moment the showcase declares `data-cm-styles`. */
+/* The two styles the compare view exists to show. Both ship today: `void`
+   is the default, `iris` is the opt-in second look, and the page declares
+   `data-cm-styles="void,iris"` so `?cm-style=` styles the chrome too. */
 const STYLES = ['void', 'iris'] as const;
 
 export function getStaticPaths() {
@@ -63,13 +75,18 @@ const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-cm-styles="void,iris">
 	<head>
 		<!-- The FOUC guard is the FIRST node in <head>, before the charset
 		     declaration and before any stylesheet: a light-theme visitor must
 		     never see a dark flash. Inlined from the shared library file, so
 		     this page demonstrates the same guard a consumer installs. -->
 		<script is:inline set:html={themeGuard} />
+		<!-- The style guard, immediately after the theme guard and before the
+		     charset and every stylesheet: it writes data-cm-style on <html>
+		     before first paint, so `?cm-style=iris` on the compare chrome is
+		     honoured and never flashes void. -->
+		<script is:inline set:html={styleGuard} />
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
@@ -134,10 +151,13 @@ const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
 			</div>
 
 			<p class="cm-head__sub">
-				Until the showcase declares <code>data-cm-styles</code> on its
-				root element, the style guard has no list to act on and both
-				frames render <code>void</code>. That is expected: the compare
-				view is the measurement, not the switch.
+				The chrome takes the style too: this page declares
+				<code>data-cm-styles</code> and loads the iris layers, so
+				<code>?cm-style=iris</code> on the compare URL styles the
+				heading and the switch as well as the page around the frames.
+				Each frame still carries its own style as a URL parameter the
+				guard reads first, so the two cannot overwrite each other's
+				stored choice.
 			</p>
 		</main>
 

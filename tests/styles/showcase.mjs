@@ -108,6 +108,26 @@ check('testing.astro links the iris layers in order: tokens, font, delta', () =>
 		'iris.css must load after components.css');
 });
 
+check('the BUILT compare page links a bundle that carries the iris layers', () => {
+	// The source imports above are necessary but not sufficient: Astro could
+	// tree-shake a side-effect-only import. The built page must actually link
+	// a stylesheet whose bundle contains the iris delta rules.
+	const cmpPath = 'dist/compare/foundation/index.html';
+	assert(existsSync(join(root, cmpPath)),
+		'the built compare page is missing (run npm run build)');
+	const cmp = read(cmpPath);
+	const hrefs = [...cmp.matchAll(/href="([^"]+\.css)"/g)].map((m) => m[1]);
+	assert(hrefs.length > 0, 'the built compare page links no stylesheet');
+	const joined = hrefs.map((h) => {
+		const p = join(root, 'dist', h.replace(/^\//, ''));
+		return existsSync(p) ? readFileSync(p, 'utf8') : '';
+	}).join('\n');
+	assert(/data-cm-deco/.test(joined),
+		'no stylesheet linked by the built compare page carries the iris [data-cm-deco] rule');
+	assert(/cm-endpoint/.test(joined),
+		'no stylesheet linked by the built compare page carries the .cm-endpoint rule');
+});
+
 /* ---------------- the style guard is in the head, before paint -------- */
 check('the showcase inlines the style guard after the theme guard', () => {
 	const theme = familyMarkup.indexOf('set:html={themeGuard}');
