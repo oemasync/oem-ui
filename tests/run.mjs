@@ -1204,7 +1204,10 @@ check('form controls are element defaults, so a bare input is on-brand', () => {
 	}
 	// never below the type floor, and never below 16px on iOS (it zooms)
 	const fsz = formBlock.match(/font-size:\s*([^;]+)/);
-	assert(fsz && fsz[1].includes('--min-font'), 'form text is not floored at --min-font');
+	// L5: the size is the --field-font hook, which IS the 16px floor in void
+	// (max(var(--min-font), 1rem)) and iris's 14px under a fine pointer.
+	assert(fsz && /--field-font/.test(fsz[1]) && /--min-font/.test(fsz[1]),
+		'form text is not floored at --min-font');
 	// aria-invalid must OUTSPECIFY the base input rule. The base uses :not()
 	// three times and :not() counts its argument, so it lands at (0,3,1);
 	// a plain [aria-invalid] is (0,1,1) and silently loses. Assert the counts.
@@ -1346,12 +1349,12 @@ check('the element default and the class agree, or a full and a scoped adoption 
 	// depending on how the consumer installed the library.
 	const restated = [
 		['font-family', /font-family:\s*var\(--font-ui\)/, /font-family:\s*var\(--font-ui\)/],
-		['font-size', /font-size:\s*max\(var\(--min-font\),\s*1rem\)/, /font-size:\s*max\(var\(--min-font\),\s*1rem\)/],
+		['font-size', /font-size:\s*max\(var\(--min-font\),\s*var\(--field-font\)\)/, /font-size:\s*max\(var\(--min-font\),\s*var\(--field-font\)\)/],
 		['colour', /color:\s*var\(--ink\);/, /color:\s*var\(--ink\);/],
 		['fill', /background-color:\s*var\(--bg-2\)/, /background-color:\s*var\(--bg-2\)/],
 		// `--ink-faint` in BOTH halves: the edge is the control's boundary
 		// and clears 3:1 (a20 audit: `--line` measured 1.31:1 / 1.39:1).
-		['border', /border:\s*1px solid var\(--ink-faint\)/, /border:\s*1px solid var\(--ink-faint\)/],
+		['border', /border:\s*1px solid var\(--control-border\)/, /border:\s*1px solid var\(--control-border\)/],
 		['radius', /border-radius:\s*var\(--radius-sm\)/, /border-radius:\s*var\(--radius-sm\)/],
 		['tap floor', /min-height:\s*var\(--tap\)/, /min-height:\s*var\(--tap\)/],
 		['line-height', /line-height:\s*1\.5/, /line-height:\s*1\.5/],
@@ -10388,7 +10391,9 @@ check('the code field cannot re-break the 16px form-text floor', () => {
 	// typo cost three rebuild cycles before it was read out char by char.
 	const base = baseNoComment.match(/input:not\(\[type='checkbox'\]\):not\(\[type='radio'\]\):not\(\[type='range'\]\)(?::not\(\.[a-z0-9_-]+\))*\s*,\s*textarea(?::not\(\.[a-z0-9_-]+\))*\s*,\s*select(?::not\(\.[a-z0-9_-]+\))*\s*\{([^}]*)\}/);
 	assert(base, 'the base input selector was not found; this test is watching the wrong rule');
-	assert(/font-size:\s*max\(var\(--min-font\),\s*1rem\)/.test(base[1]),
+	// L5: the literal 1rem is now the --field-font hook, which is
+	// max(var(--min-font), 1rem) in void - the same 16px floor, named.
+	assert(/font-size:\s*max\(var\(--min-font\),\s*var\(--field-font\)\)/.test(base[1]),
 		'the base input rule no longer carries the 16px form-text floor the code field inherits');
 });
 
@@ -23592,7 +23597,10 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 			const m = new RegExp('(?:^|[;\\s])' + prop + ':\\s*[^;]*var\\((--[a-z0-9-]+)\\)').exec(body);
 			if (!m) { bad.push(`${label}: no ${prop} token`); continue; }
 			for (const theme of ['dark', 'light']) {
-				const edge = a20Tokens[theme][m[1]];
+				// L5: --control-border aliases --ink-faint in void, so the edge it
+				// must clear is the faint grey's, and iris's zinc is graded there.
+				const name = m[1] === '--control-border' ? '--ink-faint' : m[1];
+				const edge = a20Tokens[theme][name];
 				if (!edge) { bad.push(`${label}: ${m[1]} is not a palette token`); continue; }
 				for (const s of A20_SURFACES) {
 					const r = a20Ratio(edge, a20Tokens[theme][s]);

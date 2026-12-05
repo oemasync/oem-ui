@@ -1210,12 +1210,30 @@ html {
    code follows the inversion; only controls that cannot be inverted (inputs,
    selects, textareas, summaries, pre blocks, switches, disclosures) make the
    row tint instead. */
-:is(.cm-row, button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover,
-:is(.cm-row, button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *,
-:is(.cm-row, button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::before,
-:is(.cm-row, button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::after,
-:is(.cm-row, button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::before,
-:is(.cm-row, button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::after {
+/* M4: the inversion is VOID's behaviour, so the reset is scoped to void.
+   In iris the row takes the quiet control-hover fill and the descendants
+   keep their own paint - a chip's tone is information, and stripping it
+   left a near-black chip on the indigo hover fill at 3.16:1. The text
+   parts are reset by the tokenized rules below instead. */
+:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover,
+:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *,
+:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::before,
+:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::after,
+:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::before,
+:is([data-cm-style='void'] .cm-row, [data-cm-style='void'] button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::after {
+	background-color: transparent;
+	color: var(--bg);
+	border-color: currentColor;
+}
+/* A page that declares no style at all is today's single-style build, and
+   it painted the inversion: the void-scoped reset above would not reach
+   it, so the unscoped rule stays for that case only. */
+:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover,
+:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *,
+:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::before,
+:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::after,
+:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::before,
+:is(html:not([data-cm-style]) .cm-row, html:not([data-cm-style]) button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::after {
 	background-color: transparent;
 	color: var(--bg);
 	border-color: currentColor;
@@ -7317,12 +7335,12 @@ button.cm-link:focus-visible {
 	   holding them together, rather than a class that silently means
 	   something different depending on how the consumer installed. */
 	font-family: var(--font-ui);
-	font-size: max(var(--min-font), 1rem);
+	font-size: max(var(--min-font), var(--field-font));
 	color: var(--ink);
 	background-color: var(--bg-2);
 	/* The field's edge is its boundary (1.4.11, 3:1): the same token the
 	   element default uses, for the same reason. */
-	border: 1px solid var(--ink-faint);
+	border: 1px solid var(--control-border);
 	border-radius: var(--radius-sm);
 	min-height: var(--tap);
 	line-height: 1.5;

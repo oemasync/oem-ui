@@ -39,6 +39,10 @@
 	--slider-thumb-w: 14px;
 	/* L3: a fine pointer does not need a 44px rail row. */
 	--rail-row-h: 2rem;
+	/* L5: iris chrome is 14px; the 16px floor stays for coarse pointers. */
+	--field-font: var(--text);
+	/* L5: a quieter zinc than void's faint grey - 4.02:1 on the dark field
+	   and 4.34:1 on the light one, both over 3:1. */
 
 	/* ---- type ----
 	 * One face for the chrome (`--font-ui`) and the body, mono kept for code.
@@ -178,6 +182,7 @@
 	/* M4: the OFF track is a neutral and the ring is its boundary - it
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #27272a;
+	--control-border: #71717a;
 	--sidebar-accent: #27272a;
 	--sidebar-accent-foreground: #fafafa;
 	--control-off-line: #a1a1aa;
@@ -296,6 +301,7 @@
 	/* M4: the OFF track is a neutral and the ring is its boundary - it
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #f1f1f3;
+	--control-border: #71717a;
 	--sidebar-accent: #f1f1f3;
 	--sidebar-accent-foreground: #09090b;
 	--control-off-line: #71717a;
@@ -414,6 +420,7 @@
 	/* M4: the OFF track is a neutral and the ring is its boundary - it
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #27272a;
+	--control-border: #71717a;
 	--sidebar-accent: #27272a;
 	--sidebar-accent-foreground: #fafafa;
 	--control-off-line: #a1a1aa;
@@ -522,6 +529,7 @@
 	/* M4: the OFF track is a neutral and the ring is its boundary - it
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #f1f1f3;
+	--control-border: #71717a;
 	--sidebar-accent: #f1f1f3;
 	--sidebar-accent-foreground: #09090b;
 	--control-off-line: #71717a;
@@ -635,6 +643,8 @@
 		--meter-fill: #4f46e5;
 		--control-checked: #4f46e5;
 		--control-off: #f1f1f3;
+		--control-border: #71717a;
+	--control-border: #71717a;
 		--sidebar-accent: #f1f1f3;
 		--sidebar-accent-foreground: #09090b;
 	--sidebar-accent: #f1f1f3;

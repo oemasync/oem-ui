@@ -474,6 +474,11 @@
 	--tracking-wide: 0.12em;
 	--slider-thumb-w: 10px;
 	--rail-row-h: 44px;
+	/* L5: a form control's type size and frame. Void keeps the 16px iOS-zoom
+	   floor and the faint frame; iris drops the type under a fine pointer
+	   and quiets the frame to a zinc that still clears 3:1. */
+	--field-font: max(var(--min-font), 1rem);
+	--control-border: var(--ink-faint);
 	--tracking-snug: -0.02em;
 	/* ---- display head (fluid, page-title scale) --------------------
 	   W02 applies this to page-title h1 elements; the token is defined
@@ -629,6 +634,7 @@
 	/* L3: a rail row's height. It was --space-6 (44px, the finger floor)
 	   at every pointer; iris shortens it for a fine pointer. */
 	--rail-row-h: 44px;
+	--field-font: max(var(--min-font), 1rem);
 
 	--measure: 68ch;
 	--measure-narrow: 34ch;
@@ -786,6 +792,7 @@
 	   is a neutral fill, never the primary, or off and on are one colour. */
 	--control-off: #2a2a2e;
 	--control-off-line: #8a8a8f;
+	--control-border: var(--ink-faint);
 
 	/* terminal vignette */
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
@@ -909,6 +916,7 @@
 	--control-checked: #111111;
 	--control-off: #e4e4e4;
 	--control-off-line: #52525b;
+	--control-border: var(--ink-faint);
 
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
@@ -1049,6 +1057,7 @@
 	   is a neutral fill, never the primary, or off and on are one colour. */
 	--control-off: #2a2a2e;
 	--control-off-line: #8a8a8f;
+	--control-border: var(--ink-faint);
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
 
 	/* ---- texture + rule tokens (dark) ---- */
@@ -1165,6 +1174,7 @@
 	--control-checked: #111111;
 	--control-off: #e4e4e4;
 	--control-off-line: #52525b;
+	--control-border: var(--ink-faint);
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
 	/* ---- texture + rule tokens (light) ---- */
@@ -1250,6 +1260,8 @@
 		--control-checked: #111111;
 		--control-off: #e4e4e4;
 		--control-off-line: #52525b;
+		--control-border: var(--ink-faint);
+	--control-border: var(--ink-faint);
 		/* Declared because this block paints surfaces, and a block that
 		   paints surfaces defines its scrim; the light value keeps the
 		   two-theme set at two. A scrim never paints on paper - its
