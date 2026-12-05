@@ -8471,6 +8471,7 @@ input.cm-slider:disabled {
 	width: 8px;
 	height: 8px;
 	border: 1px solid var(--ink-faint);
+	border-radius: var(--radius);
 	background: transparent;
 }
 .cm-carousel__page[aria-current='true']::before {
@@ -10870,6 +10871,7 @@ input.cm-slider:disabled {
 	display: block;
 	min-width: 0;
 	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
 	background: var(--panel);
 	padding: var(--space-3);
 	margin-block: 0 var(--space-6);
@@ -12890,13 +12892,17 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	width: var(--trace-icon);
 	height: var(--trace-icon);
 	border: 1px solid var(--line);
+	/* M1: the marker is a small framed box, so it takes the control chip
+	   radius. Void's --radius-sm is 0, which is the "sharp, like
+	   everything else in this system" the note here used to claim as a
+	   property of the house rather than of one token. The state is still
+	   carried by FILL and GLYPH (outline/idle, filled/working,
+	   glyph/done), which survives greyscale; a round status dot would
+	   need an entry in the corner check's circular allowlist, and "it
+	   looks like a dot" is not geometry carrying meaning the way a
+	   spinner's rotation does. */
+	border-radius: var(--radius-sm);
 	background: var(--bg);
-	/* Sharp, like everything else in this system: the state is carried by
-	   FILL and GLYPH (outline/idle, filled/working, glyph/done), which
-	   survives greyscale without borrowing a radius the house does not
-	   have. A round status dot would need an entry in the corner check's
-	   circular allowlist, and "it looks like a dot" is not geometry
-	   carrying meaning the way a spinner's rotation does. */
 	color: var(--ink-faint);
 }
 /* The dot must interrupt its own rail, or the line runs straight through
@@ -13699,6 +13705,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	min-width: var(--space-5);
 	padding: 0 var(--space-1);
 	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
 	text-align: center;
 	font-variant-numeric: tabular-nums;
 	color: var(--ink);
