@@ -116,9 +116,6 @@ TOKENS = r"""() => {
   const s = getComputedStyle(document.querySelector('#chroma .cm-surface.cm-surface--flat.cm-stack'));
   const o = {};
   for (const r of ['ok', 'warn', 'err', 'info']) o[r] = s.getPropertyValue('--chroma-' + r).trim();
-  // The dot's chroma-off fallback is the SELECTION fill, so the plain colour
-  // it must land on is a token, not a literal grey.
-  o['selected-bg'] = s.getPropertyValue('--selected-bg').trim();
   return o;
 }"""
 
@@ -200,10 +197,11 @@ def sweep(browser, style, theme):
             # Read the token where the DOT lives: the flat swatch column is
             # not the subtree the token is declared on, so the column's own
             # computed value is empty for --selected-bg in one theme.
-            c_plain = pg.evaluate(PROBE_IN, [sel, prop, plain])
+            raw = pg.evaluate(PROBE_IN, [sel, prop, plain])
+            c_plain = rgb(raw)[0] if raw else None
             check(f'{label}: {sel} {prop} is the plain colour with data-cm-chroma="off"',
                   c_off is not None and c_plain is not None and c_off == c_plain,
-                  f"{off['v']} vs plain {tok[plain]}")
+                  f"{off['v']} vs plain {raw}")
         else:
             check(f'{label}: {sel} {prop} is grey with data-cm-chroma="off"', c_off is not None and is_grey(c_off), off['v'])
         if text and on['bg']:
