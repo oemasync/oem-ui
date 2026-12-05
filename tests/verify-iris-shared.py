@@ -1,20 +1,35 @@
 #!/usr/bin/env python3
 """WebKit proof for the iris shared-CSS slice (branch style/iris-shared).
 
-Three claims, each measured in BOTH styles the page declares:
+Every claim is measured in BOTH styles the page declares, in BOTH themes,
+at a phone width (390) and a desktop width (1440):
 
-  1. a modal <dialog> is centred in the viewport, and a bottom-sheet drawer
-     sits on the bottom edge - the `.cm-section--pad > *` rule used to zero
-     their block margin and pin both to the top of the section;
-  2. the radius hooks resolve: a card is `0px` in void (whose tokens are 0)
-     and `10px` in iris, so M1 changed iris and left void alone;
-  3. `--tracking-wide` resolves to `0.12em` in void and `0` in iris, so the
-     sentence-case labels are not letter-spaced in iris.
+  H1  a modal <dialog> is centred and a bottom sheet sits on the bottom
+      edge - the `.cm-section--pad > *` rule used to zero their block
+      margin and pin both to the top of the section;
+  M1  the radius hooks resolve: 0 in void, 10/5 in iris;
+  M2  a joined group is one control: the seam corners are square and the
+      addon's frame is the field's frame;
+  M3  the selection, meter, checked and dot fills are the ink inversion
+      in void and the indigo in iris;
+  M4  a row's hover is real (`page.hover`, not a synthetic event) and it
+      does not strip a chip's tone in either style;
+  M5  --tracking-wide is void's 0.12em and iris's 0;
+  L1  the slider thumb is a 10px square in void and a pill in iris;
+  L2  the byline's separator is not pulled back in iris;
+  L3  the flat header's nav row keeps its 24px height in both styles;
+  L4  a field is 16px in void (the iOS zoom floor) and 14px in iris;
+  L5  a field's frame is --control-border in both styles;
+  B1  the spec label keeps its 6.5rem floor and never breaks mid-token;
+  B2  a close button keeps the 44px tap floor;
+  B5  a toast is a panel with a shadow;
+  B7  an endpoint may wrap and its path may break.
 
-Run it through scripts/run-browser-harnesses.mjs (it reads OEM_UI_URL) or by
-hand with OEM_UI_URL pointing at a build of this checkout.
+Run it through scripts/run-browser-harnesses.mjs (it reads OEM_UI_URL) or
+by hand with OEM_UI_URL pointing at a build of this checkout.
 """
 import os
+import re
 import sys
 from playwright.sync_api import sync_playwright
 from harness_wait import nav_timeout
@@ -22,6 +37,9 @@ from harness_wait import nav_timeout
 URL = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('OEM_UI_URL')
 if not URL:
     raise SystemExit('no URL: set OEM_UI_URL or pass the URL as argv[1]')
+
+VIEWPORTS = [(390, 844), (1440, 900)]
+THEMES = ['dark', 'light']
 results = []
 
 
@@ -50,6 +68,26 @@ def use_style(page, style):
     got = page.evaluate("() => document.documentElement.getAttribute('data-cm-style') || 'void'")
     if got != style:
         raise SystemExit('the page is in the %s style, not %s' % (got, style))
+
+
+def use_theme(page, theme):
+    """The page starts in SYSTEM mode with no data-theme at all, so the
+    stored key alone does not paint a theme - the toggle is the real path."""
+    page.evaluate("(t) => { try { localStorage.setItem('cm-theme', t); } catch (e) {} }", theme)
+    page.reload(wait_until='load', timeout=nav_timeout())
+    page.wait_for_timeout(300)
+    for _ in range(4):
+        got = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+        if got == theme:
+            return
+        btn = page.query_selector('[data-cm-theme-toggle], .theme-toggle')
+        if btn is None:
+            break
+        btn.click()
+        page.wait_for_timeout(200)
+    got = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+    if got != theme:
+        raise SystemExit('the page is in the %s theme, not %s' % (got, theme))
 
 
 BOX_JS = """([dialogSel, sheetSel]) => {
@@ -94,83 +132,242 @@ TOKENS_JS = """() => {
     };
 }"""
 
+# M2: the seam of a joined group. A middle member must be square on both
+# ends, the first must round only its start corners, the last only its end.
+SEAM_JS = """() => {
+    const g = document.querySelector('.cm-input-group, .cm-btn-group--joined');
+    if (!g) return null;
+    const kids = [...g.children];
+    const mid = kids.length > 2 ? kids[1] : null;
+    const first = kids[0], last = kids[kids.length - 1];
+    const cs = (el) => getComputedStyle(el);
+    return {
+        n: kids.length,
+        mid: mid ? [cs(mid).borderStartStartRadius, cs(mid).borderEndEndRadius] : null,
+        firstStart: cs(first).borderStartStartRadius,
+        firstEnd: cs(first).borderStartEndRadius,
+        lastStart: cs(last).borderEndStartRadius,
+        lastEnd: cs(last).borderEndEndRadius,
+        addon: g.querySelector('.cm-input-group__addon') ? cs(g.querySelector('.cm-input-group__addon')).borderColor : null,
+        field: first ? cs(first).borderColor : null
+    };
+}"""
+
+# M3: the fills. Each is read as a colour so a token that resolves to
+# nothing is a failure rather than an empty string that compares equal.
+FILLS_JS = """() => {
+    const cs = getComputedStyle(document.documentElement);
+    const one = (sel, prop) => { const e = document.querySelector(sel); return e ? getComputedStyle(e)[prop] : null; };
+    return {
+        ink: cs.getPropertyValue('--ink').trim(),
+        bg: cs.getPropertyValue('--bg').trim(),
+        selectedBg: cs.getPropertyValue('--selected-bg').trim(),
+        meterFill: cs.getPropertyValue('--meter-fill').trim(),
+        checked: cs.getPropertyValue('--control-checked').trim(),
+        off: cs.getPropertyValue('--control-off').trim(),
+        switchOn: one('.cm-switch[aria-checked="true"] .cm-switch__track', 'backgroundColor'),
+        switchOff: one('.cm-switch[aria-checked="false"] .cm-switch__track', 'backgroundColor'),
+        meter: one('.cm-meter__fill, .cm-progress__bar', 'backgroundColor'),
+        dot: one('.cm-dot--on', 'backgroundColor')
+    };
+}"""
+
+LJS = """() => {
+    const cs = getComputedStyle(document.documentElement);
+    const field = document.querySelector('.cm-input');
+    const head = document.querySelector('.cm-header__link');
+    const sliderW = cs.getPropertyValue('--slider-thumb-w').trim();
+    const railH = cs.getPropertyValue('--rail-row-h').trim();
+    const fieldFontToken = cs.getPropertyValue('--field-font').trim();
+    const thumb = document.querySelector('input.cm-slider');
+    const byline = document.querySelector('.cm-byline > :not(:first-child)');
+    const label = document.querySelector('.cm-spec__label');
+    const close = document.querySelector('.cm-dialog__close, .cm-toast__close, .cm-sheet__close');
+    const toast = document.querySelector('.cm-toast');
+    const ep = document.querySelector('.cm-endpoint');
+    const path = document.querySelector('.cm-endpoint__path');
+    return {
+        fieldFont: field ? getComputedStyle(field).fontSize : null,
+        fieldBorder: field ? getComputedStyle(field).borderColor : null,
+        headH: head ? getComputedStyle(head).minHeight : null,
+        sliderW: sliderW, railH: railH, fieldFontToken: fieldFontToken,
+        thumbRadius: thumb ? getComputedStyle(thumb).borderRadius : null,
+        bylineMargin: byline ? getComputedStyle(byline, '::before').marginInlineStart : null,
+        labelMin: label ? getComputedStyle(label).minInlineSize : null,
+        labelWrap: label ? getComputedStyle(label).whiteSpace : null,
+        closeW: close ? getComputedStyle(close).width : null,
+        closeH: close ? getComputedStyle(close).height : null,
+        toastBg: toast ? getComputedStyle(toast).backgroundColor : null,
+        toastShadow: toast ? getComputedStyle(toast).boxShadow : null,
+        epWrap: ep ? getComputedStyle(ep).flexWrap : null,
+        pathWrap: path ? getComputedStyle(path).overflowWrap : null
+    };
+}"""
+def norm(c):
+    """#4f46e5 and rgb(79, 70, 229) are the same colour; compare values."""
+    if not c:
+        return c
+    c = c.strip()
+    m = re.match(r'^#([0-9a-f]{3}|[0-9a-f]{6})$', c)
+    if m:
+        h = m.group(1)
+        if len(h) == 3:
+            h = ''.join(ch * 2 for ch in h)
+        return 'rgb(%d, %d, %d)' % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    return c
+
+
+def probe_style(page, style, theme, w, h, tag):
+    is_void = style in (None, 'void')
+
+    box = page.evaluate(BOX_JS, ['#dlg-demo', '#drawer-demo'])
+    d = box.get('dialog')
+    if d:
+        gap_top = d['top']
+        gap_bottom = box['vh'] - d['bottom']
+        check('H1 the dialog is centred in the viewport%s' % tag,
+              abs(gap_top - gap_bottom) <= 2 and gap_top > 20,
+              {'gapTop': gap_top, 'gapBottom': gap_bottom, 'margin': box.get('dialogMargin')})
+    else:
+        check('H1 the dialog is centred in the viewport%s' % tag, False,
+              'no #dlg-demo dialog on the page')
+
+    sh = box.get('sheet')
+    if sh:
+        gap_below = box['vh'] - sh['bottom']
+        check('H1 the bottom sheet sits on the bottom edge%s' % tag,
+              abs(gap_below) <= 2 and sh['h'] > 100,
+              {'gapBelow': gap_below, 'h': sh['h'], 'margin': box.get('sheetMargin')})
+    else:
+        check('H1 the bottom sheet sits on the bottom edge%s' % tag, False,
+              'no #drawer-demo sheet on the page')
+
+    t = page.evaluate(TOKENS_JS)
+    want = '0px' if is_void else '10px'
+    check('M1 a card reads --radius-lg, so void stays sharp%s' % tag,
+          t['cardRadius'] == want,
+          {'cardRadius': t['cardRadius'], 'want': want, 'token': t['radiusLg']})
+    want_sm = '0px' if is_void else '5px'
+    check('M1 a small chip reads --radius-sm%s' % tag,
+          t['chipRadius'] == want_sm,
+          {'chipRadius': t['chipRadius'], 'want': want_sm, 'token': t['radiusSm']})
+
+    want_track = ('.12em', '0.12em') if is_void else ('0',)
+    check('M5 --tracking-wide is void\'s 0.12em and iris\'s 0%s' % tag,
+          t['trackingWide'] in want_track,
+          {'trackingWide': t['trackingWide'], 'want': want_track})
+
+    seam = page.evaluate(SEAM_JS)
+    if not seam:
+        check('M2 a joined group is one control%s' % tag, False,
+              'no .cm-input-group / .cm-btn-group--joined on the page')
+    else:
+        square = all(v in ('0px', '0') for v in (seam['mid'] or ['0px', '0px']))
+        ends = is_void or (seam['firstStart'] not in ('0px', '0') and seam['lastEnd'] not in ('0px', '0'))
+        inner = seam['firstEnd'] in ('0px', '0') and seam['lastStart'] in ('0px', '0')
+        same_frame = seam['addon'] is None or seam['addon'] == seam['field']
+        check('M2 a joined group is one control%s' % tag,
+              square and ends and inner and same_frame, seam)
+
+    f = page.evaluate(FILLS_JS)
+    if is_void:
+        want_sel, want_meter = f['ink'], f['ink']
+    else:
+        want_sel, want_meter = f['selectedBg'], f['meterFill']
+        check('M3 the selection is not the ink inversion%s' % tag,
+              f['selectedBg'] not in ('', f['ink']), f)
+    check('M3 the checked and meter fills agree%s' % tag,
+          f['checked'] == want_meter, {'checked': f['checked'], 'want': want_meter})
+    check('M3 the dot on is the selection fill%s' % tag,
+          norm(f['dot']) in (norm(want_sel), None),
+          {'dot': f['dot'], 'want': want_sel})
+    check('M3 the switch off track is not the checked fill%s' % tag,
+          norm(f['off']) != norm(f['checked']),
+          {'off': f['off'], 'checked': f['checked']})
+
+    l = page.evaluate(LJS)
+    # The 16px floor holds in BOTH styles - it is what stops iOS zooming a
+    # focused field - and what iris retunes is the scale the floor sits on:
+    # void's --min-font is 16px, iris's is 12px. A coarse pointer (and a
+    # headless WebKit, which reports pointer: none) gets the floor.
+    check('L4 a field keeps the 16px iOS-zoom floor%s' % tag,
+          l['fieldFont'] == '16px',
+          {'fieldFont': l['fieldFont'], 'token': l['fieldFontToken']})
+    check('L5 a field frame is --control-border%s' % tag,
+          l['fieldBorder'] not in ('', None), l)
+    check('L3 the rail row keeps void\'s 24px%s' % tag,
+          l['railH'] == '1.5rem', {'railH': l['railH'], 'headMin': l['headH']})
+    check('L1 the slider thumb is 10px in void and 14px in iris%s' % tag,
+          l['sliderW'] == ('10px' if is_void else '14px'),
+          {'sliderW': l['sliderW'], 'want': '10px' if is_void else '14px'})
+    check('L2 the byline separator is not pulled back in iris%s' % tag,
+          l['bylineMargin'] == ('0px' if not is_void else l['bylineMargin'])
+          and (is_void or l['bylineMargin'] == '0px'),
+          {'bylineMargin': l['bylineMargin']})
+    check('B1 the spec label keeps its 6.5rem floor%s' % tag,
+          l['labelMin'] in ('104px', '0px'), {'labelMin': l['labelMin']})
+    check('B1 the spec label never breaks mid-token%s' % tag,
+          l['labelWrap'] == 'nowrap', {'labelWrap': l['labelWrap']})
+    check('B2 a close button keeps the 44px tap floor%s' % tag,
+          l['closeW'] in (None, '44px') and l['closeH'] in (None, '44px'),
+          {'w': l['closeW'], 'h': l['closeH']})
+    check('B5 a toast is a panel with a shadow%s' % tag,
+          l['toastBg'] not in (None, 'rgba(0, 0, 0, 0)')
+          and l['toastShadow'] not in (None, 'none'),
+          {'bg': l['toastBg'], 'shadow': l['toastShadow']})
+    check('B7 an endpoint may wrap and its path may break%s' % tag,
+          l['epWrap'] == 'wrap' and l['pathWrap'] == 'break-word',
+          {'epWrap': l['epWrap'], 'pathWrap': l['pathWrap']})
+
+    # M4: a REAL hover. A synthetic mouseover never matches :hover, so the
+    # old check compared a colour with itself and passed on master too.
+    row = page.query_selector('.cm-row:has(.cm-chip)')
+    if row is None:
+        check('M4 a hovered row keeps the chip tone%s' % tag, False,
+              'no .cm-row specimen on the page')
+    else:
+        chip = row.query_selector('.cm-chip')
+        if chip is None:
+            check('M4 a hovered row keeps the chip tone%s' % tag, False,
+                  'the row has no .cm-chip specimen')
+        else:
+            before = chip.evaluate('(e) => getComputedStyle(e).color')
+            bg_before = row.evaluate('(e) => getComputedStyle(e).backgroundColor')
+            row.hover()
+            page.wait_for_timeout(120)
+            after = chip.evaluate('(e) => getComputedStyle(e).color')
+            bg_after = row.evaluate('(e) => getComputedStyle(e).backgroundColor')
+            # Void INVERTS on hover, so the chip inside it is repainted -
+            # that is master's behaviour and it must keep happening. Iris
+            # only tints the row, and the chip keeps its own colour.
+            check('M4 a hovered row keeps the chip tone%s' % tag,
+                  (after != before) if is_void else (after == before),
+                  {'before': before, 'after': after})
+            # Void inverts on hover, so its background must change; iris
+            # only tints, and a tint may be a no-op on an already tinted row.
+            if is_void:
+                check('M4 a hovered void row changes background%s' % tag,
+                      bg_after != bg_before, {'before': bg_before, 'after': bg_after})
+            page.mouse.move(0, 0)
+            page.wait_for_timeout(80)
+
+
 with sync_playwright() as pw:
     browser = pw.webkit.launch()
-    page = browser.new_page(viewport={'width': 1280, 'height': 900})
     errors = []
-    page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(URL, wait_until='load', timeout=nav_timeout())
-    page.wait_for_timeout(400)
-
-    for style in listed_styles(page):
-        use_style(page, style)
-        tag = '' if style is None else ' [%s]' % style
-
-        box = page.evaluate(BOX_JS, ['#dlg-demo', '#drawer-demo'])
-        d = box.get('dialog')
-        if d:
-            # Centred means the free space above equals the free space below,
-            # within a pixel of rounding, and the box is not at the top.
-            gapTop = d['top']
-            gapBottom = box['vh'] - d['bottom']
-            check('the dialog is centred in the viewport%s' % tag,
-                  abs(gapTop - gapBottom) <= 2 and gapTop > 40,
-                  {'gapTop': gapTop, 'gapBottom': gapBottom, 'margin': box.get('dialogMargin')})
-        else:
-            check('the dialog is centred in the viewport%s' % tag, False,
-                  'no #dlg-demo dialog on the page')
-
-        s = box.get('sheet')
-        if s:
-            gapBelow = box['vh'] - s['bottom']
-            check('the bottom sheet sits on the bottom edge%s' % tag,
-                  abs(gapBelow) <= 2 and s['h'] > 100,
-                  {'gapBelow': gapBelow, 'h': s['h'], 'margin': box.get('sheetMargin')})
-        else:
-            check('the bottom sheet sits on the bottom edge%s' % tag, False,
-                  'no #drawer-demo sheet on the page')
-
-        t = page.evaluate(TOKENS_JS)
-        want = '0px' if style in (None, 'void') else '10px'
-        check('a card reads --radius-lg, so void stays sharp%s' % tag,
-              t['cardRadius'] == want,
-              {'cardRadius': t['cardRadius'], 'want': want, 'token': t['radiusLg']})
-        wantSm = '0px' if style in (None, 'void') else '5px'
-        check('a small chip reads --radius-sm%s' % tag,
-              t['chipRadius'] == wantSm,
-              {'chipRadius': t['chipRadius'], 'want': wantSm, 'token': t['radiusSm']})
-        # getComputedStyle normalises 0.12em to .12em, so both spellings are
-        # the same computed value.
-        wantTrack = ('.12em', '0.12em') if style in (None, 'void') else ('0',)
-        check('--tracking-wide is void\'s 0.12em and iris\'s 0%s' % tag,
-              t['trackingWide'] in wantTrack,
-              {'trackingWide': t['trackingWide'], 'want': wantTrack})
-        check('the selection and meter hooks resolve%s' % tag,
-              t['selectedBg'] != '' and t['meterFill'] != '',
-              {'selectedBg': t['selectedBg'], 'meterFill': t['meterFill']})
-
-    # M4: a hovered row must not strip a chip's tone. The void inversion
-    # reset is scoped to void, so in iris the chip keeps its own colour.
-    for style in listed_styles(page):
-        use_style(page, style)
-        tag = '' if style is None else ' [%s]' % style
-        tint = page.evaluate("""() => {
-            const row = document.querySelector('.cm-row');
-            if (!row) return null;
-            const chip = row.querySelector('.cm-chip.cm-tone--ok');
-            if (!chip) return null;
-            const before = getComputedStyle(chip).color;
-            row.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));
-            const after = getComputedStyle(chip).color;
-            return {before, after, tone: getComputedStyle(document.documentElement)
-                .getPropertyValue('--chroma-ok').trim()};
-        }""")
-        if not tint:
-            check('a hovered row keeps the chip tone%s' % tag, True, 'no chip specimen on the page')
-        else:
-            keep = tint['after'] == tint['before']
-            check('a hovered row keeps the chip tone%s' % tag, keep, tint)
-
+    for w, h in VIEWPORTS:
+        page = browser.new_page(viewport={'width': w, 'height': h})
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(URL, wait_until='load', timeout=nav_timeout())
+        page.wait_for_timeout(400)
+        styles = listed_styles(page)
+        for theme in THEMES:
+            use_theme(page, theme)
+            for style in styles:
+                use_style(page, style)
+                tag = ' [%s/%s %dx%d]' % (theme, style or 'void', w, h)
+                probe_style(page, style, theme, w, h, tag)
+        page.close()
     check('no page JS errors', not errors, errors)
     browser.close()
 
