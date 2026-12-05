@@ -8142,10 +8142,10 @@ input.cm-slider::-webkit-slider-thumb {
 	-webkit-appearance: none;
 	appearance: none;
 	border-radius: var(--radius);
-	width: 10px;
+	width: var(--slider-thumb-w);
 	height: var(--cm-slider-thumb-h);
 	margin-top: calc((var(--cm-slider-track-h) - var(--cm-slider-thumb-h)) / 2);
-	background: var(--ink);
+	background: var(--control-checked);
 	border: 1px solid var(--bg);
 }
 input.cm-slider::-moz-range-track {
@@ -8158,9 +8158,9 @@ input.cm-slider::-moz-range-progress {
 	background: var(--ink);
 }
 input.cm-slider::-moz-range-thumb {
-	width: 10px;
+	width: var(--slider-thumb-w);
 	height: var(--cm-slider-thumb-h);
-	background: var(--ink);
+	background: var(--control-checked);
 	border: 1px solid var(--bg);
 	border-radius: var(--radius);
 }

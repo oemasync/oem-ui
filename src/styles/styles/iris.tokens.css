@@ -35,6 +35,8 @@
 	--radius: 7px;
 	--radius-sm: 5px;
 	--radius-pill: 999px;
+	/* L1: iris's thumb is wider, and round. */
+	--slider-thumb-w: 14px;
 
 	/* ---- type ----
 	 * One face for the chrome (`--font-ui`) and the body, mono kept for code.

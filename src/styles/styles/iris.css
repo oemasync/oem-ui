@@ -119,6 +119,12 @@
    their corners overlapping in the seam. The outer corners round, the inner
    ones square off, and the group reads as one control again. Logical
    corner properties only, so the group is the same in both directions. */
+/* L1: the slider thumb is a round primary dot in iris. The width comes
+   from the token block; only the radius is a delta, because void's thumb
+   is a 10px square and a pill radius would round it. */
+:where([data-cm-style='iris']) input.cm-slider::-webkit-slider-thumb { border-radius: var(--radius-pill); }
+:where([data-cm-style='iris']) input.cm-slider::-moz-range-thumb { border-radius: var(--radius-pill); }
+
 :where([data-cm-style='iris']) .cm-btn-group--joined > .cm-btn { border-radius: 0; }
 :where([data-cm-style='iris']) .cm-btn-group--joined > .cm-btn:first-child {
 	border-start-start-radius: var(--radius);

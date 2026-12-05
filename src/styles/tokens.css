@@ -405,6 +405,9 @@
 	   smallest text we will ever render, because a 10px monospace
 	   label is unreadable on a phone at arm's length. */
 	--tap: 44px;
+	/* L1: the slider thumb's width. A token because it was a literal 10px
+	   in components.css - a rule-1 violation in both styles. */
+	--slider-thumb-w: 10px;
 	/* The chrome size of an inline clear button - the X inside a search
 	   field, a tag's remove, an uploaded file's dismiss. It is NOT a tap
 	   target, which is why it is not --tap: on a fine pointer a mouse
@@ -469,6 +472,7 @@
 	   tracking. Both live here so the scale is retuned in one place. */
 	--tracking-tight: -0.04em;
 	--tracking-wide: 0.12em;
+	--slider-thumb-w: 10px;
 	--tracking-snug: -0.02em;
 	/* ---- display head (fluid, page-title scale) --------------------
 	   W02 applies this to page-title h1 elements; the token is defined
@@ -620,6 +624,7 @@
 	   in its block 1, so a void subtree has to restate void's own value
 	   here or it inherits iris's 0. */
 	--tracking-wide: 0.12em;
+	--slider-thumb-w: 10px;
 
 	--measure: 68ch;
 	--measure-narrow: 34ch;
