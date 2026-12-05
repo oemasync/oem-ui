@@ -26163,10 +26163,10 @@ check('style/showcase: the swatch card carries each style\'s own values', () => 
 	assert(bgCard && !bgCard.includes(v[1]), 'the iris --bg card still carries void\'s value');
 });
 
-/* 
-});
-
-========= style/iris-shared =================
+/* ============ style/iris-shared =================
+   A merge left a stray `});` inside this comment, which closed the block
+   early and orphaned every check below it. The header is a comment again,
+   so the block is one block and the checks are inside the suite.
    H1: a dialog that is a direct child of a padded section must keep the
    UA/auto margins. The zeroing rule below ended the layer at (0,1,0),
    the same weight as `.cm-dialog { margin: auto }`, and sat after it in
@@ -26265,4 +26265,55 @@ check('style/iris-markup B3/B4/B6: sidebar inset, ratio captions, artwork svg', 
 	assert(!/%23242424/.test(famSrc) && !/%232a2a2a/.test(famSrc)
 		&& !/%231e1e1e/.test(famSrc) && !/%23666'/.test(famSrc),
 		'the artwork placeholder SVGs still hardcode a dark fill (#242424/#2a2a2a/#1e1e1e/#666)');
+});
+
+/* M3/M4: void's hook values, pinned in the built contract. tokens.mjs owns
+   the same list for the iris side; this half is the one that runs in the
+   default `npm test`, so a drift in void fails the suite a consumer runs.
+   Each of these is a value a component paints on master - a selection is
+   the ink inversion, the off track is ink-dim, a field's frame is
+   ink-faint - and a retargeted component assertion is satisfied by a
+   drifted token, so the token itself is what has to be pinned. */
+check('style/iris-shared M3/M4: void pins every hook a second LOOK re-values', () => {
+	const src = read('src/styles/tokens.css');
+	const blocks = [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+		sel: m[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim(),
+		decls: Object.fromEntries([...m[2].matchAll(/(--[a-zA-Z0-9-]+)\s*:\s*([^;]+);/g)]
+			.map((d) => [d[1], d[2].trim()])),
+	}));
+	const root = blocks.find((b) => b.sel === ':root');
+	assert(root, 'tokens.css has no bare :root block');
+	// A void theme block is a selector list that names the void style AND a
+	// theme, and that declares the ring - the generic `[data-cm-theme=…]`
+	// blocks share the list but are not the void palette.
+	const voids = blocks.filter((b) => /data-cm-style='void'/.test(b.sel)
+		&& /data-cm-theme=/.test(b.sel) && b.decls['--control-off-ring'] !== undefined);
+	// The dark/light pair is restated under a scoped selector for a subtree
+	// that names its own theme, and once more inside @media print.
+	assert(voids.length >= 3, `expected at least three void theme blocks, found ${voids.length}`);
+	// A void block may spell the value either as the alias or as the hex it
+	// resolves to, so one level of var() is resolved before comparing.
+	const resolve = (d, v) => {
+		const m = /^var\((--[a-zA-Z0-9-]+)\)$/.exec(String(v).trim());
+		return m && d[m[1]] !== undefined ? d[m[1]] : String(v).trim();
+	};
+	const pairs = [
+		['--selected-bg', '--ink'], ['--meter-fill', '--ink'], ['--control-checked', '--ink'],
+		['--selected-fg', '--bg'], ['--control-off', '--ink-dim'],
+		['--control-off-line', '--ink-dim'], ['--control-border', '--ink-faint'],
+	];
+	for (const b of voids) {
+		for (const [n, want] of pairs) {
+			const got = resolve(b.decls, b.decls[n]);
+			const ref = resolve(b.decls, b.decls[want]);
+			assert(got === ref,
+				`${b.sel}: ${n} is ${b.decls[n]} (${got}), expected ${want} (${ref})`);
+		}
+		assert(b.decls['--control-off-ring'] === 'none',
+			`${b.sel}: --control-off-ring is ${b.decls['--control-off-ring']}, expected none`);
+	}
+	assert(root.decls['--field-font'] === 'max(var(--min-font), 1rem)',
+		`:root --field-font is ${root.decls['--field-font']}`);
+	assert(root.decls['--font-ui'] === 'var(--font-mono)',
+		`:root --font-ui is ${root.decls['--font-ui']}`);
 });
