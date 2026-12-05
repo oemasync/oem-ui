@@ -112,3 +112,19 @@
    this file at all. */
 :where([data-cm-style='iris']) :is(.cm-bubble, .cm-msglist__file, .cm-attach, .cm-quiz__choice, .cm-scroller__viewport, .cm-scroller__outline) { border-radius: var(--radius-lg); }
 :where([data-cm-style='iris']) :is(.cm-bubble__reaction, .cm-msglist__reaction, .cm-attach__media, .cm-attach__action, .cm-scroller__link) { border-radius: var(--radius); }
+
+/* ---------- M2: a joined group is ONE control ---------- */
+/* components.css collapses the neighbouring borders and leaves every member
+   with its own radius, which in iris draws a row of separate pills with
+   their corners overlapping in the seam. The outer corners round, the inner
+   ones square off, and the group reads as one control again. Logical
+   corner properties only, so the group is the same in both directions. */
+:where([data-cm-style='iris']) .cm-btn-group--joined > .cm-btn { border-radius: 0; }
+:where([data-cm-style='iris']) .cm-btn-group--joined > .cm-btn:first-child {
+	border-start-start-radius: var(--radius);
+	border-end-start-radius: var(--radius);
+}
+:where([data-cm-style='iris']) .cm-btn-group--joined > .cm-btn:last-child {
+	border-start-end-radius: var(--radius);
+	border-end-end-radius: var(--radius);
+}
