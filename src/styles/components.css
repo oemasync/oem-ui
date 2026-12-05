@@ -3504,6 +3504,14 @@ button.cm-row--on:hover {
 	min-width: 0;
 	overflow-wrap: break-word;
 }
+/* B7: in a three-column grid the column is narrower than a path segment,
+   so `break-word` split "/deplo|ys". The row wraps as a whole instead -
+   the badge on its own line, the path under it - which needs no mid-token
+   break and no typed measure. */
+.cm-endpoint { container-type: inline-size; }
+@container (max-width: var(--measure-narrow)) {
+	.cm-endpoint { flex-wrap: wrap; }
+}
 .cm-endpoint__param {
 	/* The slot, not the literal: one step down from the path's own
 	   ink so the {param} reads as the thing to substitute - the mark
@@ -4675,6 +4683,9 @@ dialog.cm-dialog--spec:not([open]) {
 .cm-toast__text { margin: 0; color: var(--ink-dim); }
 .cm-toast__close {
 	flex: 0 0 auto;
+	/* B5: the × is the last thing in the row, so it takes the free space
+	   rather than sitting against the text. */
+	margin-inline-start: auto;
 	align-self: flex-start;
 	position: relative;
 	/* MEASURED in WebKit, all five specimens, both themes: the glyph
@@ -9306,7 +9317,13 @@ input.cm-slider:disabled {
 	   hold it and the box when it cannot - the column count never moves,
 	   only the cell does. `table-layout: fixed` then divides whatever the
 	   grid got by seven, so nothing inside can push it back out. */
-	width: min(calc(var(--tap) * 7), 100%);
+	/* B2: the grid was 308px inside an 820px panel while the month nav ran
+	   the full width, so the calendar read as a narrow table in a wide box.
+	   It fills the panel now; the floor keeps seven taps when the panel can
+	   hold them, and the tiny-viewport rule below still lets the columns
+	   give below 360px. */
+	width: 100%;
+	min-inline-size: min(calc(var(--tap) * 7), 100%);
 	border-collapse: collapse;
 	table-layout: fixed;
 }
