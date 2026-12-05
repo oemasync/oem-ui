@@ -1,8 +1,11 @@
 ## Unreleased — terminal-refined redesign
 
 ### Fixed
-- **iris: the shared-CSS reasons it read as "void recoloured".** Six of them,
-  all in the layers both styles load, so void is untouched in every case:
+- **iris: the shared-CSS reasons it read as "void recoloured".** All of them
+  are in the layers both styles load, and void's computed values are pinned:
+  `tests/dump-computed.py` diffs a void build against `origin/master`'s, in
+  both themes at 390 and 1280, and the only remaining differences are H1's
+  dialog geometry and the B items' geometry.
   - a dialog or a bottom-sheet drawer is no longer pinned to the top of its
     section. `.cm-section--pad > *` zeroed the block margin of every child and
     so out-ran `.cm-dialog { margin: auto }`; the rule is now
@@ -12,29 +15,61 @@
     cards and panels take `--radius-lg`, chips, marks, step markers and addons
     take `--radius-sm`, and the chat, attachment, quiz and scroller families -
     which `tests/run.mjs` holds sharp-corner-only in `components.css` - take
-    theirs from the iris delta file. Void's four radius tokens are `0`, so the
-    void build is unchanged; the corner checks now accept a `var(--radius*)`.
-  - a joined button group reads as ONE control in iris: the outer corners
-    round and the inner ones square off, instead of a row of pills overlapping
-    in the seam.
+    theirs from `components.css` behind `var(--radius*)`. Void's four radius
+    tokens are `0`, so the void build is unchanged; those four corner checks
+    now accept a radius TOKEN and still fail on a literal.
+  - a joined group reads as ONE control in iris: the outer corners round and
+    the inner ones square off, for `.cm-btn-group--joined` and
+    `.cm-input-group` alike, and the addon's frame is the field's frame
+    (`--control-border`, not `--ink-faint`).
+  - the void row hover keeps its background. The inversion's descendant reset
+    is now gated on the nearest style root, two levels deep, so a void page
+    and a void subtree inside an iris page still invert, and an iris subtree
+    (including one inside a void page) keeps its chip tints.
   - new per-theme hook tokens, declared in all five theme blocks of
     `tokens.css` and restated in all five of `iris.tokens.css`:
     `--selected-bg` / `--selected-fg` (the filled state: step marker, pager
     current, calendar selection, dot on, bubble, method POST, guildrail
-    pill/badge/unread, bell count, artwork ring, section/row on),
-    `--meter-fill` (progress, readbar, quiz bar), `--control-checked` (a
-    checked box or radio, the switch's on track), `--control-off` /
-    `--control-off-line` (the switch's off track and its ring, graded 3:1
-    against both the track and the page). Void's values are the ink
-    inversion it already painted, so void is byte-identical.
+    pill/badge/unread, bell count, artwork ring, section/row on, head badge,
+    carousel page), `--meter-fill` (progress, readbar, quiz bar, slider fill),
+    `--control-checked` (a checked box or radio, the switch's on track),
+    `--control-off` / `--control-off-line` / `--control-off-ring` (the
+    switch's off track, its knob border and its ring), `--check-fill` (void's
+    ink-dim), `--count-fg` (void's `--panel`), `--control-border` (void's
+    `--ink-faint`), `--field-font` (void's 16px iOS-zoom floor),
+    `--rail-row-h` / `--rail-nav-row-h` (void's 24px and 44px),
+    `--nav-active-bg` / `--nav-active-mark` / `--nav-active-weight`. Void's
+    values are what it already painted.
   - `--tracking-wide: 0` in iris: fourteen rules write
     `letter-spacing: var(--tracking-wide)` directly, and void's `0.12em` left
     table, calendar, chart and message-list labels at 1.44px under a
     sentence-case style. Void keeps `0.12em`, restated in its own block.
-- `tests/styles/tokens.mjs` grades the new pairs (selection text on
-  selection fill at 4.5:1, the off ring at 3:1 on track and page, the off
-  track not the primary fill) and fails if a per-theme hook is read by no
-  component.
+  - L1 the slider thumb is 14px and round in iris, 10px and square in void.
+  - L2 the byline's separator is not pulled back under iris's UI face.
+  - L3/L5 a fine pointer gets iris's 14px control type; a coarse pointer keeps
+    void's 16px floor, which is what stops iOS zooming a focused field.
+  - L4 the field, the search field and the code field read `--font-ui`, which
+    is the mono face in void.
+  - B1 `.cm-spec__label` keeps a 6.5rem floor and never breaks mid-token. The
+    floor was `min-inline-size: max(6.5rem, max-content)`, which is invalid CSS
+    - intrinsic keywords are not allowed inside `max()` - so the browser
+    dropped the declaration and the floor was gone.
+  - B2 a close button keeps the 44px tap floor. B5 a toast is a panel with a
+    shadow. B7 an endpoint may wrap and its path may break.
+  - M4 the table hover, the scroller link hover, the row icon and the
+    selected-row hover read the control-hover pair instead of an unscoped ink
+    inversion.
+- `tests/styles/tokens.mjs` and `tests/run.mjs` pin void's hook values (the
+  ink inversion for a selection, a meter and a checked control, `--selected-fg`
+  = `--bg`, the off track = `--ink-dim`, a field's frame = `--ink-faint`, the
+  ring = `none`, the 16px field floor and the mono UI face), grade the new
+  pairs (selection text on selection fill at 4.5:1, the frame at 3:1 on every
+  surface, the meter and checked fills at 3:1 on the track and the page, the
+  off ring at 3:1 on track and page where one is painted), and fail if a
+  per-theme hook is read by no component.
+- `tests/verify-iris-shared.py` measures both styles in both themes at 390 and
+  1440 with a real `page.hover()`, and covers H1, M1, M2, M3, M4, M5, L1-L5,
+  B1, B2, B5 and B7.
 
 ### Added
 - `<Head stylesDir="/cli-mono">` — the URL prefix the three iris stylesheets
