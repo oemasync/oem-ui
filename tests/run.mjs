@@ -25801,9 +25801,9 @@ const codeSrc = read('src/astro/CodeBlock.astro');
 const postSrc = read('src/astro/PostHead.astro');
 const cmpSrc = read('src/pages/compare/[...family].astro');
 
-check('style/iris-markup M6: iris.css drops .cm-deco and the endpoint $', () => {
-	assert(/\.cm-deco\s*\{\s*display:\s*none/.test(irisSrc),
-		'iris.css has no `:where([data-cm-style=iris]) .cm-deco { display: none }` rule');
+check('style/iris-markup M6: iris.css drops [data-cm-deco] and the endpoint $', () => {
+	assert(/\[data-cm-deco\]\s*\{\s*display:\s*none/.test(irisSrc),
+		'iris.css has no `:where([data-cm-style=iris]) [data-cm-deco] { display: none }` rule');
 	assert(/\.cm-endpoint::before\s*\{\s*content:\s*none/.test(irisSrc),
 		'iris.css does not clear the endpoint ::before `$`');
 });
