@@ -756,9 +756,15 @@
    shrinks below the shared floor. */
 .cm-spec__label {
 	flex: 0 0 auto;
-	min-width: 6.5rem;
-	max-width: 100%;
-	overflow-wrap: break-word;
+	/* B1: the label is a code identifier (`cm-crumbs__link`), and a 6.5rem
+	   floor is narrower than one, so a long label broke mid-token in iris
+	   (void ellipsized it until M2 removed the clip). The floor M2 added
+	   stays - a column of short labels still lines up - and max-content
+	   lets a long identifier have the track it needs. */
+	min-inline-size: max(6.5rem, max-content);
+	max-inline-size: 100%;
+	overflow-wrap: normal;
+	text-overflow: clip;
 }
 .cm-spec__sample { flex: 1; min-width: 0; line-height: 1.1; }
 .cm-spec__sample--display { line-height: var(--leading-display); }

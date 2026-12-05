@@ -25449,7 +25449,9 @@ check('the showcase renders the sparkline', () => {
 		assert(lab, 'no .cm-spec__label rule');
 		assert(/flex:\s*0\s+0\s+auto/.test(lab[1]),
 			'the label is not `flex: 0 0 auto`, so it cannot grow for a long identifier');
-		assert(/min-width:\s*6\.5rem/.test(lab[1]),
+		// B1: the floor is still there, now inside max() so a long identifier
+		// can take the track it needs instead of breaking mid-token.
+		assert(/min-inline-size:\s*max\(6\.5rem,\s*max-content\)/.test(lab[1]),
 			'the label lost its 6.5rem floor, so a column of short labels no longer lines up');
 		assert(!/overflow:\s*hidden/.test(lab[1]),
 			'the label still clips its content, which is the mid-token ellipsis');
