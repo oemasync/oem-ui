@@ -405,9 +405,6 @@
 	   smallest text we will ever render, because a 10px monospace
 	   label is unreadable on a phone at arm's length. */
 	--tap: 44px;
-	/* L1: the slider thumb's width. A token because it was a literal 10px
-	   in components.css - a rule-1 violation in both styles. */
-	--slider-thumb-w: 10px;
 	/* The chrome size of an inline clear button - the X inside a search
 	   field, a tag's remove, an uploaded file's dismiss. It is NOT a tap
 	   target, which is why it is not --tap: on a fine pointer a mouse
@@ -472,8 +469,12 @@
 	   tracking. Both live here so the scale is retuned in one place. */
 	--tracking-tight: -0.04em;
 	--tracking-wide: 0.12em;
+	/* L1: the slider thumb's width. A token because it was a literal 10px
+	   in components.css - a rule-1 violation in both styles. */
 	--slider-thumb-w: 10px;
-	--rail-row-h: 44px;
+	/* L3: a rail row's height. It was --space-6 (1.5rem = 24px) at every
+	   pointer; iris shortens it further under a fine pointer. */
+	--rail-row-h: var(--space-6);
 	/* L5: a form control's type size and frame. Void keeps the 16px iOS-zoom
 	   floor and the faint frame; iris drops the type under a fine pointer
 	   and quiets the frame to a zinc that still clears 3:1. */
@@ -631,10 +632,14 @@
 	   here or it inherits iris's 0. */
 	--tracking-wide: 0.12em;
 	--slider-thumb-w: 10px;
-	/* L3: a rail row's height. It was --space-6 (44px, the finger floor)
-	   at every pointer; iris shortens it for a fine pointer. */
-	--rail-row-h: 44px;
+	/* L3: a rail row's height. It was --space-6 (1.5rem = 24px) at every
+	   pointer; iris shortens it further under a fine pointer. */
+	--rail-row-h: var(--space-6);
 	--field-font: max(var(--min-font), 1rem);
+	/* M4: void's off track is the ink-dim it always was, with no ring -
+	   the knob's own border is the whole boundary. The ring is a separate
+	   hook so a second LOOK can draw one without moving the track. */
+	--control-off-ring: none;
 
 	--measure: 68ch;
 	--measure-narrow: 34ch;
@@ -787,11 +792,13 @@
 	--meter-fill: #e8e8e8;
 	/* M3: a checked box is filled, and the fill is the selection fill. */
 	--control-checked: #e8e8e8;
-	/* M4: the OFF track and its ring. The ring is what the reader sees,
-	   so it is graded 3:1 against both the track and the page; the track
-	   is a neutral fill, never the primary, or off and on are one colour. */
-	--control-off: #2a2a2e;
-	--control-off-line: #8a8a8f;
+	/* M4: the OFF track is the ink-dim it has always been - void's off
+	   switch is a grey track with a grey knob border and no ring. The
+	   hooks are named for the job so iris can spend a neutral and a ring
+	   here without moving void. */
+	--control-off: #9c9c9c;
+	--control-off-line: #9c9c9c;
+	--control-off-ring: none;
 	--control-border: var(--ink-faint);
 
 	/* terminal vignette */
@@ -914,8 +921,9 @@
 	--selected-fg: #fafafa;
 	--meter-fill: #111111;
 	--control-checked: #111111;
-	--control-off: #e4e4e4;
-	--control-off-line: #52525b;
+	--control-off: #4a4a4a;
+	--control-off-line: #4a4a4a;
+	--control-off-ring: none;
 	--control-border: var(--ink-faint);
 
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
@@ -1052,11 +1060,13 @@
 	--meter-fill: #e8e8e8;
 	/* M3: a checked box is filled, and the fill is the selection fill. */
 	--control-checked: #e8e8e8;
-	/* M4: the OFF track and its ring. The ring is what the reader sees,
-	   so it is graded 3:1 against both the track and the page; the track
-	   is a neutral fill, never the primary, or off and on are one colour. */
-	--control-off: #2a2a2e;
-	--control-off-line: #8a8a8f;
+	/* M4: the OFF track is the ink-dim it has always been - void's off
+	   switch is a grey track with a grey knob border and no ring. The
+	   hooks are named for the job so iris can spend a neutral and a ring
+	   here without moving void. */
+	--control-off: #9c9c9c;
+	--control-off-line: #9c9c9c;
+	--control-off-ring: none;
 	--control-border: var(--ink-faint);
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
 
@@ -1172,8 +1182,9 @@
 	--selected-fg: #fafafa;
 	--meter-fill: #111111;
 	--control-checked: #111111;
-	--control-off: #e4e4e4;
-	--control-off-line: #52525b;
+	--control-off: #4a4a4a;
+	--control-off-line: #4a4a4a;
+	--control-off-ring: none;
 	--control-border: var(--ink-faint);
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
@@ -1258,10 +1269,10 @@
 		--selected-fg: #fafafa;
 		--meter-fill: #111111;
 		--control-checked: #111111;
-		--control-off: #e4e4e4;
-		--control-off-line: #52525b;
+		--control-off: #4a4a4a;
+		--control-off-line: #4a4a4a;
+		--control-off-ring: none;
 		--control-border: var(--ink-faint);
-	--control-border: var(--ink-faint);
 		/* Declared because this block paints surfaces, and a block that
 		   paints surfaces defines its scrim; the light value keeps the
 		   two-theme set at two. A scrim never paints on paper - its
@@ -1269,7 +1280,6 @@
 		--scrim: rgba(24, 24, 24, 0.42);
 		--on-scrim: #e8e8e8;
 		--on-scrim-wash: rgba(0, 0, 0, 0.86);
-	--on-scrim-wash: rgba(0, 0, 0, 0.86);
 		--on-scrim-line: #6e6e6e;
 		--on-scrim-ok: #4ade80;
 		--on-scrim-warn: #facc15;

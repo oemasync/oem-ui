@@ -36,10 +36,15 @@ import sys
 from playwright.sync_api import sync_playwright
 
 URL = os.environ.get("OEM_UI_URL", "").strip()
-if not URL:
-    sys.exit("OEM_UI_URL is required (the built showcase to measure)")
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "dump-computed.json"
+DIFF = sys.argv[2] if len(sys.argv) > 2 else ""
+
+# The style to measure. `void` is today's single-style build: on master the
+# showcase declares no style at all, and on a style branch the guard reads
+# this key and paints the void look - so one dump is comparable against the
+# other. A page that does not know the key ignores it.
+STYLE = os.environ.get("OEM_UI_STYLE", "void").strip()
 
 # The properties the hook rename can move. Everything here is a computed
 # value, so `0`, `0px` and `var(--radius)` that resolves to `0px` all
@@ -135,7 +140,47 @@ def collect(page):
     )
 
 
+def report_diff(left_path, right_path):
+    """Print every computed-value difference between two dumps.
+
+    A key present in one dump only is a fixture difference (a node added or
+    removed), which is reported as such - it is not a style diff, but it has
+    to be visible rather than silently ignored.
+    """
+    left = json.load(open(left_path))
+    right = json.load(open(right_path))
+    total = 0
+    for page in sorted(set(left) | set(right)):
+        a = left.get(page, {})
+        b = right.get(page, {})
+        added = sorted(set(b) - set(a))
+        removed = sorted(set(a) - set(b))
+        for k in removed:
+            print('%s: node REMOVED %s (%s)' % (page, k, a[k].get('cls')))
+        for k in added:
+            print('%s: node ADDED   %s (%s)' % (page, k, b[k].get('cls')))
+        moved = 0
+        for key in sorted(set(a) & set(b)):
+            for section in ('p', 't'):
+                pa = a[key].get(section, {})
+                pb = b[key].get(section, {})
+                for prop in sorted(set(pa) | set(pb)):
+                    if pa.get(prop) != pb.get(prop):
+                        if moved < 400:
+                            print('%s: %s %s %s: %r -> %r'
+                                  % (page, key, a[key].get('cls'), prop,
+                                     pa.get(prop), pb.get(prop)))
+                        moved += 1
+        total += moved
+        print('%s: %d property differences, %d nodes added, %d removed'
+              % (page, moved, len(added), len(removed)))
+    print('\nTOTAL %d property differences' % total)
+    return 1 if total else 0
+
+
 def main():
+    if DIFF:
+        return report_diff(OUT, DIFF)
     result = {}
     with sync_playwright() as pw:
         browser = pw.webkit.launch()
@@ -151,8 +196,9 @@ def main():
                 # version of this file measured "light" four times and reported
                 # a dark --bg for every one of them.
                 page.add_init_script(
-                    "try { localStorage.setItem('cm-theme', %s); } catch (e) {}"
-                    % json.dumps(theme)
+                    "try { localStorage.setItem('cm-theme', %s);"
+                    " localStorage.setItem('cm-style', %s); } catch (e) {}"
+                    % (json.dumps(theme), json.dumps(STYLE))
                 )
                 # A loaded host can take far longer than Playwright's 30s
                 # default to fire `load`; a navigation timeout is a HOST

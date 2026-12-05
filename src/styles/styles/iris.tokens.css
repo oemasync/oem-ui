@@ -37,12 +37,17 @@
 	--radius-pill: 999px;
 	/* L1: iris's thumb is wider, and round. */
 	--slider-thumb-w: 14px;
-	/* L3: a fine pointer does not need a 44px rail row. */
-	--rail-row-h: 2rem;
-	/* L5: iris chrome is 14px; the 16px floor stays for coarse pointers. */
-	--field-font: var(--text);
-	/* L5: a quieter zinc than void's faint grey - 4.02:1 on the dark field
-	   and 4.34:1 on the light one, both over 3:1. */
+	/* L3 and L5: the COARSE-POINTER values, which are void's. A pointer
+	   capability is not something a token block can read, so the default
+	   here is the finger floor and the 16px field that stops iOS zooming
+	   on focus; the `(pointer: fine)` block at the end of iris.css lowers
+	   both. Restating void's values rather than omitting them is what
+	   keeps a coarse-pointer iris page identical to void. */
+	--rail-row-h: var(--space-6);
+	--field-font: max(var(--min-font), 1rem);
+	/* The fine-pointer rail row, named so the delta file can spend it
+	   without a literal. */
+	--rail-row-h-fine: 2rem;
 
 	/* ---- type ----
 	 * One face for the chrome (`--font-ui`) and the body, mono kept for code.
@@ -183,9 +188,8 @@
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #27272a;
 	--control-border: #71717a;
-	--sidebar-accent: #27272a;
-	--sidebar-accent-foreground: #fafafa;
 	--control-off-line: #a1a1aa;
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
 	   same ramp void uses rather than the iris ink. A style that declares
@@ -302,9 +306,8 @@
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #f1f1f3;
 	--control-border: #71717a;
-	--sidebar-accent: #f1f1f3;
-	--sidebar-accent-foreground: #09090b;
 	--control-off-line: #71717a;
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
@@ -421,9 +424,8 @@
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #27272a;
 	--control-border: #71717a;
-	--sidebar-accent: #27272a;
-	--sidebar-accent-foreground: #fafafa;
 	--control-off-line: #a1a1aa;
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
 	   same ramp void uses rather than the iris ink. A style that declares
@@ -530,9 +532,8 @@
 	   is graded 3:1 against the track and against the page. */
 	--control-off: #f1f1f3;
 	--control-border: #71717a;
-	--sidebar-accent: #f1f1f3;
-	--sidebar-accent-foreground: #09090b;
 	--control-off-line: #71717a;
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
 	   same ramp void uses rather than the iris ink. A style that declares
@@ -644,18 +645,13 @@
 		--control-checked: #4f46e5;
 		--control-off: #f1f1f3;
 		--control-border: #71717a;
-	--control-border: #71717a;
-		--sidebar-accent: #f1f1f3;
-		--sidebar-accent-foreground: #09090b;
-	--sidebar-accent: #f1f1f3;
-	--sidebar-accent-foreground: #09090b;
 		--control-off-line: #71717a;
+		--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 		/* ---- on-scrim ----
 		   The artwork overlay's wash is dark in BOTH themes, so these are
 		   the same ramp void uses rather than the iris ink. */
 		--on-scrim: #e8e8e8;
 		--on-scrim-wash: rgba(0, 0, 0, 0.86);
-	--on-scrim-wash: rgba(0, 0, 0, 0.86);
 		--on-scrim-line: #6e6e6e;
 		--on-scrim-ok: #4ade80;
 		--on-scrim-warn: #facc15;
