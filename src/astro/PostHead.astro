@@ -18,7 +18,7 @@ const fmt = (d: Date) =>
 
 <header class="cm-head cm-post-head">
 	<p class="cm-kicker">{kicker}</p>
-	<h1><span class="cm-deco" aria-hidden="true">··· </span>{title}<span class="cm-deco" aria-hidden="true"> ···.md</span></h1>
+	<h1><span data-cm-deco aria-hidden="true">··· </span>{title}<span data-cm-deco aria-hidden="true"> ···.md</span></h1>
 	<div class="cm-byline">
 		<span>{SITE.author}</span>
 		<time datetime={date.toISOString()}>{fmt(date)}</time>

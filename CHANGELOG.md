@@ -55,12 +55,15 @@
   in MARKUP are gone in iris and unchanged in void. Every terminal
   decoration the markup draws — the command palette's `>` prompt, the code
   bar's `[ ]` brackets, the post head's `··· ···.md` and the list footer's
-  `$ cat ` prompt — is now wrapped in `<span class="cm-deco"
+  `$ cat ` prompt — is now wrapped in `<span data-cm-deco
   aria-hidden="true">`, and a single `:where([data-cm-style='iris'])
-  .cm-deco { display: none }` rule drops it in iris; the endpoint row's `$`
-  is a `.cm-endpoint::before` the same rule clears with `content: none`.
-  Void renders the spans inline, byte-identical, and because the spans are
-  `aria-hidden` a screen reader no longer reads the dots in EITHER style.
+  [data-cm-deco] { display: none }` rule drops it in iris; the endpoint
+  row's `$` is a `.cm-endpoint::before` the same rule clears with
+  `content: none`. A data attribute, not a `cm-*` class: a class with no
+  rule in components.css/base.css is a dead class the suite rejects, and
+  the iris delta may not add one there. Void renders the spans inline,
+  byte-identical, and because the spans are `aria-hidden` a screen reader
+  no longer reads the dots in EITHER style.
   The foundation type and shape specimens now print the CURRENT style's
   values — the sample's `font-size` is the token and a page script reads
   the live computed size, the same way the colour swatches already swap —

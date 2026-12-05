@@ -25808,23 +25808,23 @@ check('style/iris-markup M6: iris.css drops .cm-deco and the endpoint $', () => 
 		'iris.css does not clear the endpoint ::before `$`');
 });
 
-check('style/iris-markup M6: every terminal decoration is a .cm-deco span', () => {
-	assert(/class="cm-deco" aria-hidden="true">\[<\/span>/.test(codeSrc),
-		'the code bar brackets are not wrapped in .cm-deco[aria-hidden]');
-	assert(/class="cm-deco" aria-hidden="true">··· <\/span>/.test(postSrc),
-		'the post head ··· decoration is not wrapped in .cm-deco[aria-hidden]');
-	assert(/class="cm-deco" aria-hidden="true"> ···\.md<\/span>/.test(postSrc),
-		'the post head ···.md decoration is not wrapped in .cm-deco[aria-hidden]');
-	assert(/class="cm-deco" aria-hidden="true">&gt;<\/span>/.test(famSrc),
-		'the command palette `>` prompt is not a .cm-deco[aria-hidden] span');
-	assert(/class="cm-deco" aria-hidden="true">\$ cat <\/span>/.test(famSrc),
-		'the list footer `$ cat ` prompt is not a .cm-deco[aria-hidden] span');
+check('style/iris-markup M6: every terminal decoration is a [data-cm-deco] span', () => {
+	assert(/data-cm-deco aria-hidden="true">\[<\/span>/.test(codeSrc),
+		'the code bar brackets are not wrapped in [data-cm-deco][aria-hidden]');
+	assert(/data-cm-deco aria-hidden="true">··· <\/span>/.test(postSrc),
+		'the post head ··· decoration is not wrapped in [data-cm-deco][aria-hidden]');
+	assert(/data-cm-deco aria-hidden="true"> ···\.md<\/span>/.test(postSrc),
+		'the post head ···.md decoration is not wrapped in [data-cm-deco][aria-hidden]');
+	assert(/data-cm-deco aria-hidden="true">&gt;<\/span>/.test(famSrc),
+		'the command palette `>` prompt is not a [data-cm-deco][aria-hidden] span');
+	assert(/data-cm-deco aria-hidden="true">\$ cat <\/span>/.test(famSrc),
+		'the list footer `$ cat ` prompt is not a [data-cm-deco][aria-hidden] span');
 });
 
 check('style/iris-markup M7: foundation specimens are token-driven + live', () => {
-	assert((famSrc.match(/data-cm-type-row/g) || []).length === 4,
+	assert((famSrc.match(/class="cm-spec__row" data-cm-type-row/g) || []).length === 4,
 		'expected four [data-cm-type-row] rows (h1 h2 h3 body)');
-	assert((famSrc.match(/data-cm-radius-row/g) || []).length === 2,
+	assert((famSrc.match(/class="cm-spec__row" data-cm-radius-row/g) || []).length === 2,
 		'expected two [data-cm-radius-row] rows (--radius --radius-sm)');
 	assert(/font-size:var\(--head-h1\)/.test(famSrc), 'the h1 sample is not var(--head-h1)');
 	assert(/font-size:var\(--head-h2\)/.test(famSrc), 'the h2 sample is not var(--head-h2)');

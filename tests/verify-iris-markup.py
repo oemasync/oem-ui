@@ -53,9 +53,9 @@ def main() -> int:
         deco = [
             ('.cm-endpoint', '::before', 'endpoint $'),
             ('.cm-command__bar > span', None, 'command palette >'),
-            ('.cm-codebar__lang .cm-deco', None, 'code bar [ ]'),
-            ('.cm-post-head h1 .cm-deco', None, 'post head ··· ···.md'),
-            ('.cm-list-more .cm-deco', None, 'list footer $ cat'),
+            ('.cm-codebar__lang [data-cm-deco]', None, 'code bar [ ]'),
+            ('.cm-post-head h1 [data-cm-deco]', None, 'post head ··· ···.md'),
+            ('.cm-list-more [data-cm-deco]', None, 'list footer $ cat'),
         ]
         for style, want in (('void', True), ('iris', False)):
             page = open_page(browser, URL, style)

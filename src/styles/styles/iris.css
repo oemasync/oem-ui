@@ -81,14 +81,17 @@
 :where([data-cm-style='iris']) .cm-header__prompt { display: none; }
 
 /* ---------- decorations the terminal look draws in MARKUP ---------- */
-/* A terminal decoration the markup wraps in `.cm-deco` and marks
+/* A terminal decoration the markup wraps in `[data-cm-deco]` and marks
    aria-hidden: the command palette's `>` prompt, the code bar's `[ ]`
    brackets, the post head's `··· ···.md` and the list footer's `$ cat `
    prompt. Void renders the span inline, so the glyphs and their spacing
    are byte-identical to before; iris drops the whole span. Because the
    span is aria-hidden in markup, a screen reader no longer reads the
-   dots or the prompt in EITHER style - the decoration was never content. */
-:where([data-cm-style='iris']) .cm-deco { display: none; }
+   dots or the prompt in EITHER style - the decoration was never content.
+   A data attribute, not a class: a `cm-*` class with no rule in
+   components.css/base.css is a dead class the suite rejects, and this
+   file may not add one there. */
+:where([data-cm-style='iris']) [data-cm-deco] { display: none; }
 
 /* The endpoint row's `$` prompt, a ::before components.css paints. The
    row keeps its method badge and path and loses only the shell prompt. */
