@@ -21032,7 +21032,7 @@ check('cm-audio: the name clips, the meta survives, the name is what clips', () 
 	assert(/min-width:\s*0/.test(name[2]), '.cm-audio__name cannot shrink: the flex item keeps its min-content and the row overflows');
 	const meta = /(^|[};])\s*\.cm-audio__meta\s*\{([^}]*)\}/m.exec(compSrc);
 	assert(meta, '.cm-audio__meta has no rule');
-	assert(/font-family:\s*var\(--font-mono\)/.test(meta[2]), '.cm-audio__meta does not take the mono face, so dimensions read as prose');
+	assert(/font-family:\s*var\(--font-(?:mono|ui)\)/.test(meta[2]), '.cm-audio__meta does not take the mono face (--font-ui is mono in void), so dimensions read as prose');
 	assert(!/text-overflow/.test(meta[2]), '.cm-audio__meta clips itself, which is backwards: the name is the part that gets long');
 });
 
@@ -21350,7 +21350,7 @@ check('cm-video: the name clips, the meta survives, the name is what clips', () 
 	assert(/min-width:\s*0/.test(name[2]), '.cm-video__name cannot shrink: the flex item keeps its min-content and the row overflows');
 	const meta = /(^|[};])\s*\.cm-video__meta\s*\{([^}]*)\}/m.exec(compSrc);
 	assert(meta, '.cm-video__meta has no rule');
-	assert(/font-family:\s*var\(--font-mono\)/.test(meta[2]), '.cm-video__meta does not take the mono face, so dimensions read as prose');
+	assert(/font-family:\s*var\(--font-(?:mono|ui)\)/.test(meta[2]), '.cm-video__meta does not take the mono face (--font-ui is mono in void), so dimensions read as prose');
 	assert(!/text-overflow/.test(meta[2]), '.cm-video__meta clips itself, which is backwards: the name is the part that gets long');
 });
 
@@ -21661,8 +21661,8 @@ check('parameter row: the name is mono at full ink; the required mark is the for
 check('parameter row: the type is mono at ink-dim', () => {
 	const t = paramRule('\\.cm-param__type');
 	assert(t, 'no .cm-param__type rule');
-	assert(/font-family:\s*var\(--font-mono\)/.test(t),
-		'the parameter type must take the --font-mono token - a type name is code, not a word');
+	assert(/font-family:\s*var\(--font-(?:mono|ui)\)/.test(t),
+		'the parameter type must take the mono face (--font-ui, mono in void) - a type name is code, not a word');
 	assert(/color:\s*var\(--ink-dim\)/.test(t),
 		'the type must read at ink-dim - it is the name\'s context, not its rival');
 });
@@ -21674,8 +21674,8 @@ check('parameter row: the in badge is the outline chip, floored at min-font', ()
 		'no raw colour in the in badge: one location mark, the base method\'s box, not a per-location palette');
 	assert(/border:\s*1px solid var\(--line\)/.test(i),
 		'the in badge must carry the line border - the outline treatment the four locations share');
-	assert(/font-family:\s*var\(--font-mono\)/.test(i),
-		'the in badge must take the --font-mono token - query, path, body and header are identifiers');
+	assert(/font-family:\s*var\(--font-(?:mono|ui)\)/.test(i),
+		'the in badge must take the mono face (--font-ui, mono in void) - query, path, body and header are identifiers');
 	assert(/text-transform:\s*(?:uppercase|var\(--label-case\))/.test(i),
 		'the in badge must be uppercase - a lowercase location reads as a word, not a mark');
 	assert(/font-size:\s*max\(var\(--min-font\),/.test(i),
