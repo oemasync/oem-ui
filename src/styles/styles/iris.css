@@ -125,6 +125,12 @@
 :where([data-cm-style='iris']) input.cm-slider::-webkit-slider-thumb { border-radius: var(--radius-pill); }
 :where([data-cm-style='iris']) input.cm-slider::-moz-range-thumb { border-radius: var(--radius-pill); }
 
+/* L2: the byline's separator is pulled back by --space-2, a distance tuned
+   to mono glyph widths; under iris's UI face the dot hugs the word before
+   it ("@omiinaya· Sep 25"). The mark is generated on the item it precedes,
+   so the fix is to stop pulling it back at all. */
+:where([data-cm-style='iris']) .cm-byline > :not(:first-child)::before { margin-inline-start: 0; }
+
 :where([data-cm-style='iris']) .cm-btn-group--joined > .cm-btn { border-radius: 0; }
 :where([data-cm-style='iris']) .cm-btn-group--joined > .cm-btn:first-child {
 	border-start-start-radius: var(--radius);
