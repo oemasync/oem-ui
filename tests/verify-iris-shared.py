@@ -149,6 +149,28 @@ with sync_playwright() as pw:
               t['selectedBg'] != '' and t['meterFill'] != '',
               {'selectedBg': t['selectedBg'], 'meterFill': t['meterFill']})
 
+    # M4: a hovered row must not strip a chip's tone. The void inversion
+    # reset is scoped to void, so in iris the chip keeps its own colour.
+    for style in listed_styles(page):
+        use_style(page, style)
+        tag = '' if style is None else ' [%s]' % style
+        tint = page.evaluate("""() => {
+            const row = document.querySelector('.cm-row');
+            if (!row) return null;
+            const chip = row.querySelector('.cm-chip.cm-tone--ok');
+            if (!chip) return null;
+            const before = getComputedStyle(chip).color;
+            row.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));
+            const after = getComputedStyle(chip).color;
+            return {before, after, tone: getComputedStyle(document.documentElement)
+                .getPropertyValue('--chroma-ok').trim()};
+        }""")
+        if not tint:
+            check('a hovered row keeps the chip tone%s' % tag, True, 'no chip specimen on the page')
+        else:
+            keep = tint['after'] == tint['before']
+            check('a hovered row keeps the chip tone%s' % tag, keep, tint)
+
     check('no page JS errors', not errors, errors)
     browser.close()
 
