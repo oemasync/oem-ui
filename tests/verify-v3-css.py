@@ -403,8 +403,54 @@ with sync_playwright() as pw:
 }""")
     check("M3: the grouped-rail fixture renders its links at 390",
           m is not None and m["total"] > 0 and m["shown"] == m["total"], m)
+    # The group's list is a row by default and the group is a column, so a
+    # narrow width used to wrap the list INSIDE the column and the drawer's
+    # `border-top` hairline floated above the second link of the wrapped row.
+    # Geometry, both themes: every group's links stack one per row, and each
+    # hairline sits on the row it divides (its top == the link's top).
+    for theme in ("dark", "light"):
+        page = theme_page(browser, 390, 844, theme, True)
+        page.goto(URL + "#nav", wait_until="load")
+        page.wait_for_timeout(400)
+        g = page.evaluate("""() => {
+  const fx = document.querySelector('[data-cm-grouped-rail-fixture]');
+  if (!fx) return null;
+  const out = [];
+  for (const grp of fx.querySelectorAll('.cm-header__group')) {
+    const label = grp.querySelector('.cm-header__group-label');
+    const links = [...grp.querySelectorAll('.cm-header__link')];
+    const rows = links.map((a) => a.getBoundingClientRect());
+    // one link per row: every row's top is at or below the previous bottom
+    let stacked = true;
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i].top < rows[i - 1].bottom - 0.5) stacked = false;
+    }
+    // Each hairline must sit on a row that has a row of the SAME group
+    // above it: the defect was a rule painting above a link whose
+    // predecessor was in a different (wrapped) row, so the line divided
+    // nothing. A hairline on the group's FIRST row is the same defect.
+    let attached = true;
+    for (let i = 0; i < links.length; i++) {
+      const bt = parseFloat(getComputedStyle(links[i]).borderTopWidth) || 0;
+      if (bt > 0 && i === 0) attached = false;
+      if (bt > 0 && i > 0 && rows[i].top < rows[i - 1].bottom - 0.5) attached = false;
+    }
+    out.push({ label: label ? label.textContent : "?", stacked, attached,
+               n: links.length,
+               labelBottom: label ? label.getBoundingClientRect().bottom : null,
+               firstTop: rows[0].top });
+  }
+  return out;
+}""")
+        ok = g is not None and len(g) > 0 and all(x["stacked"] and x["attached"] for x in g)
+        check("M3 %s: each group's links stack one per row, hairlines attached" % theme,
+              ok, g)
+        page.close()
     # A header with NO burger keeps its links: the collapse is keyed on the
     # toggle sibling, so a consumer's plain header is never emptied.
+    page = theme_page(browser, 390, 844, "dark", True)
+    page.goto(URL + "#nav", wait_until="load")
+    page.wait_for_timeout(400)
     plain = page.evaluate("""() => {
   const hs = [...document.querySelectorAll('.cm-header')];
   const noToggle = hs.find((h) => !h.querySelector('[data-cm-nav-toggle]'));

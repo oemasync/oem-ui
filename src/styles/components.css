@@ -6703,6 +6703,30 @@ button.cm-link:focus-visible {
 	font-weight: 400;
 }
 .cm-header--rail .cm-header__group .cm-header__links { gap: 0; }
+/* A group's LIST is a row by default (the base `.cm-header__links` wraps),
+   and the group is a column, so at a narrow width the list wrapped INSIDE
+   the column: MEASURED in WebKit at 390px on the grouped fixture, the
+   hosting group's three links laid out as a 2+1 row inside a 260px column
+   and the `border-top` hairline the drawer gives every link but the first
+   painted above the SECOND link of the wrapped row - a rule floating
+   detached over 'streams' with no row of its own to divide. Below 640px the
+   drawer is a vertical list, so the group's list is vertical too and each
+   hairline divides two rows of its OWN group. */
+@media (max-width: 640px) {
+	/* The OUTER list is a wrapping row too, so the groups themselves sat side
+	   by side in two columns inside the 284px fixture. One column of groups,
+	   each a column of links, is the shape the narrow drawer already uses. */
+	.cm-header__links:has(> .cm-header__group) {
+		flex-direction: column;
+		align-items: stretch;
+		flex-wrap: nowrap;
+	}
+	.cm-header--rail .cm-header__group .cm-header__links {
+		flex-direction: column;
+		align-items: stretch;
+		flex-wrap: nowrap;
+	}
+}
 
 /* The group COLUMN is a rail claim, and the rail starts at 1000px. Between
    641 and 999px the library's documented shape is ONE sideways-scrolling row
