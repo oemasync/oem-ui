@@ -146,10 +146,15 @@
    to mono glyph widths; under iris's UI face the dot hugs the word before
    it ("@omiinaya· Sep 25"). The mark is generated on the item it precedes,
    so the fix is to stop pulling it back at all. */
-/* L5: a fine pointer gets iris's 14px control type; a coarse pointer keeps
-   the 16px floor so iOS does not zoom the field on focus. */
+/* L3 and L5: a fine pointer gets the shorter rail row and iris's 14px
+   control type. A coarse pointer keeps void's 24px row and the 16px field
+   floor, which is what stops iOS zooming a focused field - so both hooks
+   are lowered HERE and nowhere else, and block 1 of iris.tokens.css
+   carries void's values as the default. */
 @media (pointer: fine) {
 	:where([data-cm-style='iris']) {
+		--rail-row-h: var(--rail-row-h-fine);
+		--rail-nav-row-h: var(--rail-nav-row-h-fine);
 		--field-font: var(--text);
 	}
 }

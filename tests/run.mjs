@@ -3920,8 +3920,12 @@ check('a rail link keeps the tap floor', () => {
 	// Declaration-anchored: the rail block explains the 44px floor in a
 	// comment, so a bare `min-height: var(--tap)` search was satisfied by
 	// the prose describing it.
-	assert(/^[ 	]*min-height:\s*var\(--tap\);/m.test(m[1]),
-		'a rail link drops the 44px tap floor');
+	// L3: the floor is the --rail-nav-row-h hook, whose VOID value is
+	// --tap - so the void rail is still 44px, and a fine-pointer iris
+	// shortens it. The hook is pinned to --tap in tokens.mjs, so a drift
+	// there fails there; this fails if the rail stops reading the hook.
+	assert(/^[ 	]*min-height:\s*var\(--rail-nav-row-h\);/m.test(m[1]),
+		'a rail link no longer reads the --rail-nav-row-h floor hook');
 });
 
 check('the rail is a bounded column, so a long list scrolls instead of escaping', () => {
@@ -8430,7 +8434,7 @@ check('the grouped rail row carries the same declarations as the flat one', () =
 	// And the properties that were measurably missing, named explicitly so
 	// the failure says which one went.
 	for (const [prop, why] of [
-		[/min-height:\s*var\(--tap\)/, 'the tap floor'],
+		[/min-height:\s*var\(--rail-nav-row-h\)/, 'the tap floor hook'],
 		[/border-inline-start:\s*2px solid transparent/, 'the current-page marker width'],
 		[/margin-inline:\s*var\(--space-2\)/, 'the inset that keeps the tick off the rail edge'],
 	]) {

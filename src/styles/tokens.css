@@ -472,9 +472,24 @@
 	/* L1: the slider thumb's width. A token because it was a literal 10px
 	   in components.css - a rule-1 violation in both styles. */
 	--slider-thumb-w: 10px;
-	/* L3: a rail row's height. It was --space-6 (1.5rem = 24px) at every
-	   pointer; iris shortens it further under a fine pointer. */
-	--rail-row-h: var(--space-6);
+	/* L3: the flat header's nav row height. It was --space-6 (1.5rem =
+	   24px) at every pointer; iris shortens it under a fine pointer. The
+	   literal, not `var(--space-6)`: a theme block may not reference the
+	   spacing scale, which is theme-independent by contract. */
+	--rail-row-h: 1.5rem;
+	/* L3: the vertical rail's nav row height. It was --tap (44px) and
+	   stays 44px in void - the rail is the coarse-pointer surface - while
+	   iris shortens it under a fine pointer. A second hook because the
+	   two rows were never the same height and must not become so. */
+	--rail-nav-row-h: var(--tap);
+	/* L3: the CURRENT nav item's three signals. Void marks it with weight
+	   and an ink start border and paints no fill; iris paints its sidebar
+	   accent and drops the border. Hooks, because the state has to be
+	   repaintable in forced colors and a style-gated rule in components.css
+	   would be a second source of truth for it. */
+	--nav-active-bg: transparent;
+	--nav-active-mark: var(--ink);
+	--nav-active-weight: 700;
 	/* L5: a form control's type size and frame. Void keeps the 16px iOS-zoom
 	   floor and the faint frame; iris drops the type under a fine pointer
 	   and quiets the frame to a zinc that still clears 3:1. */
@@ -634,7 +649,11 @@
 	--slider-thumb-w: 10px;
 	/* L3: a rail row's height. It was --space-6 (1.5rem = 24px) at every
 	   pointer; iris shortens it further under a fine pointer. */
-	--rail-row-h: var(--space-6);
+	--rail-row-h: 1.5rem;
+	--rail-nav-row-h: var(--tap);
+	--nav-active-bg: transparent;
+	--nav-active-mark: var(--ink);
+	--nav-active-weight: 700;
 	--field-font: max(var(--min-font), 1rem);
 	/* M4: void's off track is the ink-dim it always was, with no ring -
 	   the knob's own border is the whole boundary. The ring is a separate

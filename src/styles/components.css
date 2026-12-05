@@ -3823,7 +3823,13 @@ button.cm-row--on:hover {
 .cm-header__link.is-active,
 .cm-header__link[aria-current='page'] {
 	color: var(--ink);
-	font-weight: 700;
+	font-weight: var(--nav-active-weight);
+	/* L3: the active item's FILL is a hook. Void's is transparent - the
+	   weight and the colour step are the whole marker there - and iris
+	   spends its sidebar accent. A style-gated rule in this file would be
+	   a second source of truth for a state the forced-colors block has to
+	   repaint, so the state reads tokens. */
+	background: var(--nav-active-bg);
 	/* Underlining the CURRENT nav item was written here from the start
 	   and then did nothing: it only ever applied to a link, and the rule
 	   lost to the UA's own anchor styling on specificity, so an <a> picked
@@ -3831,17 +3837,6 @@ button.cm-row--on:hover {
 	   marker is the weight plus the colour step, which read correctly in
 	   both, and an underline here would underline the whole row. */
 	text-decoration: none;
-}
-/* L3: in iris the active rail item is a soft fill rather than a 700-weight
-   word with an ink start border. It is gated on the style because the void
-   treatment is the one void has always had, and the delta file may not
-   declare a colour property at all - the fill is a token either way. */
-[data-cm-style='iris'] .cm-header__link.is-active,
-[data-cm-style='iris'] .cm-header__link[aria-current='page'] {
-	background: var(--sidebar-accent);
-	color: var(--sidebar-accent-foreground);
-	font-weight: 500;
-	border-inline-start-width: 0;
 }
 .cm-header__controls { display: flex; align-items: center; gap: var(--space-3); }
 .cm-icon-btn {
@@ -5173,7 +5168,9 @@ dialog.cm-dialog--spec:not([open]) {
 	.cm-header--rail .cm-header__group .cm-header__link {
 		display: flex;
 		align-items: center;
-		min-height: var(--tap);
+		/* L3: the row height is a hook so a fine pointer can shorten it.
+		   Void's value IS --tap, so the void rail is unchanged. */
+		min-height: var(--rail-nav-row-h);
 		padding: 0 var(--gutter);
 		border-inline-start: 2px solid transparent;
 		/* The active marker is a `border-left` on a full-bleed row, so
@@ -5193,7 +5190,9 @@ dialog.cm-dialog--spec:not([open]) {
 	.cm-header--rail .cm-header__links > .cm-header__link[aria-current='page'],
 	.cm-header--rail .cm-header__group .cm-header__link.is-active,
 	.cm-header--rail .cm-header__group .cm-header__link[aria-current='page'] {
-		border-inline-start-color: var(--ink);
+		/* L3: the start mark is a hook - void's ink, iris's transparent,
+		   because iris marks the current item with the fill instead. */
+		border-inline-start-color: var(--nav-active-mark);
 		padding-inline-start: calc(var(--gutter) - 2px);
 		color: var(--ink);
 	}
@@ -14402,6 +14401,8 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-navmenu__trigger[aria-expanded='true'],
 	.cm-term__follow-toggle[aria-pressed='true'],
 	.cm-step.is-current .cm-step__marker,
+	.cm-header__link.is-active,
+	.cm-header__link[aria-current='page'],
 	.cm-row--on,
 	.cm-table tbody tr[aria-selected='true'] td,
 	.cm-quiz__choice:has(input:checked),
@@ -14432,6 +14433,8 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 		.cm-navmenu__trigger[aria-expanded='true'],
 		.cm-term__follow-toggle[aria-pressed='true'],
 		.cm-step.is-current .cm-step__marker,
+		.cm-header__link.is-active,
+		.cm-header__link[aria-current='page'],
 		.cm-row--on,
 		.cm-table tbody tr[aria-selected='true'] td,
 		.cm-quiz__choice:has(input:checked),

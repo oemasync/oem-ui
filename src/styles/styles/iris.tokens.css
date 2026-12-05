@@ -43,11 +43,17 @@
 	   on focus; the `(pointer: fine)` block at the end of iris.css lowers
 	   both. Restating void's values rather than omitting them is what
 	   keeps a coarse-pointer iris page identical to void. */
-	--rail-row-h: var(--space-6);
+	--rail-row-h: 1.5rem;
+	--rail-nav-row-h: var(--tap);
 	--field-font: max(var(--min-font), 1rem);
 	/* The fine-pointer rail row, named so the delta file can spend it
 	   without a literal. */
 	--rail-row-h-fine: 2rem;
+	--rail-nav-row-h-fine: 2rem;
+	/* L3: the current nav item is a soft fill with no start border. */
+	--nav-active-bg: var(--sidebar-accent);
+	--nav-active-mark: transparent;
+	--nav-active-weight: 500;
 
 	/* ---- type ----
 	 * One face for the chrome (`--font-ui`) and the body, mono kept for code.
