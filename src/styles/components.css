@@ -7200,10 +7200,11 @@ button.cm-link:focus-visible {
 	min-inline-size: 1.1rem;
 	padding: 0 var(--space-1);
 	background: var(--selected-bg);
-	/* M3: the count's text was --panel, a fill used as a foreground. Void
-	   must keep that exact value, so the hook's void value IS --panel and
-	   iris spends the selection foreground. */
-	color: var(--count-fg);
+	/* M3: the count's text stays --panel, exactly as master had it - a
+	   hook whose void value is --panel bought nothing and the dump could
+	   not reproduce it. Iris spends the selection foreground instead, in
+	   iris.css, where the delta belongs. */
+	color: var(--panel);
 	border-radius: var(--radius-sm);
 	font-size: max(var(--min-font), var(--text-xs));
 	font-weight: 600;

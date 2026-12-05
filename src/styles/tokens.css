@@ -497,7 +497,6 @@
 	/* M3: the bell's unread count is a filled badge whose text was
 	   --panel. Void must keep that exact value, so the hook's void value
 	   is --panel; iris spends the selection foreground. */
-	--count-fg: var(--panel);
 	/* L5: a form control's type size and frame. Void keeps the 16px iOS-zoom
 	   floor and the faint frame; iris drops the type under a fine pointer
 	   and quiets the frame to a zinc that still clears 3:1. */
@@ -666,7 +665,6 @@
 	--nav-active-mark: var(--ink);
 	--nav-active-weight: 700;
 	--check-fill: var(--ink-dim);
-	--count-fg: var(--panel);
 	--field-font: max(var(--min-font), 1rem);
 	--measure: 68ch;
 	--measure-narrow: 34ch;
