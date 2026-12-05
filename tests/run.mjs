@@ -25555,7 +25555,90 @@ check('the showcase renders the sparkline', () => {
 			'the scroller rows lost content-visibility: auto on screen');
 	});
 }
+/* ================= tests/datepicker-flake =================
+   The datepicker harness used to end every step in a fixed sleep and then
+   measure, so on a loaded box it read the CLOSED panel and blamed the
+   runtime: `FAIL the panel anchors to the field ... expanded: None`.
 
+   The cause is the platform's ordering, not the product: showPopover()
+   makes the panel :popover-open synchronously, while the `toggle` event -
+   and with it pinPopover() and the aria-expanded write - fires in a later
+   task (measured 3.4 s later at load 200). A sleep cannot wait for that;
+   a predicate can. These checks hold the harness to waiting on the state
+   it asserts, so a future edit cannot quietly put the sleep back.
+   */
+check('the datepicker harness waits on state, never on a clock', () => {
+	const h = read('tests/verify-datepicker.py');
+	// No step may measure after a fixed sleep: that is the flake itself.
+	// The module docstring QUOTES the old call to explain the bug, so the
+	// scan drops strings and comments first - a guard that forbids its own
+	// explanation is a guard somebody will delete. A line filter is not
+	// enough: the quote sits on a docstring line that starts with a word.
+	// Triple-quoted strings must go FIRST: stripping the single-quoted ones
+	// first shatters a docstring's `''` pairs and leaves its words behind, so
+	// a docstring that QUOTES the old call would defeat the scan.
+	const code = h.replace(/"""[\s\S]*?"""/g, '""')
+		.replace(/\/\*[\s\S]*?\*\//g, '')
+		.replace(/(^|[^\w])#[^\n]*/g, '$1')
+		.replace(/'[^'\n]*'/g, "''")
+		.replace(/"[^"\n]*"/g, '""');
+	assert(!/wait_for_timeout\s*\(/.test(code),
+		'tests/verify-datepicker.py sleeps before measuring again - that is the flake this replaced');
+	// Each opening step waits for BOTH halves: the panel open AND the
+	// runtime's toggle task (which is what places the anchor and writes
+	// aria-expanded). `:popover-open` alone is the state the bug read.
+	assert(/OPENED\s*=\s*\(OPEN\s*\+[^\n]*\n[^\n]*aria-expanded[^\n]*'true'/.test(h),
+		'the open predicate must require :popover-open AND aria-expanded="true"');
+	assert(/CLOSED\s*=/.test(h), 'the close predicate is missing');
+	// ...and the close has to be ANNOUNCED before the next open: the panel
+	// goes :popover-open=false synchronously, but the `toggle` task that
+	// writes aria-expanded="false" runs later, so a reopen clicked inside
+	// that window races the pending close task.
+	assert(/SETTLED_CLOSED\s*=/.test(h),
+		'a close must be waited on until it is announced');
+	// A predicate is spelled out, never spliced from another: the spliced
+	// form drops the "() => " head and silently changes what is waited on.
+	assert(!/SETTLED_CLOSED\[/.test(h),
+		'a predicate must not be spliced from another predicate');
+	// The seam check must NAME the side it measured. A one-sided tolerance
+	// ORed across both sides is satisfied by any panel above the field,
+	// which is how a 40px-offset mutant survived.
+	assert(/seam\s*=/.test(h) && /if above else/.test(h),
+		'the adjacency check must pick a side and demand the 4px seam on it');
+	// Paging waits on the title AND the open panel: after a pick the grid
+	// already reads the next month, so a title-only wait passes before the
+	// click did anything.
+	// The open half must be in the FIRST string of the predicate - the part
+	// that is evaluated before the title is even read. A `[^"]*` bridge
+	// cannot cross the string boundary, so a title-only predicate whose
+	// second string mentions :popover-open in a comment would pass a looser
+	// pattern; anchor on the first string instead.
+	assert(/TURNED\s*=\s*\(\s*"\(m\)\s*=>[^"]*matches\(':popover-open'\)/.test(h)
+		|| /TURNED\s*=\s*\(\s*"\(m\)\s*=>\s*document\.getElementById\('dp-panel'\)\.matches\(':popover-open'\)/.test(h),
+		'the paging predicate must require the panel to still be open');
+	// The gesture must not scroll. The panel is position:fixed and re-anchors
+	// on every scroll, so a scroll between pointerdown and pointerup moves the
+	// day out from under the pointer and the click lands on the tbody.
+	assert(/settle_anchor/.test(h),
+		'the harness must settle the anchor before clicking');
+	assert(!/page\.click\(/.test(h),
+		'page.click scrolls the target into view, which loses the pick');
+	assert(/the click never landed/.test(h),
+		'a click that cannot land must be reported, not raised');
+	// Boot is a precondition, not an assertion: a load spike past the boot
+	// ceiling must cost one FAIL line, not abort the run and erase all 17
+	// real checks. The 320px page follows the same rule.
+	assert(/the runtime booted \(cm-js\)/.test(h),
+		'a boot timeout must be reported, not raised');
+	// The teeth: the repo's mutation proof still names this harness.
+	const m = read('tests/mutate-datepicker.py');
+	assert(m.includes('verify-datepicker.py'), 'tests/mutate-datepicker.py no longer points at this harness');
+	for (const pin of ['the input is written unconditionally',
+		'the field-click guard inverted',
+		'the init call dropped']) {
+		assert(m.includes(pin), 'the mutation proof lost a datepicker mutant: ' + pin);
+	}
+});
 /* ============================ fix/v3-markup ============================
    Four user-visible defects from the live audit of 2026-12-03 (live-audit3):
    the #msglist specimen never closed ml10, so ml11 was its CHILD; the artwork
@@ -25718,19 +25801,22 @@ check('the Styles docs name only files that exist, in the order the code loads t
 	// emitted in source order, so their order in the file IS the order.
 	const head = read('src/astro/Head.astro');
 	// The iris links name their file; the page's own sheet is the
-	// `stylesHref` link, which sits between iris.font and iris.css.
-	const irisLinks = [...head.matchAll(/href=\{`\$\{irisBase\}(styles\/[^`]+)`\}/g)].map((m) => m[1]);
+	// `stylesHref` link, which sits between iris.font and iris.css. The
+	// leaf is what matters here: the DIRECTORY is `${irisBase}`, which the
+	// `stylesDir` prop varies (the flat install has no `styles/` segment),
+	// so matching on `styles/<leaf>` would pin the repo layout.
+	const irisLinks = [...head.matchAll(/href=\{`\$\{irisBase\}(`?)([^`]+)`?\}/g)].map((m) => m[2]);
 	assert(irisLinks.length === 3,
 		`Head.astro links ${irisLinks.length} iris files, expected 3 (tokens, font, deltas)`);
-	assert(irisLinks[0] === 'styles/iris.tokens.css' && irisLinks[1] === 'styles/iris.font.css' &&
-		irisLinks[2] === 'styles/iris.css',
+	assert(irisLinks[0] === 'iris.tokens.css' && irisLinks[1] === 'iris.font.css' &&
+		irisLinks[2] === 'iris.css',
 		`Head.astro's iris link order is ${irisLinks.join(' -> ')}`);
 	// The page's own sheet is linked BETWEEN iris.font and iris.css: that
 	// single link is `tokens -> base -> components`, which is why the
 	// tokens file can be first and the deltas file last.
-	const fontAt = head.indexOf('styles/iris.font.css');
+	const fontAt = head.indexOf('href={`${irisBase}iris.font.css`}');
 	const sheetAt = head.indexOf('<link rel="stylesheet" href={stylesHref} />');
-	const deltasAt = head.indexOf('styles/iris.css');
+	const deltasAt = head.indexOf('href={`${irisBase}iris.css`}');
 	assert(fontAt !== -1 && sheetAt !== -1 && deltasAt !== -1,
 		'Head.astro does not link iris.font, the page sheet and iris.css in that shape');
 	assert(fontAt < sheetAt && sheetAt < deltasAt,
@@ -25743,7 +25829,7 @@ check('the Styles docs name only files that exist, in the order the code loads t
 	assert(docOrder[1] === 'iris.tokens.css' && docOrder[2] === 'iris.font.css' &&
 		docOrder[3] === 'iris.css',
 		`the Styles section states an order the code does not: ${docOrder[0]}`);
-	assert(head.indexOf('styles/iris.tokens.css') < fontAt,
+	assert(head.indexOf('href={`${irisBase}iris.tokens.css`}') < fontAt,
 		'Head.astro links iris.tokens after iris.font; the docs say tokens first');
 
 	// (c) The <link> sample is the INSTALLED layout, and every installed
@@ -25994,3 +26080,37 @@ check('the Styles docs name only files that exist, in the order the code loads t
 			`--on-scrim-line (${m[1]}) is ${cr.toFixed(2)}:1 on the worst-case wash, under 3:1 for a mark`);
 	});
 }
+/* ============ style/showcase: the swatch specimen is per-style ============ */
+// The stylesDir source shape is NOT re-checked here: tests/styles/components.mjs
+// owns it, and asserts the resolved hrefs on BUILT html for both the default
+// and the flat layout. This block is the half that needs the built showcase.
+check('style/showcase: the swatch card carries each style\'s own values', () => {
+	assert(exists('dist/f/foundation/index.html'),
+		'dist/f/foundation/index.html is missing - run `npm run build` first');
+	const html = read('dist/f/foundation/index.html');
+	// Two swap spans per card: the VALUES (a hex pair) and the role+contrast.
+	// Only the values are compared across styles - a role string is prose and
+	// two styles may legitimately share one.
+	const cardOf = (attr) => [...html.matchAll(new RegExp(`${attr}="([^"]*)"`, 'g'))
+	].map((m) => m[1]).filter((v) => /#[0-9a-f]{6}/i.test(v));
+	const voids = cardOf('data-cm-swatch-void');
+	const irises = cardOf('data-cm-swatch-iris');
+	assert(voids.length === 7, `expected seven swatch value strings, found ${voids.length}`);
+	assert(irises.length === voids.length, 'a card is missing one of the two style strings');
+	// The bug this pins: the parser read the style off the TOKEN NAME, so the
+	// iris parse deleted its own palette and every iris string was void's.
+	const same = voids.filter((v, i) => v === irises[i]);
+	assert(same.length === 0,
+		`${same.length} card(s) print the same values for both styles: ${same[0]}`);
+	// ...and the iris string is iris.tokens.css's own --bg, not void's.
+	const irisTokens = read('src/styles/styles/iris.tokens.css');
+	const m = /\[data-cm-theme='dark'\][\s\S]*?--bg:\s*(#[0-9a-f]{6})/i.exec(irisTokens);
+	assert(m, 'iris.tokens.css has no dark --bg');
+	const bgCard = irises.find((v) => v.startsWith(m[1] + ' ·'));
+	assert(bgCard && bgCard.includes(m[1]),
+		`the iris --bg card does not carry iris's own ${m[1]}: ${bgCard}`);
+	const voidTokens = read('src/styles/tokens.css');
+	const v = /\[data-cm-theme='dark'\][\s\S]*?--bg:\s*(#[0-9a-f]{6})/i.exec(voidTokens);
+	assert(v && v[1] !== m[1], 'void and iris declare the same dark --bg; the check proves nothing');
+	assert(bgCard && !bgCard.includes(v[1]), 'the iris --bg card still carries void\'s value');
+});

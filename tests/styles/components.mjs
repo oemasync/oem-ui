@@ -91,7 +91,11 @@ check('Head.astro sets nothing on <html>', () => {
 });
 
 check('the iris links are in the plan order: tokens, font, page sheet, delta', () => {
-	const order = ['styles/iris.tokens.css', 'styles/iris.font.css', 'rel="stylesheet" href={stylesHref}', 'styles/iris.css'];
+	// The assertion is on the FILE names and their order, not on the
+	// prefix: the prefix is exactly what the stylesDir prop varies. Where
+	// the prefix lands is asserted on BUILT html below, which is the only
+	// place the resolved href exists.
+	const order = ['iris.tokens.css', 'iris.font.css', 'rel="stylesheet" href={stylesHref}', 'iris.css'];
 	let at = -1;
 	for (const needle of order) {
 		const i = headMarkup.indexOf(needle, at + 1);
@@ -155,7 +159,7 @@ check('the toggle label is a word, not a glyph, and names the next style', () =>
 	assert(open !== -1 && close !== -1, 'the toggle is not a complete <button>');
 	const chunk = headerMarkup.slice(open, close);
 	assert(/data-cm-style-next/.test(chunk), 'no visible next-style node');
-	assert(/cm-header__style-label/.test(chunk), 'the label must carry the token-sized class');
+	assert(/data-cm-style-next/.test(chunk), 'the label must carry the attribute the rule sizes');
 	assert(/\{nextStyle\}/.test(chunk), 'the label must render the next style');
 	assert(!/cm-sr-only/.test(chunk), 'an aria-label already names the button; a hidden prefix is dead markup');
 });
@@ -211,6 +215,16 @@ function writeFixture(dir, { head, header }) {
 		join(pages, 'styled.astro'),
 		page('styled', { head: " styles={['void', 'iris']}", header: " styles={['void', 'iris']}" }),
 	);
+	// The flat-install shape: `install.sh --styles` puts iris.css BESIDE
+	// tokens.css, so the page passes stylesDir and the links must hang
+	// off it instead of the styles/ subdirectory.
+	writeFileSync(
+		join(pages, 'flat.astro'),
+		page('flat', {
+			head: " styles={['void', 'iris']} stylesDir=\"/cli-mono\"",
+			header: " styles={['void', 'iris']}",
+		}),
+	);
 }
 
 function build(dir) {
@@ -246,7 +260,7 @@ let was = null;
 check('the fixture builds against the working tree', () => {
 	writeFixture(FIXTURE, { head: headNow, header: headerNow });
 	now = build(FIXTURE);
-	assert(!!now('plain') && !!now('styled'), 'a page did not build');
+	assert(!!now('plain') && !!now('styled') && !!now('flat'), 'a page did not build');
 });
 
 check('the fixture builds against the pre-change components', () => {
@@ -312,6 +326,32 @@ check('with the prop, the four stylesheets are in the plan order', () => {
 		assert(i > at, `${needle} is out of order`);
 		at = i;
 	}
+});
+
+check('with no stylesDir, the iris links hang off the styles/ subdirectory', () => {
+	// The DEFAULT, asserted on built html rather than on the source: this
+	// is the shape every existing consumer gets, and the flat-install fix
+	// must not have moved it. `<dir of stylesHref>` + `styles/<leaf>`.
+	const p = now('styled');
+	for (const leaf of ['iris.tokens.css', 'iris.font.css', 'iris.css']) {
+		assert(p.includes(`href="/styles/${leaf}"`), `no /styles/${leaf} link in the default page`);
+	}
+	assert(p.includes('href="/global.css"'), 'the page sheet link moved');
+});
+
+check('with stylesDir, the iris links hang off that directory', () => {
+	// The flat install: `install.sh --styles` copies iris.*.css next to
+	// tokens.css, so the page passes stylesDir="/cli-mono" and the links
+	// must be `/cli-mono/iris.css` and NOT `/cli-mono/styles/iris.css`
+	// (which is what the stylesHref-derived default would emit, and which
+	// 404s there).
+	const p = now('flat');
+	for (const leaf of ['iris.tokens.css', 'iris.font.css', 'iris.css']) {
+		assert(p.includes(`/cli-mono/${leaf}`), `no /cli-mono/${leaf} link`);
+		assert(!p.includes(`/cli-mono/styles/${leaf}`), `a flat page linked /cli-mono/styles/${leaf}`);
+	}
+	// The page's own sheet is untouched by the prop.
+	assert(p.includes('href="/global.css"'), 'the page sheet link changed');
 });
 
 check('with the prop, the header renders the toggle beside the theme toggle', () => {

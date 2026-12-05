@@ -27,9 +27,15 @@
  * check in tests/run.mjs says so.
  */
 import '../styles/tokens.css';
+// iris, in the plan's load order: tokens, the style's own tokens, its
+// font, then base and components, then the delta last.
+import '../styles/styles/iris.tokens.css';
+import '../styles/styles/iris.font.css';
 import '../styles/base.css';
 import '../styles/components.css';
+import '../styles/styles/iris.css';
 import themeGuard from '../js/cli-mono-theme-guard.js?raw';
+import styleGuard from '../js/cli-mono-style-guard.js?raw';
 import PageHead from '../astro/PageHead.astro';
 import Header from '../astro/Header.astro';
 import Footer from '../astro/Footer.astro';
@@ -119,9 +125,10 @@ const STATE_LABEL: Record<string, string> = {
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-cm-styles="void,iris">
 	<head>
 		<script is:inline set:html={themeGuard}></script>
+		<script is:inline set:html={styleGuard}></script>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
@@ -143,6 +150,7 @@ const STATE_LABEL: Record<string, string> = {
 			homeHref="/"
 			links={[{ href: '/', label: 'showcase' }, { href: '/testing/', label: 'testing', active: true }]}
 			extraLinks={[{ href: SITE.github, label: 'github' }]}
+			styles={['void', 'iris']}
 			trail
 		/>
 

@@ -3,11 +3,26 @@
 // bundles the runtime — a frontmatter `import` of a side-effect-only file
 // gets tree-shaken away, so use the tag form.
 import '../styles/tokens.css';
+// The second style's layers, in the plan's load order: tokens, then the
+// style's own tokens, then its font, then base and components, then the
+// delta LAST. Astro hoists these imports into <head> in source order, so
+// the emitted links are tokens -> iris.tokens -> iris.font -> base ->
+// components -> iris.css. The delta has to be last: it only ever ties on
+// specificity (every selector is `:where(...)`), so source order is the
+// whole mechanism.
+import '../styles/styles/iris.tokens.css';
+import '../styles/styles/iris.font.css';
 import '../styles/base.css';
 import '../styles/components.css';
+import '../styles/styles/iris.css';
 // The FOUC guard, inlined verbatim into <head> with ?raw. A <script src>
 // would run after the stylesheets, which is the flash it prevents.
 import themeGuard from '../js/cli-mono-theme-guard.js?raw';
+// The style guard, second and for the same reason: it writes data-cm-style
+// before first paint, so a visitor who chose iris never sees one frame of
+// void. Its own file - the theme guard is byte-synced into consumers and
+// the suite asserts it touches data-theme and nothing else.
+import styleGuard from '../js/cli-mono-style-guard.js?raw';
 import PageHead from '../astro/PageHead.astro';
 import PostHead from '../astro/PostHead.astro';
 import Header from '../astro/Header.astro';
@@ -147,16 +162,48 @@ import { readFileSync } from 'node:fs';
 // Derive swatch values + contrast ratios from tokens.css at build time so the
 // specimen can never drift from the system it documents.
 const tokensSrc = readFileSync('src/styles/tokens.css', 'utf8');
+// The second style's tokens, read the same way. The swatch specimen shows
+// the CURRENT style's values, and the current style is a client-side
+// attribute the build cannot see - so both palettes are parsed here and
+// the specimen renders the pair, exactly as it already renders dark+light.
+const irisTokensSrc = readFileSync('src/styles/styles/iris.tokens.css', 'utf8');
 
-function parseThemeBlocks(src) {
+/* Which style a parsed block belongs to. tokens.css is void wherever it
+ * says nothing; iris.tokens.css names the style in every selector. The
+ * scoped blocks (`[data-cm-style='iris'] [data-cm-theme='dark']`) carry
+ * both, and the theme is read off the same line, so a scoped block lands
+ * in the right (style, theme) cell rather than a third list. */
+function styleOf(line) {
+	if (/\[data-cm-style='iris'\]/.test(line)) return 'iris';
+	if (/\[data-cm-style='void'\]/.test(line)) return 'void';
+	return 'void';
+}
+
+function parseThemeBlocks(src, style) {
 	const out = { dark: {}, light: {} };
 	let mode = null;
+	/* The style is a property of the SELECTOR line, not of the token name:
+	 * `--bg` is spelled the same in both files, so asking `styleOf('--bg')`
+	 * answers 'void' for every key and an iris parse would delete its own
+	 * palette. Read it where the theme is read, off the same line. */
+	let blockStyle = null;
 	for (const line of src.split(/\r?\n/)) {
-		if (/\[data-cm-theme='dark'\]/.test(line)) { mode = 'dark'; continue; }
-		if (/\[data-cm-theme='light'\]/.test(line)) { mode = 'light'; continue; }
+		if (/\[data-cm-theme='dark'\]/.test(line)) { mode = 'dark'; blockStyle = styleOf(line); continue; }
+		if (/\[data-cm-theme='light'\]/.test(line)) { mode = 'light'; blockStyle = styleOf(line); continue; }
 		if (mode) {
 			const m = line.match(/^\s*(--[a-z0-9-]+)\s*:\s*(.+?)\s*;?\s*$/i);
 			if (m) out[mode][m[1]] = m[2].replace(/;$/, '').trim();
+		}
+	}
+	/* A file whose selectors name a DIFFERENT style is not this style's
+	 * palette: the caller passes the style it wants and the parser drops
+	 * blocks that name another one, so a stray `[data-cm-style='void']`
+	 * block in iris.tokens.css cannot overwrite iris's values. */
+	if (style) {
+		for (const mode of ['dark', 'light']) {
+			for (const k of Object.keys(out[mode])) {
+				if (blockStyle !== style) delete out[mode][k];
+			}
 		}
 	}
 	return out;
@@ -190,7 +237,15 @@ function contrast(a, b) {
 	return (Math.max(la,lb) + 0.05) / (Math.min(la,lb) + 0.05);
 }
 
-const themeBlocks = parseThemeBlocks(tokensSrc);
+const themeBlocks = parseThemeBlocks(tokensSrc, 'void');
+const irisBlocks = parseThemeBlocks(irisTokensSrc, 'iris');
+/* The swatch roles, resolved per style. A style's palette is its own
+ * token file, so a role reads `style === 'iris' ? irisBlocks : themeBlocks`
+ * - and a token iris does not declare falls back to void's value rather
+ * than rendering "undefined", because the two files are not required to
+ * declare the same NAMES (iris declares the whole palette, but a future
+ * style might not). */
+const blocksFor = (style) => (style === 'iris' ? irisBlocks : themeBlocks);
 const swatchRoles = [
 	{ token: '--bg', role: 'surface · base' },
 	{ token: '--panel', role: 'surface' },
@@ -201,19 +256,28 @@ const swatchRoles = [
 	{ token: '--accent-bright', role: 'highlight' },
 ];
 
+/* One card per token, exactly the card void has always had, with BOTH
+ * styles' values baked in: `data-cm-swatch-void` is the default text and
+ * `data-cm-swatch-iris` is what the inline swapper at the foot of the page
+ * writes when the current style is iris. The chip keeps `var(--token)`, so
+ * it follows the current style by itself. */
 const swatches = swatchRoles.map(({ token, role }) => {
-	const darkVal = themeBlocks.dark[token];
-	const lightVal = themeBlocks.light[token];
-	const darkBg = themeBlocks.dark['--bg'];
-	const lightBg = themeBlocks.light['--bg'];
-	return {
-		token,
-		role,
-		darkVal,
-		lightVal,
-		darkContrast: contrast(darkVal, darkBg).toFixed(2),
-		lightContrast: contrast(lightVal, lightBg).toFixed(2),
+	const row = (style) => {
+		const blocks = blocksFor(style);
+		const darkVal = blocks.dark[token] ?? themeBlocks.dark[token];
+		const lightVal = blocks.light[token] ?? themeBlocks.light[token];
+		const darkBg = blocks.dark['--bg'] ?? themeBlocks.dark['--bg'];
+		const lightBg = blocks.light['--bg'] ?? themeBlocks.light['--bg'];
+		return {
+			vals: `${darkVal} · ${lightVal}`,
+			role: `${role} · ${contrast(darkVal, darkBg).toFixed(2)}:1 / ` +
+				`${contrast(lightVal, lightBg).toFixed(2)}:1`,
+		};
 	};
+	const v = row('void');
+	const i = row('iris');
+	return { token, role, voidVals: v.vals, voidRole: v.role,
+		irisVals: i.vals, irisRole: i.role };
 });
 
 const family = (Astro.props as { family?: string | null }).family ?? null;
@@ -551,7 +615,7 @@ const CHART_SNIPPET = `<div class="cm-chart" data-cm-chart data-cm-chart-type="a
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-cm-styles="void,iris">
 	<head>
 		<!-- The FOUC guard is the FIRST node in <head>, before the charset
 		     declaration and before any stylesheet: a light-theme visitor must
@@ -559,6 +623,12 @@ const CHART_SNIPPET = `<div class="cm-chart" data-cm-chart data-cm-chart-type="a
 		     the showcase demonstrates the same guard a consumer installs
 		     rather than a fourth hand-rolled copy that can drift. -->
 		<script is:inline set:html={themeGuard} />
+		{/* The style guard, immediately after the theme guard and before the
+		    charset and every stylesheet: it writes data-cm-style on <html>
+		    before first paint, so a visitor who chose iris never sees one
+		    frame of void. Its own file - the theme guard is byte-synced
+		    into consumers and may not grow a second attribute. */}
+		<script is:inline set:html={styleGuard} />
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
@@ -587,10 +657,11 @@ const CHART_SNIPPET = `<div class="cm-chart" data-cm-chart data-cm-chart-type="a
 			homeHref="/"
 			groups={NAV_GROUPS}
 			extraLinks={[{ href: SITE.github, label: 'github' }]}
+			styles={['void', 'iris']}
 			rail
 		/>
 		<main class={`cm-shell cm-shell--rail cm-stack cm-stack--section${TOC_IDS.length > 0 ? ' cm-shell--toc' : ''}`}>
-			<PageHead kicker="design system" title="oem/ui" sub="mono/terminal components. dark default. works anywhere." caret />
+			<PageHead kicker="design system" title="oem/ui" sub="mono/terminal components. two styles, one contract. works anywhere." caret />
 			<StatusStrip label="status" status="ok">
 				css, js and astro components verified. build-testable.
 			</StatusStrip>
@@ -637,27 +708,37 @@ The design language, shown as specimens. Every value here is rendered from the t
 
 				<h3>colour</h3>
 				<p class="cm-head__sub">
-					Greyscale only. There is no chroma anywhere in the system,
-					so hierarchy is carried by weight, size and contrast - never
-					by hue. <code>--ink-faint</code> is the one to watch: it is
-					the dimmest text we allow, and it still clears WCAG AA.
+					Two styles, one vocabulary. <code>void</code> is the
+					terminal look: greyscale, with hierarchy carried by
+					weight, size and contrast - never by hue.
+					<code>iris</code> is the dashboard look: the same
+					components in a violet palette, still with the
+					status hues layered on top of a glyph and a word.
+					Both are rendered below from the token files, so
+					this page cannot drift away from the system it
+					demos. <code>--ink-faint</code> is the one to watch
+					in either style: it is the dimmest text we allow,
+					and it still clears WCAG AA.
 				</p>
 				<ul class="cm-swatch" role="list">
 				{swatches.map((s) => (
 					<li class="cm-swatch__item">
 						<span class="cm-swatch__chip" style={`background:var(${s.token})`}></span>
 						<span class="cm-swatch__meta"><code>{s.token}</code></span>
-						<span class="cm-swatch__val"><code>{s.darkVal} · {s.lightVal}</code></span>
-						<span class="cm-swatch__val"><code>{s.role} · {s.darkContrast}:1 / {s.lightContrast}:1</code></span>
+						<span class="cm-swatch__val" data-cm-swatch-void={s.voidVals} data-cm-swatch-iris={s.irisVals}><code>{s.voidVals}</code></span>
+						<span class="cm-swatch__val" data-cm-swatch-void={s.voidRole} data-cm-swatch-iris={s.irisRole}><code>{s.voidRole}</code></span>
 					</li>
 				))}
-			</ul>
+				</ul>
 
 				<h3>type</h3>
 				<p class="cm-head__sub">
-					One family, everywhere: that is the identity. Sizes are set in
+					<code>void</code> sets one family, everywhere: that is
+					its identity. <code>iris</code> pairs a UI face for
+					the chrome with mono kept for code. Sizes are set in
 					<code>rem</code> against a 16px root; the floor is
-					<code>--min-font</code>, below which we never render text.
+					<code>--min-font</code>, below which neither style
+					renders text.
 				</p>
 				<div class="cm-spec" data-cm-spec-label="foundation">
 					<div class="cm-spec__row">
@@ -3301,7 +3382,7 @@ Four small parts a shadcn user reaches for first. <code>.cm-kbd</code> is a key,
 			</section>
 <section id="code" class="cm-section cm-section--pad">
 				<SectionHead title="code">
-A <code>&lt;pre&gt;</code> is an element default, so it is on-brand before you add a class. <code>.cm-codebar</code> is the wrapper that gives it a label row and a home for a copy button, and <code>.cm-copy</code> is the button. Press one: the label changes, and the state class is the only feedback &mdash; this system has no chroma, so the change has to be legible in greyscale.
+A <code>&lt;pre&gt;</code> is an element default, so it is on-brand before you add a class. <code>.cm-codebar</code> is the wrapper that gives it a label row and a home for a copy button, and <code>.cm-copy</code> is the button. Press one: the label changes, and the state class is the only feedback &mdash; void has no chroma, so the change has to be legible in greyscale.
 				</SectionHead>
 
 				<CodeBlock
@@ -4168,7 +4249,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 
 				<h3 class="cm-kicker">steps and state</h3>
 				<p class="cm-head__sub">
-					There is no chroma in this system, so a state is a <em>shape</em>
+					Void has no chroma, so a state is a <em>shape</em>
 					and a weight: an outline dot is idle, a filled dot is working, a
 					filled dot with a glyph is finished. Every one of those reads the
 					same in greyscale, and the state is also in the markup rather than
@@ -8117,6 +8198,23 @@ Astro: import Header/Footer/Head/PageHead/PostHead from 'oem-ui/astro'.</pre>
 			window.cliMono.toast('restored', 'ok');
 		}
 	});
+
+	// The swatch specimen prints the CURRENT style's values. Both are
+	// baked into each card at build time (the build cannot see a
+	// client-side attribute), so the swap is a text write: on load, and
+	// again on every `cm:style` the runtime dispatches.
+	const paintSwatches = () => {
+		const style = document.documentElement.getAttribute('data-cm-style') === 'iris' ? 'iris' : 'void';
+		for (const el of document.querySelectorAll('[data-cm-swatch-void]')) {
+			const text = el.getAttribute(`data-cm-swatch-${style}`);
+			if (text === null) continue;
+			const code = el.querySelector('code');
+			if (code) code.textContent = text;
+			else el.textContent = text;
+		}
+	};
+	paintSwatches();
+	document.addEventListener('cm:style', paintSwatches);
 </script>
 	</body>
 	</html>

@@ -154,7 +154,11 @@ def main():
                     "try { localStorage.setItem('cm-theme', %s); } catch (e) {}"
                     % json.dumps(theme)
                 )
-                page.goto(URL, wait_until="load")
+                # A loaded host can take far longer than Playwright's 30s
+                # default to fire `load`; a navigation timeout is a HOST
+                # result, not a diff, so the budget is generous and the
+                # failure names the width and theme.
+                page.goto(URL, wait_until="load", timeout=180000)
                 # The webfonts are a separate request from the document, so
                 # "load" does not mean they are in. A row title measured
                 # before JetBrains Mono lands is measured in the fallback

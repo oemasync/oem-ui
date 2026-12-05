@@ -306,14 +306,19 @@ def goto(page, path):
         raise
 
 
-def run(theme, width, height):
-    tag = f'{width}x{height} {theme}'
+def run(theme, width, height, style='void'):
+    tag = f'{width}x{height} {theme}/{style}'
     with sync_playwright() as p:
         b = p.webkit.launch()
         ctx = b.new_context(viewport={'width': width, 'height': height})
         # Seeded the way a returning visitor's choice arrives: the guard
         # reads it before any page script and writes the winner to <html>.
         ctx.add_init_script(f"try {{ localStorage.setItem('cm-theme', '{theme}'); }} catch (e) {{}}")
+        # The style axis, seeded the same way and for the same reason: the
+        # style guard writes data-cm-style before first paint, so a probe
+        # that set the attribute itself would measure a page that painted
+        # void and then flipped - a frame the assertions never see.
+        ctx.add_init_script(f"try {{ localStorage.setItem('cm-style', '{style}'); }} catch (e) {{}}")
         page = ctx.new_page()
 
         # ---- (a) gradient, on the hero specimen that sets stops on the parent
@@ -483,10 +488,16 @@ def run(theme, width, height):
         b.close()
 
 
-for th in ('dark', 'light'):
-    run(th, 1440, 900)
-for th in ('dark', 'light'):
-    run(th, 390, 844)
+# Both styles, both themes, both widths. A style is a second LOOK, so every
+# measurement here is style-dependent by construction: a gradient's stops,
+# a radius, a face. void is the baseline the harness was written against;
+# iris is the same assertions against the dashboard palette.
+for st in ('void', 'iris'):
+    for th in ('dark', 'light'):
+        run(th, 1440, 900, st)
+for st in ('void', 'iris'):
+    for th in ('dark', 'light'):
+        run(th, 390, 844, st)
 
 print()
 print(f'{passed} passed, {len(fails)} failed')

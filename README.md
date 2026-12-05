@@ -5773,16 +5773,28 @@ theme toggle. The page still owns `<html data-cm-styles="void,iris">`:
 the prop drives the stylesheets, the attribute drives the guards and the
 runtime, and the two must agree.
 
-`stylesHref` is resolved exactly as the code does it today
-(`src/astro/Head.astro:78`): the iris files are
-`<directory of stylesHref> + 'styles/iris.*.css'`. With
-`stylesHref="/styles/global.css"` that is `/styles/styles/iris.css` —
-the **repo** layout, not the installed flat `cli-mono/` one, where the
-files would be `/styles/cli-mono/iris.css` and this resolution would
-404. Until `Head.astro` resolves them relative to the installed layout,
-an adopter on the flat layout links the three iris files by hand in the
-order above (or passes a `stylesHref` whose directory really does hold a
-`styles/` subdirectory).
+The three iris files hang off one directory, `irisBase`, and the
+optional `stylesDir` prop is how a page says which:
+
+- **Omit `stylesDir`** (the default, and what this repo's own showcase
+  does): `irisBase` is the `styles/` subdirectory of `stylesHref`'s own
+  directory. With `stylesHref="/styles/global.css"` that is
+  `/styles/styles/iris.*.css` — the **repo** layout, where the style
+  files live under `src/styles/styles/`.
+- **Pass `stylesDir`** for the installed layout. `install.sh --styles
+  iris` copies the three files FLAT, BESIDE `tokens.css`, so there is no
+  `styles/` subdirectory and the default would link three 404s and iris
+  would never paint. A page installed that way passes the tokens' own
+  URL directory: `<Head … stylesHref="/cli-mono/tokens.css"
+  stylesDir="/cli-mono">` links `/cli-mono/iris.tokens.css`,
+  `/cli-mono/iris.font.css` and `/cli-mono/iris.css`.
+
+Two details of the prop. It is a URL prefix, not a filesystem path: a
+leading slash is kept as given, anything else resolves against the page
+like `stylesHref` does, and a trailing slash is dropped, so `stylesDir=""`
+is the site root. And the iris links need a page sheet to hang off, so
+they are emitted only when `stylesHref` is set — `stylesDir` on its own
+links nothing.
 
 ### Scoped adoption
 

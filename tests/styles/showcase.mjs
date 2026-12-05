@@ -1,0 +1,216 @@
+#!/usr/bin/env node
+/**
+ * oem-ui — the showcase's style wiring, checked as a contract.
+ *
+ * WHY THIS FILE EXISTS. The showcase is where the style axis becomes
+ * visible: the page declares `data-cm-styles`, loads the iris layers in
+ * the plan's order, renders the style toggle, and bakes the swatch
+ * specimen from BOTH token files. Each of those is a single point of
+ * failure that a screenshot catches only if someone looks at the right
+ * page in the right style:
+ *
+ *   - the `data-cm-styles` attribute missing -> the guard is a no-op and
+ *     the toggle switches nothing;
+ *   - a stylesheet link out of order -> iris.css loads before
+ *     components.css and the delta loses every tie;
+ *   - the style guard after the charset -> a returning iris visitor sees
+ *     one frame of void;
+ *   - the toggle missing on a page -> that page has one style, silently;
+ *   - the swatch parser reading only tokens.css -> the specimen shows
+ *     void's values while iris is current, which is a specimen that
+ *     disagrees with the system it documents.
+ *
+ * All static: the built-DOM half is tests/styles/components.mjs (which
+ * compiles a fixture with and without the props) and the browser
+ * harnesses (which measure the real pages in both styles).
+ *
+ * Runnable alone (`node tests/styles/showcase.mjs`) or through
+ * tests/styles.mjs.
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (p) => readFileSync(join(root, p), 'utf8');
+
+let passed = 0;
+const failures = [];
+
+function check(name, fn) {
+	try {
+		const r = fn();
+		if (r === false) throw new Error('returned false');
+		passed++;
+		console.log(`  ok  ${name}`);
+	} catch (e) {
+		failures.push([name, e.message]);
+		console.log(`FAIL  ${name}\n        ${e.message}`);
+	}
+}
+
+function assert(cond, msg) {
+	if (!cond) throw new Error(msg || 'assertion failed');
+}
+
+const family = read('src/pages/[...family].astro');
+const testing = read('src/pages/testing.astro');
+const headSrc = read('src/astro/Head.astro');
+const headerSrc = read('src/astro/Header.astro');
+/* Comments out of the markup: the frontmatter documents the attributes in
+ * prose, and the first occurrence of a name in the raw file is usually
+ * documentation, not an element. */
+const familyMarkup = family.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+const testingMarkup = testing.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+
+/* ---------------- the page declares the axis ---------------- */
+check('the showcase declares both styles on <html>', () => {
+	assert(/<html[^>]*data-cm-styles="void,iris"/.test(familyMarkup),
+		'the showcase <html> must carry data-cm-styles="void,iris"');
+});
+
+check('testing.astro declares both styles on <html>', () => {
+	assert(/<html[^>]*data-cm-styles="void,iris"/.test(testingMarkup),
+		'testing.astro <html> must carry data-cm-styles="void,iris"');
+});
+
+/* ---------------- the layers load in the plan order ---------------- */
+check('the showcase links the iris layers in order: tokens, font, delta', () => {
+	// Astro hoists frontmatter CSS imports into <head> in source order, so
+	// the source order of the imports IS the emitted link order. The whole
+	// chain is asserted, not just the iris span: a delta that loads last
+	// only wins if tokens and the style's own tokens came FIRST.
+	const order = ['styles/tokens.css', 'styles/iris.tokens.css', 'styles/iris.font.css',
+		'styles/base.css', 'styles/components.css', 'styles/iris.css'];
+	let at = -1;
+	for (const needle of order) {
+		const i = family.indexOf(needle);
+		assert(i !== -1, `the showcase does not import ${needle}`);
+		assert(i > at, `${needle} is out of order (at ${i}, previous at ${at})`);
+		at = i;
+	}
+	// The delta must come after components.css, or it loses every tie.
+	assert(family.indexOf('styles/iris.css') > family.indexOf('styles/components.css'),
+		'iris.css must load after components.css');
+});
+
+check('testing.astro links the iris layers in order: tokens, font, delta', () => {
+	const order = ['styles/tokens.css', 'styles/iris.tokens.css', 'styles/iris.font.css',
+		'styles/base.css', 'styles/components.css', 'styles/iris.css'];
+	let at = -1;
+	for (const needle of order) {
+		const i = testing.indexOf(needle);
+		assert(i !== -1, `testing.astro does not import ${needle}`);
+		assert(i > at, `${needle} is out of order (at ${i}, previous at ${at})`);
+		at = i;
+	}
+	assert(testing.indexOf('styles/iris.css') > testing.indexOf('styles/components.css'),
+		'iris.css must load after components.css');
+});
+
+/* ---------------- the style guard is in the head, before paint -------- */
+check('the showcase inlines the style guard after the theme guard', () => {
+	const theme = familyMarkup.indexOf('set:html={themeGuard}');
+	const style = familyMarkup.indexOf('set:html={styleGuard}');
+	const charset = familyMarkup.indexOf('<meta charset');
+	assert(theme !== -1, 'the theme guard is missing');
+	assert(style !== -1, 'the style guard is missing');
+	assert(style > theme, `style guard @${style} must follow the theme guard @${theme}`);
+	assert(style < charset, `style guard @${style} must precede the charset @${charset}`);
+});
+
+check('testing.astro inlines the style guard after the theme guard', () => {
+	const theme = testingMarkup.indexOf('set:html={themeGuard}');
+	const style = testingMarkup.indexOf('set:html={styleGuard}');
+	const charset = testingMarkup.indexOf('<meta charset');
+	assert(theme !== -1, 'the theme guard is missing');
+	assert(style !== -1, 'the style guard is missing');
+	assert(style > theme, `style guard @${style} must follow the theme guard @${theme}`);
+	assert(style < charset, `style guard @${style} must precede the charset @${charset}`);
+});
+
+/* ---------------- the toggle is on every page ---------------- */
+check('the showcase passes the style list to the header', () => {
+	assert(/<Header[\s\S]*?styles=\{\['void', 'iris'\]\}/.test(familyMarkup),
+		'the showcase <Header> must get styles={[\'void\', \'iris\']}');
+});
+
+check('testing.astro passes the style list to the header', () => {
+	assert(/<Header[\s\S]*?styles=\{\['void', 'iris'\]\}/.test(testingMarkup),
+		'testing.astro <Header> must get styles={[\'void\', \'iris\']}');
+});
+
+check('the header renders the toggle only with two or more styles', () => {
+	// The component half is pinned in tests/styles/components.mjs; this is
+	// the wiring half: the pages that offer two styles get the button.
+	assert(/const\s+showStyleToggle\s*=\s*styleList\.length\s*>\s*1/.test(headerSrc),
+		'the toggle must be gated on length > 1');
+	assert(/data-cm-style-toggle/.test(headerSrc), 'the toggle hook is gone from the header');
+});
+
+/* ---------------- the swatch specimen reads both palettes ---------------- */
+check('the swatch parser reads iris.tokens.css as well as tokens.css', () => {
+	assert(/readFileSync\('src\/styles\/styles\/iris\.tokens\.css'/.test(family),
+		'the showcase must parse iris.tokens.css for the swatch specimen');
+	assert(/parseThemeBlocks\(irisTokensSrc,\s*'iris'\)/.test(family),
+		'the iris blocks must be parsed as the iris style, not void');
+	// The BEHAVIOURAL half, because the shape above stayed green while the
+	// parser was dropping every iris value: the built card must print iris's
+	// own --bg and must not print void's.
+	assert(existsSync(join(root, 'dist/f/foundation/index.html')),
+		'dist/f/foundation/index.html is missing - run `npm run build` first');
+	const html = readFileSync(join(root, 'dist/f/foundation/index.html'), 'utf8');
+	const irisCards = [...html.matchAll(/data-cm-swatch-iris="([^"]*)"/g)].map((m) => m[1]);
+	assert(irisCards.length > 0, 'the built page has no iris swatch strings');
+	const tokens = read('src/styles/styles/iris.tokens.css');
+	const dark = /\[data-cm-theme='dark'\][\s\S]*?--bg:\s*(#[0-9a-f]{6})/i.exec(tokens);
+	assert(dark, 'iris.tokens.css has no dark --bg');
+	const card = irisCards.find((v) => v.startsWith(dark[1] + ' ·'));
+	assert(card && card.includes(dark[1]),
+		`the iris card does not show iris's own ${dark[1]}: ${card}`);
+});
+
+check('the swatch specimen is one card per token, with a per-style swap', () => {
+	assert(/data-cm-swatch-void=\{s\.voidVals\}/.test(familyMarkup)
+		&& /data-cm-swatch-void=\{s\.voidRole\}/.test(familyMarkup),
+		'the card must bake void\'s values and role as the default text');
+	assert(/data-cm-swatch-iris=\{s\.irisVals\}/.test(familyMarkup)
+		&& /data-cm-swatch-iris=\{s\.irisRole\}/.test(familyMarkup),
+		'the card must bake iris\'s values and role for the swap');
+	assert(/addEventListener\('cm:style', paintSwatches\)/.test(family),
+		'the specimen must re-swap on the cm:style event');
+	assert(!/swatchesByStyle/.test(family),
+		'the two-card-per-style markup is back; void must keep its own cards');
+});
+
+/* ---------------- the copy is style-neutral where it counts ---------------- */
+check('the foundation copy names both styles', () => {
+	// "Greyscale only" is void's claim, not the library's: the page offers
+	// iris, whose whole point is a violet palette with status hues.
+	const f = family.slice(family.indexOf('id="foundation"'), family.indexOf('id="buttons"'));
+	assert(/Two styles, one vocabulary/.test(f),
+		'the colour specimen must say the system has two styles');
+	assert(!/Greyscale only\. There is no chroma anywhere/.test(f),
+		'the colour specimen still claims the whole library is greyscale');
+});
+
+/* ---------------- Head.astro's stylesDir ---------------- */
+// The source shape and the resolved hrefs are tests/styles/components.mjs's,
+// asserted there on BUILT html for both the default and the flat layout.
+// The half that belongs here is the showcase's own wiring: it offers both
+// styles, and it must NOT pass stylesDir - the repo layout is the default,
+// and a showcase that passed it would stop exercising that default.
+check('the showcase relies on the default stylesDir', () => {
+	assert(/styles=\{\['void',\s*'iris'\]\}/.test(familyMarkup),
+		'the showcase must offer both styles to Head.astro');
+	assert(!/stylesDir=/.test(familyMarkup),
+		'the showcase passes stylesDir; the repo layout is the default and must stay exercised');
+});
+
+/* ---------------- result ---------------- */
+globalThis.__cmStyleResults = { passed, failed: failures.length };
+console.log(`\n${passed} passed, ${failures.length} failed`);
+if (failures.length) {
+	for (const [n, m] of failures) console.error(`  FAIL ${n}: ${m}`);
+	process.exitCode = 1;
+}
