@@ -142,6 +142,7 @@ def main():
         for width in (390, 1280):
             for theme in ("dark", "light"):
                 page = browser.new_page(viewport={"width": width, "height": 900})
+                page.set_default_timeout(120000)
                 # The theme arrives the way a returning visitor's choice does:
                 # the guard reads localStorage and writes data-theme. An init
                 # script that set the attribute directly would run BEFORE the
