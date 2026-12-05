@@ -3375,14 +3375,14 @@ Four small parts a shadcn user reaches for first. <code>.cm-kbd</code> is a key,
 					</div>
 
 					<div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)">
-						<div>
-							<div class="cm-ratio" role="img" aria-label="16:9 frame"></div>
-							<p class="cm-hint">16:9</p>
-						</div>
-						<div>
-							<div class="cm-ratio cm-ratio--square" role="img" aria-label="1:1 frame"></div>
-							<p class="cm-hint">1:1</p>
-						</div>
+						<figure>
+							<div class="cm-ratio" role="img" aria-labelledby="ratio-16x9-cap"></div>
+							<figcaption class="cm-hint" id="ratio-16x9-cap">16:9</figcaption>
+						</figure>
+						<figure>
+							<div class="cm-ratio cm-ratio--square" role="img" aria-labelledby="ratio-1x1-cap"></div>
+							<figcaption class="cm-hint" id="ratio-1x1-cap">1:1</figcaption>
+						</figure>
 					</div>
 				</div>
 			</section>
@@ -4531,7 +4531,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 							<input class="cm-artwork__radio" type="radio" name="art-pick" value="2" checked />
 							<span class="cm-artwork__item">
 								<span class="cm-artwork__frame cm-artwork__frame--poster">
-									<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%20280'%3E%3Crect%20width='200'%20height='280'%20fill='%236e6e6e'/%3E%3Ccircle%20cx='100'%20cy='120'%20r='46'%20fill='%239a9a9a'/%3E%3C/svg%3E" alt="variant 2" width="200" height="280" loading="lazy" />
+									<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%20280'%3E%3Crect%20width='200'%20height='280'%20fill='%236e6e6e'/%3E%3Ccircle%20cx='100'%20cy='120'%20r='46'%20fill='%238a8a8a'/%3E%3C/svg%3E" alt="variant 2" width="200" height="280" loading="lazy" />
 								</span>
 							</span>
 						</label>
@@ -8230,7 +8230,7 @@ Astro: import Header/Footer/Head/PageHead/PostHead from 'oem-ui/astro'.</pre>
 			const val = row.querySelector('.cm-spec__val code');
 			if (!chip || !val) continue;
 			const r = getComputedStyle(chip).borderTopLeftRadius;
-			val.textContent = parseFloat(r) === 0 ? '0px · sharp' : r;
+			val.textContent = parseFloat(r) === 0 ? '0px · sharp' : r + ' · rounded';
 		}
 	};
 	const paintSwatches = () => {

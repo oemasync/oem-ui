@@ -52,9 +52,9 @@ import PageHead from '../../astro/PageHead.astro';
 // silently not get a compare page.
 import { FAMILIES } from '../../astro/families';
 
-/* The two styles the compare view exists to show. `void` is the default
-   and the only one that ships today; `iris` is listed now so the page is
-   correct the moment the showcase declares `data-cm-styles`. */
+/* The two styles the compare view exists to show. Both ship today: `void`
+   is the default, `iris` is the opt-in second look, and the page declares
+   `data-cm-styles="void,iris"` so `?cm-style=` styles the chrome too. */
 const STYLES = ['void', 'iris'] as const;
 
 export function getStaticPaths() {

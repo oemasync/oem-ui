@@ -67,13 +67,14 @@
   The foundation type and shape specimens now print the CURRENT style's
   values — the sample's `font-size` is the token and a page script reads
   the live computed size, the same way the colour swatches already swap —
-  so iris shows 1.5rem/0.875rem and 7px/5px instead of void's 2.1rem and
-  0px. The sidebar inset text is wrapped in `.cm-card__body` so it is no
-  longer flush against its border, the two empty `.cm-ratio` frames carry a
-  visible `16:9`/`1:1` caption, the artwork placeholder SVGs use a
-  system font and theme-neutral fills, and `/compare/<family>/` declares
-  `data-cm-styles` and loads the iris layers so `?cm-style=iris` styles the
-  compare chrome too (its "both frames render void" copy was stale).
+  so iris shows 1.5rem/0.875rem and 7px/5px. The old specimens were wrong
+  in VOID too (h1 2.1→2rem, h2 1.45→1.25rem, h3 1.2→1.35rem) and are now
+  corrected. The sidebar inset text is wrapped in `.cm-card__body` and the
+  two empty `.cm-ratio` frames carry a visible `16:9`/`1:1` caption — both
+  apply to BOTH styles — the artwork placeholder SVGs use a system font and
+  theme-neutral fills, and `/compare/<family>/` declares `data-cm-styles`
+  and loads the iris layers so `?cm-style=iris` styles the compare chrome
+  too (its "both frames render void" copy was stale).
   `tests/verify-iris-markup.py` (browser) and the `style/iris-markup` block
   in `tests/run.mjs` hold each item.
 - Void hook tokens (`src/styles/tokens.css`, `base.css`, `components.css`): the

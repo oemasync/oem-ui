@@ -25850,10 +25850,12 @@ check('style/iris-markup L6: compare page declares iris + drops stale copy', () 
 check('style/iris-markup B3/B4/B6: sidebar inset, ratio captions, artwork svg', () => {
 	assert(/<div class="cm-card__body"><p>The inset is the content/.test(famSrc),
 		'the sidebar inset text is not wrapped in .cm-card__body');
-	assert(/<p class="cm-hint">16:9<\/p>/.test(famSrc) && /<p class="cm-hint">1:1<\/p>/.test(famSrc),
+	assert(/<figcaption class="cm-hint" id="ratio-16x9-cap">16:9<\/figcaption>/.test(famSrc)
+		&& /<figcaption class="cm-hint" id="ratio-1x1-cap">1:1<\/figcaption>/.test(famSrc),
 		'the two ratio frames do not carry a visible 16:9 / 1:1 caption');
 	assert(/font-family='system-ui,sans-serif'/.test(famSrc),
 		'the artwork placeholder SVGs do not set a system font-family');
-	assert(!/%23242424/.test(famSrc),
-		'the artwork placeholder SVGs still hardcode a dark #242424 fill');
+	assert(!/%23242424/.test(famSrc) && !/%232a2a2a/.test(famSrc)
+		&& !/%231e1e1e/.test(famSrc) && !/%23666'/.test(famSrc),
+		'the artwork placeholder SVGs still hardcode a dark fill (#242424/#2a2a2a/#1e1e1e/#666)');
 });
