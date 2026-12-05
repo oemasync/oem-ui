@@ -1,5 +1,41 @@
 ## Unreleased — terminal-refined redesign
 
+### Fixed
+- **iris: the shared-CSS reasons it read as "void recoloured".** Six of them,
+  all in the layers both styles load, so void is untouched in every case:
+  - a dialog or a bottom-sheet drawer is no longer pinned to the top of its
+    section. `.cm-section--pad > *` zeroed the block margin of every child and
+    so out-ran `.cm-dialog { margin: auto }`; the rule is now
+    `.cm-section--pad > :not(:where(dialog))`, which adds no specificity and
+    leaves the dialog to centre itself.
+  - the bordered components that never read a radius token now read one:
+    cards and panels take `--radius-lg`, chips, marks, step markers and addons
+    take `--radius-sm`, and the chat, attachment, quiz and scroller families -
+    which `tests/run.mjs` holds sharp-corner-only in `components.css` - take
+    theirs from the iris delta file. Void's four radius tokens are `0`, so the
+    void build is unchanged; the corner checks now accept a `var(--radius*)`.
+  - a joined button group reads as ONE control in iris: the outer corners
+    round and the inner ones square off, instead of a row of pills overlapping
+    in the seam.
+  - new per-theme hook tokens, declared in all five theme blocks of
+    `tokens.css` and restated in all five of `iris.tokens.css`:
+    `--selected-bg` / `--selected-fg` (the filled state: step marker, pager
+    current, calendar selection, dot on, bubble, method POST, guildrail
+    pill/badge/unread, bell count, artwork ring, section/row on),
+    `--meter-fill` (progress, readbar, quiz bar), `--control-checked` (a
+    checked box or radio, the switch's on track), `--control-off` /
+    `--control-off-line` (the switch's off track and its ring, graded 3:1
+    against both the track and the page). Void's values are the ink
+    inversion it already painted, so void is byte-identical.
+  - `--tracking-wide: 0` in iris: fourteen rules write
+    `letter-spacing: var(--tracking-wide)` directly, and void's `0.12em` left
+    table, calendar, chart and message-list labels at 1.44px under a
+    sentence-case style. Void keeps `0.12em`, restated in its own block.
+- `tests/styles/tokens.mjs` grades the new pairs (selection text on
+  selection fill at 4.5:1, the off ring at 3:1 on track and page, the off
+  track not the primary fill) and fails if a per-theme hook is read by no
+  component.
+
 ### Added
 - `<Head stylesDir="/cli-mono">` — the URL prefix the three iris stylesheets
   are linked from. Omit it and `irisBase` is the `styles/` subdirectory of
