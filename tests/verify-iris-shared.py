@@ -81,7 +81,7 @@ BOX_JS = """([dialogSel, sheetSel]) => {
 TOKENS_JS = """() => {
     const cs = getComputedStyle(document.documentElement);
     const card = document.querySelector('.cm-family-card, .cm-card, .cm-spec__chip');
-    const chip = document.querySelector('.cm-spec__chip, .cm-chip, .cm-param__in');
+    const chip = document.querySelector('.cm-param__in');
     return {
         radiusLg: cs.getPropertyValue('--radius-lg').trim(),
         radius: cs.getPropertyValue('--radius').trim(),
@@ -139,9 +139,11 @@ with sync_playwright() as pw:
         check('a small chip reads --radius-sm%s' % tag,
               t['chipRadius'] == wantSm,
               {'chipRadius': t['chipRadius'], 'want': wantSm, 'token': t['radiusSm']})
-        wantTrack = '0.12em' if style in (None, 'void') else '0'
+        # getComputedStyle normalises 0.12em to .12em, so both spellings are
+        # the same computed value.
+        wantTrack = ('.12em', '0.12em') if style in (None, 'void') else ('0',)
         check('--tracking-wide is void\'s 0.12em and iris\'s 0%s' % tag,
-              t['trackingWide'] == wantTrack,
+              t['trackingWide'] in wantTrack,
               {'trackingWide': t['trackingWide'], 'want': wantTrack})
         check('the selection and meter hooks resolve%s' % tag,
               t['selectedBg'] != '' and t['meterFill'] != '',

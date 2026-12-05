@@ -81,8 +81,19 @@ PROBES = [
     ('.cm-btn--danger', 'err', 'border-top-color', False),
     ('.cm-field__error', 'err', 'color', True),
     ('.cm-stat.cm-tone--ok', 'ok', 'border-top-color', False),
-    ('.cm-dot.cm-tone--err', 'err', 'background-color', False, '.cm-dot--on'),
+    ('.cm-dot.cm-tone--err', 'err', 'background-color', False, 'selected-bg'),
 ]
+
+PROBE_IN = r"""([sel, prop, token]) => {
+  const el = document.querySelector(sel);
+  if (!el) return null;
+  const sp = document.createElement('span');
+  sp.style.color = 'var(--' + token + ')';
+  el.appendChild(sp);
+  const c = getComputedStyle(sp).color;
+  sp.remove();
+  return c;
+}"""
 
 READ = r"""([sel, prop]) => {
   const cols = [...document.querySelectorAll('#chroma .cm-surface.cm-surface--flat.cm-stack')];
@@ -105,6 +116,9 @@ TOKENS = r"""() => {
   const s = getComputedStyle(document.querySelector('#chroma .cm-surface.cm-surface--flat.cm-stack'));
   const o = {};
   for (const r of ['ok', 'warn', 'err', 'info']) o[r] = s.getPropertyValue('--chroma-' + r).trim();
+  // The dot's chroma-off fallback is the SELECTION fill, so the plain colour
+  // it must land on is a token, not a literal grey.
+  o['selected-bg'] = s.getPropertyValue('--selected-bg').trim();
   return o;
 }"""
 
@@ -181,13 +195,15 @@ def sweep(browser, style, theme):
             # The dot's fallback is the SELECTION fill, because that is what
             # the untoned `.cm-dot--on` paints: grey in void, indigo in iris.
             # The claim is unchanged - without chroma the element is exactly
-            # the colour it would have been - so it is measured against the
-            # plain element rather than against a literal grey.
-            p_on, _ = pg.evaluate(READ, [plain, prop])
-            c_plain, _ = rgb(p_on['v']) if p_on else (None, None)
+            # the colour it would have been - so it is measured against that
+            # token rather than against a literal grey.
+            # Read the token where the DOT lives: the flat swatch column is
+            # not the subtree the token is declared on, so the column's own
+            # computed value is empty for --selected-bg in one theme.
+            c_plain = pg.evaluate(PROBE_IN, [sel, prop, plain])
             check(f'{label}: {sel} {prop} is the plain colour with data-cm-chroma="off"',
                   c_off is not None and c_plain is not None and c_off == c_plain,
-                  f"{off['v']} vs plain {p_on['v'] if p_on else None}")
+                  f"{off['v']} vs plain {tok[plain]}")
         else:
             check(f'{label}: {sel} {prop} is grey with data-cm-chroma="off"', c_off is not None and is_grey(c_off), off['v'])
         if text and on['bg']:
