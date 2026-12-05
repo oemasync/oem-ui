@@ -784,6 +784,7 @@
 	height: 2.4rem;
 	flex: 0 0 auto;
 	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
 	background: var(--panel);
 }
 /* The tap-target specimen is sized from the token in CSS, not inline, so the
@@ -2518,6 +2519,7 @@ button.cm-row--on:hover {
 	width: 2.4rem;
 	height: 2.4rem;
 	border: 1px dashed var(--line);
+	border-radius: var(--radius-sm);
 	color: var(--ink-faint);
 	line-height: 2.3rem;
 	font-size: var(--min-font);
@@ -3562,6 +3564,7 @@ button.cm-row--on:hover {
 	display: inline-block;
 	padding: 0.1em 0.45em;
 	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
 	font-family: var(--font-mono);
 	font-size: max(var(--min-font), 0.72em);
 	font-weight: 600;
@@ -8276,6 +8279,7 @@ input.cm-slider:disabled {
 	   a `--line` addon beside an `--ink-faint` field drew a boundary that
 	   stopped halfway along the control. */
 	border: 1px solid var(--ink-faint);
+	border-radius: var(--radius-sm);
 	background: var(--bg-2);
 	color: var(--ink-dim);
 	font-family: var(--font-ui);
@@ -8510,6 +8514,7 @@ input.cm-slider:disabled {
 	height: 1.75rem;
 	padding: 0 var(--space-1);
 	border: 1px solid var(--line);
+	border-radius: var(--radius);
 	background: var(--bg-2);
 	color: var(--ink-dim);
 	font-size: var(--text-sm);
