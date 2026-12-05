@@ -40,16 +40,12 @@
 	/* L3 and L5: the COARSE-POINTER values, which are void's. A pointer
 	   capability is not something a token block can read, so the default
 	   here is the finger floor and the 16px field that stops iOS zooming
-	   on focus; the `(pointer: fine)` block at the end of iris.css lowers
+	   on focus; the `(pointer: fine)` block at the END of this file lowers
 	   both. Restating void's values rather than omitting them is what
 	   keeps a coarse-pointer iris page identical to void. */
 	--rail-row-h: 1.5rem;
 	--rail-nav-row-h: var(--tap);
 	--field-font: max(var(--min-font), 1rem);
-	/* The fine-pointer rail row, named so the delta file can spend it
-	   without a literal. */
-	--rail-row-h-fine: 2rem;
-	--rail-nav-row-h-fine: 2rem;
 	/* L3: the current nav item is a soft fill with no start border. */
 	--nav-active-bg: var(--sidebar-accent);
 	--nav-active-mark: transparent;
@@ -184,18 +180,23 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #18181c;
 	--control-hover-fg: #fafafa;
-	/* M3: selection is the indigo, with white on it - 5.03:1, so the
+	/* M3: selection is the indigo, with white on it - 6.29:1, so the
 	   pair grades as text and not only as a fill. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
-	   bar in iris read as iris. */
-	--meter-fill: #4f46e5;
-	--control-checked: #4f46e5;
-	/* M4: the OFF track is a neutral and the ring is its boundary - it
-	   is graded 3:1 against the track and against the page. */
+	   bar in iris read as iris. #5b52ea, not #4f46e5: the selection
+	   indigo is 2.996:1 on the #111115 track, a hair under the 3:1 a
+	   mark owes (WCAG 1.4.11), and this is 3.44:1 with white still
+	   5.47:1 on it. */
+	--meter-fill: #5b52ea;
+	--control-checked: #5b52ea;
+	/* M4: the OFF track is a neutral and the ring is its boundary -
+	   #a1a1aa is 5.81:1 on the track and 7.76:1 on the page. */
 	--control-off: #27272a;
+	/* L5: the field's frame. #71717a is 4.04:1 on the dark bg-2 and
+	   4.12:1 on the dark bg, both over the 3:1 a boundary owes. */
 	--control-border: #71717a;
 	--control-off-line: #a1a1aa;
 	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
@@ -311,9 +312,10 @@
 	   bar in iris read as iris. */
 	--meter-fill: #4f46e5;
 	--control-checked: #4f46e5;
-	/* M4: the OFF track is a neutral and the ring is its boundary - it
-	   is graded 3:1 against the track and against the page. */
+	/* M4: the OFF track is a neutral and the ring is its boundary -
+	   #71717a is 4.28:1 on the track and 4.83:1 on the page. */
 	--control-off: #f1f1f3;
+	/* L5: #71717a is 4.83:1 on the light bg-2 and 4.63:1 on the bg. */
 	--control-border: #71717a;
 	--control-off-line: #71717a;
 	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
@@ -420,18 +422,23 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #18181c;
 	--control-hover-fg: #fafafa;
-	/* M3: selection is the indigo, with white on it - 5.03:1, so the
+	/* M3: selection is the indigo, with white on it - 6.29:1, so the
 	   pair grades as text and not only as a fill. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
-	   bar in iris read as iris. */
-	--meter-fill: #4f46e5;
-	--control-checked: #4f46e5;
-	/* M4: the OFF track is a neutral and the ring is its boundary - it
-	   is graded 3:1 against the track and against the page. */
+	   bar in iris read as iris. #5b52ea, not #4f46e5: the selection
+	   indigo is 2.996:1 on the #111115 track, a hair under the 3:1 a
+	   mark owes (WCAG 1.4.11), and this is 3.44:1 with white still
+	   5.47:1 on it. */
+	--meter-fill: #5b52ea;
+	--control-checked: #5b52ea;
+	/* M4: the OFF track is a neutral and the ring is its boundary -
+	   #a1a1aa is 5.81:1 on the track and 7.76:1 on the page. */
 	--control-off: #27272a;
+	/* L5: the field's frame. #71717a is 4.04:1 on the dark bg-2 and
+	   4.12:1 on the dark bg, both over the 3:1 a boundary owes. */
 	--control-border: #71717a;
 	--control-off-line: #a1a1aa;
 	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
@@ -537,9 +544,10 @@
 	   bar in iris read as iris. */
 	--meter-fill: #4f46e5;
 	--control-checked: #4f46e5;
-	/* M4: the OFF track is a neutral and the ring is its boundary - it
-	   is graded 3:1 against the track and against the page. */
+	/* M4: the OFF track is a neutral and the ring is its boundary -
+	   #71717a is 4.28:1 on the track and 4.83:1 on the page. */
 	--control-off: #f1f1f3;
+	/* L5: #71717a is 4.83:1 on the light bg-2 and 4.63:1 on the bg. */
 	--control-border: #71717a;
 	--control-off-line: #71717a;
 	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
@@ -655,8 +663,8 @@
 		--control-off: #f1f1f3;
 		--control-border: #71717a;
 		--control-off-line: #71717a;
-		--control-off-ring: inset 0 0 0 1px var(--control-off-line);
-		/* ---- on-scrim ----
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
+			/* ---- on-scrim ----
 		   The artwork overlay's wash is dark in BOTH themes, so these are
 		   the same ramp void uses rather than the iris ink. */
 		--on-scrim: #e8e8e8;

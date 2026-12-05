@@ -504,7 +504,10 @@ function suiteFor(file, src) {
 		const THEME = /^(dark|light|scoped-dark|scoped-light|print)$/;
 		// A theme block may paint, and may re-value the depth set (a shadow is
 		// not a colour but it is per theme). Anything else there is a hook.
-		const DEPTH = ['--shadow-1', '--shadow-card', '--vignette', '--dot-grid', '--scanline'];
+		// --control-off-ring is an inset shadow, so it is a depth paint and
+		// not a hook: void paints `none` and iris paints a 1px ring.
+		const DEPTH = ['--shadow-1', '--shadow-card', '--vignette', '--dot-grid', '--scanline',
+			'--control-off-ring'];
 		const COLOURISH = (v) => isHex(v) || rgbaOf(v) !== null;
 		const independent = blocks.independent;
 		assert(independent, 'no theme-independent block: a palette with no scale of its own is five copies of one list');
@@ -531,7 +534,7 @@ function suiteFor(file, src) {
 		// The per-theme pair: a fill and its foreground, graded by the suite.
 		for (const n of ['--primary', '--primary-fg', '--control-hover-bg', '--control-hover-fg',
 			'--selected-bg', '--selected-fg', '--meter-fill', '--control-checked',
-			'--control-off', '--control-off-line']) {
+			'--control-off', '--control-off-line', '--control-border']) {
 			assert(themeNames.every((k) => blocks[k].decls[n] !== undefined),
 				`--${n} is not declared in every theme block, so one theme would fall back to another's fill`);
 		}
@@ -573,6 +576,9 @@ function suiteFor(file, src) {
 			// boundary the reader sees against the page, and the track is the
 			// fill behind the knob. Both are graded here because a switch that
 			// is off has to read as OFF, not as a slightly different on.
+			// Finding 13: the ring is a separate hook so VOID can paint none -
+			// its knob border is the whole boundary there - so the 3:1 grading
+			// applies only where a ring is actually painted.
 			for (const k of ['dark', 'light']) {
 				const d = blocks[k].decls;
 				const track = resolveHex(d, 'control-off');
@@ -580,14 +586,59 @@ function suiteFor(file, src) {
 				const page = resolveHex(d, 'bg');
 				assert(track && ring && page,
 					`${k}: --control-off, --control-off-line and --bg must all resolve to a hex`);
+				assert(track !== resolveHex(d, 'primary'),
+					`${k}: the off track is the primary fill, so off and on are the same colour`);
+				const painted = (d['--control-off-ring'] || '').trim();
+				if (painted === 'none') {
+					// Void: the knob's --control-off-line border is the
+					// boundary, and it must still clear 3:1 against the page.
+					assert(contrast(ring, page) >= 3,
+						`${k}: the knob border ${ring} on the page ${page} = ${contrast(ring, page).toFixed(2)}:1 (need 3)`);
+					continue;
+				}
 				const onPage = contrast(ring, page);
 				const onTrack = contrast(ring, track);
 				assert(onPage >= 3,
 					`${k}: the off ring ${ring} on the page ${page} = ${onPage.toFixed(2)}:1 (need 3)`);
 				assert(onTrack >= 3,
 					`${k}: the off ring ${ring} on the track ${track} = ${onTrack.toFixed(2)}:1 (need 3)`);
-				assert(track !== resolveHex(d, 'primary'),
-					`${k}: the off track is the primary fill, so off and on are the same colour`);
+			}
+		});
+
+		check(`${label}: the field frame clears 3:1 on every surface it sits on`, () => {
+			// Finding 13: --control-border was in no per-theme list and no
+			// consumer check, so the field's edge - the control's whole
+			// boundary under WCAG 1.4.11 - was never graded.
+			const surfaces = ['bg', 'bg-2', 'panel', 'panel-nested', 'surface-raised'];
+			for (const k of ['dark', 'light']) {
+				const d = blocks[k].decls;
+				const edge = resolveHex(d, 'control-border');
+				assert(edge, `${k}: --control-border does not resolve to a hex`);
+				for (const s of surfaces) {
+					const bg = resolveHex(d, s);
+					assert(bg, `${k}: --${s} does not resolve to a hex`);
+					const r = contrast(edge, bg);
+					assert(r >= 3,
+						`${k}: --control-border ${edge} on --${s} ${bg} = ${r.toFixed(2)}:1 (need 3)`);
+				}
+			}
+		});
+
+		check(`${label}: the meter and checked fills clear 3:1 on the track and the page`, () => {
+			// Finding 13: iris dark's meter was 2.996:1 on its track - a hair
+			// under the 3:1 a non-text mark owes - and nothing graded it.
+			for (const k of ['dark', 'light']) {
+				const d = blocks[k].decls;
+				for (const n of ['--meter-fill', '--control-checked']) {
+					const fill = resolveHex(d, n);
+					assert(fill, `${k}: ${n} does not resolve to a hex`);
+					for (const s of ['bg', 'bg-3', 'panel', 'panel-nested']) {
+						const bg = resolveHex(d, s);
+						const r = contrast(fill, bg);
+						assert(r >= 3,
+							`${k}: ${n} ${fill} on --${s} ${bg} = ${r.toFixed(2)}:1 (need 3)`);
+					}
+				}
 			}
 		});
 
@@ -737,6 +788,44 @@ check('the primary and control-hover pairs are the void ink/bg inversion in all 
 			}
 		}
 	}
+});
+
+check('void pins every hook a second LOOK re-values, in all four blocks', () => {
+	// Finding 12: the inversion check above covers the primary and the hover
+	// pair only. These are the hooks M3/M4 introduced, and each one has a
+	// VOID value that must equal what the component painted on master - the
+	// ink inversion for a selection, ink-dim for the off track and the
+	// checked box, ink-faint for a field's frame. A block that drifts any of
+	// them repaints void, and nothing else in the suite would notice.
+	for (const k of ['dark', 'light', 'scoped-dark', 'scoped-light']) {
+		const d = voidBlocks[k].decls;
+		for (const n of ['--selected-bg', '--meter-fill', '--control-checked']) {
+			assert(d[n] !== undefined, `${k} does not declare ${n}`);
+			assert(d[n] === d['--ink'],
+				`${k}: ${n} is ${d[n]}, but --ink is ${d['--ink']}`);
+		}
+		assert(d['--selected-fg'] === d['--bg'],
+			`${k}: --selected-fg is ${d['--selected-fg']}, but --bg is ${d['--bg']}`);
+		assert(d['--control-off'] === d['--ink-dim'],
+			`${k}: --control-off is ${d['--control-off']}, but --ink-dim is ${d['--ink-dim']}`);
+		assert(d['--control-off-line'] === d['--ink-dim'],
+			`${k}: --control-off-line is ${d['--control-off-line']}, but --ink-dim is ${d['--ink-dim']}`);
+		assert(d['--control-border'] === 'var(--ink-faint)',
+			`${k}: --control-border is ${d['--control-border']}, expected var(--ink-faint)`);
+		// The ring is its own hook precisely so void can paint none.
+		assert(d['--control-off-ring'] === 'none',
+			`${k}: --control-off-ring is ${d['--control-off-ring']}, but void paints no ring`);
+	}
+});
+
+check(':root pins the void field type and the void UI face', () => {
+	// Finding 12: --field-font is the 16px iOS-zoom floor and --font-ui is
+	// the mono face in void. Nothing else pinned either - the L4 regexes
+	// would pass a sans void, and the 16px floor was only a comment.
+	assert(voidRoot.decls['--field-font'] === 'max(var(--min-font), 1rem)',
+		`:root --field-font is ${voidRoot.decls['--field-font']}, expected max(var(--min-font), 1rem)`);
+	assert(voidRoot.decls['--font-ui'] === 'var(--font-mono)',
+		`:root --font-ui is ${voidRoot.decls['--font-ui']}, expected var(--font-mono)`);
 });
 
 check('self-test: a commented-out var(--hook) is not a consumer', () => {

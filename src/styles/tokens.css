@@ -503,6 +503,9 @@
 	   and quiets the frame to a zinc that still clears 3:1. */
 	--field-font: max(var(--min-font), 1rem);
 	--control-border: var(--ink-faint);
+	/* M4: the off switch's ring, a per-theme depth token. Void paints
+	   none - the knob's own border is the whole boundary there. */
+	--control-off-ring: none;
 	--tracking-snug: -0.02em;
 	/* ---- display head (fluid, page-title scale) --------------------
 	   W02 applies this to page-title h1 elements; the token is defined
@@ -665,11 +668,6 @@
 	--check-fill: var(--ink-dim);
 	--count-fg: var(--panel);
 	--field-font: max(var(--min-font), 1rem);
-	/* M4: void's off track is the ink-dim it always was, with no ring -
-	   the knob's own border is the whole boundary. The ring is a separate
-	   hook so a second LOOK can draw one without moving the track. */
-	--control-off-ring: none;
-
 	--measure: 68ch;
 	--measure-narrow: 34ch;
 	--measure-title: 42ch;

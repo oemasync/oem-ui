@@ -140,15 +140,14 @@
 :where([data-cm-style='iris']) .cm-byline > :not(:first-child)::before { margin-inline-start: 0; }
 
 /* ---------- L3 and L5: a fine pointer only ---------- */
-/* A fine pointer gets the shorter rail rows and iris's 14px control type.
-   A coarse pointer keeps void's 24px flat row, void's 44px rail row and
-   the 16px field floor, which is what stops iOS zooming a focused field -
-   so both hooks are lowered HERE and nowhere else, and block 1 of
-   iris.tokens.css carries void's values as the default. */
+/* The rail rows need no gate: iris's fine values (1.5rem flat, 2.75rem
+   rail) ARE void's, so block 1 of iris.tokens.css already carries them for
+   every pointer. The one thing a coarse pointer must not inherit is iris's
+   14px control type - iOS zooms a focused field below 16px - so this block
+   lowers --field-font and nothing else, and a literal is not needed to do
+   it. */
 @media (pointer: fine) {
 	:where([data-cm-style='iris']) {
-		--rail-row-h: var(--rail-row-h-fine);
-		--rail-nav-row-h: var(--rail-nav-row-h-fine);
 		--field-font: var(--text);
 	}
 }

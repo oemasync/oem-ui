@@ -92,6 +92,10 @@ const PENDING_HOOKS = [
 	'--control-checked',
 	'--control-off',
 	'--control-off-line',
+	'--control-off-ring',
+	'--control-border',
+	'--check-fill',
+	'--count-fg',
 ];
 
 /* The plan's own list, restated as the authority for the allowlist. */
@@ -118,6 +122,10 @@ const PLAN_HOOKS = [
 	'--control-checked',
 	'--control-off',
 	'--control-off-line',
+	'--control-off-ring',
+	'--control-border',
+	'--check-fill',
+	'--count-fg',
 ];
 
 /* ---------------- parsing ---------------- */
