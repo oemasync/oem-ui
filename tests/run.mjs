@@ -26114,3 +26114,34 @@ check('style/showcase: the swatch card carries each style\'s own values', () => 
 	assert(v && v[1] !== m[1], 'void and iris declare the same dark --bg; the check proves nothing');
 	assert(bgCard && !bgCard.includes(v[1]), 'the iris --bg card still carries void\'s value');
 });
+
+/* ================= style/iris-shared =================
+   H1: a dialog that is a direct child of a padded section must keep the
+   UA/auto margins. The zeroing rule below ended the layer at (0,1,0),
+   the same weight as `.cm-dialog { margin: auto }`, and sat after it in
+   source order - so every modal, command palette and bottom-sheet drawer
+   on the panels page opened at the TOP of the viewport. `:where()` adds
+   no specificity, so `:not(:where(dialog))` is the same (0,1,0) rule for
+   everything that is not a dialog, and the dialog falls through to its
+   own `margin: auto`. */
+check('style/iris-shared H1: the section zeroing rule leaves dialogs alone', () => {
+	const comp = read('src/styles/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
+	assert(/\.cm-section--pad\s*>\s*:not\(\:where\(dialog\)\)\s*\{\s*margin-block:\s*0/.test(comp),
+		'the section zeroing rule no longer excludes dialogs, so a modal child is pinned to the top again');
+	assert(!/\.cm-section--pad\s*>\s*\*\s*\{/.test(comp),
+		'the old `.cm-section--pad > *` rule is still there; two zeroing rules is a rebrand bug waiting to happen');
+	// ...and the dialog still owns its own centring, or excluding it from
+	// the zeroing rule would leave it with the UA margin only by accident.
+	const dlg = [...comp.matchAll(/([^{}]*\.cm-dialog\s*)\{([^}]*)\}/g)]
+		.find((m) => m[1].trim() === '.cm-dialog');
+	assert(dlg, 'no rule with selector exactly `.cm-dialog` found');
+	assert(/margin:\s*auto/.test(dlg[2]),
+		'.cm-dialog no longer centres itself with `margin: auto`, so the H1 fix has nothing to fall through to');
+	// The bottom sheet is the second H1 site: it docks to the bottom edge
+	// with its own margin, and it must survive the same way.
+	const sheet = [...comp.matchAll(/([^{}]*\.cm-dialog--sheet-bottom\s*)\{([^}]*)\}/g)]
+		.find((m) => m[1].trim() === '.cm-dialog--sheet-bottom');
+	assert(sheet, 'no rule with selector exactly `.cm-dialog--sheet-bottom` found');
+	assert(/margin:\s*auto\s+0\s+0\s+0/.test(sheet[2]),
+		'the bottom sheet no longer docks to the bottom edge with `margin: auto 0 0 0`');
+});

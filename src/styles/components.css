@@ -14001,8 +14001,15 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
    intuitive spot): 32 of 51 sections still rendered three to six
    different gaps between their own children - `nav` had five (32, 44,
    20, 56, 28) and `lists` four (32, 20, 26, 44). Moved here, every
-   section reports a single gap. */
-.cm-section--pad > * { margin-block: 0; }
+   section reports a single gap.
+
+   `:not(:where(dialog))` is the H1 fix: a `dialog.cm-dialog` is a direct
+   child of `.cm-section--pad` on the panels page, and this rule sat at the
+   same (0,1,0) as `.cm-dialog { margin: auto }` and BELOW it in source
+   order, so every modal and bottom sheet opened pinned to the top of the
+   viewport. `:where()` adds no specificity, so the rule is still (0,1,0)
+   and still ends the layer for everything that is not a dialog. */
+.cm-section--pad > :not(:where(dialog)) { margin-block: 0; }
 
 /* ============================================================
    cm-table — mono data grid (DataTable.astro)
