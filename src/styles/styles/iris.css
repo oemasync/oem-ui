@@ -101,3 +101,14 @@
    does. This comment is the record of that decision, because a later
    reader who greps for a decoration sweep will find the list above and
    wonder where the glyphs went. */
+
+/* ---------- M1: the families components.css may not round ---------- */
+/* run.mjs holds three families sharp-corner-only in components.css - the
+   chat family (`.cm-bubble`, `.cm-msg`, `.cm-marker`), attachment/quiz
+   (`.cm-attach`, `.cm-quiz`) and the message scroller - because those
+   checks read the library file and a `border-radius` there would break
+   them. Void's tokens are 0, so the honest place for the iris radius is
+   the delta file: same token, same job, and the void build never loads
+   this file at all. */
+:where([data-cm-style='iris']) :is(.cm-bubble, .cm-msglist__file, .cm-attach, .cm-quiz__choice, .cm-scroller__viewport, .cm-scroller__outline) { border-radius: var(--radius-lg); }
+:where([data-cm-style='iris']) :is(.cm-bubble__reaction, .cm-msglist__reaction, .cm-attach__media, .cm-attach__action, .cm-scroller__link) { border-radius: var(--radius); }
