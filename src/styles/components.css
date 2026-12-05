@@ -1220,8 +1220,12 @@ html {
 	color: var(--bg);
 	border-color: currentColor;
 }
+/* M4: the general row hover takes the CONTROL HOVER pair - the quiet fill
+   in iris, the same ink inversion in void (void's --control-hover-bg is
+   --ink), so the void build is unchanged. */
 :is(.cm-row, button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover {
-	background: var(--ink);
+	background: var(--control-hover-bg);
+	color: var(--control-hover-fg);
 }
 /* Controls in a row keep their own paint; the row only tints. */
 :is(.cm-row, button.cm-row):has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure)):hover {
@@ -1443,7 +1447,7 @@ button.cm-row--on:hover {
    three call sites that write one carry this modifier. */
 .cm-row__meta--wrap > * { min-width: 0; }
 
-.cm-row:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover :is(.cm-row__title, .cm-row__idx, .cm-row__meta, .cm-row__desc) { color: var(--bg); }
+.cm-row:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover :is(.cm-row__title, .cm-row__idx, .cm-row__meta, .cm-row__desc) { color: var(--control-hover-fg); }
 /* The other direction: a meta slot whose contents are ONE string that
    must not break across lines. MEASURED on rpm in WebKit at 390px:
    the `→ ip : port` slot was left wrappable and broke into two rows -
@@ -1498,7 +1502,7 @@ button.cm-row--on:hover {
 	transition: color var(--cm-t) var(--cm-ease),
 		transform var(--cm-t) var(--cm-ease);
 }
-.cm-row:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-row__sym { color: var(--bg); transform: translateX(var(--nudge-x)); }
+.cm-row:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-row__sym { color: var(--control-hover-fg); transform: translateX(var(--nudge-x)); }
 
 /* stacked variant: title over desc over meta, taller rows */
 /* Row icon slot: a fixed-width box that centres a glyph or SVG next to
@@ -3505,13 +3509,11 @@ button.cm-row--on:hover {
 	overflow-wrap: break-word;
 }
 /* B7: in a three-column grid the column is narrower than a path segment,
-   so `break-word` split "/deplo|ys". The row wraps as a whole instead -
+   so `break-word` split "/deplo|ys". The row may wrap as a whole instead -
    the badge on its own line, the path under it - which needs no mid-token
-   break and no typed measure. */
-.cm-endpoint { container-type: inline-size; }
-@container (max-width: var(--measure-narrow)) {
-	.cm-endpoint { flex-wrap: wrap; }
-}
+   break. Wrapping is unconditional but only bites when the box is too
+   narrow to hold both, so a wide column is unchanged. */
+.cm-endpoint { flex-wrap: wrap; }
 .cm-endpoint__param {
 	/* The slot, not the literal: one step down from the path's own
 	   ink so the {param} reads as the thing to substitute - the mark
