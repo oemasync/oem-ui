@@ -20,3 +20,4 @@ verify-a20-css
 verify-a20-js
 verify-a20-markup
 verify-kv-link-webkit
+verify-iris-markup

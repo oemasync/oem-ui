@@ -746,24 +746,24 @@ The design language, shown as specimens. Every value here is rendered from the t
 						<span class="cm-spec__sample cm-spec__sample--display" style="font-size:var(--head-display); letter-spacing:var(--tracking-tight)">Aa</span>
 						<span class="cm-spec__val"><code>var(--head-display)</code></span>
 					</div>
-					<div class="cm-spec__row">
+					<div class="cm-spec__row" data-cm-type-row>
 						<span class="cm-spec__label"><code>h1</code></span>
-						<span class="cm-spec__sample" style="font-size:2.1rem">Aa</span>
-						<span class="cm-spec__val"><code>2.1rem · 33.6px</code></span>
+						<span class="cm-spec__sample" style="font-size:var(--head-h1)">Aa</span>
+						<span class="cm-spec__val"><code>2rem · 32px</code></span>
 					</div>
-					<div class="cm-spec__row">
+					<div class="cm-spec__row" data-cm-type-row>
 						<span class="cm-spec__label"><code>h2</code></span>
-						<span class="cm-spec__sample" style="font-size:1.45rem">Aa</span>
-						<span class="cm-spec__val"><code>1.45rem · 23.2px</code></span>
+						<span class="cm-spec__sample" style="font-size:var(--head-h2)">Aa</span>
+						<span class="cm-spec__val"><code>1.25rem · 20px</code></span>
 					</div>
-					<div class="cm-spec__row">
+					<div class="cm-spec__row" data-cm-type-row>
 						<span class="cm-spec__label"><code>h3</code></span>
-						<span class="cm-spec__sample" style="font-size:1.2rem">Aa</span>
-						<span class="cm-spec__val"><code>1.2rem · 19.2px</code></span>
+						<span class="cm-spec__sample" style="font-size:var(--text-lg)">Aa</span>
+						<span class="cm-spec__val"><code>1.35rem · 21.6px</code></span>
 					</div>
-					<div class="cm-spec__row">
+					<div class="cm-spec__row" data-cm-type-row>
 						<span class="cm-spec__label"><code>body</code></span>
-						<span class="cm-spec__sample" style="font-size:1rem">Aa</span>
+						<span class="cm-spec__sample" style="font-size:var(--text)">Aa</span>
 						<span class="cm-spec__val"><code>1rem · 16px</code></span>
 					</div>
 					<div class="cm-spec__row">
@@ -808,12 +808,12 @@ The design language, shown as specimens. Every value here is rendered from the t
 
 				<h3>shape &amp; motion</h3>
 				<div class="cm-spec" data-cm-spec-label="foundation">
-					<div class="cm-spec__row">
+					<div class="cm-spec__row" data-cm-radius-row>
 						<span class="cm-spec__label"><code>--radius</code></span>
 						<span class="cm-spec__chip" style="border-radius:var(--radius)"></span>
 						<span class="cm-spec__val"><code>0px · sharp</code></span>
 					</div>
-					<div class="cm-spec__row">
+					<div class="cm-spec__row" data-cm-radius-row>
 						<span class="cm-spec__label"><code>--radius-sm</code></span>
 						<span class="cm-spec__chip" style="border-radius:var(--radius-sm)"></span>
 						<span class="cm-spec__val"><code>0px · sharp</code></span>
@@ -1197,9 +1197,9 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 					     twice. `.cm-sidebar__inset` is the styling hook. -->
 					<div class="cm-sidebar__inset">
 						<div class="cm-card">
-							<p>The inset is the content the sidebar makes room for. At the desktop it sits in the flex
+							<div class="cm-card__body"><p>The inset is the content the sidebar makes room for. At the desktop it sits in the flex
 							beside the panel and reflows the moment the panel's width token changes; below 768px the
-							offset is zero, because there the panel is a sheet over this content, not a neighbour of it.</p>
+							offset is zero, because there the panel is a sheet over this content, not a neighbour of it.</p></div>
 						</div>
 					</div>
 				</div>
@@ -1387,7 +1387,7 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 					<PostRow href="#" index={2} title="Make them portable" description="zero deps, plain classes, works in any framework." date={new Date('2025-09-25')} />
 					<PostRow href="#" index={1} title="Ship as a library" description="dark default, FOUC-safe theme toggle." date={new Date('2025-09-24')} />
 				</ul>
-				<div class="cm-list-more"><a href="#">$ cat all →</a></div>
+				<div class="cm-list-more"><a href="#"><span class="cm-deco" aria-hidden="true">$ cat </span>all →</a></div>
 			</section>
 			)}
 
@@ -3375,8 +3375,14 @@ Four small parts a shadcn user reaches for first. <code>.cm-kbd</code> is a key,
 					</div>
 
 					<div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)">
-						<div class="cm-ratio" role="img" aria-label="16:9 frame"></div>
-						<div class="cm-ratio cm-ratio--square" role="img" aria-label="1:1 frame"></div>
+						<div>
+							<div class="cm-ratio" role="img" aria-label="16:9 frame"></div>
+							<p class="cm-hint">16:9</p>
+						</div>
+						<div>
+							<div class="cm-ratio cm-ratio--square" role="img" aria-label="1:1 frame"></div>
+							<p class="cm-hint">1:1</p>
+						</div>
 					</div>
 				</div>
 			</section>
@@ -3743,7 +3749,7 @@ Five surfaces that sit on top of the page. Four of the five are native elements 
 				<dialog class="cm-dialog cm-command" id="cmd-demo" aria-label="command palette">
 					<form method="dialog">
 						<div class="cm-command__bar">
-							<span aria-hidden="true">&gt;</span>
+							<span class="cm-deco" aria-hidden="true">&gt;</span>
 							<input class="cm-command__input" type="text" placeholder="type a command or search" aria-label="command" aria-controls="cmd-list" />
 							<kbd class="cm-kbd">esc</kbd>
 						</div>
@@ -4460,7 +4466,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 					<li>
 						<span class="cm-artwork__item">
 							<span class="cm-artwork__frame cm-artwork__frame--poster">
-								<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%20300'%3E%3Crect%20width='200'%20height='300'%20fill='%23242424'/%3E%3Ctext%20x='100'%20y='150'%20fill='%23666'%20font-size='14'%20text-anchor='middle'%3Eposter%3C/text%3E%3C/svg%3E" alt="Sample poster artwork" width="200" height="300" loading="lazy" decoding="async">
+								<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%20300'%3E%3Crect%20width='200'%20height='300'%20fill='%236e6e6e'/%3E%3Ctext%20x='100'%20y='150'%20fill='%23f2f2f2'%20font-family='system-ui,sans-serif'%20font-size='14'%20text-anchor='middle'%3Eposter%3C/text%3E%3C/svg%3E" alt="Sample poster artwork" width="200" height="300" loading="lazy" decoding="async">
 								<span class="cm-artwork__overlay" aria-hidden="true">
 									<span class="cm-chip cm-chip--ok">1080p</span>
 									<span class="cm-artwork__meta">S2 · E4</span>
@@ -4472,7 +4478,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 					<li>
 						<span class="cm-artwork__item">
 							<span class="cm-artwork__frame cm-artwork__frame--backdrop">
-								<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20320%20180'%3E%3Crect%20width='320'%20height='180'%20fill='%23242424'/%3E%3Ctext%20x='160'%20y='90'%20fill='%23666'%20font-size='14'%20text-anchor='middle'%3Ebackdrop%3C/text%3E%3C/svg%3E" alt="Sample backdrop artwork" width="320" height="180" loading="lazy" decoding="async">
+								<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20320%20180'%3E%3Crect%20width='320'%20height='180'%20fill='%236e6e6e'/%3E%3Ctext%20x='160'%20y='90'%20fill='%23f2f2f2'%20font-family='system-ui,sans-serif'%20font-size='14'%20text-anchor='middle'%3Ebackdrop%3C/text%3E%3C/svg%3E" alt="Sample backdrop artwork" width="320" height="180" loading="lazy" decoding="async">
 								<span class="cm-artwork__overlay" aria-hidden="true">
 									<span class="cm-progress" style="--cm-progress:62%"><span class="cm-progress__fill"></span></span>
 								</span>
@@ -4514,7 +4520,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 							<input class="cm-artwork__radio" type="radio" name="art-pick" value="1" />
 							<span class="cm-artwork__item">
 								<span class="cm-artwork__frame cm-artwork__frame--poster">
-									<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%20280'%3E%3Crect%20width='200'%20height='280'%20fill='%232a2a2a'/%3E%3Ccircle%20cx='100'%20cy='120'%20r='46'%20fill='%23555555'/%3E%3C/svg%3E" alt="variant 1" width="200" height="280" loading="lazy" />
+									<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%20280'%3E%3Crect%20width='200'%20height='280'%20fill='%236e6e6e'/%3E%3Ccircle%20cx='100'%20cy='120'%20r='46'%20fill='%239a9a9a'/%3E%3C/svg%3E" alt="variant 1" width="200" height="280" loading="lazy" />
 								</span>
 							</span>
 						</label>
@@ -4525,7 +4531,7 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 							<input class="cm-artwork__radio" type="radio" name="art-pick" value="2" checked />
 							<span class="cm-artwork__item">
 								<span class="cm-artwork__frame cm-artwork__frame--poster">
-									<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%20280'%3E%3Crect%20width='200'%20height='280'%20fill='%231e1e1e'/%3E%3Ccircle%20cx='100'%20cy='120'%20r='46'%20fill='%236a6a6a'/%3E%3C/svg%3E" alt="variant 2" width="200" height="280" loading="lazy" />
+									<img class="cm-artwork__img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20200%20280'%3E%3Crect%20width='200'%20height='280'%20fill='%236e6e6e'/%3E%3Ccircle%20cx='100'%20cy='120'%20r='46'%20fill='%239a9a9a'/%3E%3C/svg%3E" alt="variant 2" width="200" height="280" loading="lazy" />
 								</span>
 							</span>
 						</label>
@@ -8214,7 +8220,33 @@ Astro: import Header/Footer/Head/PageHead/PostHead from 'oem-ui/astro'.</pre>
 		}
 	};
 	paintSwatches();
-	document.addEventListener('cm:style', paintSwatches);
+	// The type and shape specimens print the CURRENT style's values the
+	// same way, but read them LIVE off the rendered sample instead of
+	// baking two numbers per row: the sample's font-size is the token, so
+	// getComputedStyle already resolves it for whichever style is active.
+	const paintFoundation = () => {
+		const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		const fmt = (px) => {
+			const rem = Math.round((px / rootPx) * 100) / 100;
+			const pxStr = Math.round(px * 10) / 10;
+			return `${rem}rem · ${pxStr}px`;
+		};
+		for (const row of document.querySelectorAll('[data-cm-type-row]')) {
+			const sample = row.querySelector('.cm-spec__sample');
+			const val = row.querySelector('.cm-spec__val code');
+			if (sample && val) val.textContent = fmt(parseFloat(getComputedStyle(sample).fontSize));
+		}
+		for (const row of document.querySelectorAll('[data-cm-radius-row]')) {
+			const chip = row.querySelector('.cm-spec__chip');
+			const val = row.querySelector('.cm-spec__val code');
+			if (!chip || !val) continue;
+			const r = getComputedStyle(chip).borderTopLeftRadius;
+			val.textContent = parseFloat(r) === 0 ? '0px · sharp' : r;
+		}
+	};
+	paintFoundation();
+	const repaint = () => { paintSwatches(); paintFoundation(); };
+	document.addEventListener('cm:style', repaint);
 </script>
 	</body>
 	</html>

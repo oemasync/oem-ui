@@ -51,6 +51,28 @@
 - `src/pages/404.astro` — the site's own error page, so GitHub Pages serves this shell for an unknown path instead of its unbranded default (which has no viewport meta and lays out at 980px on a phone). It carries the same head (inline FOUC guard first, viewport, icons, absolute og:image), the same `<Header>` with the theme toggle and the same `<Footer>` as every other route, says what happened in the site's voice, and links home, the family index and every family from `src/astro/families.ts` (imported, not restated). `dist/404.html` is asserted by `tests/run.mjs` and measured by `tests/verify-v3-markup.py`.
 
 ### Changed
+- Iris markup audit: the terminal furniture and stale specimens that lived
+  in MARKUP are gone in iris and unchanged in void. Every terminal
+  decoration the markup draws — the command palette's `>` prompt, the code
+  bar's `[ ]` brackets, the post head's `··· ···.md` and the list footer's
+  `$ cat ` prompt — is now wrapped in `<span class="cm-deco"
+  aria-hidden="true">`, and a single `:where([data-cm-style='iris'])
+  .cm-deco { display: none }` rule drops it in iris; the endpoint row's `$`
+  is a `.cm-endpoint::before` the same rule clears with `content: none`.
+  Void renders the spans inline, byte-identical, and because the spans are
+  `aria-hidden` a screen reader no longer reads the dots in EITHER style.
+  The foundation type and shape specimens now print the CURRENT style's
+  values — the sample's `font-size` is the token and a page script reads
+  the live computed size, the same way the colour swatches already swap —
+  so iris shows 1.5rem/0.875rem and 7px/5px instead of void's 2.1rem and
+  0px. The sidebar inset text is wrapped in `.cm-card__body` so it is no
+  longer flush against its border, the two empty `.cm-ratio` frames carry a
+  visible `16:9`/`1:1` caption, the artwork placeholder SVGs use a
+  system font and theme-neutral fills, and `/compare/<family>/` declares
+  `data-cm-styles` and loads the iris layers so `?cm-style=iris` styles the
+  compare chrome too (its "both frames render void" copy was stale).
+  `tests/verify-iris-markup.py` (browser) and the `style/iris-markup` block
+  in `tests/run.mjs` hold each item.
 - Void hook tokens (`src/styles/tokens.css`, `base.css`, `components.css`): the
   literals a second LOOK has to restate are now tokens with void defaults equal
   to today's values, so nothing moves. `--font-ui` (the chrome face; void is

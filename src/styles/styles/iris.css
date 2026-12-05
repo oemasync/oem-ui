@@ -80,6 +80,20 @@
    pseudo-element, so it needs the element rule. */
 :where([data-cm-style='iris']) .cm-header__prompt { display: none; }
 
+/* ---------- decorations the terminal look draws in MARKUP ---------- */
+/* A terminal decoration the markup wraps in `.cm-deco` and marks
+   aria-hidden: the command palette's `>` prompt, the code bar's `[ ]`
+   brackets, the post head's `··· ···.md` and the list footer's `$ cat `
+   prompt. Void renders the span inline, so the glyphs and their spacing
+   are byte-identical to before; iris drops the whole span. Because the
+   span is aria-hidden in markup, a screen reader no longer reads the
+   dots or the prompt in EITHER style - the decoration was never content. */
+:where([data-cm-style='iris']) .cm-deco { display: none; }
+
+/* The endpoint row's `$` prompt, a ::before components.css paints. The
+   row keeps its method badge and path and loses only the shell prompt. */
+:where([data-cm-style='iris']) .cm-endpoint::before { content: none; }
+
 /* ---------- structural deltas ---------- */
 /* `.cm-btn` is pinned square in components.css, and run.mjs holds that pin:
    the void button is a zero-length radius and no radius token may appear in

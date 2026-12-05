@@ -25789,3 +25789,71 @@ check('style/showcase: the swatch card carries each style\'s own values', () => 
 	assert(v && v[1] !== m[1], 'void and iris declare the same dark --bg; the check proves nothing');
 	assert(bgCard && !bgCard.includes(v[1]), 'the iris --bg card still carries void\'s value');
 });
+
+/* ============ style/iris-markup: terminal furniture + stale specimens ============ */
+// The iris markup audit. Each check FAILS on master (the markup/CSS it pins
+// does not exist there) and PASSES on this branch. The rendered half is
+// tests/verify-iris-markup.py (browser); this block is the source + built-html
+// contract that does not need a browser.
+const irisSrc = read('src/styles/styles/iris.css');
+const famSrc = read('src/pages/[...family].astro');
+const codeSrc = read('src/astro/CodeBlock.astro');
+const postSrc = read('src/astro/PostHead.astro');
+const cmpSrc = read('src/pages/compare/[...family].astro');
+
+check('style/iris-markup M6: iris.css drops .cm-deco and the endpoint $', () => {
+	assert(/\.cm-deco\s*\{\s*display:\s*none/.test(irisSrc),
+		'iris.css has no `:where([data-cm-style=iris]) .cm-deco { display: none }` rule');
+	assert(/\.cm-endpoint::before\s*\{\s*content:\s*none/.test(irisSrc),
+		'iris.css does not clear the endpoint ::before `$`');
+});
+
+check('style/iris-markup M6: every terminal decoration is a .cm-deco span', () => {
+	assert(/class="cm-deco" aria-hidden="true">\[<\/span>/.test(codeSrc),
+		'the code bar brackets are not wrapped in .cm-deco[aria-hidden]');
+	assert(/class="cm-deco" aria-hidden="true">··· <\/span>/.test(postSrc),
+		'the post head ··· decoration is not wrapped in .cm-deco[aria-hidden]');
+	assert(/class="cm-deco" aria-hidden="true"> ···\.md<\/span>/.test(postSrc),
+		'the post head ···.md decoration is not wrapped in .cm-deco[aria-hidden]');
+	assert(/class="cm-deco" aria-hidden="true">&gt;<\/span>/.test(famSrc),
+		'the command palette `>` prompt is not a .cm-deco[aria-hidden] span');
+	assert(/class="cm-deco" aria-hidden="true">\$ cat <\/span>/.test(famSrc),
+		'the list footer `$ cat ` prompt is not a .cm-deco[aria-hidden] span');
+});
+
+check('style/iris-markup M7: foundation specimens are token-driven + live', () => {
+	assert((famSrc.match(/data-cm-type-row/g) || []).length === 4,
+		'expected four [data-cm-type-row] rows (h1 h2 h3 body)');
+	assert((famSrc.match(/data-cm-radius-row/g) || []).length === 2,
+		'expected two [data-cm-radius-row] rows (--radius --radius-sm)');
+	assert(/font-size:var\(--head-h1\)/.test(famSrc), 'the h1 sample is not var(--head-h1)');
+	assert(/font-size:var\(--head-h2\)/.test(famSrc), 'the h2 sample is not var(--head-h2)');
+	assert(/font-size:var\(--text\)/.test(famSrc), 'the body sample is not var(--text)');
+	assert(/paintFoundation/.test(famSrc) && /getComputedStyle/.test(famSrc),
+		'the swapper does not read the live computed specimen size');
+});
+
+check('style/iris-markup L6: compare page declares iris + drops stale copy', () => {
+	assert(/data-cm-styles="void,iris"/.test(cmpSrc),
+		'the compare <html> does not declare data-cm-styles="void,iris"');
+	assert(/iris\.css'/.test(cmpSrc), 'the compare page does not load iris.css');
+	assert(/styleGuard/.test(cmpSrc), 'the compare page does not load the style guard');
+	assert(!/both frames render/.test(cmpSrc),
+		'the compare page still says "both frames render void"');
+	const built = read('dist/compare/foundation/index.html');
+	assert(/data-cm-styles="void,iris"/.test(built),
+		'the BUILT compare page does not carry data-cm-styles="void,iris"');
+	assert(!/both frames render/.test(built),
+		'the BUILT compare page still says "both frames render void"');
+});
+
+check('style/iris-markup B3/B4/B6: sidebar inset, ratio captions, artwork svg', () => {
+	assert(/<div class="cm-card__body"><p>The inset is the content/.test(famSrc),
+		'the sidebar inset text is not wrapped in .cm-card__body');
+	assert(/<p class="cm-hint">16:9<\/p>/.test(famSrc) && /<p class="cm-hint">1:1<\/p>/.test(famSrc),
+		'the two ratio frames do not carry a visible 16:9 / 1:1 caption');
+	assert(/font-family='system-ui,sans-serif'/.test(famSrc),
+		'the artwork placeholder SVGs do not set a system font-family');
+	assert(!/%23242424/.test(famSrc),
+		'the artwork placeholder SVGs still hardcode a dark #242424 fill');
+});
