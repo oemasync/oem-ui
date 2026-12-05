@@ -360,6 +360,15 @@ function suiteFor(file, src) {
 			assert(r >= 4.5, `--primary-fg ${fg} on --primary ${bg} = ${r.toFixed(2)}:1 (need 4.5)`);
 		});
 
+		check(`${label} ${theme}: --selected-fg is AA on --selected-bg`, () => {
+			const fg = resolveHex(decls, 'selected-fg');
+			const bg = resolveHex(decls, 'selected-bg');
+			assert(fg, '--selected-fg does not resolve to a hex');
+			assert(bg, '--selected-bg does not resolve to a hex');
+			const r = contrast(fg, bg);
+			assert(r >= 4.5, `--selected-fg ${fg} on --selected-bg ${bg} = ${r.toFixed(2)}:1 (need 4.5)`);
+		});
+
 		check(`${label} ${theme}: every chroma hue is AA on every surface and on its own tint`, () => {
 			const surfaces = CHROMA_SURFACES.map((n) => [n, resolveHex(decls, n)]);
 			for (const [n, hex] of surfaces) assert(hex, `--${n} does not resolve to a hex`);
@@ -520,7 +529,9 @@ function suiteFor(file, src) {
 				`--${n} is not in the theme-independent block, so a theme block has to repeat it`);
 		}
 		// The per-theme pair: a fill and its foreground, graded by the suite.
-		for (const n of ['--primary', '--primary-fg', '--control-hover-bg', '--control-hover-fg']) {
+		for (const n of ['--primary', '--primary-fg', '--control-hover-bg', '--control-hover-fg',
+			'--selected-bg', '--selected-fg', '--meter-fill', '--control-checked',
+			'--control-off', '--control-off-line']) {
 			assert(themeNames.every((k) => blocks[k].decls[n] !== undefined),
 				`--${n} is not declared in every theme block, so one theme would fall back to another's fill`);
 		}
@@ -556,6 +567,29 @@ function suiteFor(file, src) {
 				`the scoped ${theme} selector "${sel}" is missing the plan's [data-cm-style='iris'] [data-cm-theme='${theme}']:not([data-cm-style])`);
 		}
 	});
+
+		check(`${label}: the switch's off track is a neutral, and its ring clears 3:1`, () => {
+			// The off state is a fill and a ring, not a hue: the ring is the
+			// boundary the reader sees against the page, and the track is the
+			// fill behind the knob. Both are graded here because a switch that
+			// is off has to read as OFF, not as a slightly different on.
+			for (const k of ['dark', 'light']) {
+				const d = blocks[k].decls;
+				const track = resolveHex(d, 'control-off');
+				const ring = resolveHex(d, 'control-off-line');
+				const page = resolveHex(d, 'bg');
+				assert(track && ring && page,
+					`${k}: --control-off, --control-off-line and --bg must all resolve to a hex`);
+				const onPage = contrast(ring, page);
+				const onTrack = contrast(ring, track);
+				assert(onPage >= 3,
+					`${k}: the off ring ${ring} on the page ${page} = ${onPage.toFixed(2)}:1 (need 3)`);
+				assert(onTrack >= 3,
+					`${k}: the off ring ${ring} on the track ${track} = ${onTrack.toFixed(2)}:1 (need 3)`);
+				assert(track !== resolveHex(d, 'primary'),
+					`${k}: the off track is the primary fill, so off and on are the same colour`);
+			}
+		});
 
 		check(`${label}: the control hover pair is a quiet fill, and AA`, () => {
 		for (const k of ['dark', 'light']) {
@@ -670,6 +704,22 @@ check('every hook iris re-values is read by a component', () => {
 	const unread = IRIS_HOOKS.filter((n) => !declaresVar(consumers, n));
 	assert(unread.length === 0,
 		`hook(s) iris re-values but no component reads: ${unread.join(', ')}`);
+});
+
+check('the M3/M4 per-theme hooks are read by a component', () => {
+	// The block-1 consumer check above only sees the theme-INDEPENDENT
+	// hooks. These are per-theme fills, so they are graded there and
+	// consumed here: a hook declared in five blocks and read by nothing is
+	// a value the stylesheet pays for and never spends.
+	const consumers = [
+		readFileSync(join(ROOT, 'src/styles/base.css'), 'utf8'),
+		readFileSync(join(ROOT, 'src/styles/components.css'), 'utf8'),
+	].join('\n');
+	const hooks = ['--selected-bg', '--selected-fg', '--meter-fill',
+		'--control-checked', '--control-off', '--control-off-line'];
+	const unread = hooks.filter((n) => !declaresVar(consumers, n));
+	assert(unread.length === 0,
+		`hook(s) declared per theme but read by no component: ${unread.join(', ')}`);
 });
 
 check('the primary and control-hover pairs are the void ink/bg inversion in all four blocks', () => {

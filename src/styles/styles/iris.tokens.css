@@ -162,6 +162,19 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #18181c;
 	--control-hover-fg: #fafafa;
+	/* M3: selection is the indigo, with white on it - 5.03:1, so the
+	   pair grades as text and not only as a fill. */
+	--selected-bg: #4f46e5;
+	--selected-fg: #ffffff;
+	/* M3: the meter bar and the checked fill are the same indigo. The
+	   void pair is ink, so this is the one line that makes a progress
+	   bar in iris read as iris. */
+	--meter-fill: #4f46e5;
+	--control-checked: #4f46e5;
+	/* M4: the OFF track is a neutral and the ring is its boundary - it
+	   is graded 3:1 against the track and against the page. */
+	--control-off: #27272a;
+	--control-off-line: #a1a1aa;
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
 	   same ramp void uses rather than the iris ink. A style that declares
@@ -265,6 +278,19 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #f1f1f3;
 	--control-hover-fg: #09090b;
+	/* M3, light: the same indigo. Selection is the one place the light
+	   theme spends hue, and white on #4f46e5 clears AA. */
+	--selected-bg: #4f46e5;
+	--selected-fg: #ffffff;
+	/* M3: the meter bar and the checked fill are the same indigo. The
+	   void pair is ink, so this is the one line that makes a progress
+	   bar in iris read as iris. */
+	--meter-fill: #4f46e5;
+	--control-checked: #4f46e5;
+	/* M4: the OFF track is a neutral and the ring is its boundary - it
+	   is graded 3:1 against the track and against the page. */
+	--control-off: #f1f1f3;
+	--control-off-line: #71717a;
 
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
@@ -368,6 +394,19 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #18181c;
 	--control-hover-fg: #fafafa;
+	/* M3: selection is the indigo, with white on it - 5.03:1, so the
+	   pair grades as text and not only as a fill. */
+	--selected-bg: #4f46e5;
+	--selected-fg: #ffffff;
+	/* M3: the meter bar and the checked fill are the same indigo. The
+	   void pair is ink, so this is the one line that makes a progress
+	   bar in iris read as iris. */
+	--meter-fill: #4f46e5;
+	--control-checked: #4f46e5;
+	/* M4: the OFF track is a neutral and the ring is its boundary - it
+	   is graded 3:1 against the track and against the page. */
+	--control-off: #27272a;
+	--control-off-line: #a1a1aa;
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
 	   same ramp void uses rather than the iris ink. A style that declares
@@ -461,6 +500,19 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #f1f1f3;
 	--control-hover-fg: #09090b;
+	/* M3, light: the same indigo. Selection is the one place the light
+	   theme spends hue, and white on #4f46e5 clears AA. */
+	--selected-bg: #4f46e5;
+	--selected-fg: #ffffff;
+	/* M3: the meter bar and the checked fill are the same indigo. The
+	   void pair is ink, so this is the one line that makes a progress
+	   bar in iris read as iris. */
+	--meter-fill: #4f46e5;
+	--control-checked: #4f46e5;
+	/* M4: the OFF track is a neutral and the ring is its boundary - it
+	   is graded 3:1 against the track and against the page. */
+	--control-off: #f1f1f3;
+	--control-off-line: #71717a;
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
 	   same ramp void uses rather than the iris ink. A style that declares
@@ -566,6 +618,12 @@
 		--primary-fg: #ffffff;
 		--control-hover-bg: #f1f1f3;
 		--control-hover-fg: #09090b;
+		--selected-bg: #4f46e5;
+		--selected-fg: #ffffff;
+		--meter-fill: #4f46e5;
+		--control-checked: #4f46e5;
+		--control-off: #f1f1f3;
+		--control-off-line: #71717a;
 		/* ---- on-scrim ----
 		   The artwork overlay's wash is dark in BOTH themes, so these are
 		   the same ramp void uses rather than the iris ink. */

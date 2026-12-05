@@ -86,6 +86,17 @@ const PENDING_HOOKS = [
 	'--control-hover-fg',
 	'--primary',
 	'--primary-fg',
+	'--selected-bg',
+	'--selected-fg',
+	'--meter-fill',
+	'--control-checked',
+	'--control-off',
+	'--control-off-line',
+	'--row-hover-desc',
+	'--slider-thumb-w',
+	'--field-font',
+	'--control-border',
+	'--rail-row-h',
 ];
 
 /* The plan's own list, restated as the authority for the allowlist. */
@@ -106,6 +117,17 @@ const PLAN_HOOKS = [
 	'--control-hover-fg',
 	'--primary',
 	'--primary-fg',
+	'--selected-bg',
+	'--selected-fg',
+	'--meter-fill',
+	'--control-checked',
+	'--control-off',
+	'--control-off-line',
+	'--row-hover-desc',
+	'--slider-thumb-w',
+	'--field-font',
+	'--control-border',
+	'--rail-row-h',
 ];
 
 /* ---------------- parsing ---------------- */

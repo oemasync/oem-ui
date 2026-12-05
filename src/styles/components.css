@@ -1249,7 +1249,7 @@ html {
 	   signal that vanishes in greyscale print, and a selected row is
 	   information the reader has to be able to see. */
 	background: var(--bg-2);
-	box-shadow: inset 3px 0 0 var(--ink);
+	box-shadow: inset 3px 0 0 var(--selected-bg);
 }
 
 /* A row that is itself the control. Templates lists are navigated by
@@ -1293,9 +1293,9 @@ button.cm-row--on:hover {
 	border-color: currentColor;
 }
 :is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover {
-	background: var(--ink);
-	color: var(--bg);
-	box-shadow: inset 3px 0 0 var(--bg);
+	background: var(--selected-bg);
+	color: var(--selected-fg);
+	box-shadow: inset 3px 0 0 var(--selected-fg);
 }
 
 .cm-row__title {
@@ -2673,7 +2673,7 @@ button.cm-row--on:hover {
 	display: block;
 	width: 100%;
 	height: 100%;
-	background: var(--ink);
+	background: var(--meter-fill);
 	transform: translateX(calc(var(--cm-progress, 0%) - 100%));
 	transition: transform var(--cm-t) var(--cm-ease);
 }
@@ -2706,7 +2706,7 @@ button.cm-row--on:hover {
 	display: block;
 	width: 100%;
 	height: 100%;
-	background: var(--ink);
+	background: var(--meter-fill);
 	transform-origin: start center;
 	/* The denominator must be 100%, not 100: calc() keeps a percent
 	   divided by a NUMBER as a percent, and a percent inside scaleX()
@@ -3447,9 +3447,9 @@ button.cm-row--on:hover {
 }
 .cm-method--get { border-color: var(--line); color: var(--ink-dim); }
 .cm-method--post {
-	border-color: var(--ink);
-	background: var(--ink);
-	color: var(--bg);
+	border-color: var(--selected-bg);
+	background: var(--selected-bg);
+	color: var(--selected-fg);
 }
 .cm-method--put {
 	border-color: var(--ink);
@@ -5654,12 +5654,12 @@ dialog.cm-dialog--spec:not([open]) {
 }
 .cm-pager__link:hover { color: var(--ink); background: var(--panel); }
 .cm-pager__link[aria-current='page'] {
-	color: var(--bg);
-	background: var(--ink);
+	color: var(--selected-fg);
+	background: var(--selected-bg);
 }
 .cm-pager__link[aria-current='page']:hover {
-	color: var(--bg);
-	background: var(--ink);
+	color: var(--selected-fg);
+	background: var(--selected-bg);
 }
 /* An edge with nowhere to go is not a link: render it as a span. */
 .cm-pager__link--off { color: var(--ink-faint); border-style: dashed; cursor: default; }
@@ -6799,7 +6799,7 @@ button.cm-link:focus-visible {
 .cm-section--on {
 	border-color: var(--ink-dim);
 	background: var(--bg-2);
-	box-shadow: inset 3px 0 0 var(--ink);
+	box-shadow: inset 3px 0 0 var(--selected-bg);
 }
 
 /* A live/off indicator. `aria-hidden` is the caller's job: the mark is
@@ -6816,8 +6816,8 @@ button.cm-link:focus-visible {
 /* "On" is a FILLED mark; "off" is the hollow one. Weight, not hue - the
    same distinction the chips make with a glyph. */
 .cm-dot--on {
-	background: var(--ink);
-	border-color: var(--ink);
+	background: var(--selected-bg);
+	border-color: var(--selected-bg);
 }
 
 /* ---------- inline edit: a value that becomes a field ----------
@@ -7131,8 +7131,8 @@ button.cm-link:focus-visible {
 	inset-inline-end: 0;
 	min-inline-size: 1.1rem;
 	padding: 0 var(--space-1);
-	background: var(--ink);
-	color: var(--panel);
+	background: var(--selected-bg);
+	color: var(--selected-fg);
 	border-radius: var(--radius-sm);
 	font-size: max(var(--min-font), var(--text-xs));
 	font-weight: 600;
@@ -7377,7 +7377,11 @@ button.cm-link:focus-visible {
 	width: var(--track-w);
 	height: var(--track-h);
 	border-radius: var(--radius-pill);
-	background: var(--ink-dim);
+	/* M4: the OFF track is a neutral fill, not the ink-dim the void
+	   theme used, and its ring is a token so the boundary survives a
+	   second LOOK. The checked track below reads --control-checked. */
+	background: var(--control-off);
+	box-shadow: inset 0 0 0 1px var(--control-off-line);
 	transition: background var(--cm-t) var(--cm-ease);
 }
 /* The knob is a hair shorter than the track, so the 1px ring around it
@@ -7391,10 +7395,13 @@ button.cm-link:focus-visible {
 	transform: translateY(-50%);
 	border-radius: var(--radius-pill);
 	background: var(--bg);
-	border: 1px solid var(--ink-dim);
+	border: 1px solid var(--control-off-line);
 	transition: transform var(--cm-t) var(--cm-ease);
 }
-.cm-switch > input:checked ~ .cm-switch__track { background: var(--primary); }
+.cm-switch > input:checked ~ .cm-switch__track {
+	background: var(--control-checked);
+	box-shadow: none;
+}
 .cm-switch > input:checked ~ .cm-switch__track .cm-switch__knob {
 	transform: translateY(-50%) translateX(calc(var(--track-w) - var(--knob-d) - (2 * var(--knob-inset)) - 1px));
 	border-color: var(--ink);
@@ -8521,6 +8528,9 @@ input.cm-slider:disabled {
 	font-size: var(--text-sm);
 	font-variant-numeric: tabular-nums;
 }
+/* M3: the current step is the SELECTION pair, so iris can spend its
+   indigo here without the rule naming a hue. */
+.cm-step.is-current .cm-step__marker { background: var(--selected-bg); color: var(--selected-fg); }
 .cm-step__label { font-size: var(--text-sm); color: var(--ink-dim); }
 .cm-step.is-done .cm-step__marker { border-color: var(--ink); color: var(--ink); }
 .cm-step.is-done .cm-step__label { color: var(--ink); }
@@ -9355,14 +9365,14 @@ input.cm-slider:disabled {
 	text-underline-offset: var(--underline-offset);
 }
 [aria-selected='true'] > .cm-cal__day {
-	border-color: var(--ink);
-	background: var(--ink);
-	color: var(--bg);
+	border-color: var(--selected-bg);
+	background: var(--selected-bg);
+	color: var(--selected-fg);
 }
 [aria-selected='true'] > .cm-cal__day:hover,
 [aria-selected='true'] > .cm-cal__day:focus-visible {
-	background: var(--ink);
-	color: var(--bg);
+	background: var(--selected-bg);
+	color: var(--selected-fg);
 }
 /* The fills are 1.02:1 / 1.09:1 from the card (MEASURED), so the range is
    drawn: the day's reserved transparent border takes an `--ink-faint` foot,
@@ -9627,8 +9637,8 @@ input.cm-slider:disabled {
 	align-self: flex-start;
 	max-width: var(--bubble-max, 80%);
 	border: 1px solid transparent;
-	background: var(--ink);
-	color: var(--bg);
+	background: var(--selected-bg);
+	color: var(--selected-fg);
 	padding: var(--space-2) var(--space-3);
 	font: inherit;
 }
@@ -10196,7 +10206,7 @@ input.cm-slider:disabled {
 .cm-quiz__bar {
 	display: block;
 	height: 100%;
-	background: var(--ink);
+	background: var(--meter-fill);
 	transition: width 160ms ease-out;
 }
 .cm-quiz__item {
@@ -11483,7 +11493,7 @@ input.cm-slider:disabled {
 	inset-block-start: 50%;
 	inline-size: var(--space-0);
 	block-size: var(--tap);
-	background: var(--ink);
+	background: var(--selected-bg);
 	opacity: 0;
 	transform: translateY(-50%) scaleY(0.14);
 	transition: opacity var(--cm-t) var(--cm-ease),
@@ -11576,7 +11586,7 @@ input.cm-slider:disabled {
 	inset-inline-end: calc(0px - var(--space-1) / 2);
 	inline-size: var(--space-2);
 	block-size: var(--space-2);
-	background: var(--ink);
+	background: var(--selected-bg);
 }
 /* The rule between the servers and the add control. A background rather
    than a border, so the 1px is the whole separator and not 1px plus the
@@ -13501,10 +13511,12 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 
 /* A toned dot is a LIT dot. Without chroma it is `.cm-dot--on`; with it,
    the same square in the tone. A hollow dot that changed hue and nothing
-   else would be the one mark here with no greyscale reading. */
+   else would be the one mark here with no greyscale reading. The fallback
+   is the SELECTION fill because that is what `.cm-dot--on` paints: with
+   chroma off, the dot has to land on exactly the colour it would have had. */
 .cm-dot:where(.cm-tone--ok, .cm-tone--warn, .cm-tone--err, .cm-tone--info) {
-	border-color: var(--tone, var(--ink));
-	background: var(--tone, var(--ink));
+	border-color: var(--tone, var(--selected-bg));
+	background: var(--tone, var(--selected-bg));
 }
 
 /* A stat tile: its top edge takes the tone. The border the tile
@@ -13831,7 +13843,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 }
 .cm-artwork__pick:has(> .cm-artwork__radio:checked) > .cm-artwork__item { border-color: var(--ink); }
 .cm-artwork__pick:has(> .cm-artwork__radio:checked) > .cm-artwork__item::before {
-	box-shadow: inset 0 0 0 3px var(--ink);
+	box-shadow: inset 0 0 0 3px var(--selected-bg);
 }
 .cm-artwork__pick > .cm-artwork__item::after {
 	content: '';

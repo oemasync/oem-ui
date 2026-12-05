@@ -760,6 +760,23 @@
 	--primary-fg: #0a0a0a;
 	--control-hover-bg: #e8e8e8;
 	--control-hover-fg: #0a0a0a;
+	/* M3: the SELECTION pair. Void's selected state IS the ink inversion,
+	   so these are the ink and the page - the same two values as the
+	   primary pair, named for the job so a second LOOK can move
+	   selection without moving the primary button. */
+	--selected-bg: #e8e8e8;
+	--selected-fg: #0a0a0a;
+	/* M3: the meter is a bar in the selection fill. It is the same ink
+	   the bar always was; the name says the JOB so iris can move the bar
+	   to its indigo and leave the selection alone. */
+	--meter-fill: #e8e8e8;
+	/* M3: a checked box is filled, and the fill is the selection fill. */
+	--control-checked: #e8e8e8;
+	/* M4: the OFF track and its ring. The ring is what the reader sees,
+	   so it is graded 3:1 against both the track and the page; the track
+	   is a neutral fill, never the primary, or off and on are one colour. */
+	--control-off: #2a2a2e;
+	--control-off-line: #8a8a8f;
 
 	/* terminal vignette */
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
@@ -876,6 +893,13 @@
 	--primary-fg: #fafafa;
 	--control-hover-bg: #111111;
 	--control-hover-fg: #fafafa;
+	/* M3, light: the same inversion, ink on paper. */
+	--selected-bg: #111111;
+	--selected-fg: #fafafa;
+	--meter-fill: #111111;
+	--control-checked: #111111;
+	--control-off: #e4e4e4;
+	--control-off-line: #52525b;
 
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
@@ -999,6 +1023,23 @@
 	--primary-fg: #0a0a0a;
 	--control-hover-bg: #e8e8e8;
 	--control-hover-fg: #0a0a0a;
+	/* M3: the SELECTION pair. Void's selected state IS the ink inversion,
+	   so these are the ink and the page - the same two values as the
+	   primary pair, named for the job so a second LOOK can move
+	   selection without moving the primary button. */
+	--selected-bg: #e8e8e8;
+	--selected-fg: #0a0a0a;
+	/* M3: the meter is a bar in the selection fill. It is the same ink
+	   the bar always was; the name says the JOB so iris can move the bar
+	   to its indigo and leave the selection alone. */
+	--meter-fill: #e8e8e8;
+	/* M3: a checked box is filled, and the fill is the selection fill. */
+	--control-checked: #e8e8e8;
+	/* M4: the OFF track and its ring. The ring is what the reader sees,
+	   so it is graded 3:1 against both the track and the page; the track
+	   is a neutral fill, never the primary, or off and on are one colour. */
+	--control-off: #2a2a2e;
+	--control-off-line: #8a8a8f;
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
 
 	/* ---- texture + rule tokens (dark) ---- */
@@ -1108,6 +1149,13 @@
 	--primary-fg: #fafafa;
 	--control-hover-bg: #111111;
 	--control-hover-fg: #fafafa;
+	/* M3, light: the same inversion, ink on paper. */
+	--selected-bg: #111111;
+	--selected-fg: #fafafa;
+	--meter-fill: #111111;
+	--control-checked: #111111;
+	--control-off: #e4e4e4;
+	--control-off-line: #52525b;
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
 	/* ---- texture + rule tokens (light) ---- */
@@ -1185,6 +1233,14 @@
 		--chroma-info-line: rgba(29, 78, 216, 0.35);
 		--header-bg: #fafafa;
 		--footer-bg: #f0f0f0;
+		/* M3 on paper: the light pair, restated because this block paints
+		   surfaces and a surface that paints defines its selection. */
+		--selected-bg: #111111;
+		--selected-fg: #fafafa;
+		--meter-fill: #111111;
+		--control-checked: #111111;
+		--control-off: #e4e4e4;
+		--control-off-line: #52525b;
 		/* Declared because this block paints surfaces, and a block that
 		   paints surfaces defines its scrim; the light value keeps the
 		   two-theme set at two. A scrim never paints on paper - its

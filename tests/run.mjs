@@ -10620,8 +10620,8 @@ check('the state mark reads on and off by weight, not by hue', () => {
 	assert(on, '.cm-dot--on is not defined');
 	assert(/background:\s*transparent/.test(off),
 		'the "off" mark must be hollow, or it is indistinguishable from "on" in greyscale');
-	assert(/background:\s*var\(--ink\)/.test(on),
-		'the "on" mark must be FILLED; weight, not hue, is what carries the state');
+	assert(/background:\s*var\(--selected-bg\)/.test(on),
+		'the "on" mark must be FILLED on the SELECTION fill; weight, not hue, is what carries the state');
 	// A mark nobody can see is not a mark.
 	assert(/width:\s*0\.5rem/.test(off) && /height:\s*0\.5rem/.test(off),
 		'the state mark must be large enough to read at a glance');
@@ -11438,11 +11438,12 @@ check('the switch state is drawn by position and weight, not by hue', () => {
 	assert(knob, 'no .cm-switch__knob rule');
 	assert(!/#[0-9a-f]{3,8}\b/.test(knob[1]),
 		'the knob hardcodes a colour, so the switch is signalling by hue');
-	// On means "filled": the track takes the ink token. Off stays neutral.
+	// On means "filled": the track takes the CHECKED fill. Off stays neutral,
+	// on its own --control-off token, so the two states cannot be one colour.
 	const on = [...comp.matchAll(/([^{}\n]*\.cm-switch > input:checked ~ \.cm-switch__track\s*\{[^}]*\})/g)][0];
 	assert(on, 'the on-state track colour is never declared');
-	assert(/var\(--(?:ink|primary)\)/.test(on[1]),
-		'the on-state track does not fill with the ink token, so "on" is not ' +
+	assert(/var\(--(?:control-checked|ink|primary)\)/.test(on[1]),
+		'the on-state track does not fill with the checked token, so "on" is not ' +
 		'carried by weight');
 });
 
@@ -14685,8 +14686,8 @@ check("the input group collapses to one hairline", () => {
 		assert(/setAttribute\('aria-current', 'step'\)/.test(js),
 			'the current step must carry aria-current="step" and move with the class');
 		const marker = css.match(/\.cm-step\.is-current \.cm-step__marker\s*\{([^}]*)\}/);
-		assert(marker && /background:\s*var\(--ink\)/.test(marker[1]),
-			'the current marker must invert, not take a hue this system does not have');
+		assert(marker && /background:\s*var\(--selected-bg\)/.test(marker[1]),
+			'the current marker must take the selection fill, not a hue the rule invents');
 		assert(/\.cm-stepper\s*\{[^}]*list-style:\s*none/s.test(css),
 			'the stepper is an <ol>: the list marker must be suppressed, not left to the UA');
 		// The connector must hang off the <li>. Each .cm-step is the only
@@ -21418,13 +21419,13 @@ check('method badge: the base rule carries the token vocabulary', () => {
 		'the badge must floor at --min-font, or the label falls under the legibility floor on a phone');
 });
 
-check('method badge: POST fills on --ink, with the page background as its text', () => {
+check('method badge: POST fills on the selection fill, with the selection text', () => {
 	const b = methodRule('\\.cm-method--post');
 	assert(b, 'no .cm-method--post rule');
-	assert(/background:\s*var\(--ink\)/.test(b),
-		'POST must fill on --ink - the primary action is the system\'s one filled mark');
-	assert(/color:\s*var\(--bg\)/.test(b),
-		'the filled POST must read the page background as its text, or the fill is ink on ink');
+	assert(/background:\s*var\(--selected-bg\)/.test(b),
+		'POST must fill on the selection fill - the primary action is the system\'s one filled mark');
+	assert(/color:\s*var\(--selected-fg\)/.test(b),
+		'the filled POST must read the selection text, or the fill is ink on ink');
 });
 
 check('method badge: PUT raises on --surface-raised', () => {
@@ -22757,7 +22758,7 @@ check('cm-artwork__pick: chosen is a ring AND a mark, focus is a third signal', 
 	assert(radio && /inset:\s*0/.test(radio) && /opacity:\s*0/.test(radio),
 		'the radio no longer covers the tile, so the picture is not the click target');
 	const ring = builderRule('.cm-artwork__pick:has(> .cm-artwork__radio:checked) > .cm-artwork__item::before');
-	assert(ring && /box-shadow:\s*inset 0 0 0 3px var\(--ink\)/.test(ring),
+	assert(ring && /box-shadow:\s*inset 0 0 0 3px var\(--selected-bg\)/.test(ring),
 		'the chosen ring is gone (or moved back onto the tile, where the frame paints over it)');
 	const mark = builderRule('.cm-artwork__pick:has(> .cm-artwork__radio:checked) > .cm-artwork__item::after');
 	assert(mark && /content:\s*'\\2713'/.test(mark), 'the chosen tile lost its check mark; a ring alone is too thin a difference');
