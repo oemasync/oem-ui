@@ -1319,25 +1319,31 @@ button.cm-row--on,
 button.cm-row--on:hover {
 	background: var(--bg-2);
 }
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover,
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *,
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::before,
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover::after,
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::before,
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover *::after {
-	background-color: transparent;
-	color: var(--bg);
-	border-color: currentColor;
-}
 /* M4: the selected row's hover is the QUIET pair, not an unscoped ink
    inversion - the inversion is void's, and in iris it stripped every chip
-   tint in the row. Void's --control-hover-bg IS --ink, so void is
-   unchanged; the inset mark reads --selected-bg, which is what the
-   resting selected row already draws. */
+   tint in the row. Void's --control-hover-bg IS --ink and its
+   --control-hover-fg IS --bg, so the void row still inverts and the void
+   build is unchanged. */
 :is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover {
 	background: var(--control-hover-bg);
 	color: var(--control-hover-fg);
-	box-shadow: inset 3px 0 0 var(--selected-bg);
+}
+/* The descendant reset is the half that strips a chip's tint, and it is
+   VOID's: it paints every child the page colour on the inverted row. It is
+   gated on the nearest style root, two levels deep, so it runs on a void
+   page, on a void subtree inside an iris page, and NOT inside an iris
+   subtree (including one inside a void page). `:where()` keeps the weight
+   at (0,3,0), the same as the unprefixed rule it replaces, so source order
+   still decides and the M4 rule above wins for the row itself. */
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover,
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover *,
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover::before,
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover::after,
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover *::before,
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover *::after {
+	background-color: transparent;
+	color: var(--bg);
+	border-color: currentColor;
 }
 
 .cm-row__title {

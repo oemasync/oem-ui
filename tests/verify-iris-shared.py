@@ -38,6 +38,10 @@ URL = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('OEM_UI_URL')
 if not URL:
     raise SystemExit('no URL: set OEM_UI_URL or pass the URL as argv[1]')
 
+# A navigation ceiling with a hard floor: this harness reloads once per
+# theme x style x viewport, and on a loaded host a reload can take far
+# longer than Playwright's 30s default while the box is simply busy.
+NAV = max(nav_timeout(), 120000)
 VIEWPORTS = [(390, 844), (1440, 900)]
 THEMES = ['dark', 'light']
 results = []
@@ -63,7 +67,7 @@ def use_style(page, style):
     if style is None:
         return
     page.evaluate("(s) => { try { localStorage.setItem('cm-style', s); } catch (e) {} }", style)
-    page.reload(wait_until='load', timeout=nav_timeout())
+    page.reload(wait_until='load', timeout=NAV)
     page.wait_for_timeout(400)
     got = page.evaluate("() => document.documentElement.getAttribute('data-cm-style') || 'void'")
     if got != style:
@@ -74,7 +78,7 @@ def use_theme(page, theme):
     """The page starts in SYSTEM mode with no data-theme at all, so the
     stored key alone does not paint a theme - the toggle is the real path."""
     page.evaluate("(t) => { try { localStorage.setItem('cm-theme', t); } catch (e) {} }", theme)
-    page.reload(wait_until='load', timeout=nav_timeout())
+    page.reload(wait_until='load', timeout=NAV)
     page.wait_for_timeout(300)
     for _ in range(4):
         got = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
@@ -358,7 +362,7 @@ with sync_playwright() as pw:
     for w, h in VIEWPORTS:
         page = browser.new_page(viewport={'width': w, 'height': h})
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(URL, wait_until='load', timeout=nav_timeout())
+        page.goto(URL, wait_until='load', timeout=NAV)
         page.wait_for_timeout(400)
         styles = listed_styles(page)
         for theme in THEMES:
