@@ -98,10 +98,10 @@ def main() -> int:
             if not got.get('h1'):
                 bad.append('M7 %s: no h1 type specimen row' % style)
             else:
-                if str(h1px) not in got['h1']:
+                if ('%gpx' % h1px) not in got['h1']:
                     bad.append('M7 %s: h1 specimen reads %r, wanted %spx'
                                % (style, got['h1'], h1px))
-                if str(bodypx) not in got['body']:
+                if ('%gpx' % bodypx) not in got['body']:
                     bad.append('M7 %s: body specimen reads %r, wanted %spx'
                                % (style, got['body'], bodypx))
                 want_r = '0px · sharp' if radius == 0 else '%gpx' % radius
