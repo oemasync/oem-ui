@@ -183,6 +183,9 @@
 	gap: var(--space-1);
 	padding: var(--space-4);
 	border: 1px solid var(--line);
+	/* M1: the surface job. Void's --radius-lg is 0, so this is invisible
+	   there and a card is square exactly as it was. */
+	border-radius: var(--radius-lg);
 	background: var(--panel-nested);
 	text-decoration: none;
 	color: var(--ink);
@@ -689,6 +692,7 @@
 	min-width: 0;
 	padding: var(--space-3);
 	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
 	background: var(--panel);
 	box-shadow: var(--shadow-1);
 }
@@ -8429,6 +8433,7 @@ input.cm-slider:disabled {
 	min-width: 0;
 	scroll-snap-align: start;
 	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
 	background: var(--bg-2);
 	padding: var(--space-4);
 }
@@ -9125,6 +9130,7 @@ input.cm-slider:disabled {
 	min-height: 0;
 	padding: var(--space-3);
 	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
 	background: var(--bg-2);
 }
 .cm-resize__panel:first-child { flex: 0 0 var(--cm-resize, 50%); }
@@ -9215,6 +9221,7 @@ input.cm-slider:disabled {
 	margin: 0;
 	padding: var(--space-3);
 	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
 	background: var(--panel);
 	overflow-x: auto;
 	box-shadow: var(--shadow-1);
