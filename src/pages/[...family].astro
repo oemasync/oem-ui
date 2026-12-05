@@ -8209,17 +8209,6 @@ Astro: import Header/Footer/Head/PageHead/PostHead from 'oem-ui/astro'.</pre>
 	// baked into each card at build time (the build cannot see a
 	// client-side attribute), so the swap is a text write: on load, and
 	// again on every `cm:style` the runtime dispatches.
-	const paintSwatches = () => {
-		const style = document.documentElement.getAttribute('data-cm-style') === 'iris' ? 'iris' : 'void';
-		for (const el of document.querySelectorAll('[data-cm-swatch-void]')) {
-			const text = el.getAttribute(`data-cm-swatch-${style}`);
-			if (text === null) continue;
-			const code = el.querySelector('code');
-			if (code) code.textContent = text;
-			else el.textContent = text;
-		}
-	};
-	paintSwatches();
 	// The type and shape specimens print the CURRENT style's values the
 	// same way, but read them LIVE off the rendered sample instead of
 	// baking two numbers per row: the sample's font-size is the token, so
@@ -8244,9 +8233,19 @@ Astro: import Header/Footer/Head/PageHead/PostHead from 'oem-ui/astro'.</pre>
 			val.textContent = parseFloat(r) === 0 ? '0px · sharp' : r;
 		}
 	};
-	paintFoundation();
-	const repaint = () => { paintSwatches(); paintFoundation(); };
-	document.addEventListener('cm:style', repaint);
+	const paintSwatches = () => {
+		const style = document.documentElement.getAttribute('data-cm-style') === 'iris' ? 'iris' : 'void';
+		for (const el of document.querySelectorAll('[data-cm-swatch-void]')) {
+			const text = el.getAttribute(`data-cm-swatch-${style}`);
+			if (text === null) continue;
+			const code = el.querySelector('code');
+			if (code) code.textContent = text;
+			else el.textContent = text;
+		}
+		paintFoundation();
+	};
+	paintSwatches();
+	document.addEventListener('cm:style', paintSwatches);
 </script>
 	</body>
 	</html>
