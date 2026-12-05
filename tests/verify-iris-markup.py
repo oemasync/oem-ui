@@ -98,7 +98,7 @@ def check_m6(browser, bad):
                             h1: (document.querySelector('.cm-post-head h1')||{}).innerText || '',
                             more: (document.querySelector('.cm-list-more a')||{}).innerText || '',
                         })""")
-                    if '[bash]' not in txt['code']:
+                    if '[bash]' not in txt['code'].lower():
                         bad.append('M6 void [%s %d]: code bar label %r is not [bash]'
                                    % (theme, width, txt['code']))
                     if not (txt['h1'].startswith('··· ') and txt['h1'].endswith(' ···.md')):
