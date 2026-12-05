@@ -62,6 +62,16 @@
 	--control-case: none;
 	--label-track: 0;
 	--control-track: 0;
+	/* M5: the ONE tracking that is not a multiplier. Fourteen component
+	   rules write `letter-spacing: var(--tracking-wide)` directly, and void
+	   declares it as a 0.12em length - so zeroing the two multipliers above
+	   left every table head, calendar column head, chart tick and msglist
+	   rule still tracked out at 1.44px. A sentence-case label at 0.12em is
+	   the widest thing on the page; iris wants none of it. Declared here as
+	   a length rather than folded into `--label-track` because void's value
+	   must stay byte-identical and `calc(0.12em * 0)` is not a length the
+	   computed-value diff would thank us for. */
+	--tracking-wide: 0;
 
 	/* ---- measures and motion ---- */
 	--measure: 62ch;

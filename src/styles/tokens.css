@@ -616,6 +616,10 @@
 	--control-case: lowercase;
 	--label-track: 1;
 	--control-track: 1;
+	/* The one tracking that is a length, not a multiplier: iris zeroes it
+	   in its block 1, so a void subtree has to restate void's own value
+	   here or it inherits iris's 0. */
+	--tracking-wide: 0.12em;
 
 	--measure: 68ch;
 	--measure-narrow: 34ch;
