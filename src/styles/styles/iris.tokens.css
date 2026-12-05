@@ -54,6 +54,9 @@
 	--nav-active-bg: var(--sidebar-accent);
 	--nav-active-mark: transparent;
 	--nav-active-weight: 500;
+	/* M3: a checked box is the indigo, filled. */
+	--check-fill: var(--control-checked);
+	--count-fg: var(--selected-fg);
 
 	/* ---- type ----
 	 * One face for the chrome (`--font-ui`) and the body, mono kept for code.

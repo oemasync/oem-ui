@@ -758,11 +758,17 @@
 	flex: 0 0 auto;
 	/* B1: the label is a code identifier (`cm-crumbs__link`), and a 6.5rem
 	   floor is narrower than one, so a long label broke mid-token in iris
-	   (void ellipsized it until M2 removed the clip). The floor M2 added
-	   stays - a column of short labels still lines up - and max-content
-	   lets a long identifier have the track it needs. */
-	min-inline-size: max(6.5rem, max-content);
+	   (void ellipsized it until M2 removed the clip).
+
+	   `min-inline-size: max(6.5rem, max-content)` was INVALID - intrinsic
+	   keywords are not allowed inside max() - so the browser dropped the
+	   declaration and the 6.5rem floor was gone entirely. `flex: 0 0 auto`
+	   already sizes the box to max-content, so the floor is all that is
+	   needed, and `nowrap` is what actually stops the break at the hyphen
+	   in `cm-|crumbs` (overflow-wrap does not). */
+	min-inline-size: 6.5rem;
 	max-inline-size: 100%;
+	white-space: nowrap;
 	overflow-wrap: normal;
 	text-overflow: clip;
 }
@@ -1256,7 +1262,7 @@ html {
 :is(.cm-row--on, button.cm-row--on):has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure)):hover {
 	background: var(--bg-3);
 	color: var(--ink);
-	box-shadow: inset 3px 0 0 var(--ink);
+	box-shadow: inset 3px 0 0 var(--selected-bg);
 }
 .cm-row__idx {
 	color: var(--ink-faint);
@@ -1323,10 +1329,15 @@ button.cm-row--on:hover {
 	color: var(--bg);
 	border-color: currentColor;
 }
+/* M4: the selected row's hover is the QUIET pair, not an unscoped ink
+   inversion - the inversion is void's, and in iris it stripped every chip
+   tint in the row. Void's --control-hover-bg IS --ink, so void is
+   unchanged; the inset mark reads --selected-bg, which is what the
+   resting selected row already draws. */
 :is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover {
-	background: var(--ink);
-	color: var(--bg);
-	box-shadow: inset 3px 0 0 var(--bg);
+	background: var(--control-hover-bg);
+	color: var(--control-hover-fg);
+	box-shadow: inset 3px 0 0 var(--selected-bg);
 }
 
 .cm-row__title {
@@ -1537,7 +1548,7 @@ button.cm-row--on:hover {
 	width: 1.1rem;
 	color: var(--ink-dim);
 }
-.cm-row:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-row__icon { color: var(--bg); }
+.cm-row:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-row__icon { color: var(--control-hover-fg); }
 
 /* Column body: title over desc, both full width. --stacked renders the
    body as a block for prose-style rows; this is the flex-column form a
@@ -2844,7 +2855,7 @@ button.cm-row--on:hover {
 	font-weight: 600;
 	color: var(--ink);
 }
-.cm-callout__mark { display: inline-flex; align-items: center; justify-content: center; width: var(--callout-mark); height: var(--callout-mark); border: 1px solid var(--line); background: var(--bg-3); color: var(--ink-faint); font-size: var(--text-micro); }
+.cm-callout__mark { display: inline-flex; align-items: center; justify-content: center; width: var(--callout-mark); height: var(--callout-mark); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-3); color: var(--ink-faint); font-size: var(--text-micro); }
 .cm-callout__body { color: var(--ink-dim); }
 /* The body is free-form prose (one or more paragraphs). Its own first
    and last child must not add a second margin on top of the box's own
@@ -3095,18 +3106,19 @@ button.cm-row--on:hover {
 /* An inverted row takes its cells and their contents with it. Inline code
    follows the inversion; only controls that cannot be inverted make the
    row tint instead. */
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td,
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *,
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td::before,
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td::after,
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *::before,
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *::after {
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td::before:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td::after:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *::before:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *::after:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *) {
 	background-color: transparent;
 	color: var(--bg);
 	border-color: currentColor;
 }
 .cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td {
-	background: var(--ink);
+	background: var(--control-hover-bg);
+	color: var(--control-hover-fg);
 	border-color: currentColor;
 }
 .cm-table tbody tr:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure)):not([aria-selected='true']):hover td {
@@ -7182,7 +7194,10 @@ button.cm-link:focus-visible {
 	min-inline-size: 1.1rem;
 	padding: 0 var(--space-1);
 	background: var(--selected-bg);
-	color: var(--selected-fg);
+	/* M3: the count's text was --panel, a fill used as a foreground. Void
+	   must keep that exact value, so the hook's void value IS --panel and
+	   iris spends the selection foreground. */
+	color: var(--count-fg);
 	border-radius: var(--radius-sm);
 	font-size: max(var(--min-font), var(--text-xs));
 	font-weight: 600;
@@ -7500,7 +7515,7 @@ button.cm-link:focus-visible {
 	   holds it read as the same plane. In a dark UI a nested
 	   surface is RAISED: it must be LIGHTER than its parent. */
 	background: var(--panel-nested);
-	box-shadow: inset 3px 0 0 var(--ink);
+	box-shadow: inset 3px 0 0 var(--selected-bg);
 	color: var(--ink);
 }
 .cm-head__badge > svg { height: 1rem; width: 1rem; }
@@ -8184,7 +8199,7 @@ input.cm-slider::-webkit-slider-runnable-track {
 	height: var(--cm-slider-track-h);
 	background:
 		linear-gradient(to right,
-			var(--ink) var(--cm-slider, 0%),
+			var(--meter-fill) var(--cm-slider, 0%),
 			transparent var(--cm-slider, 0%)),
 		var(--bg-3);
 	/* The unfilled track is the control's extent; its edge clears 3:1. */
@@ -8207,7 +8222,7 @@ input.cm-slider::-moz-range-track {
 }
 input.cm-slider::-moz-range-progress {
 	height: var(--cm-slider-track-h);
-	background: var(--ink);
+	background: var(--meter-fill);
 }
 input.cm-slider::-moz-range-thumb {
 	width: var(--slider-thumb-w);
@@ -8337,7 +8352,11 @@ input.cm-slider:disabled {
 	/* The addon shares the field's frame, so it shares the field's edge:
 	   a `--line` addon beside an `--ink-faint` field drew a boundary that
 	   stopped halfway along the control. */
-	border: 1px solid var(--ink-faint);
+	/* M2: the addon's frame is the FIELD's frame. It was --ink-faint while
+	   the field moved to --control-border, so in iris the two halves of one
+	   control drew two different greys (#63636b / #a1a1aa against
+	   #71717a). */
+	border: 1px solid var(--control-border);
 	border-radius: var(--radius-sm);
 	background: var(--bg-2);
 	color: var(--ink-dim);
@@ -8534,8 +8553,8 @@ input.cm-slider:disabled {
 	background: transparent;
 }
 .cm-carousel__page[aria-current='true']::before {
-	background: var(--ink);
-	border-color: var(--ink);
+	background: var(--selected-bg);
+	border-color: var(--selected-bg);
 }
 .cm-carousel__page:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -8582,11 +8601,15 @@ input.cm-slider:disabled {
 }
 /* M3: the current step is the SELECTION pair, so iris can spend its
    indigo here without the rule naming a hue. */
-.cm-step.is-current .cm-step__marker { background: var(--selected-bg); color: var(--selected-fg); }
 .cm-step__label { font-size: var(--text-sm); color: var(--ink-dim); }
 .cm-step.is-done .cm-step__marker { border-color: var(--ink); color: var(--ink); }
 .cm-step.is-done .cm-step__label { color: var(--ink); }
-.cm-step.is-current .cm-step__marker { background: var(--ink); border-color: var(--ink); color: var(--bg-2); }
+/* M3: the current step is the SELECTION pair, so iris can spend its
+   indigo here without the rule naming a hue. It was written twice - the
+   second copy still said `background: var(--ink)` and, at the same
+   specificity and later in source order, won: iris painted an ink marker
+   and the hook above it was dead. */
+.cm-step.is-current .cm-step__marker { background: var(--selected-bg); border-color: var(--selected-bg); color: var(--selected-fg); }
 .cm-step.is-current .cm-step__label { color: var(--ink); }
 /* The connector belongs on the <li>, never on `.cm-step`: each button is
    the ONLY child of its own li, so `:not(:last-child)` on the button is
@@ -9695,6 +9718,11 @@ input.cm-slider:disabled {
 	align-self: flex-start;
 	max-width: var(--bubble-max, 80%);
 	border: 1px solid transparent;
+	/* M1: the radius is a TOKEN, so void's 0 keeps the house shape sharp
+	   and iris rounds. It lives here rather than in the delta file because
+	   the corner checks read this file: a radius added only in iris.css
+	   routes around them instead of updating them. */
+	border-radius: var(--radius-lg);
 	background: var(--selected-bg);
 	color: var(--selected-fg);
 	padding: var(--space-2) var(--space-3);
@@ -9721,6 +9749,7 @@ input.cm-slider:disabled {
 .cm-bubble__reactions--end { align-self: flex-end; }
 .cm-bubble__reaction {
 	border: 1px solid var(--line);
+	border-radius: var(--radius);
 	background: var(--bg-2);
 	padding: 0 var(--space-1);
 	font-size: var(--text-micro);
@@ -10004,6 +10033,7 @@ input.cm-slider:disabled {
 	margin: 0;
 	padding-inline: var(--space-1);
 	border: 1px solid var(--line);
+	border-radius: var(--radius);
 	background: var(--panel-nested);
 	color: var(--ink-dim);
 	font-size: var(--text-micro);
@@ -10118,6 +10148,7 @@ input.cm-slider:disabled {
 	min-height: var(--tap);
 	max-width: 100%;
 	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
 	background: var(--panel);
 	padding: var(--space-2) var(--space-3);
 	color: var(--ink);
@@ -10145,6 +10176,7 @@ input.cm-slider:disabled {
 	min-inline-size: max(var(--attach-media-min), calc(var(--tap) / 2));
 	height: calc(var(--tap) / 2);
 	border: 1px solid var(--line-soft);
+	border-radius: var(--radius);
 	background: var(--panel-nested);
 	color: var(--ink-dim);
 	font-size: var(--text-micro);
@@ -10197,6 +10229,7 @@ input.cm-slider:disabled {
 	min-height: var(--tap);
 	margin: 0;
 	border: 1px solid transparent;
+	border-radius: var(--radius);
 	background: transparent;
 	color: var(--ink-dim);
 	font: inherit;
@@ -10329,6 +10362,7 @@ input.cm-slider:disabled {
 	min-height: var(--tap);
 	padding: var(--space-2);
 	border: 1px solid var(--line-soft);
+	border-radius: var(--radius-lg);
 	background: var(--panel);
 	cursor: pointer;
 }
@@ -10385,6 +10419,7 @@ input.cm-slider:disabled {
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
 	background: var(--panel);
 	padding: var(--space-3);
 	scrollbar-width: thin;
@@ -10411,6 +10446,7 @@ input.cm-slider:disabled {
 	display: grid;
 	gap: var(--space-1);
 	border: 1px solid var(--line-soft);
+	border-radius: var(--radius-lg);
 	background: var(--panel);
 	padding: var(--space-2);
 }
@@ -10429,6 +10465,7 @@ input.cm-slider:disabled {
 	margin: 0;
 	padding: 0 var(--space-2);
 	border: 1px solid transparent;
+	border-radius: var(--radius);
 	background: transparent;
 	color: var(--ink-dim);
 	font: inherit;
@@ -10437,7 +10474,7 @@ input.cm-slider:disabled {
 	cursor: pointer;
 	width: 100%;
 }
-.cm-scroller__link:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.cm-scroller__link:hover { background: var(--control-hover-bg); color: var(--control-hover-fg); border-color: var(--control-hover-bg); }
 .cm-scroller__link[aria-current="true"] {
 	color: var(--ink);
 	border-color: var(--ink);
@@ -11629,8 +11666,8 @@ input.cm-slider:disabled {
 	padding-inline: var(--space-1);
 	overflow: hidden;
 	border-radius: var(--radius-sm);
-	background: var(--ink);
-	color: var(--bg);
+	background: var(--selected-bg);
+	color: var(--selected-fg);
 	font-size: max(var(--min-font), var(--text-micro));
 	font-weight: 700;
 	line-height: 1;
@@ -12019,6 +12056,7 @@ input.cm-slider:disabled {
 	padding: var(--space-2) var(--space-3);
 	max-width: var(--measure-title);
 	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
 	background: var(--bg-2);
 }
 .cm-msglist__file:hover { background: var(--bg-3); }
@@ -14150,18 +14188,19 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 .cm-table__td--right { text-align: end; font-variant-numeric: tabular-nums; }
 .cm-table__tr { display: table-row; }
 .cm-table__tr:last-child .cm-table__td { border-bottom: none; }
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td,
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *,
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td::before,
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td::after,
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *::before,
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *::after {
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td::before:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td::after:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *::before:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *::after:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *) {
 	background-color: transparent;
 	color: var(--bg);
 	border-color: currentColor;
 }
 .cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td {
-	background: var(--ink);
+	background: var(--control-hover-bg);
+	color: var(--control-hover-fg);
 	border-color: currentColor;
 }
 .cm-table__tr:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure)):not([aria-selected='true']):hover .cm-table__td {

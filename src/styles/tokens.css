@@ -490,6 +490,14 @@
 	--nav-active-bg: transparent;
 	--nav-active-mark: var(--ink);
 	--nav-active-weight: 700;
+	/* M3: a CHECKED box's fill. Void's is the ink-dim it always was - a
+	   mid grey, not the ink inversion - so the hook is separate from
+	   --control-checked, whose void value is --ink. */
+	--check-fill: var(--ink-dim);
+	/* M3: the bell's unread count is a filled badge whose text was
+	   --panel. Void must keep that exact value, so the hook's void value
+	   is --panel; iris spends the selection foreground. */
+	--count-fg: var(--panel);
 	/* L5: a form control's type size and frame. Void keeps the 16px iOS-zoom
 	   floor and the faint frame; iris drops the type under a fine pointer
 	   and quiets the frame to a zinc that still clears 3:1. */
@@ -654,6 +662,8 @@
 	--nav-active-bg: transparent;
 	--nav-active-mark: var(--ink);
 	--nav-active-weight: 700;
+	--check-fill: var(--ink-dim);
+	--count-fg: var(--panel);
 	--field-font: max(var(--min-font), 1rem);
 	/* M4: void's off track is the ink-dim it always was, with no ring -
 	   the knob's own border is the whole boundary. The ring is a separate

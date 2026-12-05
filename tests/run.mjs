@@ -9317,8 +9317,15 @@ check('a variant is only called demonstrated if it differs from its base', () =>
 			'bubbles must not animate');
 		assert(!/\.cm-(msg|marker)[^,{]*\{[^}]*z-index/.test(css),
 			'the conversation family must not stack');
-		assert(!/\.cm-(bubble|msg|marker)[^,{]*\{[^}]*border-radius/.test(css),
-			'sharp corners only - no radius in the chat family');
+		// M1: the family may round, but only through a --radius* token -
+		// void's radius tokens are 0, so the void build is still sharp, and
+		// a literal radius here would be a rebrand bug. The void value is
+		// pinned in tokens.mjs, so a drift fails there.
+		const chatRadius = [...css.matchAll(/\.cm-(?:bubble|msg|marker)[^,{]*\{[^}]*border-radius:\s*([^;]+)/g)];
+		for (const m of chatRadius) {
+			assert(/^var\(--radius/.test(m[1].trim()),
+				`the chat family hardcodes a radius: ${m[1].trim()} - it must be a var(--radius*) token`);
+		}
 	});
 	/* --- shadcn parity: attachment + questionnaire --- */
 	check('shadcn-parity: attachment composes with the utilities, quiz binds', () => {
@@ -9393,8 +9400,12 @@ check('a variant is only called demonstrated if it differs from its base', () =>
 		assert(js.includes("form.reset()"), 'submit must wipe with a full form.reset()');
 		assert(js.includes("questionnaire submitted - "), 'submit must toast');
 		// sharp corners hold for the new family
-		assert(!/\.cm-(attach|quiz)[^{]*\{[^}]*border-radius/.test(css),
-			'sharp corners only - no radius in attachment/quiz');
+		// M1: as the chat family - a --radius* token only, never a literal.
+		const aqRadius = [...css.matchAll(/\.cm-(?:attach|quiz)[^{]*\{[^}]*border-radius:\s*([^;]+)/g)];
+		for (const m of aqRadius) {
+			assert(/^var\(--radius/.test(m[1].trim()),
+				`attachment/quiz hardcodes a radius: ${m[1].trim()} - it must be a var(--radius*) token`);
+		}
 	});
 
 /* --- shadcn parity: the message scroller --- */
@@ -9444,8 +9455,12 @@ check('shadcn-parity: message scroller mirrors their state contract', () => {
 	// rows skip off-screen paint work; the frame has no hue of its own
 	assert(/\.cm-scroller__item \{[^}]*content-visibility: auto/.test(css),
 		'rows must opt into content-visibility');
-	assert(!/\.cm-scroller[^,{]*\{[^}]*border-radius/.test(css),
-		'sharp corners only in the scroller');
+	// M1: as above - a --radius* token only.
+	const scRadius = [...css.matchAll(/\.cm-scroller[^,{]*\{[^}]*border-radius:\s*([^;]+)/g)];
+	for (const m of scRadius) {
+		assert(/^var\(--radius/.test(m[1].trim()),
+			`the scroller hardcodes a radius: ${m[1].trim()} - it must be a var(--radius*) token`);
+	}
 });
 
 check('cm-progress: CSS pair is load-bearing', () => {
@@ -14654,8 +14669,11 @@ check("the input group collapses to one hairline", () => {
 		// is painted inside it, so the hit area is --tap and the mark is 8.
 		assert(/\.cm-carousel__page\s*\{[^}]*width:\s*var\(--tap\)/s.test(css),
 			'page buttons must be --tap wide, or a thumb cannot hit the position mark');
-		assert(/\.cm-carousel__page\[aria-current='true'\]::before\s*\{[^}]*background:\s*var\(--ink\)/s.test(css),
-			'the current page must fill, or position is carried by hue alone');
+		// M3: the mark fills with the SELECTION token, whose void value IS
+		// --ink - so void is unchanged and iris spends its indigo. Pinned to
+		// the hook in tokens.mjs, so a drift fails there.
+		assert(/\.cm-carousel__page\[aria-current='true'\]::before\s*\{[^}]*background:\s*var\(--selected-bg\)/s.test(css),
+			'the current page must fill on the selection token, or position is carried by hue alone');
 		assert(page.includes('cm-carousel__page'), 'the showcase must render page marks');
 		assert((page.match(/cm-carousel__page/g) || []).length >= 4,
 			'the showcase carousel needs at least three marks to prove the contract');
@@ -15045,8 +15063,10 @@ check("the input group collapses to one hairline", () => {
 		assert(/\.cm-cal__day \{/.test(css), 'the day rule exists');
 		assert(/width: var\(--tap\);/.test(css),
 			'the cell IS the touch target - a 24px day is a 24px target');
-		assert(/\[aria-selected='true'\][^{]*\{[^}]*background: var\(--ink\)/s.test(css),
-			'selection is inversion, not a tint');
+		// M3: the selected day fills with the SELECTION token, whose void
+		// value IS --ink. Pinned to the hook in tokens.mjs.
+		assert(/\[aria-selected='true'\][^{]*\{[^}]*background: var\(--selected-bg\)/s.test(css),
+			'selection fills on the selection token, not a tint');
 		assert(/\[aria-current='date'\]/.test(css), 'today has a ring');
 		assert(/border: 1px solid transparent;/.test(css),
 			'the ring is reserved so today never pushes the day it marks');
@@ -17250,7 +17270,13 @@ console.log('\ncontract: .cm-msglist (batch 30)');
 		// Sharp, and it does not stack: the chat family is the one
 		// place allowed to paint above itself, and this row is a
 		// sibling of it, not a layer over it.
-		assert(!/border-radius/.test(rules), 'the message list rounds - the house shape is sharp');
+		// M1: the list may round through a --radius* token (0 in void) and
+		// may not carry a literal radius.
+		const listRadius = [...rules.matchAll(/border-radius:\s*([^;]+)/g)];
+		for (const m of listRadius) {
+			assert(/^var\(--radius/.test(m[1].trim()),
+				`the message list hardcodes a radius: ${m[1].trim()} - it must be a var(--radius*) token`);
+		}
 		assert(!/z-index/.test(rules), 'the message list stacks - a row that reveals a toolbar needs no paint order');
 		// No physical direction: the Direction baseline bans left/right
 		// outright, and a timestamp column pinned to `left` is RTL-blind.
@@ -25461,10 +25487,17 @@ check('the showcase renders the sparkline', () => {
 		assert(lab, 'no .cm-spec__label rule');
 		assert(/flex:\s*0\s+0\s+auto/.test(lab[1]),
 			'the label is not `flex: 0 0 auto`, so it cannot grow for a long identifier');
-		// B1: the floor is still there, now inside max() so a long identifier
-		// can take the track it needs instead of breaking mid-token.
-		assert(/min-inline-size:\s*max\(6\.5rem,\s*max-content\)/.test(lab[1]),
+		// B1: the floor is a plain 6.5rem. It was
+		// `min-inline-size: max(6.5rem, max-content)`, which is INVALID CSS -
+		// intrinsic keywords are not allowed inside max() - so the browser
+		// dropped the declaration and the floor was gone. `flex: 0 0 auto`
+		// already sizes to max-content, and `nowrap` is what stops the break.
+		assert(/min-inline-size:\s*6\.5rem/.test(lab[1]),
 			'the label lost its 6.5rem floor, so a column of short labels no longer lines up');
+		assert(/white-space:\s*nowrap/.test(lab[1]),
+			'the label no longer forbids the mid-token break at the hyphen in cm-|crumbs');
+		assert(!/max\(6\.5rem,\s*max-content\)/.test(lab[1]),
+			'the invalid max(6.5rem, max-content) is back - intrinsic keywords are not valid inside max()');
 		assert(!/overflow:\s*hidden/.test(lab[1]),
 			'the label still clips its content, which is the mid-token ellipsis');
 	});
