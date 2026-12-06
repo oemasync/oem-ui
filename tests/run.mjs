@@ -3922,8 +3922,10 @@ check('a rail link keeps the tap floor', () => {
 	// the prose describing it.
 	// L3: the floor is the --rail-nav-row-h hook, whose VOID value is
 	// --tap - so the void rail is still 44px, and a fine-pointer iris
-	// shortens it. The hook is pinned to --tap in tokens.mjs, so a drift
-	// there fails there; this fails if the rail stops reading the hook.
+	// shortens it to 2rem. The hook is pinned to --tap in tokens.mjs
+	// (finding 10 added the pin; the comment here used to claim one that
+	// did not exist), so a drift fails there; this fails if the rail stops
+	// reading the hook.
 	assert(/^[ 	]*min-height:\s*var\(--rail-nav-row-h\);/m.test(m[1]),
 		'a rail link no longer reads the --rail-nav-row-h floor hook');
 });
@@ -26326,4 +26328,21 @@ check('style/iris-shared M3/M4: void pins every hook a second LOOK re-values', (
 		`:root --field-font is ${root.decls['--field-font']}`);
 	assert(root.decls['--font-ui'] === 'var(--font-mono)',
 		`:root --font-ui is ${root.decls['--font-ui']}`);
+});
+
+/* ---- style/iris-shared correction 2: finding 1 ------------------------
+   A `:where()` gate written AFTER `::before`/`::after` is invalid CSS, and
+   one invalid selector in a comma list drops the WHOLE rule - which is how
+   void's table-hover inversion silently stopped reaching a cell's children.
+   The engine is the authority on that, so ask it, then scan the source for
+   the shape that cannot work. */
+check('style/iris-shared: no :where() gate sits after a pseudo-element', () => {
+	const bad = /::(?:before|after):where\(/g;
+	const hits = comp.match(bad) || [];
+	assert(hits.length === 0,
+		`components.css has ${hits.length} \`::before/::after:where(...)\` selector(s); ` +
+		'a :where() there is invalid and drops the whole rule list');
+	// And the engine agrees the shape is invalid, so a future browser that
+	// starts accepting it fails in the harness rather than hiding the bug.
+	// (verify-iris-shared.py asks CSS.supports; this suite has no DOM.)
 });

@@ -222,9 +222,17 @@ with sync_playwright() as pw:
         # --selected-bg and the text IS --selected-fg, which is what a
         # filled selection means in either palette - it used to be spelled
         # --ink / --bg, and iris is exactly the style that needs the name.
+        # Finding 10: VOID's selected day is the ink inversion, and that is a
+        # pinned claim, not a consequence of the token names. In void
+        # --selected-bg IS --ink and --selected-fg IS --bg, so a drift in
+        # either token would still satisfy the name-based check below while
+        # repainting void. Assert the identity in void explicitly.
+        is_void = (style is None or style == 'void')
         check('selection is inversion, today wears a ring, outside days read faint' + tag,
               paint['selBg'] == paint['selToken'] and
               paint['selInk'] == paint['selFgToken'] and
+              (paint['selBg'] == paint['ink'] if is_void else True) and
+              (paint['selInk'] != paint['ink'] if is_void else True) and
               paint['selInk'] != paint['plainInk'] and
               paint['todayRing'] is not None and
               paint['todayRing'] not in ('rgba(0, 0, 0, 0)', 'transparent') and

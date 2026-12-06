@@ -323,6 +323,45 @@ def probe_style(page, style, theme, w, h, tag):
           l['epWrap'] == 'wrap' and l['pathWrap'] == 'break-word',
           {'epWrap': l['epWrap'], 'pathWrap': l['pathWrap']})
 
+    # Finding 7: a themed island must resolve its OWN theme's hooks. The
+    # showcase has a `data-cm-theme="light"` island inside a dark page; a
+    # checked box there has to paint the island's ink-dim, not the outer
+    # theme's. A var() alias on the style root would resolve on :root and
+    # get this wrong, which is why --check-fill is declared per theme block.
+    island = page.query_selector('[data-cm-theme="light"]')
+    if island is None:
+        check('M3 a checked box in a light island paints the island%s' % tag,
+              False, 'no [data-cm-theme="light"] island on the page')
+    else:
+        made = page.evaluate("""() => {
+            const host = document.querySelector('[data-cm-theme="light"]');
+            const l = document.createElement('label');
+            l.className = 'cm-check';
+            l.innerHTML = '<input type="checkbox" checked>';
+            host.appendChild(l);
+            const box = l.querySelector('input');
+            const cs = getComputedStyle(box);
+            const accent = getComputedStyle(host).getPropertyValue('--ink-dim').trim();
+            const r = { fill: cs.backgroundColor, accent: accent,
+                        fillToken: cs.getPropertyValue('--check-fill').trim() };
+            l.remove();
+            return r;
+        }""")
+        # The island's own --ink-dim, resolved as a colour, is the target.
+        want = made['accent']
+        check('M3 a checked box in a light island paints the island%s' % tag,
+              norm(made['fill']) == norm(want) and want not in ('', None),
+              made)
+
+    # Finding 1: the engine is the authority on the invalid shape. A
+    # `:where()` after `::before` is not a selector, so the whole comma list
+    # it sits in is dropped - which is how void's table-hover reset died.
+    check('the engine rejects a :where() gate after a pseudo-element',
+          page.evaluate("() => !CSS.supports('selector(td::before:where(:not(a *)))')")
+          and page.evaluate("() => CSS.supports('selector(td:where(:not(a *))::before)')"),
+          page.evaluate("() => [CSS.supports('selector(td::before:where(:not(a *)))'),"
+                        " CSS.supports('selector(td:where(:not(a *))::before)')]"))
+
     # M4: a REAL hover. A synthetic mouseover never matches :hover, so the
     # old check compared a colour with itself and passed on master too.
     row = page.query_selector('.cm-row:has(.cm-chip)')
@@ -352,6 +391,42 @@ def probe_style(page, style, theme, w, h, tag):
             if is_void:
                 check('M4 a hovered void row changes background%s' % tag,
                       bg_after != bg_before, {'before': bg_before, 'after': bg_after})
+            page.mouse.move(0, 0)
+            page.wait_for_timeout(80)
+
+    # Finding 1: a void table row INVERTS on hover, and the inversion has to
+    # reach the cell's children - inline code, links, chips - or they stay
+    # ink on ink. The reset that does it is a `:where()` gate, and a
+    # `:where()` after `::before` is invalid CSS: one bad selector in the
+    # list drops the whole rule, which is exactly how this regressed. So
+    # this hovers a real row and reads a real child.
+    tro = page.query_selector('.cm-table tbody tr:not([aria-selected="true"])')
+    if tro is None:
+        check('M4 a hovered void table row inverts its inline code%s' % tag,
+              False, 'no .cm-table row specimen on the page')
+    else:
+        code = tro.query_selector('code, a, .cm-chip')
+        if code is None:
+            check('M4 a hovered void table row inverts its inline code%s' % tag,
+                  False, 'the row has no code/link/chip child')
+        else:
+            c_before = code.evaluate('(e) => getComputedStyle(e).color')
+            tro.hover()
+            page.wait_for_timeout(120)
+            c_after = code.evaluate('(e) => getComputedStyle(e).color')
+            bg_after = tro.evaluate('(e) => getComputedStyle(e).backgroundColor')
+            if is_void:
+                # Void inverts: the child is repainted with the PAGE colour.
+                page_bg = page.evaluate(
+                    "getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")
+                check('M4 a hovered void table row inverts its inline code%s' % tag,
+                      norm(c_after) == norm(page_bg) and c_after != c_before,
+                      {'before': c_before, 'after': c_after, 'bg': page_bg,
+                       'rowBg': bg_after})
+            else:
+                # Iris tints the row and leaves the child alone.
+                check('M4 a hovered iris table row keeps the child colour%s' % tag,
+                      c_after == c_before, {'before': c_before, 'after': c_after})
             page.mouse.move(0, 0)
             page.wait_for_timeout(80)
 

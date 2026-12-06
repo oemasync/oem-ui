@@ -202,6 +202,13 @@ def sweep(browser, style, theme):
             check(f'{label}: {sel} {prop} is the plain colour with data-cm-chroma="off"',
                   c_off is not None and c_plain is not None and c_off == c_plain,
                   f"{off['v']} vs plain {raw}")
+            # Finding 10: VOID's untoned dot is GREY - that is master's
+            # behaviour and a pinned claim, not a side effect of the token
+            # names. The comparison above would pass a chromatic plain
+            # colour that happened to match; this says the colour is grey.
+            if style is None or style == 'void':
+                check(f'{label}: {sel} {prop} is grey in void with data-cm-chroma="off"',
+                      c_off is not None and is_grey(c_off), off['v'])
         else:
             check(f'{label}: {sel} {prop} is grey with data-cm-chroma="off"', c_off is not None and is_grey(c_off), off['v'])
         if text and on['bg']:

@@ -96,6 +96,7 @@ const PENDING_HOOKS = [
 	'--control-border',
 	'--check-fill',
 	'--step-current-fg',
+	'--count-fg',
 ];
 
 /* The plan's own list, restated as the authority for the allowlist. */
@@ -126,6 +127,7 @@ const PLAN_HOOKS = [
 	'--control-border',
 	'--check-fill',
 	'--step-current-fg',
+	'--count-fg',
 ];
 
 /* ---------------- parsing ---------------- */

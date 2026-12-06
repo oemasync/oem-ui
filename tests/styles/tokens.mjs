@@ -144,9 +144,8 @@ function classify(blocks, mediaPrintAt) {
 		// Only the FIRST selector of a list decides the key: a style's
 		// document block lists its scoped twin after a comma, and reading the
 		// whole list would key the document dark block as scoped. A scoped
-		// block may itself LEAD with :root (the dark default does), so the
-		// scoped test reads the first selector too - but a scoped block's
-		// first selector names [data-cm-theme] and never [data-theme].
+		// block's first selector names [data-cm-theme] and never [data-theme];
+		// the document dark block is the one that leads with :root.
 		const first = b.sel.split(',')[0].trim();
 		const bare = first.replace(/:not\([^)]*\)/g, '');
 		// A style's theme-INDEPENDENT block first: it is the one block that
@@ -821,6 +820,32 @@ check('void pins every hook a second LOOK re-values, in all four blocks', () => 
 		// The current step marker's text is void's --bg-2, not --selected-fg.
 		assert(d['--step-current-fg'] === d['--bg-2'],
 			`${k}: --step-current-fg is ${d['--step-current-fg']}, but --bg-2 is ${d['--bg-2']}`);
+		// Finding 10: the hooks the audit found unpinned. Each has a VOID
+		// value that is what master painted, and a drift repaints void.
+		assert(d['--check-fill'] === 'var(--ink-dim)',
+			`${k}: --check-fill is ${d['--check-fill']}, expected var(--ink-dim)`);
+		assert(d['--nav-active-bg'] === 'transparent',
+			`${k}: --nav-active-bg is ${d['--nav-active-bg']}, expected transparent`);
+		assert(d['--nav-active-mark'] === 'var(--ink)',
+			`${k}: --nav-active-mark is ${d['--nav-active-mark']}, expected var(--ink)`);
+		assert(d['--nav-active-weight'] === '700',
+			`${k}: --nav-active-weight is ${d['--nav-active-weight']}, expected 700`);
+		// The bell badge's text is this block's --panel LITERAL.
+		assert(d['--count-fg'] === d['--panel'],
+			`${k}: --count-fg is ${d['--count-fg']}, but --panel is ${d['--panel']}`);
+	}
+	// Finding 10: the theme-INDEPENDENT :root block's own rail and tracking
+	// values. It declares no --bg, so classify() skips it; read it directly.
+	const rootBlock = blocksOf(voidSrc).find((b) => b.sel === ':root');
+	assert(rootBlock, 'tokens.css has no bare :root block');
+	const r = rootBlock.decls;
+	for (const [n, want] of [
+		['--rail-row-h', '1.5rem'],
+		['--rail-nav-row-h', 'var(--tap)'],
+		['--slider-thumb-w', '10px'],
+		['--tracking-wide', '0.12em'],
+	]) {
+		assert(r[n] === want, `:root ${n} is ${r[n]}, expected ${want}`);
 	}
 });
 

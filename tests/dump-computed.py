@@ -166,10 +166,14 @@ def report_diff(left_path, right_path):
                 pb = b[key].get(section, {})
                 for prop in sorted(set(pa) | set(pb)):
                     if pa.get(prop) != pb.get(prop):
-                        if moved < 400:
-                            print('%s: %s %s %s: %r -> %r'
-                                  % (page, key, a[key].get('cls'), prop,
-                                     pa.get(prop), pb.get(prop)))
+                        # No line cap: a truncated diff is the one failure
+                        # mode that makes this file worse than useless -
+                        # the audit could not classify what it could not
+                        # see. The full diff goes to stdout, and the caller
+                        # redirects it to a file.
+                        print('%s: %s %s %s: %r -> %r'
+                              % (page, key, a[key].get('cls'), prop,
+                                 pa.get(prop), pb.get(prop)))
                         moved += 1
         total += moved
         print('%s: %d property differences, %d nodes added, %d removed'
