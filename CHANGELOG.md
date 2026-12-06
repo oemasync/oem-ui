@@ -27,8 +27,10 @@
     (`--control-border`, not `--ink-faint`).
   - the void row hover keeps its background. The inversion's descendant reset
     is now gated on the nearest style root, two levels deep, so a void page
-    and a void subtree inside an iris page still invert, and an iris subtree
-    (including one inside a void page) keeps its chip tints.
+    and a `data-cm-style="void"` subtree inside an iris page still invert, and
+    an iris subtree (including one inside a void page) keeps its chip tints.
+    A subtree with NO style attribute of its own is not a void subtree - see
+    the `data-cm-theme` requirement below.
   - new per-theme hook tokens, declared in all five theme blocks of
     `tokens.css` and restated in all five of `iris.tokens.css`:
     `--selected-bg` / `--selected-fg` (the filled state: step marker, pager
@@ -96,8 +98,12 @@
 - `tests/verify-iris-shared.py` measures both styles in both themes at 390 and
   1440 with a real `page.hover()`, and covers H1, M1, M2, M3, M4, M5, L1-L5,
   B1, B2, B5 and B7. It hovers a real table row and reads a real child's
-  colour, and it asks the engine whether a `:where()` gate after a
-  pseudo-element is a valid selector.
+  colour, builds a light AND a dark island on one page to prove each paints
+  its own `--check-fill`, and reads the pager, calendar, step, checkbox and
+  toast-close ELEMENTS rather than only their tokens. It also pins that the
+  engine accepts the cell-first `:where()` gate it ships; the proof that the
+  gate works is the real hover, because WebKit accepts the old shape too and
+  simply never matches it.
 - A void subtree inside an iris page must carry `data-cm-theme` (or
   `data-cm-style="void"`) of its own. The palette a subtree resolves is the
   one its nearest themed ancestor declares, so a void subtree with no theme
