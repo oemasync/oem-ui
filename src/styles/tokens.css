@@ -985,6 +985,10 @@
    the attribute is what says which look a subtree is. The selectors are
    added to the lists rather than written again, so the two spellings
    cannot drift - a value changed here is changed for both. */
+/* Dark is the default, exactly as master had it: a page that declares no
+   data-theme (a consumer mid-hydration, a dump that sets only the style)
+   still has a --panel to read. */
+:root,
 [data-cm-theme='dark'],
 [data-cm-style='void'][data-cm-theme='dark'] {
 	color-scheme: dark;
