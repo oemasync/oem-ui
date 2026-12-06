@@ -996,8 +996,9 @@
    cannot drift - a value changed here is changed for both. */
 /* Dark is the default, exactly as master had it: a page that declares no
    data-theme (a consumer mid-hydration, a dump that sets only the style)
-   still has a --panel to read. */
-:root,
+   still has a --panel to read - so :root leads the DOCUMENT default above.
+   The scoped block below stays attribute-first, as master has it, so a
+   block's first selector is what says which kind of block it is. */
 [data-cm-theme='dark'],
 [data-cm-style='void'][data-cm-theme='dark'] {
 	color-scheme: dark;

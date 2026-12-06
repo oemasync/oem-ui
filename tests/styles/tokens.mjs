@@ -143,7 +143,10 @@ function classify(blocks, mediaPrintAt) {
 		if (b.sel.startsWith('@')) continue;
 		// Only the FIRST selector of a list decides the key: a style's
 		// document block lists its scoped twin after a comma, and reading the
-		// whole list would key the document dark block as scoped.
+		// whole list would key the document dark block as scoped. A scoped
+		// block may itself LEAD with :root (the dark default does), so the
+		// scoped test reads the first selector too - but a scoped block's
+		// first selector names [data-cm-theme] and never [data-theme].
 		const first = b.sel.split(',')[0].trim();
 		const bare = first.replace(/:not\([^)]*\)/g, '');
 		// A style's theme-INDEPENDENT block first: it is the one block that

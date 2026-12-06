@@ -21980,16 +21980,22 @@ const CHROMA_SURFACES = ['bg', 'bg-2', 'bg-3', 'panel', 'panel-nested', 'surface
 // The five blocks of tokens.css that declare a palette, keyed by what they
 // are. Position decides `print`: its selector is the document one again.
 const chromaBlocks = (() => {
-	const printAt = tokenSrc.indexOf('@media print');
+	// Strip comments first, so a block's selector is exactly its own and a
+	// mention of `@media print` inside a comment cannot be read as the rule.
+	const src = tokenSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+	const printAt = src.lastIndexOf('@media print');
 	const out = {};
-	for (const m of tokenSrc.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+	for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
 		if (!/--bg:/.test(m[2])) continue;
 		const sel = m[1].replace(/\s+/g, ' ').trim();
+		// Only the first selector decides: the document blocks name :root /
+		// [data-theme] first, a scoped block names [data-cm-theme] first.
+		const first = sel.split(',')[0].trim();
 		let key;
-		if (printAt !== -1 && m.index > printAt) key = 'print';
-		else if (/^\[data-cm-theme='dark'\]/.test(sel)) key = 'scoped-dark';
-		else if (/^\[data-cm-theme='light'\]/.test(sel)) key = 'scoped-light';
-		else if (/data-theme='light'/.test(sel)) key = 'light';
+		if (m.index > printAt) key = 'print';
+		else if (/data-cm-theme='dark'/.test(first)) key = 'scoped-dark';
+		else if (/data-cm-theme='light'/.test(first)) key = 'scoped-light';
+		else if (/data-theme='light'/.test(first)) key = 'light';
 		else key = 'dark';
 		out[key] = m[2];
 	}
