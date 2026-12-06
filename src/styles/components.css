@@ -1328,14 +1328,34 @@ button.cm-row--on:hover {
 	background: var(--control-hover-bg);
 	color: var(--control-hover-fg);
 }
+/* VOID's selected row keeps its OWN ink inversion, distinct from the plain
+   row's hover. The quiet pair above is void's ink/bg too, so without this
+   the selected and plain hovers painted the SAME fill and the selected
+   state survived only as a 3px inset shadow - MEASURED by
+   verify-forced-colors: the hover flip changed 0 px in void (master: 153).
+   The shadow is --bg, not the fill's --ink, or the mark is the same colour
+   as the row and removing it changes no pixel. `:where()` adds no
+   specificity, so the rule ties the quiet pair and source order - this is
+   later - decides. */
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover {
+	background: var(--ink);
+	color: var(--bg);
+	box-shadow: inset 3px 0 0 var(--bg);
+}
 /* The descendant reset is the half that strips a chip's tint, and it is
    VOID's: it paints every child the page colour on the inverted row. It is
    gated on the nearest style root, two levels deep, so it runs on a void
    page, on a void subtree inside an iris page, and NOT inside an iris
    subtree (including one inside a void page). `:where()` keeps the weight
    at (0,3,0), the same as the unprefixed rule it replaces, so source order
-   still decides and the M4 rule above wins for the row itself. */
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover,
+   still decides.
+
+   EXCEPT THE ROW ITSELF. `:hover *` never matched the row, so the first
+   selector here used to carry `background-color: transparent` on the row
+   too - and at (0,3,1) that BEAT the quiet-pair fill above at (0,2,1),
+   leaving void's hovered selected row transparent with ink text: 1.00:1,
+   MEASURED by verify-forced-colors' read case. The reset is for
+   descendants; the row's own paint is the fill rule's above. */
 :is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover *,
 :is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover::before,
 :is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover::after,
@@ -1486,6 +1506,12 @@ button.cm-row--on:hover {
 .cm-row__meta--wrap > * { min-width: 0; }
 
 .cm-row:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover :is(.cm-row__title, .cm-row__idx, .cm-row__meta, .cm-row__desc) { color: var(--control-hover-fg); }
+/* The SELECTED row's text rides the same quiet pair as its fill. Without
+   this the title kept --ink while the fill took --control-hover-bg - ink on
+   ink in void, 1.00:1, MEASURED by verify-forced-colors' hover read case -
+   because the void descendant reset above paints children, not the row's
+   own text nodes' containers. */
+.cm-row--on:not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover :is(.cm-row__title, .cm-row__idx, .cm-row__meta, .cm-row__desc) { color: var(--control-hover-fg); }
 /* The other direction: a meta slot whose contents are ONE string that
    must not break across lines. MEASURED on rpm in WebKit at 390px:
    the `→ ip : port` slot was left wrappable and broke into two rows -
@@ -9371,13 +9397,14 @@ input.cm-slider:disabled {
 	   hold it and the box when it cannot - the column count never moves,
 	   only the cell does. `table-layout: fixed` then divides whatever the
 	   grid got by seven, so nothing inside can push it back out. */
-	/* B2: the grid was 308px inside an 820px panel while the month nav ran
-	   the full width, so the calendar read as a narrow table in a wide box.
-	   It fills the panel now; the floor keeps seven taps when the panel can
-	   hold them, and the tiny-viewport rule below still lets the columns
-	   give below 360px. */
-	width: 100%;
-	min-inline-size: min(calc(var(--tap) * 7), 100%);
+	/* B2 stays a HUGGING grid. Filling the panel was tried and reverted:
+	   `table-layout: fixed` divides whatever the table got by seven, so a
+	   grid stretched to an 820px panel handed every column 113.3px and the
+	   44px day floated inside it - MEASURED, and it broke verify-calendar's
+	   pinned "the day fills a --tap cell" in both styles. The card taking
+	   ITS width from the grid is the invariant; the month bar spans the
+	   card, which is what keeps the wide box from reading as empty. */
+	width: min(calc(var(--tap) * 7), 100%);
 	border-collapse: collapse;
 	table-layout: fixed;
 }

@@ -55,10 +55,18 @@
     - intrinsic keywords are not allowed inside `max()` - so the browser
     dropped the declaration and the floor was gone.
   - B2 a close button keeps the 44px tap floor. B5 a toast is a panel with a
-    shadow. B7 an endpoint may wrap and its path may break.
+    shadow. B7 an endpoint may wrap and its path may break. The calendar grid
+    stays a HUGGING `min(tap*7, 100%)`: filling the panel was tried and
+    reverted, because `table-layout: fixed` divided the stretched table into
+    113.3px columns and the 44px day floated inside (verify-calendar failed
+    in both styles).
   - M4 the table hover, the scroller link hover, the row icon and the
     selected-row hover read the control-hover pair instead of an unscoped ink
-    inversion.
+    inversion. Void's selected-row hover keeps its own ink inversion with a
+    `--bg` inset shadow, distinct from the plain row's hover: the quiet pair
+    is void's ink/bg too, so the two painted the same fill and the selected
+    state was a shadow the same colour as the row (verify-forced-colors'
+    hover flip changed 0 px; master changed 153).
 - `tests/styles/tokens.mjs` and `tests/run.mjs` pin void's hook values (the
   ink inversion for a selection, a meter and a checked control, `--selected-fg`
   = `--bg`, the off track = `--ink-dim`, a field's frame = `--ink-faint`, the
