@@ -105,21 +105,46 @@ function blocksOf(src) {
 	// enough to tell them apart. Every comment is replaced by the SAME number
 	// of characters, so a position in `clean` is the position in `src`.
 	const clean = src.replace(/\/\*[\s\S]*?\*\//g, (c) => '\u0000'.repeat(c.length));
-	const re = /([^{}]+)\{([^{}]*)\}/g;
-	let m;
-	while ((m = re.exec(clean)) !== null) {
-		const selOnly = m[1].split('\u0000').pop().replace(/\s+/g, ' ').trim();
-		// `@media print { ... }` is not a rule; its inner rules are, and the
-		// position of the wrapper is what `print` is classified by.
-		if (selOnly === '' || selOnly.startsWith('@')) continue;
-		const decls = {};
-		const dre = /(--[a-zA-Z0-9-]+)\s*:\s*([^;]+);/g;
-		let d;
-		while ((d = dre.exec(m[2])) !== null) decls[d[1]] = d[2].trim();
-		// A block that declares no token is not a theme block: it is a
-		// grouping selector or an empty rule.
-		if (Object.keys(decls).length === 0) continue;
-		out.push({ sel: selOnly, decls, at: m.index });
+	/* Walk the braces rather than regex-matching rules. A capability block -
+	 * `@media (pointer: fine)` - reuses the theme-independent selector to lower
+	 * a few hooks, and a rule that merely FOLLOWS one is not inside it; only a
+	 * depth walk tells those apart. Without it the override classifies as a
+	 * second independent block and evicts the palette, so every hook check
+	 * reads the override instead of the values. */
+	const stack = []; // { kind: 'media' | 'rule', cond, sel, body, at }
+	let buf = '';
+	for (let i = 0; i < clean.length; i++) {
+		const c = clean[i];
+		if (c === '{') {
+			const head = buf.split('\u0000').pop().replace(/\s+/g, ' ').trim();
+			buf = '';
+			if (head.startsWith('@media')) stack.push({ kind: 'media', cond: head.slice(6).trim() });
+			else stack.push({ kind: 'rule', sel: head, body: '', at: i });
+			continue;
+		}
+		if (c === '}') {
+			const top = stack.pop();
+			if (top && top.kind === 'rule') {
+				const decls = {};
+				const dre = /(--[a-zA-Z0-9-]+)\s*:\s*([^;]+);/g;
+				let d;
+				while ((d = dre.exec(top.body)) !== null) decls[d[1]] = d[2].trim();
+				// A block that declares no token is not a theme block: it is a
+				// grouping selector or an empty rule.
+				if (top.sel !== '' && !top.sel.startsWith('@') && Object.keys(decls).length > 0) {
+					const media = [...stack].reverse().find((s) => s.kind === 'media');
+					out.push({ sel: top.sel, decls, at: top.at, media: media ? media.cond : null });
+				}
+			}
+			buf = '';
+			continue;
+		}
+		// The selector of a rule inside a wrapper arrives in `buf` too: only a
+		// rule's BODY is diverted, so `@media print { :root { … } }` still
+		// yields the inner `:root`.
+		const top = stack[stack.length - 1];
+		if (!top || top.kind !== 'rule') buf += c;
+		else top.body += c;
 	}
 	return out;
 }
@@ -141,6 +166,11 @@ function classify(blocks, mediaPrintAt) {
 	const out = {};
 	for (const b of blocks) {
 		if (b.sel.startsWith('@')) continue;
+		/* A capability block (`@media (pointer: fine)`, `prefers-reduced-
+		 * motion`) is not one of the five: it re-values a few hooks under a
+		 * condition and its selector is deliberately the same as block 1's,
+		 * so reading it as the independent block would evict the palette. */
+		if (b.media && !/^print\b/.test(b.media)) continue;
 		// Only the FIRST selector of a list decides the key: a style's
 		// document block lists its scoped twin after a comma, and reading the
 		// whole list would key the document dark block as scoped. A scoped
@@ -297,7 +327,11 @@ function suiteFor(file, src) {
 			const all = { ...blocks.independent.decls, ...decls };
 			for (const n of VOID_ALIAS) {
 				assert(all[n] !== undefined, `--${n} is an alias in void and is not re-declared here`);
-				assert(resolveHex(all, n) !== null || n === '--font-body',
+				// `transparent` is a colour a hook may legitimately be: iris
+				// paints no start mark, and a mark that is not there is not a
+				// contrast failure. It is a named exception, not a hole.
+				assert(resolveHex(all, n) !== null || n === '--font-body'
+					|| String(all[n]).trim() === 'transparent',
 					`--${n} is ${all[n]}, which does not resolve to a colour inside this block`);
 			}
 			// The aliases the brief names: a ring, a body face and a section
@@ -510,13 +544,20 @@ function suiteFor(file, src) {
 		// not a hook: void paints `none` and iris paints a 1px ring.
 		const DEPTH = ['--shadow-1', '--shadow-card', '--vignette', '--dot-grid', '--scanline',
 			'--control-off-ring'];
+		/* Finding 7: three hooks are per-theme BY DESIGN. A var() alias on the
+		 * style root resolves against the OUTER theme, so a themed island
+		 * would paint the wrong one; each theme block therefore declares its
+		 * own. They are named here so the stray-hook check below reads them as
+		 * the exception they are, not as a hook that wandered in. */
+		const PER_THEME = ['--check-fill', '--nav-active-mark', '--nav-active-bg'];
 		const COLOURISH = (v) => isHex(v) || rgbaOf(v) !== null;
 		const independent = blocks.independent;
 		assert(independent, 'no theme-independent block: a palette with no scale of its own is five copies of one list');
 		const themeNames = Object.keys(blocks).filter((k) => THEME.test(k));
 		for (const k of themeNames) {
 			const strays = Object.keys(blocks[k].decls)
-				.filter((n) => !COLOURISH(blocks[k].decls[n]) && !DEPTH.includes(n));
+				.filter((n) => !COLOURISH(blocks[k].decls[n]) && !DEPTH.includes(n)
+					&& !PER_THEME.includes(n));
 			assert(strays.length === 0,
 				`the ${k} block declares ${strays.join(', ')}: a non-colour that is not a depth token is a hook that belongs in the theme-independent block`);
 		}
@@ -731,8 +772,14 @@ check('the void-in-iris block re-declares exactly iris block 1, at void values',
 	assert(voidRoot, 'tokens.css has no bare :root block to compare values against');
 	const irisNames = IRIS_HOOKS;
 	const voidNames = Object.keys(voidBlocks.independent.decls);
+	/* Finding 7 moved three hooks OUT of iris block 1 and into each theme
+	 * block, because a var() alias on the style root resolves against the
+	 * outer theme. The void block still declares them - it has no second
+	 * theme to resolve against - so they are expected on the void side and
+	 * must not read as dead weight. */
+	const PER_THEME = ['--check-fill', '--nav-active-mark', '--nav-active-bg'];
 	const missing = irisNames.filter((n) => !voidNames.includes(n));
-	const extra = voidNames.filter((n) => !irisNames.includes(n));
+	const extra = voidNames.filter((n) => !irisNames.includes(n) && !PER_THEME.includes(n));
 	assert(missing.length === 0,
 		`the void block does not re-declare iris block 1 name(s): ${missing.join(', ')} - a void subtree inside an iris page would inherit iris's shape`);
 	assert(extra.length === 0,
@@ -828,8 +875,6 @@ check('void pins every hook a second LOOK re-values, in all four blocks', () => 
 			`${k}: --nav-active-bg is ${d['--nav-active-bg']}, expected transparent`);
 		assert(d['--nav-active-mark'] === 'var(--ink)',
 			`${k}: --nav-active-mark is ${d['--nav-active-mark']}, expected var(--ink)`);
-		assert(d['--nav-active-weight'] === '700',
-			`${k}: --nav-active-weight is ${d['--nav-active-weight']}, expected 700`);
 		// The bell badge's text is this block's --panel LITERAL.
 		assert(d['--count-fg'] === d['--panel'],
 			`${k}: --count-fg is ${d['--count-fg']}, but --panel is ${d['--panel']}`);
@@ -844,6 +889,10 @@ check('void pins every hook a second LOOK re-values, in all four blocks', () => 
 		['--rail-nav-row-h', 'var(--tap)'],
 		['--slider-thumb-w', '10px'],
 		['--tracking-wide', '0.12em'],
+		// Finding 10: the current nav item's weight is void's 700, and it is
+		// theme-independent in void - it sits in the void block, not in the
+		// four theme blocks, so this is where it is pinned.
+		['--nav-active-weight', '700'],
 	]) {
 		assert(r[n] === want, `:root ${n} is ${r[n]}, expected ${want}`);
 	}
