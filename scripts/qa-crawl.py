@@ -4,9 +4,11 @@
 Usage:
   python3 scripts/qa-crawl.py [BASE_URL] [--out PATH] [--engines chromium,webkit]
   [--viewports 1440x900,768x1024,390x844] [--themes dark,light]
-  [--screenshots-dir DIR] [--screenshots-only]
+  [--screenshots-dir DIR] [--screenshots-only] [--style NAME]
 
 Defaults: base URL https://ui.mrx.sh, all engines/viewports/themes.
+--style NAME appends `?cm-style=NAME` to every URL, so the run measures that
+style (e.g. `--style iris`); omitted, the pages keep the showcase default.
 Writes a JSON report to --out (default /tmp/oem-ui-qa-report.json).
 """
 import argparse
@@ -426,6 +428,8 @@ def main():
     ap.add_argument("--themes", default="dark,light")
     ap.add_argument("--screenshots-dir", default=None)
     ap.add_argument("--screenshots-only", action="store_true")
+    ap.add_argument("--style", default=None,
+                    help="write ?cm-style=NAME on every page (e.g. iris)")
     args = ap.parse_args()
 
     base = args.base.rstrip("/")
@@ -445,6 +449,8 @@ def main():
                     page = context.new_page()
                     for path, fam in PAGES:
                         url = base + path
+                        if args.style:
+                            url += ("&" if "?" in url else "?") + "cm-style=" + args.style
                         print(f"[{engine} {viewport} {theme}] {url}", file=sys.stderr, flush=True)
                         try:
                             r = run_one(page, url, engine, viewport, theme, args.screenshots_dir, args.screenshots_only)
