@@ -4,8 +4,11 @@
 - **iris: the shared-CSS reasons it read as "void recoloured".** All of them
   are in the layers both styles load, and void's computed values are pinned:
   `tests/dump-computed.py` diffs a void build against `origin/master`'s, in
-  both themes at 390 and 1280, and the only remaining differences are H1's
-  dialog geometry and the B items' geometry.
+  both themes at 390 and 1280, and the differences it reports are the B
+  items' geometry, H1's dialog geometry, and the knock-on heights of both.
+  The full diff is written out unfiltered - the dump no longer caps a page's
+  diff at 400 lines - and every line is classified in the commit that
+  reports it.
   - a dialog or a bottom-sheet drawer is no longer pinned to the top of its
     section. `.cm-section--pad > *` zeroed the block margin of every child and
     so out-ran `.cm-dialog { margin: auto }`; the rule is now
@@ -35,19 +38,32 @@
     `--control-checked` (a checked box or radio, the switch's on track),
     `--control-off` / `--control-off-line` / `--control-off-ring` (the
     switch's off track, its knob border and its ring), `--check-fill` (void's
-    ink-dim), `--count-fg` (void's `--panel`), `--control-border` (void's
-    `--ink-faint`), `--field-font` (void's 16px iOS-zoom floor),
-    `--rail-row-h` / `--rail-nav-row-h` (void's 24px and 44px),
-    `--nav-active-bg` / `--nav-active-mark` / `--nav-active-weight`. Void's
-    values are what it already painted.
+    ink-dim), `--count-fg` (void's `--panel`, iris's white, graded at 4.5:1
+    because the iris indigo fill left the old `--panel` text at 3.11:1),
+    `--control-border` (void's `--ink-faint`), `--field-font` (void's 16px
+    iOS-zoom floor), `--rail-row-h` / `--rail-nav-row-h` (void's 24px and
+    44px), `--nav-active-bg` / `--nav-active-mark` / `--nav-active-weight`.
+    Void's values are what it already painted.
+  - `--check-fill`, `--nav-active-mark` and `--nav-active-bg` are declared in
+    each THEME block, not aliased on the style root: a `var()` alias there
+    resolves against the outer theme, so a themed island - the showcase has a
+    `data-cm-theme="light"` one - would paint the outer theme's value.
+    `--sidebar-accent` keeps master's iris `#1c1c21` / `#f4f4f5`; it had been
+    set to void's `#222222` / `#ececec` at all five sites.
   - `--tracking-wide: 0` in iris: fourteen rules write
     `letter-spacing: var(--tracking-wide)` directly, and void's `0.12em` left
     table, calendar, chart and message-list labels at 1.44px under a
     sentence-case style. Void keeps `0.12em`, restated in its own block.
   - L1 the slider thumb is 14px and round in iris, 10px and square in void.
   - L2 the byline's separator is not pulled back under iris's UI face.
-  - L3/L5 a fine pointer gets iris's 14px control type; a coarse pointer keeps
-    void's 16px floor, which is what stops iOS zooming a focused field.
+  - L3/L5 a fine pointer gets iris's 14px control type and a 32px rail row; a
+    coarse pointer keeps void's 16px floor and 44px rail row, which is what
+    stops iOS zooming a focused field. The overrides live in
+    `iris.tokens.css` under `@media (pointer: fine)` with block 1's own
+    selectors: in `iris.css` they were `:where()`-prefixed and lost on the
+    same element, so the fine path did nothing. `tests/verify-iris-pointer.py`
+    measures all four cases in Chromium, which is the only engine here that
+    will report a pointer capability.
   - L4 the field, the search field and the code field read `--font-ui`, which
     is the mono face in void.
   - B1 `.cm-spec__label` keeps a 6.5rem floor and never breaks mid-token. The
@@ -55,11 +71,13 @@
     - intrinsic keywords are not allowed inside `max()` - so the browser
     dropped the declaration and the floor was gone.
   - B2 a close button keeps the 44px tap floor. B5 a toast is a panel with a
-    shadow. B7 an endpoint may wrap and its path may break. The calendar grid
-    stays a HUGGING `min(tap*7, 100%)`: filling the panel was tried and
-    reverted, because `table-layout: fixed` divided the stretched table into
-    113.3px columns and the 44px day floated inside (verify-calendar failed
-    in both styles).
+    shadow, and its close sits at the END of the row. B7 an endpoint may wrap
+    and its path may break. The calendar grid stays a HUGGING
+    `min(tap*7, 100%)` - filling the panel was tried and reverted, because
+    `table-layout: fixed` divided the stretched table into 113.3px columns and
+    the 44px day floated inside (verify-calendar failed in both styles) - and
+    it is CENTRED in its card with `margin-inline: auto`, so a wide panel no
+    longer leaves it stranded at the start.
   - M4 the table hover, the scroller link hover, the row icon and the
     selected-row hover read the control-hover pair instead of an unscoped ink
     inversion. Void's selected-row hover keeps its own ink inversion with a
@@ -77,7 +95,13 @@
   per-theme hook is read by no component.
 - `tests/verify-iris-shared.py` measures both styles in both themes at 390 and
   1440 with a real `page.hover()`, and covers H1, M1, M2, M3, M4, M5, L1-L5,
-  B1, B2, B5 and B7.
+  B1, B2, B5 and B7. It hovers a real table row and reads a real child's
+  colour, and it asks the engine whether a `:where()` gate after a
+  pseudo-element is a valid selector.
+- A void subtree inside an iris page must carry `data-cm-theme` (or
+  `data-cm-style="void"`) of its own. The palette a subtree resolves is the
+  one its nearest themed ancestor declares, so a void subtree with no theme
+  attribute inherits iris's colours; tokens alone cannot change that.
 
 ### Added
 - `<Head stylesDir="/cli-mono">` — the URL prefix the three iris stylesheets

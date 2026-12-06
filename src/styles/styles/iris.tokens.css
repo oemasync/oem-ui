@@ -231,7 +231,7 @@
 	--nav-active-mark: transparent;
 	--check-fill: var(--control-checked);
 	--control-off-line: #a1a1aa;
-		--control-off-ring: inset 0 0 0 1px var(--control-off-line);
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
 	   same ramp void uses rather than the iris ink. A style that declares
