@@ -40,19 +40,18 @@
 	/* L3 and L5: the COARSE-POINTER values, which are void's. A pointer
 	   capability is not something a token block can read, so the default
 	   here is the finger floor and the 16px field that stops iOS zooming
-	   on focus; the `(pointer: fine)` block at the END of this file lowers
-	   both. Restating void's values rather than omitting them is what
-	   keeps a coarse-pointer iris page identical to void. */
+	   on focus; the `@media (pointer: fine)` block immediately BELOW this
+	   one lowers both. Restating void's values rather than omitting them
+	   is what keeps a coarse-pointer iris page identical to void. */
 	--rail-row-h: 1.5rem;
 	--rail-nav-row-h: var(--tap);
 	--field-font: max(var(--min-font), 1rem);
-	/* L3: the current nav item is a soft fill with no start border. */
-	--nav-active-bg: var(--sidebar-accent);
-	--nav-active-mark: transparent;
+	/* L3: the current nav item is a soft fill with no start border, and
+	   M3: a checked box is the indigo, filled. Both are declared in each
+	   theme block below rather than aliased here - a var() alias on the
+	   style root resolves against the OUTER theme, so a themed island
+	   would paint the wrong one (finding 7). */
 	--nav-active-weight: 500;
-	/* M3: a checked box is the indigo, filled. */
-	--check-fill: var(--control-checked);
-
 
 	/* ---- type ----
 	 * One face for the chrome (`--font-ui`) and the body, mono kept for code.
@@ -96,6 +95,29 @@
 	--measure-narrow: 32ch;
 	--measure-title: 40ch;
 	--cm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* L3 and L5, the FINE-POINTER half.
+ *
+ * This has to carry block 1's own selectors. A `:where([data-cm-style='iris'])`
+ * prefix adds no specificity, so it loses on the same element to block 1 above
+ * and the override is dead - which is exactly what happened while this lived in
+ * iris.css: iris fields were 16px on every pointer while the CHANGELOG claimed
+ * 14px under a fine pointer. `:root[data-cm-style='iris'], [data-cm-style='iris']`
+ * is (0,2,0) and ties block 1, and this block is later in source order, so it
+ * wins.
+ *
+ * The rail rows shorten to 2rem (32px) here; a coarse pointer keeps void's
+ * 1.5rem flat row and 44px rail row from block 1, so a phone is untouched. */
+@media (pointer: fine) {
+	:root[data-cm-style='iris'],
+	[data-cm-style='iris'] {
+		/* L5: 14px is iris's --text, and it is above the 12px iOS floor. */
+		--field-font: var(--text);
+		/* L3: both rail rows, shortened together. */
+		--rail-row-h: 2rem;
+		--rail-nav-row-h: 2rem;
+	}
 }
 
 /* ---- dark ----
@@ -162,8 +184,9 @@
 	--sidebar-foreground: #a1a1aa;
 	--sidebar-primary: #6366f1;
 	--sidebar-primary-foreground: #ffffff;
-	/* Not re-valued: the sidebar sublink hover is void's in both styles. */
-	--sidebar-accent: #222222;
+	/* Finding 5: iris's own sublink hover, master's values. It had been
+	   set to void's #222222, which is a rebrand of the iris sidebar. */
+	--sidebar-accent: #1c1c21;
 	--sidebar-accent-foreground: #fafafa;
 	--sidebar-border: #232328;
 	--sidebar-ring: #818cf8;
@@ -185,6 +208,8 @@
 	   pair grades as text and not only as a fill. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
+	/* M3: the bell badge's text is white on the indigo. */
+	--count-fg: #ffffff;
 	/* M3: the current step marker's text is white on the indigo. */
 	--step-current-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
@@ -201,8 +226,12 @@
 	/* L5: the field's frame. #71717a is 4.04:1 on the dark bg-2 and
 	   4.12:1 on the dark bg, both over the 3:1 a boundary owes. */
 	--control-border: #71717a;
+	/* L3 and M3: this theme's own. */
+	--nav-active-bg: var(--sidebar-accent);
+	--nav-active-mark: transparent;
+	--check-fill: var(--control-checked);
 	--control-off-line: #a1a1aa;
-	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
+		--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 	/* ---- on-scrim ----
 	   The artwork overlay's wash is dark in BOTH themes, so these are the
 	   same ramp void uses rather than the iris ink. A style that declares
@@ -294,7 +323,7 @@
 	--sidebar-foreground: #27272a;
 	--sidebar-primary: #4f46e5;
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #ececec;
+	--sidebar-accent: #f4f4f5;
 	--sidebar-accent-foreground: #09090b;
 	--sidebar-border: #e4e4e7;
 	--sidebar-ring: #4f46e5;
@@ -310,6 +339,8 @@
 	   theme spends hue, and white on #4f46e5 clears AA. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
+	/* M3: the bell badge's text is white on the indigo. */
+	--count-fg: #ffffff;
 	/* M3: the current step marker's text is white on the indigo. */
 	--step-current-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
@@ -322,6 +353,10 @@
 	--control-off: #f1f1f3;
 	/* L5: #71717a is 4.83:1 on the light bg-2 and 4.63:1 on the bg. */
 	--control-border: #71717a;
+	/* L3 and M3: this theme's own. */
+	--nav-active-bg: var(--sidebar-accent);
+	--nav-active-mark: transparent;
+	--check-fill: var(--control-checked);
 	--control-off-line: #71717a;
 	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 
@@ -415,8 +450,8 @@
 	--sidebar-foreground: #a1a1aa;
 	--sidebar-primary: #6366f1;
 	--sidebar-primary-foreground: #ffffff;
-	/* Not re-valued: the sidebar sublink hover is void's in both styles. */
-	--sidebar-accent: #222222;
+	/* Finding 5: iris's own sublink hover, master's values. */
+	--sidebar-accent: #1c1c21;
 	--sidebar-accent-foreground: #fafafa;
 	--sidebar-border: #232328;
 	--sidebar-ring: #818cf8;
@@ -432,6 +467,8 @@
 	   pair grades as text and not only as a fill. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
+	/* M3: the bell badge's text is white on the indigo. */
+	--count-fg: #ffffff;
 	/* M3: the current step marker's text is white on the indigo. */
 	--step-current-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
@@ -448,6 +485,10 @@
 	/* L5: the field's frame. #71717a is 4.04:1 on the dark bg-2 and
 	   4.12:1 on the dark bg, both over the 3:1 a boundary owes. */
 	--control-border: #71717a;
+	/* L3 and M3: this theme's own. */
+	--nav-active-bg: var(--sidebar-accent);
+	--nav-active-mark: transparent;
+	--check-fill: var(--control-checked);
 	--control-off-line: #a1a1aa;
 	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 	/* ---- on-scrim ----
@@ -531,7 +572,7 @@
 	--sidebar-foreground: #27272a;
 	--sidebar-primary: #4f46e5;
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #ececec;
+	--sidebar-accent: #f4f4f5;
 	--sidebar-accent-foreground: #09090b;
 	--sidebar-border: #e4e4e7;
 	--sidebar-ring: #4f46e5;
@@ -547,6 +588,8 @@
 	   theme spends hue, and white on #4f46e5 clears AA. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
+	/* M3: the bell badge's text is white on the indigo. */
+	--count-fg: #ffffff;
 	/* M3: the current step marker's text is white on the indigo. */
 	--step-current-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
@@ -559,6 +602,10 @@
 	--control-off: #f1f1f3;
 	/* L5: #71717a is 4.83:1 on the light bg-2 and 4.63:1 on the bg. */
 	--control-border: #71717a;
+	/* L3 and M3: this theme's own. */
+	--nav-active-bg: var(--sidebar-accent);
+	--nav-active-mark: transparent;
+	--check-fill: var(--control-checked);
 	--control-off-line: #71717a;
 	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 	/* ---- on-scrim ----
@@ -654,7 +701,7 @@
 		--sidebar-foreground: #27272a;
 		--sidebar-primary: #4f46e5;
 		--sidebar-primary-foreground: #ffffff;
-		--sidebar-accent: #ececec;
+		--sidebar-accent: #f4f4f5;
 		--sidebar-accent-foreground: #09090b;
 		--sidebar-border: #e4e4e7;
 		--sidebar-ring: #4f46e5;
@@ -668,12 +715,18 @@
 		--control-hover-fg: #09090b;
 		--selected-bg: #4f46e5;
 		--selected-fg: #ffffff;
+		/* M3: the bell badge's text is white on the indigo. */
+		--count-fg: #ffffff;
 		/* M3: the current step marker's text is white on the indigo. */
 		--step-current-fg: #ffffff;
 		--meter-fill: #4f46e5;
 		--control-checked: #4f46e5;
 		--control-off: #f1f1f3;
 		--control-border: #71717a;
+		/* L3 and M3: this theme's own. */
+		--nav-active-bg: var(--sidebar-accent);
+		--nav-active-mark: transparent;
+		--check-fill: var(--control-checked);
 		--control-off-line: #71717a;
 	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
 			/* ---- on-scrim ----

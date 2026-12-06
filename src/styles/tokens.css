@@ -469,6 +469,12 @@
 	   tracking. Both live here so the scale is retuned in one place. */
 	--tracking-tight: -0.04em;
 	--tracking-wide: 0.12em;
+	--tracking-snug: -0.02em;
+/* ---- control and rail geometry --------------------------------
+	   Sizes and per-theme hooks that are NOT type tracking. They sat
+	   inside the tracking group while the slice grew; the group is
+	   single-purpose again so a retune of the type scale does not
+	   scroll past a rail height. */
 	/* L1: the slider thumb's width. A token because it was a literal 10px
 	   in components.css - a rule-1 violation in both styles. */
 	--slider-thumb-w: 10px;
@@ -482,24 +488,16 @@
 	   iris shortens it under a fine pointer. A second hook because the
 	   two rows were never the same height and must not become so. */
 	--rail-nav-row-h: var(--tap);
-	/* L3: the CURRENT nav item's three signals. Void marks it with weight
-	   and an ink start border and paints no fill; iris paints its sidebar
-	   accent and drops the border. Hooks, because the state has to be
-	   repaintable in forced colors and a style-gated rule in components.css
-	   would be a second source of truth for it. */
-	--nav-active-bg: transparent;
-	--nav-active-mark: var(--ink);
+	/* L3: the current nav item's weight. The two COLOUR hooks that go
+	   with it (--nav-active-bg, --nav-active-mark) are declared per
+	   theme block below, not aliased here: a var() alias resolves on
+	   :root, so a themed island would inherit the outer theme's ink
+	   (finding 7). */
 	--nav-active-weight: 700;
-	/* M3: a CHECKED box's fill. Void's is the ink-dim it always was - a
-	   mid grey, not the ink inversion - so the hook is separate from
-	   --control-checked, whose void value is --ink. */
-	--check-fill: var(--ink-dim);
-	/* M3: the bell's unread count is a filled badge whose text was
-	   --panel. Void must keep that exact value, so the hook's void value
-	   is --panel; iris spends the selection foreground. */
 	/* L5: a form control's type size and frame. Void keeps the 16px iOS-zoom
 	   floor and the faint frame; iris drops the type under a fine pointer
-	   and quiets the frame to a zinc that still clears 3:1. */
+	   and quiets the frame to a zinc that still clears 3:1. The colour
+	   hooks that go with them are per theme block below (finding 7). */
 	--field-font: max(var(--min-font), 1rem);
 	--control-border: var(--ink-faint);
 	/* M4: the off switch's ring, a per-theme depth token. Void paints
@@ -510,7 +508,6 @@
 	   white on its indigo. A separate hook because --selected-fg is
 	   void's --bg (#0a0a0a), which is NOT what void painted here. */
 	--step-current-fg: var(--bg-2);
-	--tracking-snug: -0.02em;
 	/* ---- display head (fluid, page-title scale) --------------------
 	   W02 applies this to page-title h1 elements; the token is defined
 	   here so the scale is retuned in one place. Eyebrow labels use
@@ -687,6 +684,8 @@
 	--bg-2: #101010;
 	--bg-3: #161616;
 	--panel: #111111;
+	/* M3: the bell badge's text, this block's --panel literal. */
+	--count-fg: #111111;
 	/* A surface NESTED inside a panel. It needed its own step: a tile
 	   inside a panel was painted `--bg-2` (#101010) on a `--panel`
 	   (#111111) - MEASURED contrast ratio 1.008, which is one 255th of
@@ -832,6 +831,11 @@
 	--control-off-line: #9c9c9c;
 	--control-off-ring: none;
 	--control-border: var(--ink-faint);
+	/* L3: the current item's fill and start mark, this theme's own. */
+	--nav-active-bg: transparent;
+	--nav-active-mark: var(--ink);
+	/* M3: a checked box's fill, this theme's ink-dim. */
+	--check-fill: var(--ink-dim);
 
 	/* terminal vignette */
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
@@ -848,6 +852,8 @@
 	--bg-2: #ffffff;
 	--bg-3: #f0f0f0;
 	--panel: #f5f5f5;
+	/* M3: the bell badge's text, this block's --panel literal. */
+	--count-fg: #f5f5f5;
 	/* The same logic inverts in a light UI: a nested surface is
 	   RECESSED, so it is darker than the panel that holds it. */
 	--panel-nested: #ececec;
@@ -959,6 +965,11 @@
 	--control-off-line: #4a4a4a;
 	--control-off-ring: none;
 	--control-border: var(--ink-faint);
+	/* L3: the current item's fill and start mark, this theme's own. */
+	--nav-active-bg: transparent;
+	--nav-active-mark: var(--ink);
+	/* M3: a checked box's fill, this theme's ink-dim. */
+	--check-fill: var(--ink-dim);
 
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
@@ -994,11 +1005,11 @@
    the attribute is what says which look a subtree is. The selectors are
    added to the lists rather than written again, so the two spellings
    cannot drift - a value changed here is changed for both. */
-/* Dark is the default, exactly as master had it: a page that declares no
-   data-theme (a consumer mid-hydration, a dump that sets only the style)
-   still has a --panel to read - so :root leads the DOCUMENT default above.
-   The scoped block below stays attribute-first, as master has it, so a
-   block's first selector is what says which kind of block it is. */
+/* The scoped block stays attribute-first, exactly as master has it: a
+   block's FIRST selector is what tells the palette parsers which kind of
+   block it is, and the document dark default above is the one that leads
+   with :root. (980c6ce briefly added :root here and d7876a6 removed it;
+   the net change is zero, so no comment is owed to it.) */
 [data-cm-theme='dark'],
 [data-cm-style='void'][data-cm-theme='dark'] {
 	color-scheme: dark;
@@ -1006,6 +1017,8 @@
 	--bg-2: #101010;
 	--bg-3: #161616;
 	--panel: #111111;
+	/* M3: the bell badge's text, this block's --panel literal. */
+	--count-fg: #111111;
 	/* A surface NESTED inside a panel. It needed its own step: a tile
 	   inside a panel was painted `--bg-2` (#101010) on a `--panel`
 	   (#111111) - MEASURED contrast ratio 1.008, which is one 255th of
@@ -1109,6 +1122,11 @@
 	--control-off-line: #9c9c9c;
 	--control-off-ring: none;
 	--control-border: var(--ink-faint);
+	/* L3: the current item's fill and start mark, this theme's own. */
+	--nav-active-bg: transparent;
+	--nav-active-mark: var(--ink);
+	/* M3: a checked box's fill, this theme's ink-dim. */
+	--check-fill: var(--ink-dim);
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
 
 	/* ---- texture + rule tokens (dark) ---- */
@@ -1143,6 +1161,8 @@
 	--bg-2: #ffffff;
 	--bg-3: #f0f0f0;
 	--panel: #f5f5f5;
+	/* M3: the bell badge's text, this block's --panel literal. */
+	--count-fg: #f5f5f5;
 	/* The same logic inverts in a light UI: a nested surface is
 	   RECESSED, so it is darker than the panel that holds it. */
 	--panel-nested: #ececec;
@@ -1229,6 +1249,11 @@
 	--control-off-line: #4a4a4a;
 	--control-off-ring: none;
 	--control-border: var(--ink-faint);
+	/* L3: the current item's fill and start mark, this theme's own. */
+	--nav-active-bg: transparent;
+	--nav-active-mark: var(--ink);
+	/* M3: a checked box's fill, this theme's ink-dim. */
+	--check-fill: var(--ink-dim);
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
 	/* ---- texture + rule tokens (light) ---- */
@@ -1280,6 +1305,8 @@
 		--bg-2: #ffffff;
 		--bg-3: #f0f0f0;
 		--panel: #f5f5f5;
+		/* M3: the bell badge's text, this block's --panel literal. */
+		--count-fg: #f5f5f5;
 		--panel-nested: #ececec;
 		--surface-raised: #ffffff;
 		--line: #d6d6d6;
@@ -1318,6 +1345,8 @@
 		--control-off-line: #4a4a4a;
 		--control-off-ring: none;
 		--control-border: var(--ink-faint);
+		/* M3: a checked box's fill, this theme's ink-dim. */
+		--check-fill: var(--ink-dim);
 		/* Declared because this block paints surfaces, and a block that
 		   paints surfaces defines its scrim; the light value keeps the
 		   two-theme set at two. A scrim never paints on paper - its

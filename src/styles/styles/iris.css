@@ -139,21 +139,6 @@
    pulling it back at all. */
 :where([data-cm-style='iris']) .cm-byline > :not(:first-child)::before { margin-inline-start: 0; }
 
-/* ---------- L3 and L5: a fine pointer only ---------- */
-/* The rail rows need no gate: iris's fine values (1.5rem flat, 2.75rem
-   rail) ARE void's, so block 1 of iris.tokens.css already carries them for
-   every pointer. The one thing a coarse pointer must not inherit is iris's
-   14px control type - iOS zooms a focused field below 16px - so this block
-   lowers --field-font and nothing else, and a literal is not needed to do
-   it. */
-@media (pointer: fine) {
-	:where([data-cm-style='iris']) {
-		--field-font: var(--text);
-	}
-}
-
-
-
 /* ---------- M2: a joined group is ONE control ---------- */
 /* components.css collapses the neighbouring borders and leaves every member
    with its own radius, which in iris draws a row of separate pills with
@@ -161,16 +146,19 @@
    ones square off, and the group reads as one control again. Logical
    corner properties only, so the group is the same in both directions.
 
-   The input group is here for the same reason: `.cm-input-group` rounds the
-   addon on all four corners, so the addon and the field both round at the
-   seam and the join reads as two controls. */
-:where([data-cm-style='iris']) :is(.cm-btn-group--joined, .cm-input-group) > :not(:first-child) { border-radius: 0; }
-:where([data-cm-style='iris']) :is(.cm-btn-group--joined, .cm-input-group) > :not(:last-child) { border-radius: 0; }
-:where([data-cm-style='iris']) :is(.cm-btn-group--joined, .cm-input-group) > :first-child {
+   The input group is handled in components.css, not here - see the note
+   below the button rules. */
+/* The input-group half of M2 is NOT here: base.css's field rule is (0,5,1)
+   and a `:where()` rule is (0,2,0), so it could never win. components.css
+   carries seam rules at (0,6,1) for `.cm-input-group` instead; this file
+   keeps the button group, whose members no base rule outranks. */
+:where([data-cm-style='iris']) .cm-btn-group--joined > :not(:first-child) { border-radius: 0; }
+:where([data-cm-style='iris']) .cm-btn-group--joined > :not(:last-child) { border-radius: 0; }
+:where([data-cm-style='iris']) .cm-btn-group--joined > :first-child {
 	border-start-start-radius: var(--radius);
 	border-end-start-radius: var(--radius);
 }
-:where([data-cm-style='iris']) :is(.cm-btn-group--joined, .cm-input-group) > :last-child {
+:where([data-cm-style='iris']) .cm-btn-group--joined > :last-child {
 	border-start-end-radius: var(--radius);
 	border-end-end-radius: var(--radius);
 }

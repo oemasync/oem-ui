@@ -769,8 +769,9 @@
 	min-inline-size: 6.5rem;
 	max-inline-size: 100%;
 	white-space: nowrap;
-	overflow-wrap: normal;
-	text-overflow: clip;
+	/* B1: `overflow-wrap` and `text-overflow` are no-ops under `nowrap` -
+	   there is no break to wrap and no clip to draw - so they are gone.
+	   Dropping overflow-wrap also halves the B1 noise in the void dump. */
 }
 .cm-spec__sample { flex: 1; min-width: 0; line-height: 1.1; }
 .cm-spec__sample--display { line-height: var(--leading-display); }
@@ -1337,7 +1338,7 @@ button.cm-row--on:hover {
    as the row and removing it changes no pixel. `:where()` adds no
    specificity, so the rule ties the quiet pair and source order - this is
    later - decides. */
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover {
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):hover {
 	background: var(--ink);
 	color: var(--bg);
 	box-shadow: inset 3px 0 0 var(--bg);
@@ -1356,11 +1357,11 @@ button.cm-row--on:hover {
    leaving void's hovered selected row transparent with ink text: 1.00:1,
    MEASURED by verify-forced-colors' read case. The reset is for
    descendants; the row's own paint is the fill rule's above. */
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover *,
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover::before,
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover::after,
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover *::before,
-:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style='iris'] *), [data-cm-style='void'] *:not([data-cm-style='iris'] *)):hover *::after {
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):hover *,
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):hover::before,
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):hover::after,
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):hover *::before,
+:is(.cm-row--on, button.cm-row--on):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *):hover *::after {
 	background-color: transparent;
 	color: var(--bg);
 	border-color: currentColor;
@@ -3140,10 +3141,10 @@ button.cm-row--on:hover {
    row tint instead. */
 .cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
 .cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td::before:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td::after:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *::before:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
-.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *::after:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *) {
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *)::before,
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *)::after,
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *)::before,
+.cm-table tbody tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover td *:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *)::after {
 	background-color: transparent;
 	color: var(--bg);
 	border-color: currentColor;
@@ -7226,11 +7227,12 @@ button.cm-link:focus-visible {
 	min-inline-size: 1.1rem;
 	padding: 0 var(--space-1);
 	background: var(--selected-bg);
-	/* M3: the count's text stays --panel, exactly as master had it - a
-	   hook whose void value is --panel bought nothing and the dump could
-	   not reproduce it. Iris spends the selection foreground instead, in
-	   iris.css, where the delta belongs. */
-	color: var(--panel);
+	/* M3: the count's text is --count-fg, a per-theme literal - void's
+	   --panel, iris's white. It was --panel here, which in iris is the
+	   near-black panel on the indigo fill: 3.11:1, under the 4.5:1 that
+	   small text needs. The hook is declared in each theme block so a
+	   themed island reads its OWN theme's value. */
+	color: var(--count-fg);
 	border-radius: var(--radius-sm);
 	font-size: max(var(--min-font), var(--text-xs));
 	font-weight: 600;
@@ -8401,8 +8403,35 @@ input.cm-slider:disabled {
 	position: relative;
 	z-index: var(--z-raised);
 }
+/* M2: a joined input group is ONE control.
+   The seam rules that collapse the inner corners have to OUTRANK the base
+   field rule (base.css: `input:not([type='checkbox'])…` is (0,5,1) and sets
+   `border-radius: var(--radius-sm)`). A `:where()`-prefixed rule in iris.css
+   is (0,2,0) and lost, so an `<input>` member of `.cm-input-group` kept all
+   four corners rounded in iris and the join read as two controls. These
+   carry the base rule's own shape at (0,6,1) and, loading after base.css,
+   win on source order. Token-driven: the radius is the style's --radius. */
+.cm-input-group > :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input):not(.cm-inline__input):not(:first-child) {
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+}
+.cm-input-group > :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input):not(.cm-inline__input):not(:last-child) {
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+}
+.cm-input-group > :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input):not(.cm-inline__input):first-child {
+	border-start-start-radius: var(--radius-sm);
+	border-end-start-radius: var(--radius-sm);
+}
+.cm-input-group > :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input):not(.cm-inline__input):last-child {
+	border-start-end-radius: var(--radius-sm);
+	border-end-end-radius: var(--radius-sm);
+}
 .cm-input-group--framed > * {
-	border-color: var(--ink-faint);
+	/* M2: the framed addon and the field share ONE frame. This was
+	   --ink-faint while the field's frame is --control-border, so in
+	   iris the two halves of the join differed again. */
+	border-color: var(--control-border);
 }
 
 /* ============ shadcn-parity: OTP input + command palette ============ */
@@ -8632,8 +8661,6 @@ input.cm-slider:disabled {
 	font-size: var(--text-sm);
 	font-variant-numeric: tabular-nums;
 }
-/* M3: the current step is the SELECTION pair, so iris can spend its
-   indigo here without the rule naming a hue. */
 .cm-step__label { font-size: var(--text-sm); color: var(--ink-dim); }
 .cm-step.is-done .cm-step__marker { border-color: var(--ink); color: var(--ink); }
 .cm-step.is-done .cm-step__label { color: var(--ink); }
@@ -9342,7 +9369,12 @@ input.cm-slider:disabled {
 	   inside it. The card takes ITS width from the grid instead. */
 	width: max-content;
 	max-width: 100%;
-	margin: 0;
+	/* B2: the grid hugs its --tap pitch, so in a card drawn WIDER than
+	   the grid it used to sit stranded against the start edge with the
+	   empty space all on one side. Centring it splits the slack both
+	   ways and the card reads as a card again. The pitch is untouched -
+	   verify-calendar still measures 44px cells. */
+	margin-inline: auto;
 	padding: var(--space-3);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-lg);
@@ -14224,10 +14256,10 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 .cm-table__tr:last-child .cm-table__td { border-bottom: none; }
 .cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
 .cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td::before:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td::after:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *::before:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *),
-.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *::after:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *) {
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *)::before,
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *)::after,
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *)::before,
+.cm-table__tr:not([aria-selected='true']):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover .cm-table__td *:where(:not([data-cm-style]:not([data-cm-style='void']) *), [data-cm-style]:not([data-cm-style='void']) [data-cm-style='void'] *)::after {
 	background-color: transparent;
 	color: var(--bg);
 	border-color: currentColor;
