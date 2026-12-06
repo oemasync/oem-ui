@@ -1356,9 +1356,6 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 					the one above rather than merely similar. This specimen mirrors it with
 					one deliberate difference: <code>LICENSE</code> carries no <code>href</code>,
 					proving a leaf with none still renders as a real link rather than a dead span.
-					The other leaves carry none either &mdash; a demo file name has nowhere real
-					to go, and the wrapper's documented fallback (<code>href="#"</code>) is the
-					inert row, not a link to a section that does not exist.
 				</p>
 				<Tree
 					label="repository (wrapper)"
@@ -1371,14 +1368,14 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 									label: 'src/',
 									open: true,
 									children: [
-										{ label: 'tokens.css' },
-										{ label: 'components.css' },
-										],
-										},
-										{
-										label: 'tests/',
-										children: [{ label: 'run.mjs' }],
-										},
+										{ label: 'tokens.css', href: sectionHref('lists') },
+										{ label: 'components.css', href: sectionHref('lists') },
+									],
+								},
+								{
+									label: 'tests/',
+									children: [{ label: 'run.mjs', href: sectionHref('lists') }],
+								},
 								{ label: 'LICENSE' },
 							],
 						},
