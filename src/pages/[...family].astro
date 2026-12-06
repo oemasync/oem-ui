@@ -1222,8 +1222,8 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 				<h3 class="cm-kicker">rendered via &lt;Crumbs&gt;</h3>
 					<Crumbs
 						items={[
-							{ label: 'plugins', href: '#lists' },
-							{ label: 'terminal', href: '#lists' },
+							{ label: 'plugins', href: sectionHref('lists') },
+							{ label: 'terminal', href: sectionHref('lists') },
 							{ label: 'cli-mono' },
 						]}
 					/>
@@ -1324,9 +1324,9 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 											src/
 										</summary>
 										<ul class="cm-tree">
-											<li><a class="cm-tree__row" href="#">tokens.css</a></li>
-											<li><a class="cm-tree__row" href="#">components.css</a></li>
-											<li><a class="cm-tree__row" href="#">cli-mono.js</a></li>
+											<li><a class="cm-tree__row" href={sectionHref('lists')}>tokens.css</a></li>
+											<li><a class="cm-tree__row" href={sectionHref('lists')}>components.css</a></li>
+											<li><a class="cm-tree__row" href={sectionHref('lists')}>cli-mono.js</a></li>
 										</ul>
 									</details>
 								</li>
@@ -1337,12 +1337,12 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 											tests/
 										</summary>
 										<ul class="cm-tree">
-											<li><a class="cm-tree__row" href="#">run.mjs</a></li>
-											<li><a class="cm-tree__row" href="#">verify-tree-resize.py</a></li>
+											<li><a class="cm-tree__row" href={sectionHref('lists')}>run.mjs</a></li>
+											<li><a class="cm-tree__row" href={sectionHref('lists')}>verify-tree-resize.py</a></li>
 										</ul>
 									</details>
 								</li>
-								<li><a class="cm-tree__row" href="#">README.md</a></li>
+								<li><a class="cm-tree__row" href={sectionHref('lists')}>README.md</a></li>
 							</ul>
 						</details>
 					</li>
@@ -1368,13 +1368,13 @@ shadcn's Sidebar is a layout, not a widget: a panel that knows which side it is 
 									label: 'src/',
 									open: true,
 									children: [
-										{ label: 'tokens.css', href: '#tree' },
-										{ label: 'components.css', href: '#tree' },
+										{ label: 'tokens.css', href: sectionHref('lists') },
+										{ label: 'components.css', href: sectionHref('lists') },
 									],
 								},
 								{
 									label: 'tests/',
-									children: [{ label: 'run.mjs', href: '#tree' }],
+									children: [{ label: 'run.mjs', href: sectionHref('lists') }],
 								},
 								{ label: 'LICENSE' },
 							],
@@ -7826,7 +7826,7 @@ Two helpers shadcn ships under utils, in house CSS. <code>scroll-fade</code>
 						<button class="cm-btn cm-btn--sm" type="button"
 							data-cm-key="/" data-cm-key-focus="#kbd-q"
 							data-cm-key-label="Focus the search field">/ focus</button>
-						<a class="cm-btn cm-btn--sm" href="#lists"
+						<a class="cm-btn cm-btn--sm" href={sectionHref('lists')}
 							data-cm-key="g l"
 							data-cm-key-label="Go to the lists section">g then l</a>
 						<button class="cm-btn cm-btn--sm" type="button"

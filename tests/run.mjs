@@ -26346,3 +26346,25 @@ check('style/iris-shared: no :where() gate sits after a pseudo-element', () => {
 	// starts accepting it fails in the harness rather than hiding the bug.
 	// (verify-iris-shared.py asks CSS.supports; this suite has no DOM.)
 });
+
+/* ================= fix/dead-anchors-qa =================
+   Every built page's fragment links must resolve on the TARGET page.
+
+   The showcase is one document on `/` and nine documents on `/f/<family>/`,
+   and a section lives in exactly one family. A hand-written `href="#lists"`
+   is correct only on the page that owns `#lists`; the same string on any
+   other built page navigates nowhere, and the reader clicks and nothing
+   moves. Three of those shipped: the <Crumbs> specimen's own trail, the
+   keyboard layer's "g then l" link, and the <Tree> wrapper's leaves.
+
+   The check shells out to tests/check-anchors.mjs so the rule lives in one
+   place and `node tests/check-anchors.mjs dist` is the same verdict by hand.
+   It reads dist/, so a stale build is a stale verdict - the build is the
+   gate, exactly as the reachability checks above it. */
+check('fix/dead-anchors-qa: every built page fragment link resolves on its target page', () => {
+	const r = spawnSync(process.execPath, [join(root, 'tests/check-anchors.mjs'), join(root, 'dist')], {
+		encoding: 'utf8',
+	});
+	const out = (r.stdout || '') + (r.stderr || '');
+	assert(r.status === 0, `dead anchors in the built showcase:\n${out.trim()}`);
+});
