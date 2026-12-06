@@ -505,6 +505,11 @@
 	/* M4: the off switch's ring, a per-theme depth token. Void paints
 	   none - the knob's own border is the whole boundary there. */
 	--control-off-ring: none;
+	/* M3: the current step marker's text. Void's is --bg-2, the exact
+	   value it painted before the selection hook existed; iris spends
+	   white on its indigo. A separate hook because --selected-fg is
+	   void's --bg (#0a0a0a), which is NOT what void painted here. */
+	--step-current-fg: var(--bg-2);
 	--tracking-snug: -0.02em;
 	/* ---- display head (fluid, page-title scale) --------------------
 	   W02 applies this to page-title h1 elements; the token is defined
@@ -811,6 +816,8 @@
 	   selection without moving the primary button. */
 	--selected-bg: #e8e8e8;
 	--selected-fg: #0a0a0a;
+	/* M3: the current step marker's text, void's exact value. */
+	--step-current-fg: #101010;
 	/* M3: the meter is a bar in the selection fill. It is the same ink
 	   the bar always was; the name says the JOB so iris can move the bar
 	   to its indigo and leave the selection alone. */
@@ -944,6 +951,8 @@
 	/* M3, light: the same inversion, ink on paper. */
 	--selected-bg: #111111;
 	--selected-fg: #fafafa;
+	/* M3: the current step marker's text, void's exact value. */
+	--step-current-fg: #ffffff;
 	--meter-fill: #111111;
 	--control-checked: #111111;
 	--control-off: #4a4a4a;
@@ -1083,6 +1092,8 @@
 	   selection without moving the primary button. */
 	--selected-bg: #e8e8e8;
 	--selected-fg: #0a0a0a;
+	/* M3: the current step marker's text, void's exact value. */
+	--step-current-fg: #101010;
 	/* M3: the meter is a bar in the selection fill. It is the same ink
 	   the bar always was; the name says the JOB so iris can move the bar
 	   to its indigo and leave the selection alone. */
@@ -1209,6 +1220,8 @@
 	/* M3, light: the same inversion, ink on paper. */
 	--selected-bg: #111111;
 	--selected-fg: #fafafa;
+	/* M3: the current step marker's text, void's exact value. */
+	--step-current-fg: #ffffff;
 	--meter-fill: #111111;
 	--control-checked: #111111;
 	--control-off: #4a4a4a;
@@ -1296,6 +1309,8 @@
 		   surfaces and a surface that paints defines its selection. */
 		--selected-bg: #111111;
 		--selected-fg: #fafafa;
+		/* M3 on paper: the current step marker's text. */
+		--step-current-fg: #ffffff;
 		--meter-fill: #111111;
 		--control-checked: #111111;
 		--control-off: #4a4a4a;

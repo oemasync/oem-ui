@@ -185,6 +185,8 @@
 	   pair grades as text and not only as a fill. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
+	/* M3: the current step marker's text is white on the indigo. */
+	--step-current-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
 	   bar in iris read as iris. #5b52ea, not #4f46e5: the selection
@@ -308,6 +310,8 @@
 	   theme spends hue, and white on #4f46e5 clears AA. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
+	/* M3: the current step marker's text is white on the indigo. */
+	--step-current-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
 	   bar in iris read as iris. */
@@ -428,6 +432,8 @@
 	   pair grades as text and not only as a fill. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
+	/* M3: the current step marker's text is white on the indigo. */
+	--step-current-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
 	   bar in iris read as iris. #5b52ea, not #4f46e5: the selection
@@ -541,6 +547,8 @@
 	   theme spends hue, and white on #4f46e5 clears AA. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
+	/* M3: the current step marker's text is white on the indigo. */
+	--step-current-fg: #ffffff;
 	/* M3: the meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
 	   bar in iris read as iris. */
@@ -660,6 +668,8 @@
 		--control-hover-fg: #09090b;
 		--selected-bg: #4f46e5;
 		--selected-fg: #ffffff;
+		/* M3: the current step marker's text is white on the indigo. */
+		--step-current-fg: #ffffff;
 		--meter-fill: #4f46e5;
 		--control-checked: #4f46e5;
 		--control-off: #f1f1f3;

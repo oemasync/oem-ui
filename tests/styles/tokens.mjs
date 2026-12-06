@@ -815,6 +815,9 @@ check('void pins every hook a second LOOK re-values, in all four blocks', () => 
 		// The ring is its own hook precisely so void can paint none.
 		assert(d['--control-off-ring'] === 'none',
 			`${k}: --control-off-ring is ${d['--control-off-ring']}, but void paints no ring`);
+		// The current step marker's text is void's --bg-2, not --selected-fg.
+		assert(d['--step-current-fg'] === d['--bg-2'],
+			`${k}: --step-current-fg is ${d['--step-current-fg']}, but --bg-2 is ${d['--bg-2']}`);
 	}
 });
 

@@ -8642,7 +8642,7 @@ input.cm-slider:disabled {
    second copy still said `background: var(--ink)` and, at the same
    specificity and later in source order, won: iris painted an ink marker
    and the hook above it was dead. */
-.cm-step.is-current .cm-step__marker { background: var(--selected-bg); border-color: var(--selected-bg); color: var(--selected-fg); }
+.cm-step.is-current .cm-step__marker { background: var(--selected-bg); border-color: var(--selected-bg); color: var(--step-current-fg); }
 .cm-step.is-current .cm-step__label { color: var(--ink); }
 /* The connector belongs on the <li>, never on `.cm-step`: each button is
    the ONLY child of its own li, so `:not(:last-child)` on the button is

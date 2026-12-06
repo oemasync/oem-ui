@@ -26301,6 +26301,10 @@ check('style/iris-shared M3/M4: void pins every hook a second LOOK re-values', (
 		['--selected-bg', '--ink'], ['--meter-fill', '--ink'], ['--control-checked', '--ink'],
 		['--selected-fg', '--bg'], ['--control-off', '--ink-dim'],
 		['--control-off-line', '--ink-dim'], ['--control-border', '--ink-faint'],
+		// The current step marker's text is void's --bg-2, NOT --selected-fg
+		// (void's --bg): the dump caught the drift when M3 moved the marker
+		// onto the selection pair and took the text with it.
+		['--step-current-fg', '--bg-2'],
 	];
 	for (const b of voids) {
 		for (const [n, want] of pairs) {
