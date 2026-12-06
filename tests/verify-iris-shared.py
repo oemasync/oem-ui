@@ -17,8 +17,11 @@ at a phone width (390) and a desktop width (1440):
   M5  --tracking-wide is void's 0.12em and iris's 0;
   L1  the slider thumb is a 10px square in void and a pill in iris;
   L2  the byline's separator is not pulled back in iris;
-  L3  the flat header's nav row keeps its 24px height in both styles;
-  L4  a field is 16px in void (the iOS zoom floor) and 14px in iris;
+  L3  the flat header's nav row keeps its 24px height in both styles, and
+      iris shortens it to 32px under a fine pointer (measured by
+      verify-iris-pointer.py, not here - WebKit reports pointer: none);
+  L4  a field keeps the 16px iOS-zoom floor, which is what stops a focused
+      field zooming the page;
   L5  a field's frame is --control-border in both styles;
   B1  the spec label keeps its 6.5rem floor and never breaks mid-token;
   B2  a close button keeps the 44px tap floor;
@@ -139,7 +142,10 @@ TOKENS_JS = """() => {
 # M2: the seam of a joined group. A middle member must be square on both
 # ends, the first must round only its start corners, the last only its end.
 SEAM_JS = """() => {
-    const g = document.querySelector('.cm-input-group, .cm-btn-group--joined');
+    // Prefer a group with 3+ members: a 2-member group has no middle child,
+    // so its seam cannot be measured at all.
+    const groups = [...document.querySelectorAll('.cm-input-group, .cm-btn-group--joined')];
+    const g = groups.find((x) => x.children.length > 2) || groups[0];
     if (!g) return null;
     const kids = [...g.children];
     const mid = kids.length > 2 ? kids[1] : null;
@@ -147,6 +153,7 @@ SEAM_JS = """() => {
     const cs = (el) => getComputedStyle(el);
     return {
         n: kids.length,
+        cls: g.className,
         mid: mid ? [cs(mid).borderStartStartRadius, cs(mid).borderEndEndRadius] : null,
         firstStart: cs(first).borderStartStartRadius,
         firstEnd: cs(first).borderStartEndRadius,
@@ -159,6 +166,10 @@ SEAM_JS = """() => {
 
 # M3: the fills. Each is read as a colour so a token that resolves to
 # nothing is a failure rather than an empty string that compares equal.
+# Finding 11: the old probes read `.cm-switch[aria-checked]`, which the
+# showcase does not render - they matched nothing and proved nothing. These
+# are elements the page really has: a checked box, a meter fill, a dot, the
+# pager's current page, the calendar's selected day and the current step.
 FILLS_JS = """() => {
     const cs = getComputedStyle(document.documentElement);
     const one = (sel, prop) => { const e = document.querySelector(sel); return e ? getComputedStyle(e)[prop] : null; };
@@ -168,11 +179,18 @@ FILLS_JS = """() => {
         selectedBg: cs.getPropertyValue('--selected-bg').trim(),
         meterFill: cs.getPropertyValue('--meter-fill').trim(),
         checked: cs.getPropertyValue('--control-checked').trim(),
+        checkFill: cs.getPropertyValue('--check-fill').trim(),
         off: cs.getPropertyValue('--control-off').trim(),
-        switchOn: one('.cm-switch[aria-checked="true"] .cm-switch__track', 'backgroundColor'),
-        switchOff: one('.cm-switch[aria-checked="false"] .cm-switch__track', 'backgroundColor'),
-        meter: one('.cm-meter__fill, .cm-progress__bar', 'backgroundColor'),
-        dot: one('.cm-dot--on', 'backgroundColor')
+        box: one('.cm-check input:checked', 'backgroundColor'),
+        radio: one('.cm-radio input:checked', 'backgroundColor'),
+        meter: one('.cm-meter__fill, .cm-progress__bar, .cm-readbar__fill', 'backgroundColor'),
+        dot: one('.cm-dot--on', 'backgroundColor'),
+        // The real markup: the pager's current page is a LINK with
+        // aria-current, the calendar's selected day is the button inside
+        // the [aria-selected] cell, and the step's fill is on its MARKER.
+        pager: one(".cm-pager__link[aria-current='page']", 'backgroundColor'),
+        cal: one("[aria-selected='true'] > .cm-cal__day", 'backgroundColor'),
+        step: one('.cm-step.is-current .cm-step__marker', 'backgroundColor')
     };
 }"""
 
@@ -188,6 +206,9 @@ LJS = """() => {
     const label = document.querySelector('.cm-spec__label');
     const close = document.querySelector('.cm-dialog__close, .cm-toast__close, .cm-sheet__close');
     const toast = document.querySelector('.cm-toast');
+    const toastClose = document.querySelector('.cm-toast__close');
+    const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect();
+        return {left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), h: Math.round(r.height)}; };
     const ep = document.querySelector('.cm-endpoint');
     const path = document.querySelector('.cm-endpoint__path');
     return {
@@ -203,6 +224,7 @@ LJS = """() => {
         closeH: close ? getComputedStyle(close).height : null,
         toastBg: toast ? getComputedStyle(toast).backgroundColor : null,
         toastShadow: toast ? getComputedStyle(toast).boxShadow : null,
+        toast: box(toast), toastClose: box(toastClose),
         epWrap: ep ? getComputedStyle(ep).flexWrap : null,
         pathWrap: path ? getComputedStyle(path).overflowWrap : null
     };
@@ -261,6 +283,9 @@ def probe_style(page, style, theme, w, h, tag):
           t['trackingWide'] in want_track,
           {'trackingWide': t['trackingWide'], 'want': want_track})
 
+    # Finding 11: M2 must not take the FIRST group in the DOM - the showcase
+    # has several, and the first is not necessarily a joined one. Prefer a
+    # group that actually has 3+ members, and say which one was measured.
     seam = page.evaluate(SEAM_JS)
     if not seam:
         check('M2 a joined group is one control%s' % tag, False,
@@ -285,22 +310,70 @@ def probe_style(page, style, theme, w, h, tag):
     check('M3 the dot on is the selection fill%s' % tag,
           norm(f['dot']) in (norm(want_sel), None),
           {'dot': f['dot'], 'want': want_sel})
-    check('M3 the switch off track is not the checked fill%s' % tag,
-          norm(f['off']) != norm(f['checked']),
-          {'off': f['off'], 'checked': f['checked']})
+    # Finding 11: the pager, the calendar and the step marker were never read -
+    # only tokens were. Each is a real element on the page and each must paint
+    # the selection fill, or the state is a word with no mark.
+    for name, sel in (('pager', 'pager'), ('cal', 'calendar'), ('step', 'step')):
+        got = f.get(name)
+        if got is None:
+            check('M3 the %s current item paints the selection%s' % (name, tag),
+                  False, 'no %s specimen on the page' % name)
+            continue
+        check('M3 the %s current item paints the selection%s' % (name, tag),
+              norm(got) in (norm(want_sel), None),
+              {name: got, 'want': want_sel})
+    # A checked box and a checked radio are the same control, filled - and the
+    # fill is --check-fill, not --control-checked (base.css draws the box with
+    # --check-fill; --control-checked is the switch/segmented track).
+    for name in ('box', 'radio'):
+        got = f.get(name)
+        if got is None:
+            check('M3 a checked %s is filled%s' % (name, tag), False,
+                  'no checked %s specimen on the page' % name)
+            continue
+        check('M3 a checked %s is filled%s' % (name, tag),
+              norm(got) == norm(f['checkFill']),
+              {name: got, 'checkFill': f['checkFill']})
+    # Finding 11: the off track is only required to DIFFER from the checked
+    # fill where the design says so. In void both are the same grey by design
+    # (a switch off is an outline, not a second colour), so assert it only for
+    # iris, which has a distinct --control-off.
+    if not is_void:
+        check('M3 the switch off track is not the checked fill%s' % tag,
+              norm(f['off']) != norm(f['checkFill']),
+              {'off': f['off'], 'checkFill': f['checkFill']})
 
     l = page.evaluate(LJS)
-    # The 16px floor holds in BOTH styles - it is what stops iOS zooming a
-    # focused field - and what iris retunes is the scale the floor sits on:
-    # void's --min-font is 16px, iris's is 12px. A coarse pointer (and a
-    # headless WebKit, which reports pointer: none) gets the floor.
+    # Finding 3/11: the field size is now pointer-gated. A fine pointer gets
+    # iris's 14px and a 32px rail row; a coarse pointer (and a browser that
+    # reports pointer: none, as headless WebKit does) keeps the void 16px/44px
+    # floor. So read the pointer the page actually reports and expect the
+    # matching pair - do not hard-code one. verify-iris-pointer.py drives both
+    # cases explicitly in Chromium.
+    fine = page.evaluate("() => matchMedia('(pointer: fine)').matches")
+    if is_void:
+        want_field, want_rail = '16px', '44px'
+    else:
+        want_field, want_rail = ('14px', '32px') if fine else ('16px', '44px')
     check('L4 a field keeps the 16px iOS-zoom floor%s' % tag,
-          l['fieldFont'] == '16px',
-          {'fieldFont': l['fieldFont'], 'token': l['fieldFontToken']})
+          l['fieldFont'] == want_field,
+          {'fieldFont': l['fieldFont'], 'want': want_field, 'fine': fine,
+           'token': l['fieldFontToken']})
     check('L5 a field frame is --control-border%s' % tag,
           l['fieldBorder'] not in ('', None), l)
+    # Finding 3/11: `2rem` and `32px` are the same length; compare in px.
+    # The rail row keeps void's 24px only on a coarse pointer - a fine one
+    # gets iris's 32px (2rem). verify-iris-pointer.py drives both explicitly.
+    rail_px = l['railH']
+    if rail_px.endswith('rem'):
+        rail_px = '%gpx' % (float(rail_px[:-3]) * 16)
     check('L3 the rail row keeps void\'s 24px%s' % tag,
-          l['railH'] == '1.5rem', {'railH': l['railH'], 'headMin': l['headH']})
+          rail_px == ('24px' if is_void or not fine else '32px'),
+          {'railH': l['railH'], 'px': rail_px, 'headMin': l['headH'],
+           'fine': fine})
+    check('L3 the rail row follows the pointer%s' % tag,
+          rail_px == (want_rail if not is_void else '24px'),
+          {'railH': l['railH'], 'px': rail_px, 'want': want_rail, 'fine': fine})
     check('L1 the slider thumb is 10px in void and 14px in iris%s' % tag,
           l['sliderW'] == ('10px' if is_void else '14px'),
           {'sliderW': l['sliderW'], 'want': '10px' if is_void else '14px'})
@@ -308,8 +381,14 @@ def probe_style(page, style, theme, w, h, tag):
           l['bylineMargin'] == ('0px' if not is_void else l['bylineMargin'])
           and (is_void or l['bylineMargin'] == '0px'),
           {'bylineMargin': l['bylineMargin']})
+    # Finding 11: the floor is 6.5rem, but a narrow screen drops it on purpose
+    # (@media (max-width: 680px) sets min-width: 0 so a long code label can
+    # shrink). Read the width and expect the matching value.
+    wide = page.evaluate("() => window.innerWidth > 680")
+    want_label = '104px' if wide else '0px'
     check('B1 the spec label keeps its 6.5rem floor%s' % tag,
-          l['labelMin'] in ('104px', '0px'), {'labelMin': l['labelMin']})
+          l['labelMin'] == want_label,
+          {'labelMin': l['labelMin'], 'want': want_label, 'wide': wide})
     check('B1 the spec label never breaks mid-token%s' % tag,
           l['labelWrap'] == 'nowrap', {'labelWrap': l['labelWrap']})
     check('B2 a close button keeps the 44px tap floor%s' % tag,
@@ -319,48 +398,92 @@ def probe_style(page, style, theme, w, h, tag):
           l['toastBg'] not in (None, 'rgba(0, 0, 0, 0)')
           and l['toastShadow'] not in (None, 'none'),
           {'bg': l['toastBg'], 'shadow': l['toastShadow']})
+    # Finding 11: the old B5 probe read the toast's shadow and never asked
+    # where the close sits. B5 IS "the close at the end of the row", so read
+    # the close's own box against the toast's.
+    if l['toastClose'] is None:
+        check('B5 the toast close sits at the end of the row%s' % tag, False,
+              'no .cm-toast__close on the page')
+    else:
+        check('B5 the toast close sits at the end of the row%s' % tag,
+              l['toastClose']['right'] > l['toast']['right'] - 40
+              and l['toastClose']['right'] <= l['toast']['right'] + 1,
+              {'close': l['toastClose'], 'toast': l['toast']})
     check('B7 an endpoint may wrap and its path may break%s' % tag,
           l['epWrap'] == 'wrap' and l['pathWrap'] == 'break-word',
           {'epWrap': l['epWrap'], 'pathWrap': l['pathWrap']})
 
-    # Finding 7: a themed island must resolve its OWN theme's hooks. The
-    # showcase has a `data-cm-theme="light"` island inside a dark page; a
-    # checked box there has to paint the island's ink-dim, not the outer
-    # theme's. A var() alias on the style root would resolve on :root and
-    # get this wrong, which is why --check-fill is declared per theme block.
-    island = page.query_selector('[data-cm-theme="light"]')
-    if island is None:
-        check('M3 a checked box in a light island paints the island%s' % tag,
-              False, 'no [data-cm-theme="light"] island on the page')
-    else:
-        made = page.evaluate("""() => {
-            const host = document.querySelector('[data-cm-theme="light"]');
+    # Finding 7/11: the real case is TWO islands of different themes on the
+    # same page. Each checked box must paint its OWN --check-fill, and the two
+    # must differ - which is exactly what a :root alias would get wrong (both
+    # would resolve to the outer theme's value). One island compared with the
+    # outer document proves nothing when the island's theme IS the page's.
+    pair = page.evaluate("""() => {
+        const mk = (theme) => {
+            const host = document.createElement('div');
+            host.setAttribute('data-cm-theme', theme);
+            document.body.appendChild(host);
             const l = document.createElement('label');
             l.className = 'cm-check';
             l.innerHTML = '<input type="checkbox" checked>';
             host.appendChild(l);
-            const box = l.querySelector('input');
-            const cs = getComputedStyle(box);
-            const accent = getComputedStyle(host).getPropertyValue('--ink-dim').trim();
-            const r = { fill: cs.backgroundColor, accent: accent,
-                        fillToken: cs.getPropertyValue('--check-fill').trim() };
-            l.remove();
+            const cs = getComputedStyle(l.querySelector('input'));
+            const hs = getComputedStyle(host);
+            const r = { fill: cs.backgroundColor,
+                        checkFill: hs.getPropertyValue('--check-fill').trim(),
+                        inkDim: hs.getPropertyValue('--ink-dim').trim() };
+            host.remove();
             return r;
-        }""")
-        # The island's own --ink-dim, resolved as a colour, is the target.
-        want = made['accent']
-        check('M3 a checked box in a light island paints the island%s' % tag,
-              norm(made['fill']) == norm(want) and want not in ('', None),
+        };
+        return { light: mk('light'), dark: mk('dark') };
+    }""")
+    for theme in ('light', 'dark'):
+        made = pair[theme]
+        check('M3 a checked box in a %s island paints its own fill%s' % (theme, tag),
+              norm(made['fill']) == norm(made['checkFill'])
+              and made['checkFill'] not in ('', None),
               made)
+    check('M3 the two islands do not share one fill%s' % tag,
+          norm(pair['light']['checkFill']) != norm(pair['dark']['checkFill']),
+          {'light': pair['light']['checkFill'], 'dark': pair['dark']['checkFill']})
 
-    # Finding 1: the engine is the authority on the invalid shape. A
-    # `:where()` after `::before` is not a selector, so the whole comma list
-    # it sits in is dropped - which is how void's table-hover reset died.
-    check('the engine rejects a :where() gate after a pseudo-element',
-          page.evaluate("() => !CSS.supports('selector(td::before:where(:not(a *)))')")
-          and page.evaluate("() => CSS.supports('selector(td:where(:not(a *))::before)')"),
-          page.evaluate("() => [CSS.supports('selector(td::before:where(:not(a *)))'),"
-                        " CSS.supports('selector(td:where(:not(a *))::before)')]"))
+    # Finding 7/11: a NESTED subtree. The showcase's light island is the
+    # real case, but a nested VOID subtree inside an iris page is the other
+    # half of the same gate - it must resolve its OWN theme's hooks, not the
+    # outer one. Build one and read a checked box inside it.
+    nested = page.evaluate("""() => {
+        const host = document.createElement('div');
+        host.setAttribute('data-cm-style', 'void');
+        host.setAttribute('data-cm-theme', document.documentElement.getAttribute('data-theme') || 'dark');
+        document.body.appendChild(host);
+        const l = document.createElement('label');
+        l.className = 'cm-check';
+        l.innerHTML = '<input type="checkbox" checked>';
+        host.appendChild(l);
+        const box = l.querySelector('input');
+        const cs = getComputedStyle(box);
+        const r = { fill: cs.backgroundColor,
+                    fillToken: cs.getPropertyValue('--check-fill').trim(),
+                    inkDim: getComputedStyle(host).getPropertyValue('--ink-dim').trim() };
+        host.remove();
+        return r;
+    }""")
+    # A void subtree's checked box is its own --ink-dim, whatever the outer style.
+    check('M3 a checked box in a nested void subtree paints void%s' % tag,
+          norm(nested['fill']) == norm(nested['inkDim'])
+          and nested['inkDim'] not in ('', None),
+          nested)
+
+    # Finding 1: the engine is the authority, but "is it parseable" is the
+    # wrong question - WebKit ACCEPTS `td::before:where(...)` and simply never
+    # matches it, so CSS.supports is true for both shapes. What proves the fix
+    # is that the cell-first form actually paints on hover, which M4 does. This
+    # case only pins that the shape we ship is one the engine accepts, so a
+    # future edit cannot swap in something it rejects outright.
+    check('the engine accepts the cell-first gate',
+          page.evaluate("() => CSS.supports('selector(td:where(:not(a *))::before)')")
+          is True,
+          'CSS.supports rejected the shipped shape')
 
     # M4: a REAL hover. A synthetic mouseover never matches :hover, so the
     # old check compared a colour with itself and passed on master too.
@@ -391,6 +514,14 @@ def probe_style(page, style, theme, w, h, tag):
             if is_void:
                 check('M4 a hovered void row changes background%s' % tag,
                       bg_after != bg_before, {'before': bg_before, 'after': bg_after})
+            else:
+                # Finding 11: iris's row hover was never asserted - only the
+                # chip's colour was. A tint that paints nothing is a state
+                # with no cue, so read the row's own background.
+                check('M4 a hovered iris row tints its background%s' % tag,
+                      bg_after != bg_before
+                      and bg_after not in ('', 'rgba(0, 0, 0, 0)'),
+                      {'before': bg_before, 'after': bg_after})
             page.mouse.move(0, 0)
             page.wait_for_timeout(80)
 
@@ -400,7 +531,12 @@ def probe_style(page, style, theme, w, h, tag):
     # `:where()` after `::before` is invalid CSS: one bad selector in the
     # list drops the whole rule, which is exactly how this regressed. So
     # this hovers a real row and reads a real child.
-    tro = page.query_selector('.cm-table tbody tr:not([aria-selected="true"])')
+    # Finding 11: the first .cm-table row on the page is the layer-cost table,
+    # whose cells are plain text - it has no code/link/chip child, so the
+    # child-inversion half of this case measured nothing and "fixed" nothing.
+    # Pick the first row that really has such a child (the types table).
+    tro = page.query_selector('.cm-table tbody tr:not([aria-selected="true"]):has(code)') or \
+        page.query_selector('.cm-table tbody tr:not([aria-selected="true"]):has(a)')
     if tro is None:
         check('M4 a hovered void table row inverts its inline code%s' % tag,
               False, 'no .cm-table row specimen on the page')
