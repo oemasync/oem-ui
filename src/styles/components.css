@@ -4498,6 +4498,10 @@ button.cm-row--on:hover {
 	cursor: pointer;
 	transition: color var(--cm-t) var(--cm-ease),
 		background var(--cm-t) var(--cm-ease);
+	/* The floor is the component's own, not base.css's element default:
+	   a tab that is not a <button role=tab> (an <a>, a span) never matched
+	   it, and at 390px the tab measured 39px void / 35px iris. */
+	min-height: var(--tap);
 }
 .cm-tabs__tab:hover { color: var(--ink); background: var(--panel); }
 /* The active tab is marked with an inset rule rather than a thicker

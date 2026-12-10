@@ -26361,6 +26361,69 @@ check('style/iris-shared: no :where() gate sits after a pseudo-element', () => {
    place and `node tests/check-anchors.mjs dist` is the same verdict by hand.
    It reads dist/, so a stale build is a stale verdict - the build is the
    gate, exactly as the reachability checks above it. */
+
+/* ================= CSS7 QA crawl =================
+   The seven geometry defects. Each is a CONTRACT on the source, because
+   the QA geometry is engine+pointer specific: headless WebKit reports
+   pointer:none (fine path), Chromium has_touch reports coarse, and
+   run.mjs has no DOM. A coarse-pointer block alone reads green in both
+   probes while the fine-pointer crawl still flags the box, so each fix
+   puts the floor in the COMPONENT's own rule (the base element default
+   is the element's, not the component's, and a bare span/a variant that
+   never matches it stays short). The browser evidence (probe base vs
+   after, both styles) is recorded in the commit messages. */
+
+check('css7-1: a tab takes the tap floor from its own rule', () => {
+	const all = ruleBodies(compSrc, '.cm-tabs__tab').join('\n');
+	assert(/min-(?:block-)?height:\s*var\(--tap\)/.test(all),
+		'.cm-tabs__tab sets no min-height: var(--tap); 39px void / 35px iris at 390px in the crawl');
+});
+
+check('css7-2: the tight inline input takes the tap floor from its own rule', () => {
+	const all = ruleBodies(compSrc, '.cm-inline__input.cm-inline__input--tight').join('\n');
+	assert(/min-(?:block-)?height:\s*var\(--tap\)/.test(all),
+		'input.cm-inline__input--tight sets no min-height: var(--tap); 29px at 390px in the crawl');
+});
+
+check('css7-3: the narrow msglist gutter holds a nowrap stamp', () => {
+	const t = read('src/styles/tokens.css');
+	const m = /--msglist-gutter-narrow:\s*([\d.]+)rem/.exec(t);
+	assert(m, '--msglist-gutter-narrow is not a rem token');
+	assert(parseFloat(m[1]) >= 2.75,
+		`--msglist-gutter-narrow ${m[1]}rem (40px) is narrower than the 43px nowrap stamp it carries`);
+});
+
+check('css7-4: code scrolls inside the pre, so the line and code boxes never clip', () => {
+	const pre = ruleBodies(compSrc, '.cm-codebar > pre').concat(
+		ruleBodies(baseSrc, 'pre')).join('\n');
+	assert(/overflow-x:\s*auto/.test(pre), 'no overflow-x: auto on .cm-codebar > pre / pre');
+	const inner = ruleBodies(compSrc, '.cm-codebar > pre code').concat(
+		ruleBodies(baseSrc, 'pre > code')).join('\n');
+	assert(/min-width:\s*max-content/.test(inner) || /width:\s*max-content/.test(inner),
+		'pre > code sizes to the pre, so a long span.cm-code__line still reports scrollWidth > clientWidth');
+});
+
+check('css7-5: the small button takes the tap floor from its own rule', () => {
+	const all = ruleBodies(compSrc, '.cm-btn--sm').join('\n');
+	assert(/min-height:\s*var\(--tap\)/.test(all),
+		'.cm-btn--sm sets no min-height: var(--tap) of its own; min-height: 0 alone is a 16-32px target');
+});
+
+check('css7-6: the header link strip carries a scroll-fade mask', () => {
+	const strip = ruleBodies(compSrc, '.cm-header__links').join('\n');
+	assert(/mask-image:/.test(strip) || /\.cm-scroll-fade-x/.test(allAtRuleBodies(compSrc, '@media (min-width: 641px) and (max-width: 999px)')),
+		'the 641-999px header scroller has no mask; nothing says the strip scrolls');
+	const fc = allAtRuleBodies(compSrc, '@media (forced-colors: active)');
+	assert(/\.cm-header__links/.test(fc) || /mask-image:\s*none/.test(fc) && /\.cm-scroll-fade/.test(fc),
+		'forced-colors does not clear the header strip (or scroll-fade) mask');
+});
+
+check('css7-7: anchor targets clear the sticky header by scroll-margin', () => {
+	const all = ruleBodies(baseSrc, '[id]').join('\n') + ruleBodies(compSrc, '[id]').join('\n');
+	assert(/scroll-margin-block-start:\s*calc\(var\(--header-h[^)]*\)\s*\+/.test(all),
+		'no [id] scroll-margin-block-start from --header-h; targets land under the sticky header');
+});
+
 check('fix/dead-anchors-qa: every built page fragment link resolves on its target page', () => {
 	const r = spawnSync(process.execPath, [join(root, 'tests/check-anchors.mjs'), join(root, 'dist')], {
 		encoding: 'utf8',
