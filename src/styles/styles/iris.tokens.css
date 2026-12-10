@@ -107,15 +107,13 @@
  * is (0,2,0) and ties block 1, and this block is later in source order, so it
  * wins.
  *
- * The rail rows shorten to 2rem (32px) here; a coarse pointer keeps void's
- * 1.5rem flat row and 44px rail row from block 1, so a phone is untouched. */
+ * The vertical rail's nav row shortens to 2rem (32px) here; the flat
+ * header row stays at 1.5rem at every pointer, and a coarse pointer keeps
+ * void's values from block 1, so a phone is untouched. */
 @media (pointer: fine) {
 	:root[data-cm-style='iris'],
 	[data-cm-style='iris'] {
-		/* L5: 14px is iris's --text, and it is above the 12px iOS floor. */
 		--field-font: var(--text);
-		/* L3: both rail rows, shortened together. */
-		--rail-row-h: 2rem;
 		--rail-nav-row-h: 2rem;
 	}
 }

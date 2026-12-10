@@ -478,10 +478,10 @@
 	/* L1: the slider thumb's width. A token because it was a literal 10px
 	   in components.css - a rule-1 violation in both styles. */
 	--slider-thumb-w: 10px;
-	/* L3: the flat header's nav row height. It was --space-6 (1.5rem =
-	   24px) at every pointer; iris shortens it under a fine pointer. The
-	   literal, not `var(--space-6)`: a theme block may not reference the
-	   spacing scale, which is theme-independent by contract. */
+	/* The flat header's nav row height. It was --space-6 (1.5rem = 24px)
+	   at every pointer in both styles; a fine pointer does not grow it.
+	   The literal, not `var(--space-6)`: a theme block may not reference
+	   the spacing scale, which is theme-independent by contract. */
 	--rail-row-h: 1.5rem;
 	/* L3: the vertical rail's nav row height. It was --tap (44px) and
 	   stays 44px in void - the rail is the coarse-pointer surface - while
@@ -659,8 +659,9 @@
 	   here or it inherits iris's 0. */
 	--tracking-wide: 0.12em;
 	--slider-thumb-w: 10px;
-	/* L3: a rail row's height. It was --space-6 (1.5rem = 24px) at every
-	   pointer; iris shortens it further under a fine pointer. */
+	/* A rail row's height. It was --space-6 (1.5rem = 24px) at every
+	   pointer; iris does not grow it under a fine pointer either - only
+	   the vertical rail's nav row shortens there. */
 	--rail-row-h: 1.5rem;
 	--rail-nav-row-h: var(--tap);
 	--nav-active-bg: transparent;
