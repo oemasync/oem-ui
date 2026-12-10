@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
-"""Chromium proof that iris retunes field and rail sizing ONLY under a fine
-pointer, and that void keeps master's values at both pointers.
+"""Chromium proof that iris retunes field and rail-nav sizing ONLY under a
+fine pointer, and that void keeps master's values at both pointers.
 
-WebKit reports `pointer: none`, so the fine path cannot be measured there -
-that is why this harness drives Chromium. Headless Chromium reports
-`pointer: fine` whatever a media override says, so the coarse case is a
-context created with `has_touch`, which really does match
-`(pointer: coarse)`.
+Measured in the headless engines this suite runs (quote, not memory):
+WebKit (Playwright, this checkout's build) reports fine=True,
+coarse=False, none=False - so the fine path CAN be measured in WebKit;
+Chromium's default context reports the same; a Chromium context with
+has_touch/is_mobile reports fine=False, coarse=True. This harness drives
+Chromium because the coarse context is a real context there, not a media
+override: headless Chromium reports `pointer: fine` whatever
+`Emulation.setEmulatedMedia` says. Both branches are exercised here
+(fine = default context, coarse = touch context), so neither is dead.
 
-  fine   iris --field-font 14px, --rail-row-h / --rail-nav-row-h 32px
+  fine   iris --field-font 14px, --rail-row-h 24px, --rail-nav-row-h 32px
          void --field-font 16px, --rail-row-h 24px, --rail-nav-row-h 44px
-  coarse iris 16px and 44px (void's values - the finger floor)
-         void 16px and 44px
+  coarse iris 16px, --rail-row-h 24px, --rail-nav-row-h 44px
+         void 16px, --rail-row-h 24px, --rail-nav-row-h 44px
+
+The flat header row (--rail-row-h) is 1.5rem at every pointer in both
+styles; only the vertical rail's nav row (--rail-nav-row-h) is
+pointer-sized, and only in iris.
 
 Run it through scripts/run-browser-harnesses.mjs (it reads OEM_UI_URL) or by
 hand with OEM_UI_URL set.
@@ -52,7 +60,7 @@ PROBE = """() => {
 
 # (style, pointer, want_field, want_rail, want_nav)
 CASES = [
-    ('iris', 'fine', '14px', '2rem', '2rem'),
+    ('iris', 'fine', '14px', '1.5rem', '2rem'),
     ('void', 'fine', '16px', '1.5rem', '44px'),
     ('iris', 'coarse', '16px', '1.5rem', '44px'),
     ('void', 'coarse', '16px', '1.5rem', '44px'),

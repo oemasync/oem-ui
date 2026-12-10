@@ -17,9 +17,11 @@ at a phone width (390) and a desktop width (1440):
   M5  --tracking-wide is void's 0.12em and iris's 0;
   L1  the slider thumb is a 10px square in void and a pill in iris;
   L2  the byline's separator is not pulled back in iris;
-  L3  the flat header's nav row keeps its 24px height in both styles, and
-      iris shortens it to 32px under a fine pointer (measured by
-      verify-iris-pointer.py, not here - WebKit reports pointer: none);
+  L3  the flat header's nav row (--rail-row-h) is 24px at every pointer in
+      both styles; the vertical rail's nav row (--rail-nav-row-h) is 44px
+      coarse/none/void and 32px iris-under-fine. Headless WebKit here
+      reports pointer: fine (measured), and the coarse branch is measured
+      by verify-iris-pointer.py in Chromium - see its docstring;
   L4  a field keeps the 16px iOS-zoom floor, which is what stops a focused
       field zooming the page;
   L5  a field's frame is --control-border in both styles;
@@ -390,17 +392,17 @@ def probe_style(page, style, theme, w, h, tag):
               {'off': f['off'], 'checkFill': f['checkFill']})
 
     l = page.evaluate(LJS)
-    # Finding 3/11: the field size is now pointer-gated. A fine pointer gets
-    # iris's 14px and a 32px rail row; a coarse pointer (and a browser that
-    # reports pointer: none, as headless WebKit does) keeps the void 16px/44px
-    # floor. So read the pointer the page actually reports and expect the
-    # matching pair - do not hard-code one. verify-iris-pointer.py drives both
-    # cases explicitly in Chromium.
+    # The field size is pointer-gated: a fine pointer gets iris's 14px;
+    # a coarse/none pointer keeps the 16px floor. Headless WebKit here
+    # reports pointer: fine (measured: fine=True, coarse=False,
+    # none=False), so read what the page reports and expect the matching
+    # value - never hard-code. The coarse branch is exercised by
+    # verify-iris-pointer.py (Chromium touch context).
     fine = page.evaluate("() => matchMedia('(pointer: fine)').matches")
     if is_void:
-        want_field, want_rail = '16px', '44px'
+        want_field = '16px'
     else:
-        want_field, want_rail = ('14px', '32px') if fine else ('16px', '44px')
+        want_field = '14px' if fine else '16px'
     check('L4 a field keeps the 16px iOS-zoom floor%s' % tag,
           l['fieldFont'] == want_field,
           {'fieldFont': l['fieldFont'], 'want': want_field, 'fine': fine,
@@ -529,11 +531,12 @@ def probe_style(page, style, theme, w, h, tag):
           and nested['inkDim'] not in ('', None),
           nested)
 
-    # Finding 1: the engine is the authority, but "is it parseable" is the
-    # wrong question - WebKit ACCEPTS `td::before:where(...)` and simply never
-    # matches it, so CSS.supports is true for both shapes. What proves the fix
-    # is that the cell-first form actually paints on hover, which M4 does. This
-    # case only pins that the shape we ship is one the engine accepts, so a
+    # The engine is the authority, but "is it parseable" is the wrong
+    # question alone: measured here, CSS.supports('selector(::before:where(.x))')
+    # is False and the cell-first form is True in both engines, yet a shape
+    # can parse and still never match. What proves the fix is that the
+    # cell-first form actually paints on hover, which M4 does. This case
+    # only pins that the shape we ship is one the engine accepts, so a
     # future edit cannot swap in something it rejects outright.
     check('the engine accepts the cell-first gate',
           page.evaluate("() => CSS.supports('selector(td:where(:not(a *))::before)')")

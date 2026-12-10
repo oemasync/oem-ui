@@ -26342,9 +26342,10 @@ check('style/iris-shared: no :where() gate sits after a pseudo-element', () => {
 	assert(hits.length === 0,
 		`components.css has ${hits.length} \`::before/::after:where(...)\` selector(s); ` +
 		'a :where() there is invalid and drops the whole rule list');
-	// And the engine agrees the shape is invalid, so a future browser that
-	// starts accepting it fails in the harness rather than hiding the bug.
-	// (verify-iris-shared.py asks CSS.supports; this suite has no DOM.)
+	// The engine is the authority on the shape: measured, CSS.supports
+	// rejects `::before:where(...)` and accepts the cell-first form in both
+	// WebKit and Chromium - and the browser suite asserts the shipped
+	// shape is accepted (verify-iris-shared.py). This suite has no DOM.
 });
 
 /* ================= fix/dead-anchors-qa =================
