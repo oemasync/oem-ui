@@ -24,7 +24,7 @@ Usage: verify-a20-markup.py [URL]   (or OEM_UI_URL)
 import os
 import sys
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness_wait import boot_timeout  # noqa: E402
@@ -137,20 +137,17 @@ def run_theme(browser, theme):
     # grid layout, the breakpoint is the viewport's) so there is a pan to
     # make, then drive the real keys.
     pan = page.evaluate("() => { const g = document.querySelector('#guide .cm-guide'); g.style.maxWidth = '20rem'; g.scrollLeft = 0; g.scrollIntoView({block: 'center', behavior: 'instant'}); g.focus(); return [g.scrollWidth, g.clientWidth, document.activeElement === g]; }")
-    # The fixed 600ms wait below raced the press under load: the two keyboard
-    # presses alone took 788ms of wall clock in the probe (scrollLeft reached
-    # its final 92 only ~130ms after they landed), so the read could still see
-    # 0 while nothing was wrong. Poll until the pan lands, bounded - a guide
-    # that never pans still fails, just after the full timeout.
+    # The pan is native scrolling, and under load it can land after any fixed
+    # sleep expires - wait for focus before pressing, then poll until
+    # scrollLeft moves (bounded; a guide that never pans still fails below).
     page.wait_for_function("() => document.activeElement === document.querySelector('#guide .cm-guide')", timeout=5000)
     page.keyboard.press('ArrowRight')
     page.keyboard.press('ArrowRight')
-    sl = 0
     try:
         page.wait_for_function("() => document.querySelector('#guide .cm-guide').scrollLeft > 0", timeout=5000)
-        sl = page.evaluate("() => document.querySelector('#guide .cm-guide').scrollLeft")
-    except Exception:
-        sl = page.evaluate("() => document.querySelector('#guide .cm-guide').scrollLeft")
+    except PlaywrightTimeoutError:
+        pass  # the check below reports the still-zero scrollLeft as the failure
+    sl = page.evaluate("() => document.querySelector('#guide .cm-guide').scrollLeft")
     page.evaluate("() => { const g = document.querySelector('#guide .cm-guide'); g.style.maxWidth = ''; g.scrollLeft = 0; }")
     check(f'[{theme}] ArrowRight on the focused guide pans it (scrollLeft {sl}, box {pan})', pan[0] > pan[1] and pan[2] and sl > 0, [sl, pan])
     now = page.evaluate("""() => [...document.querySelectorAll('#guide .cm-guide__program--now')].map(n => [n.getAttribute('aria-current'), n.textContent.trim()])""")
