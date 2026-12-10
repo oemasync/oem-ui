@@ -250,7 +250,12 @@ LJS = """() => {
     const head = document.querySelector('.cm-header__link');
     const sliderW = cs.getPropertyValue('--slider-thumb-w').trim();
     const railH = cs.getPropertyValue('--rail-row-h').trim();
-    const railNavH = cs.getPropertyValue('--rail-nav-row-h').trim();
+    // --rail-nav-row-h is declared as var(--tap) in void and in iris's
+    // coarse block, so resolve one var() hop or the comparison sees the
+    // reference, not the length.
+    const railNavRaw = cs.getPropertyValue('--rail-nav-row-h').trim();
+    const railNavH = railNavRaw.startsWith('var(--')
+        ? cs.getPropertyValue(railNavRaw.slice(4, -1)).trim() : railNavRaw;
     const fieldFontToken = cs.getPropertyValue('--field-font').trim();
     const thumb = document.querySelector('input.cm-slider');
     const byline = document.querySelector('.cm-byline > :not(:first-child)');
