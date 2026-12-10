@@ -148,8 +148,10 @@ pre > code {
 	line-height: 1.7;
 	color: var(--ink);
 	display: block;
-	min-width: 0;
-	max-width: 100%;
+	/* Size to the longest line: the pre is the scroller, so the
+	   line box grows with its content instead of clipping it (css7-4). */
+	min-width: max-content;
+	max-width: none;
 }
 
 /* `all: unset` on pre > code drops the inherited font-size, so a
