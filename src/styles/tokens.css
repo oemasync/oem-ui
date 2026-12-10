@@ -697,6 +697,15 @@
 	/* shadow */
 	--shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
 	--shadow-card: 0 20px 50px -24px rgba(0, 0, 0, 0.8);
+	/* The cast a bar drops onto the page. Separate from --shadow-card
+	   because a card sits ON a panel and a bar sits at the top of a
+	   scrolling page: the bar's shadow is a hairline of separation,
+	   not a lift. */
+	--shadow-ink: rgba(0, 0, 0, 0.9);
+	/* The small lift on a floating control. It is a colour, composed
+	   with the button's own offset and blur, so a theme can retune the
+	   cast without re-declaring the shape. */
+	--shadow-float: rgba(0, 0, 0, 0.3);
 
 	/* scrim — the wash behind a modal dialog. A translucent black is the
 	   only dimmer that exists in a greyscale system, and it is the one
@@ -825,6 +834,15 @@
 
 	--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
 	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
+	/* The cast a bar drops onto the page. In a light theme a black
+	   0.9 cast is a hard band under the bar, not a separation - the
+	   bar sits on #fafafa and the page scrolls under it, so the
+	   shadow has to be as light as a shadow on white can be. */
+	--shadow-ink: rgba(0, 0, 0, 0.18);
+	/* The small lift on a floating control, lightened for the same
+	   reason: a black cast under a near-black fill is invisible, but
+	   the token keeps the one value a theme can retune. */
+	--shadow-float: rgba(0, 0, 0, 0.18);
 
 	/* The scrim is a wash, not a shadow: it only has to separate the
 	   dialog from the page. 0.72 of black over a near-white page reads
@@ -956,6 +974,13 @@
 	--footer-bg: #080808;
 	--shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
 	--shadow-card: 0 20px 50px -24px rgba(0, 0, 0, 0.8);
+	/* The cast a bar drops onto the page. Separate from --shadow-card
+	   because a card sits ON a panel and a bar sits at the top of a
+	   scrolling page: the bar's shadow is a hairline of separation,
+	   not a lift. */
+	--shadow-ink: rgba(0, 0, 0, 0.9);
+	/* The small lift on a floating control, in the scoped dark palette. */
+	--shadow-float: rgba(0, 0, 0, 0.3);
 	--scrim: rgba(0, 0, 0, 0.72);
 	--on-scrim: #e8e8e8;
 	--on-scrim-wash: rgba(0, 0, 0, 0.86);
@@ -1066,6 +1091,11 @@
 	--footer-bg: #f0f0f0;
 	--shadow-1: 0 1px 0 rgba(0, 0, 0, 0.04) inset;
 	--shadow-card: 0 20px 50px -26px rgba(0, 0, 0, 0.18);
+	/* The cast a bar drops onto the page. In a light theme a black
+	   0.9 cast is a hard band under the bar, not a separation. */
+	--shadow-ink: rgba(0, 0, 0, 0.18);
+	/* The small lift on a floating control, in the scoped light palette. */
+	--shadow-float: rgba(0, 0, 0, 0.18);
 	--scrim: rgba(24, 24, 24, 0.42);
 	--on-scrim: #e8e8e8;
 	--on-scrim-wash: rgba(0, 0, 0, 0.86);

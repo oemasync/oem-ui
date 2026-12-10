@@ -15,6 +15,10 @@
     "astro": "astro",
     "test": "node tests/run.mjs && node tests/styles.mjs",
     "test:browser": "node scripts/run-browser-harnesses.mjs",
+    "test:no-hardcoded-colors": "python3 tests/verify-no-hardcoded-colors.py",
+    "test:no-hardcoded-colors:mutate": "python3 tests/mutate-no-hardcoded-colors.py",
+    "test:chart-contrast": "python3 tests/verify-chart-contrast.py",
+    "test:chart-contrast:mutate": "python3 tests/mutate-chart-contrast.py",
     "parity:live": "node scripts/check-parity-live.mjs"
   },
   "keywords": [

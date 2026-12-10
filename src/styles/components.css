@@ -2192,7 +2192,8 @@ button.cm-row--on:hover {
 	font-family: var(--font-ui);
 	font-size: var(--text-xs);
 	cursor: pointer;
-	box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+	/* The lift is a themed cast, not a fixed black. */
+	box-shadow: 0 2px 8px var(--shadow-float);
 	z-index: var(--z-raised);
 }
 .cm-term__jump-tail[aria-hidden="false"] { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -3706,7 +3707,10 @@ button.cm-row--on:hover {
 
 .cm-header.is-scrolled {
 	border-bottom-color: var(--accent-dim);
-	box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.9);
+	/* The shadow is --shadow-ink, not a black literal: the same alpha
+	   under a near-black bar and a near-white one reads as a different
+	   depth. The bar's shadow is a hairline of separation, not a lift. */
+	box-shadow: 0 8px 24px -18px var(--shadow-ink);
 }
 .cm-header__nav {
 	max-width: var(--maxw);
@@ -4015,7 +4019,12 @@ button.cm-row--on:hover {
 .cm-js .cm-nav-scrim {
 	position: fixed;
 	inset: 0;
-	background: rgb(0 0 0 / 0.55);
+	/* The veil is --scrim, not a literal. MEASURED: the old rule painted
+	   rgb(0 0 0 / 0.55) in BOTH themes, while --scrim is theme-aware
+	   (0.72 black dark, #1818186b light). The same alpha over a
+	   near-black page and a near-white one hides the page by very
+	   different amounts - which is the reason --scrim exists at all. */
+	background: var(--scrim);
 	z-index: var(--z-scrim);
 	opacity: 0;
 	pointer-events: none;

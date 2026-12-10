@@ -120,6 +120,8 @@
 	 * `--shadow-lg` there), not void's values under iris names. */
 	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
 	--shadow-card: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+	--shadow-ink: rgba(0, 0, 0, 0.6);
+	--shadow-float: rgba(0, 0, 0, 0.35);
 	--scrim: rgba(0, 0, 0, 0.6);
 	--vignette: none;
 	--dot-grid: none;
@@ -229,6 +231,8 @@
 	/* ---- depth and texture, iris ---- */
 	--shadow-1: 0 1px 2px rgba(9, 9, 11, 0.06);
 	--shadow-card: 0 12px 32px -12px rgba(9, 9, 11, 0.18), 0 2px 6px rgba(9, 9, 11, 0.06);
+	--shadow-ink: rgba(9, 9, 11, 0.18);
+	--shadow-float: rgba(9, 9, 11, 0.12);
 	--scrim: rgba(9, 9, 11, 0.4);
 	--vignette: none;
 	--dot-grid: none;
@@ -332,6 +336,8 @@
 	/* ---- depth and texture, iris ---- */
 	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
 	--shadow-card: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+	--shadow-ink: rgba(0, 0, 0, 0.6);
+	--shadow-float: rgba(0, 0, 0, 0.35);
 	--scrim: rgba(0, 0, 0, 0.6);
 	--vignette: none;
 	--dot-grid: none;
@@ -425,6 +431,8 @@
 	/* ---- depth and texture, iris ---- */
 	--shadow-1: 0 1px 2px rgba(9, 9, 11, 0.06);
 	--shadow-card: 0 12px 32px -12px rgba(9, 9, 11, 0.18), 0 2px 6px rgba(9, 9, 11, 0.06);
+	--shadow-ink: rgba(9, 9, 11, 0.18);
+	--shadow-float: rgba(9, 9, 11, 0.12);
 	--scrim: rgba(9, 9, 11, 0.4);
 	--vignette: none;
 	--dot-grid: none;
@@ -530,6 +538,8 @@
 		/* ---- depth and texture, iris ---- */
 		--shadow-1: 0 1px 2px rgba(9, 9, 11, 0.06);
 		--shadow-card: 0 12px 32px -12px rgba(9, 9, 11, 0.18), 0 2px 6px rgba(9, 9, 11, 0.06);
+		--shadow-ink: rgba(9, 9, 11, 0.18);
+		--shadow-float: rgba(9, 9, 11, 0.12);
 		--scrim: rgba(9, 9, 11, 0.4);
 		--vignette: none;
 		--dot-grid: none;
