@@ -792,6 +792,10 @@ select:not(.cm-inline__input):not(.cm-search__input) {
 	width: 100%;
 }
 
+/* Anchor targets clear the sticky header on their own axis, so a
+   target inside a nested scroller is not covered either (css7-7).
+   --header-h is published by the runtime; 0 is the no-header value. */
+[id] { scroll-margin-block-start: calc(var(--header-h, 0px) + var(--space-2)); }
 input::placeholder,
 textarea::placeholder { color: var(--ink-faint); opacity: 1; }
 input:disabled,
