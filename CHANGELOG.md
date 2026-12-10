@@ -260,6 +260,17 @@
   browser harnesses listed in `tests/browser-harnesses.txt`, and
   `tests/mutate-a20-*.mjs` takes each fix back out in turn.
 
+- Salvage port from `b26-chart` (2026-10-16/21) onto current master:
+  the row body no longer collapses to 0px, `.cm-row__desc` carries
+  `contain: inline-size` with the column/inline opt-outs, prose captions
+  use the new `.cm-caption` instead of the nowrap meta slot, the rail
+  children cap at `min(maxw, 100%)`, the docs shell is a body/TOC grid
+  at >=1180, the sidebar rail sits flush, a grouped rail's nested lists
+  stay open in the phone sheet, and the cards demo's trailing-meta text
+  no longer clips at 320px. `tests/verify-no-hardcoded-colors.py` and
+  `tests/verify-chart-contrast.py` (each with a mutant) pin token-only
+  painting and the five-grey contrast ramp.
+
 ### Accessibility
 - Focus-ring geometry driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`, including coarse-pointer tap floors.
 - Hovered inverted rows keep every descendant readable in both themes and with status colour on or off; forced-colours hover state for selected list rows.
