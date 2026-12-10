@@ -578,7 +578,7 @@
 	   plus the 40px avatar left the message 144px of a 284px row, so a
 	   phone gave a third of the row to chrome. Under the 680px band the
 	   stamp column steps down and the text takes the majority. */
-	--msglist-gutter-narrow: 2.5rem;
+	--msglist-gutter-narrow: 2.75rem;
 	--msglist-avatar-narrow: 2rem;
 
 	/* The attachment type badge. A 22px square (half of --tap) cannot
