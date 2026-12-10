@@ -9380,12 +9380,7 @@ input.cm-slider:disabled {
 	   inside it. The card takes ITS width from the grid instead. */
 	width: max-content;
 	max-width: 100%;
-	/* B2: the grid hugs its --tap pitch, so in a card drawn WIDER than
-	   the grid it used to sit stranded against the start edge with the
-	   empty space all on one side. Centring it splits the slack both
-	   ways and the card reads as a card again. The pitch is untouched -
-	   verify-calendar still measures 44px cells. */
-	margin-inline: auto;
+	margin: 0;
 	padding: var(--space-3);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-lg);
@@ -9440,13 +9435,14 @@ input.cm-slider:disabled {
 	   hold it and the box when it cannot - the column count never moves,
 	   only the cell does. `table-layout: fixed` then divides whatever the
 	   grid got by seven, so nothing inside can push it back out. */
-	/* B2 stays a HUGGING grid. Filling the panel was tried and reverted:
-	   `table-layout: fixed` divides whatever the table got by seven, so a
-	   grid stretched to an 820px panel handed every column 113.3px and the
-	   44px day floated inside it - MEASURED, and it broke verify-calendar's
-	   pinned "the day fills a --tap cell" in both styles. The card taking
-	   ITS width from the grid is the invariant; the month bar spans the
-	   card, which is what keeps the wide box from reading as empty. */
+	/* The grid hugs its --tap pitch, so in a card drawn WIDER than the
+	   grid it would sit stranded against the start edge with the empty
+	   space all on one side. Centring the GRID splits the slack both
+	   ways. It is on the grid, not the card: `margin-inline: auto` on
+	   .cm-cal does nothing to an inline-block and, as a flex item in
+	   .cm-cal-pair, spreads the pair apart. The pitch is untouched -
+	   verify-calendar still measures 44px cells. */
+	margin-inline: auto;
 	width: min(calc(var(--tap) * 7), 100%);
 	border-collapse: collapse;
 	table-layout: fixed;
