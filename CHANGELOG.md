@@ -78,8 +78,10 @@
     `min(tap*7, 100%)` - filling the panel was tried and reverted, because
     `table-layout: fixed` divided the stretched table into 113.3px columns and
     the 44px day floated inside (verify-calendar failed in both styles) - and
-    it is CENTRED in its card with `margin-inline: auto`, so a wide panel no
-    longer leaves it stranded at the start.
+    it is CENTRED in its card with `margin-inline: auto` on a `display:
+    table` grid (named, because Chromium initialises a table to `block`,
+    where the auto margins resolve to 0 and the grid strands), so a wide
+    panel no longer leaves it stranded at the start.
   - M4 the table hover, the scroller link hover, the row icon and the
     selected-row hover read the control-hover pair instead of an unscoped ink
     inversion. Void's selected-row hover keeps its own ink inversion with a
