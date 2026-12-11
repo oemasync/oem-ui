@@ -4502,10 +4502,12 @@ button.cm-row--on:hover {
 	cursor: pointer;
 	transition: color var(--cm-t) var(--cm-ease),
 		background var(--cm-t) var(--cm-ease);
-	/* The floor is the component's own, not base.css's element default:
-	   a tab that is not a <button role=tab> (an <a>, a span) never matched
-	   it, and at 390px the tab measured 39px void / 35px iris. */
-	min-height: var(--tap);
+	/* No coarse floor of its own (QA css7 revision): base.css's
+	   coarse-pointer block already floors [role='tab'] at var(--tap),
+	   and every tab carries role=tab. Measured at base 7203630,
+	   390px, Chromium has_touch: 44px in both styles. The crawl's
+	   39px void / 35px iris reading was a FINE pointer, where the
+	   step-down is by design. */
 }
 .cm-tabs__tab:hover { color: var(--ink); background: var(--panel); }
 /* The active tab is marked with an inset rule rather than a thicker
@@ -7037,9 +7039,11 @@ button.cm-link:focus-visible {
 	width: 11ch;
 	max-width: none;
 	min-width: 0;
-	/* Own floor, not the base input default the class is excluded from:
-	   29px void / 26px iris at 390px (QA css7-2). */
-	min-height: var(--tap);
+	/* No coarse floor of its own (QA css7 revision): base.css's
+	   coarse-pointer block floors every input at var(--tap) with no
+	   exclusion for this class. Measured at base 7203630, 390px,
+	   Chromium has_touch: 44px in both styles. The crawl's 29px/26px
+	   reading was a FINE pointer. */
 }
 .cm-inline__input:focus-visible {
 	outline: 2px solid var(--ink);
