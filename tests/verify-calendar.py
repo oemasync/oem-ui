@@ -213,26 +213,27 @@ with sync_playwright() as pw:
                 faint: probe('var(--ink-faint)'),
                 dim: probe('var(--ink-dim)'),
                 ink: probe('var(--ink)'),
+                bg: probe('var(--bg)'),
                 selToken: probe('var(--selected-bg)'),
                 selFgToken: probe('var(--selected-fg)')
             };
-       }""")
+        }""")
         # The selected day's fill is the SELECTION fill: void's --ink
         # (#e8e8e8) and iris's indigo. The invariant is that the fill IS
         # --selected-bg and the text IS --selected-fg, which is what a
-        # filled selection means in either palette - it used to be spelled
-        # --ink / --bg, and iris is exactly the style that needs the name.
-        # Finding 10: VOID's selected day is the ink inversion, and that is a
-        # pinned claim, not a consequence of the token names. In void
+        # filled selection means in either palette.
+        # Void's selected day is the ink inversion, and that is a pinned
+        # claim, not a consequence of the token names. In void
         # --selected-bg IS --ink and --selected-fg IS --bg, so a drift in
         # either token would still satisfy the name-based check below while
-        # repainting void. Assert the identity in void explicitly.
+        # repainting void. Assert both identities in void explicitly:
+        # selInk equals var(--bg)'s resolved value, not merely != ink.
         is_void = (style is None or style == 'void')
         check('selection is inversion, today wears a ring, outside days read faint' + tag,
               paint['selBg'] == paint['selToken'] and
               paint['selInk'] == paint['selFgToken'] and
               (paint['selBg'] == paint['ink'] if is_void else True) and
-              (paint['selInk'] != paint['ink'] if is_void else True) and
+              (paint['selInk'] == paint['bg'] if is_void else True) and
               paint['selInk'] != paint['plainInk'] and
               paint['todayRing'] is not None and
               paint['todayRing'] not in ('rgba(0, 0, 0, 0)', 'transparent') and
