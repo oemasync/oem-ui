@@ -7162,15 +7162,24 @@ button.cm-link:focus-visible {
 	position: absolute;
 	inset: calc(var(--space-2) * -1);
 }
-/* The enlarged hit square is the same 44px on a touch pointer: MEASURED in
-   WebKit at 390 and 320 (audit 2026-11-20), the inherited 4px ring left the
-   remove at 28x28, and the square is the only thing that makes a 20px glyph
-   pressable. `position: relative` is on the base rule, so the pseudo-element
-   is sized against the button itself; the ring is one --space-3, which is
-   the 44px square the floor asks for. */
+/* On a coarse pointer the remove IS the --tap square: the box takes the
+   floor and negative margins hand the growth back, so the chip's layout and
+   paint do not move. A transparent ::before halo measured 44px on a hit walk
+   while the box stayed 20px, which is what a target-size audit reads.
+   (Audit 2026-12-10 measured the box at 20x20, 16 instances on /.) The
+   extended box overlaps the chip's own label and the gap after it, never a
+   neighbouring chip's remove — verify-a20-tap.py asserts both the floor and
+   that no two removes' boxes intersect. */
 @media (pointer: coarse) {
+	.cm-chip__x {
+		min-inline-size: var(--tap);
+		min-block-size: var(--tap);
+		margin-inline-start: calc(var(--space-1) + (1.25rem - var(--tap)) / 2);
+		margin-inline-end: calc((1.25rem - var(--tap)) / 2);
+		margin-block: calc((1.25rem - var(--tap)) / 2);
+	}
 	.cm-chip__x::before {
-		inset: calc(var(--space-3) * -1);
+		inset: 0;
 	}
 }
 .cm-chip__x:hover { color: var(--ink); }

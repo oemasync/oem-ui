@@ -1,6 +1,13 @@
 ## Unreleased — terminal-refined redesign
 
 ### Fixed
+- **a chip's remove button was a 20px box on a coarse pointer.** A transparent
+  `::before` halo made the hit walk read 44px while the element's own box —
+  what WCAG target-size audits measure — stayed 20×20 (16 instances on `/`).
+  On a coarse pointer `.cm-chip__x` now takes `min-inline-size`/`min-block-size:
+  var(--tap)` with negative margins handing the growth back, so the chip's
+  layout and paint do not move. `tests/verify-a20-tap.py` now asserts the box
+  floor for it (in both styles), and that no two removes' boxes overlap.
 - **/testing tabs pointed at panels that did not exist.** The four `pt1`–`pt4`
   tabs carried `aria-controls="pp1"`…`"pp4"` but no element had those ids, so
   the references dangled. The panels now exist (`role="tabpanel"`,

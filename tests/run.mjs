@@ -23449,13 +23449,24 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 	};
 
 	check('tap: a chip remove button takes a 44px hit square on a coarse pointer, and the filter row makes room for it', () => {
-		// The button's own `position: relative` is on the BASE rule, not in a
-		// coarse block (master already had it there), so this reads the base
-		// rule and the coarse inset separately.
+		// The box itself is the square (audit 2026-12-10): a ::before halo that
+		// only a hit walk could see left the element's box at 20x20, which is
+		// what a WCAG target-size audit reads. Negative margins hand the growth
+		// back so the chip's layout and paint do not move.
 		const base = compNoComments.match(/\.cm-chip__x \{([^}]*)\}/);
 		assert(base && /position:\s*relative/.test(base[1]),
 			'.cm-chip__x is not position: relative, so its ::before is sized against some ancestor');
-		extends44('.cm-chip__x');
+		const d = coarseDecls('.cm-chip__x');
+		for (const prop of ['min-inline-size', 'min-block-size']) {
+			assert(d[prop] === TAPV,
+				`.cm-chip__x declares ${prop}: ${d[prop] ?? '(nothing)'} on a coarse pointer, expected ${TAPV} (the box is the target)`);
+		}
+		for (const prop of ['margin-inline-start', 'margin-inline-end', 'margin-block']) {
+			assert((d[prop] ?? '').includes('var(--tap)'),
+				`.cm-chip__x ${prop} is ${d[prop] ?? '(nothing)'} on a coarse pointer: the grown box keeps its old layout only if a negative margin hands the growth back`);
+		}
+		assert(coarseDecls('.cm-chip__x::before').inset === '0',
+			'.cm-chip__x::before still extends past the (now --tap) box on a coarse pointer, so the hit area overshoots the floor it just took');
 		const f = coarseDecls('.cm-toolbar__filters');
 		assert(f['min-block-size'] === TAPV, '.cm-toolbar__filters is not --tap tall, so a remove square spills onto the next row');
 		assert(f['row-gap'] === 'var(--space-5)',

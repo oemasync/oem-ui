@@ -63,6 +63,23 @@ SIDEBAR_TARGETS = [
     (".cm-sidebar__action", "a sidebar row action"),
 ]
 
+# Selectors held to the floor on their own BOX, not only on the hit walk.
+# A transparent ::before extension is invisible to a box measurement (and to
+# WCAG 2.5.8 target-size audits, which read the element's box): the chip's
+# remove, the resize seam and a menubar word must each *be* tap-sized under a
+# coarse pointer, with the paint kept small by negative margins instead.
+BOX_TARGETS = {".cm-chip__x"}
+
+STYLES = ["void", "iris"]
+
+# (path, selector) pairs re-measured in BOTH styles at 390 coarse: the three
+# controls whose paint stays small while the box takes the floor. The main
+# sweep above runs the page's default style only, so a style whose typeface
+# shrinks a word (iris "file" measured 42.3px) would sail past it.
+STYLE_SWEEP = [
+    ("", ".cm-chip__x", "a chip's remove button"),
+]
+
 # Measure every reachable element of `sel`: scroll each to the middle of
 # the viewport (INSTANT - base.css sets `scroll-behavior: smooth`, and a
 # smooth scroll is still moving when the probe runs), then walk the two
@@ -170,6 +187,25 @@ def measure(page, targets, seen, tag):
                      f"hit {m['hitW']:.1f}x{m['hitH']:.1f}, box {m['boxW']:.1f}x{m['boxH']:.1f}"
                      + (f", top at y={m['y']:.1f}, ends at [up|down|left|right] {m['edge']}" if m["centre"]
                         else f", centre covered by {m['over']}"))
+            # The box floor: for BOX_TARGETS the element itself must be
+            # tap-sized, not just its ::before halo. A hit walk alone passed a
+            # 20px chip remove and a 9px seam for years (audit 2026-12-10).
+            if sel in BOX_TARGETS:
+                ok(m["boxW"] >= TAP - EPS and m["boxH"] >= TAP - EPS,
+                   f"{tag} {name} ({sel}) #{i} '{m['label']}' in #{m['section']}: "
+                   f"box {m['boxW']:.1f}x{m['boxH']:.1f} under the {TAP}px floor")
+        # A grown box must not swallow its neighbour: no two chip removes'
+        # boxes may intersect (the chip row is the one place the extended
+        # hit area could steal a neighbouring control's taps).
+        if sel == ".cm-chip__x":
+            boxes = page.evaluate("""() => [...document.querySelectorAll('.cm-chip__x')]
+                .map((el) => { const r = el.getBoundingClientRect();
+                    return [r.left, r.top, r.right, r.bottom]; })
+                .filter((b) => b[2] > b[0] && b[3] > b[1])""")
+            clash = any(a[0] < b[2] - EPS and b[0] < a[2] - EPS and
+                        a[1] < b[3] - EPS and b[1] < a[3] - EPS
+                        for i, a in enumerate(boxes) for b in boxes[i + 1:])
+            ok(not clash, f"{tag} chip remove boxes do not overlap a neighbour's")
         if sel in CLOSE:
             page.evaluate(CLOSE[sel])
 
@@ -178,6 +214,7 @@ with sync_playwright() as p:
     browser = p.webkit.launch()
     seen = set()
     seen_sidebar = set()
+    seen_style = set()
     for theme in THEMES:
         for w in WIDTHS:
             ctx = browser.new_context(viewport={"width": w, "height": 844},
@@ -216,6 +253,30 @@ with sync_playwright() as p:
                 a.style.visibility = 'visible'; }""")
             measure(page, SIDEBAR_TARGETS, seen_sidebar, tag)
         ctx.close()
+    # The style sweep: the three small-paint controls re-measured at 390
+    # coarse in BOTH styles and both themes. The main sweep runs the page's
+    # default style, where iris's narrower type never gets measured.
+    for style in STYLES:
+        for theme in THEMES:
+            ctx = browser.new_context(viewport={"width": 390, "height": 844},
+                                      has_touch=True, is_mobile=True,
+                                      device_scale_factor=2)
+            ctx.add_init_script(
+                f"localStorage.setItem('cm-theme', '{theme}'); "
+                f"localStorage.setItem('cm-style', '{style}')")
+            page = ctx.new_page()
+            for path, sel, name in STYLE_SWEEP:
+                tag = f"[{style} {theme} 390 {path or '/'}]"
+                page.goto(BASE + path, wait_until="load")
+                page.wait_for_timeout(120)
+                got = page.evaluate("document.documentElement.getAttribute('data-cm-style')")
+                ok(got == style, f"{tag} style applied (data-cm-style={got!r})")
+                before = len(fails)
+                measure(page, [(sel, name)], seen_style, tag)
+                seen_style.add(sel)
+                if len(fails) > before:
+                    seen_style.discard(sel)
+            ctx.close()
     browser.close()
 
 for sel, name in TARGETS:
