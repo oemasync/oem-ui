@@ -9000,6 +9000,17 @@ input.cm-slider:disabled {
 	text-align: start;
 	cursor: pointer;
 }
+/* A word's width is its text's width, and iris's face sets "file" in
+   42.3px — under the floor (audit 2026-12-10, measured in iris at 390
+   coarse). On a coarse pointer the cell takes --tap inline; the row is a
+   flex bar, so a short word's cell grows and its neighbours shift rather
+   than the target overlapping them. */
+@media (pointer: coarse) {
+	.cm-menubar__trigger {
+		min-inline-size: var(--tap);
+		min-block-size: var(--tap);
+	}
+}
 .cm-menubar__trigger:hover,
 .cm-menubar__trigger:focus-visible,
 .cm-menubar__trigger[aria-expanded='true'] {

@@ -23518,6 +23518,11 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 		floors('[data-cm-ctx]', ['min-block-size']);
 		assert(coarseDecls('[data-cm-ctx]')['align-content'] === 'center', '[data-cm-ctx] does not centre its text in the taller row');
 	});
+	check('tap: a menubar trigger word is a --tap cell on a coarse pointer', () => {
+		// A word's width is its text's width; iris sets "file" in 42.3px, under
+		// the floor (audit 2026-12-10, measured in iris at 390 coarse).
+		floors('.cm-menubar__trigger', ['min-inline-size', 'min-block-size']);
+	});
 	check('tap: the sidebar group label, group action and row action are 44px on a coarse pointer', () => {
 		floors('.cm-sidebar__grouplabel', ['min-height']);
 		floors('.cm-sidebar__groupaction', ['min-inline-size', 'min-block-size']);

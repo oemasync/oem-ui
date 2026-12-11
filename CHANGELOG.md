@@ -16,6 +16,11 @@
   paint moved to `::before` at the new `--resize-seam` token (9px, declared in
   both styles' theme-independent blocks) so the grown box does not paint a
   bar. The focus ring offsets to the painted seam.
+- **a menubar word was 42px wide in iris.** Iris's face sets "file" in 42.3px
+  at 390 coarse, under the floor; void's mono face measured 56px, so the
+  defect was style-only. On a coarse pointer `.cm-menubar__trigger` takes
+  `min-inline-size`/`min-block-size: var(--tap)` — the flex bar shifts a short
+  word's neighbours instead of overlapping them.
 - **/testing tabs pointed at panels that did not exist.** The four `pt1`–`pt4`
   tabs carried `aria-controls="pp1"`…`"pp4"` but no element had those ids, so
   the references dangled. The panels now exist (`role="tabpanel"`,

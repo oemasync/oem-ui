@@ -53,6 +53,7 @@ TARGETS = [
     (".cm-switch", "a switch"),
     (".cm-table__check input[type='checkbox']", "a data-table row/header checkbox"),
     (".cm-audio audio", "the audio player controls"),
+    (".cm-menubar__trigger", "a menubar trigger word"),
 ]
 
 # The sidebar is display:none under 768px, so it is measured at a coarse
@@ -68,7 +69,7 @@ SIDEBAR_TARGETS = [
 # WCAG 2.5.8 target-size audits, which read the element's box): the chip's
 # remove, the resize seam and a menubar word must each *be* tap-sized under a
 # coarse pointer, with the paint kept small by negative margins instead.
-BOX_TARGETS = {".cm-chip__x", ".cm-resize__handle"}
+BOX_TARGETS = {".cm-chip__x", ".cm-resize__handle", ".cm-menubar__trigger"}
 
 STYLES = ["void", "iris"]
 
@@ -79,6 +80,7 @@ STYLES = ["void", "iris"]
 STYLE_SWEEP = [
     ("", ".cm-chip__x", "a chip's remove button"),
     ("f/layout/", ".cm-resize__handle", "the resize handle"),
+    ("f/panels/", ".cm-menubar__trigger", "a menubar trigger word"),
 ]
 
 # Measure every reachable element of `sel`: scroll each to the middle of
