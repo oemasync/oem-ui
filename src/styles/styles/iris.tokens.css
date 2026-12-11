@@ -35,9 +35,9 @@
 	--radius: 7px;
 	--radius-sm: 5px;
 	--radius-pill: 999px;
-	/* L1: iris's thumb is wider, and round. */
+	/* Iris's thumb is wider, and round. */
 	--slider-thumb-w: 14px;
-	/* L3 and L5: the COARSE-POINTER values, which are void's. A pointer
+	/* The COARSE-POINTER values, which are void's. A pointer
 	   capability is not something a token block can read, so the default
 	   here is the finger floor and the 16px field that stops iOS zooming
 	   on focus; the `@media (pointer: fine)` block immediately BELOW this
@@ -46,11 +46,11 @@
 	--rail-row-h: 1.5rem;
 	--rail-nav-row-h: var(--tap);
 	--field-font: max(var(--min-font), 1rem);
-	/* L3: the current nav item is a soft fill with no start border, and
-	   M3: a checked box is the indigo, filled. Both are declared in each
+	/* The current nav item is a soft fill with no start border, and a
+	   checked box is the indigo, filled. Both are declared in each
 	   theme block below rather than aliased here - a var() alias on the
 	   style root resolves against the OUTER theme, so a themed island
-	   would paint the wrong one (finding 7). */
+	   would paint the wrong one. */
 	--nav-active-weight: 500;
 
 	/* ---- type ----
@@ -79,7 +79,7 @@
 	--control-case: none;
 	--label-track: 0;
 	--control-track: 0;
-	/* M5: the ONE tracking that is not a multiplier. Fourteen component
+	/* The ONE tracking that is not a multiplier. Fourteen component
 	   rules write `letter-spacing: var(--tracking-wide)` directly, and void
 	   declares it as a 0.12em length - so zeroing the two multipliers above
 	   left every table head, calendar column head, chart tick and msglist
@@ -107,15 +107,13 @@
  * is (0,2,0) and ties block 1, and this block is later in source order, so it
  * wins.
  *
- * The rail rows shorten to 2rem (32px) here; a coarse pointer keeps void's
- * 1.5rem flat row and 44px rail row from block 1, so a phone is untouched. */
+ * The vertical rail's nav row shortens to 2rem (32px) here; the flat
+ * header row stays at 1.5rem at every pointer, and a coarse pointer keeps
+ * void's values from block 1, so a phone is untouched. */
 @media (pointer: fine) {
 	:root[data-cm-style='iris'],
 	[data-cm-style='iris'] {
-		/* L5: 14px is iris's --text, and it is above the 12px iOS floor. */
 		--field-font: var(--text);
-		/* L3: both rail rows, shortened together. */
-		--rail-row-h: 2rem;
 		--rail-nav-row-h: 2rem;
 	}
 }
@@ -184,7 +182,7 @@
 	--sidebar-foreground: #a1a1aa;
 	--sidebar-primary: #6366f1;
 	--sidebar-primary-foreground: #ffffff;
-	/* Finding 5: iris's own sublink hover, master's values. It had been
+	/* Iris's own sublink hover, master's values. It had been
 	   set to void's #222222, which is a rebrand of the iris sidebar. */
 	--sidebar-accent: #1c1c21;
 	--sidebar-accent-foreground: #fafafa;
@@ -204,15 +202,15 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #18181c;
 	--control-hover-fg: #fafafa;
-	/* M3: selection is the indigo, with white on it - 6.29:1, so the
+	/* Selection is the indigo, with white on it - 6.29:1, so the
 	   pair grades as text and not only as a fill. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
-	/* M3: the bell badge's text is white on the indigo. */
+	/* The bell badge's text is white on the indigo. */
 	--count-fg: #ffffff;
-	/* M3: the current step marker's text is white on the indigo. */
+	/* The current step marker's text is white on the indigo. */
 	--step-current-fg: #ffffff;
-	/* M3: the meter bar and the checked fill are the same indigo. The
+	/* The meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
 	   bar in iris read as iris. #5b52ea, not #4f46e5: the selection
 	   indigo is 2.996:1 on the #111115 track, a hair under the 3:1 a
@@ -220,13 +218,13 @@
 	   5.47:1 on it. */
 	--meter-fill: #5b52ea;
 	--control-checked: #5b52ea;
-	/* M4: the OFF track is a neutral and the ring is its boundary -
+	/* The OFF track is a neutral and the ring is its boundary -
 	   #a1a1aa is 5.81:1 on the track and 7.76:1 on the page. */
 	--control-off: #27272a;
-	/* L5: the field's frame. #71717a is 4.04:1 on the dark bg-2 and
+	/* The field's frame. #71717a is 4.04:1 on the dark bg-2 and
 	   4.12:1 on the dark bg, both over the 3:1 a boundary owes. */
 	--control-border: #71717a;
-	/* L3 and M3: this theme's own. */
+	/* This theme's own. */
 	--nav-active-bg: var(--sidebar-accent);
 	--nav-active-mark: transparent;
 	--check-fill: var(--control-checked);
@@ -339,21 +337,21 @@
 	   theme spends hue, and white on #4f46e5 clears AA. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
-	/* M3: the bell badge's text is white on the indigo. */
+	/* The bell badge's text is white on the indigo. */
 	--count-fg: #ffffff;
-	/* M3: the current step marker's text is white on the indigo. */
+	/* The current step marker's text is white on the indigo. */
 	--step-current-fg: #ffffff;
-	/* M3: the meter bar and the checked fill are the same indigo. The
+	/* The meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
 	   bar in iris read as iris. */
 	--meter-fill: #4f46e5;
 	--control-checked: #4f46e5;
-	/* M4: the OFF track is a neutral and the ring is its boundary -
+	/* The OFF track is a neutral and the ring is its boundary -
 	   #71717a is 4.28:1 on the track and 4.83:1 on the page. */
 	--control-off: #f1f1f3;
-	/* L5: #71717a is 4.83:1 on the light bg-2 and 4.63:1 on the bg. */
+	/* #71717a is 4.83:1 on the light bg-2 and 4.63:1 on the bg. */
 	--control-border: #71717a;
-	/* L3 and M3: this theme's own. */
+	/* This theme's own. */
 	--nav-active-bg: var(--sidebar-accent);
 	--nav-active-mark: transparent;
 	--check-fill: var(--control-checked);
@@ -450,7 +448,7 @@
 	--sidebar-foreground: #a1a1aa;
 	--sidebar-primary: #6366f1;
 	--sidebar-primary-foreground: #ffffff;
-	/* Finding 5: iris's own sublink hover, master's values. */
+	/* Iris's own sublink hover, master's values. */
 	--sidebar-accent: #1c1c21;
 	--sidebar-accent-foreground: #fafafa;
 	--sidebar-border: #232328;
@@ -463,15 +461,15 @@
 	--primary-fg: #ffffff;
 	--control-hover-bg: #18181c;
 	--control-hover-fg: #fafafa;
-	/* M3: selection is the indigo, with white on it - 6.29:1, so the
+	/* Selection is the indigo, with white on it - 6.29:1, so the
 	   pair grades as text and not only as a fill. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
-	/* M3: the bell badge's text is white on the indigo. */
+	/* The bell badge's text is white on the indigo. */
 	--count-fg: #ffffff;
-	/* M3: the current step marker's text is white on the indigo. */
+	/* The current step marker's text is white on the indigo. */
 	--step-current-fg: #ffffff;
-	/* M3: the meter bar and the checked fill are the same indigo. The
+	/* The meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
 	   bar in iris read as iris. #5b52ea, not #4f46e5: the selection
 	   indigo is 2.996:1 on the #111115 track, a hair under the 3:1 a
@@ -479,13 +477,13 @@
 	   5.47:1 on it. */
 	--meter-fill: #5b52ea;
 	--control-checked: #5b52ea;
-	/* M4: the OFF track is a neutral and the ring is its boundary -
+	/* The OFF track is a neutral and the ring is its boundary -
 	   #a1a1aa is 5.81:1 on the track and 7.76:1 on the page. */
 	--control-off: #27272a;
-	/* L5: the field's frame. #71717a is 4.04:1 on the dark bg-2 and
+	/* The field's frame. #71717a is 4.04:1 on the dark bg-2 and
 	   4.12:1 on the dark bg, both over the 3:1 a boundary owes. */
 	--control-border: #71717a;
-	/* L3 and M3: this theme's own. */
+	/* This theme's own. */
 	--nav-active-bg: var(--sidebar-accent);
 	--nav-active-mark: transparent;
 	--check-fill: var(--control-checked);
@@ -588,21 +586,21 @@
 	   theme spends hue, and white on #4f46e5 clears AA. */
 	--selected-bg: #4f46e5;
 	--selected-fg: #ffffff;
-	/* M3: the bell badge's text is white on the indigo. */
+	/* The bell badge's text is white on the indigo. */
 	--count-fg: #ffffff;
-	/* M3: the current step marker's text is white on the indigo. */
+	/* The current step marker's text is white on the indigo. */
 	--step-current-fg: #ffffff;
-	/* M3: the meter bar and the checked fill are the same indigo. The
+	/* The meter bar and the checked fill are the same indigo. The
 	   void pair is ink, so this is the one line that makes a progress
 	   bar in iris read as iris. */
 	--meter-fill: #4f46e5;
 	--control-checked: #4f46e5;
-	/* M4: the OFF track is a neutral and the ring is its boundary -
+	/* The OFF track is a neutral and the ring is its boundary -
 	   #71717a is 4.28:1 on the track and 4.83:1 on the page. */
 	--control-off: #f1f1f3;
-	/* L5: #71717a is 4.83:1 on the light bg-2 and 4.63:1 on the bg. */
+	/* #71717a is 4.83:1 on the light bg-2 and 4.63:1 on the bg. */
 	--control-border: #71717a;
-	/* L3 and M3: this theme's own. */
+	/* This theme's own. */
 	--nav-active-bg: var(--sidebar-accent);
 	--nav-active-mark: transparent;
 	--check-fill: var(--control-checked);
@@ -715,23 +713,23 @@
 		--control-hover-fg: #09090b;
 		--selected-bg: #4f46e5;
 		--selected-fg: #ffffff;
-		/* M3: the bell badge's text is white on the indigo. */
+		/* The bell badge's text is white on the indigo. */
 		--count-fg: #ffffff;
-		/* M3: the current step marker's text is white on the indigo. */
+		/* The current step marker's text is white on the indigo. */
 		--step-current-fg: #ffffff;
 		--meter-fill: #4f46e5;
 		--control-checked: #4f46e5;
 		--control-off: #f1f1f3;
 		--control-border: #71717a;
-		/* L3 and M3: this theme's own. */
+		/* This theme's own. */
 		--nav-active-bg: var(--sidebar-accent);
 		--nav-active-mark: transparent;
 		--check-fill: var(--control-checked);
 		--control-off-line: #71717a;
-	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
-			/* ---- on-scrim ----
-		   The artwork overlay's wash is dark in BOTH themes, so these are
-		   the same ramp void uses rather than the iris ink. */
+		--control-off-ring: inset 0 0 0 1px var(--control-off-line);
+		/* ---- on-scrim ----
+		   The artwork overlay's wash is dark in BOTH themes, so these
+		   are the same ramp void uses rather than the iris ink. */
 		--on-scrim: #e8e8e8;
 		--on-scrim-wash: rgba(0, 0, 0, 0.86);
 		--on-scrim-line: #6e6e6e;

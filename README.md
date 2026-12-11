@@ -5694,10 +5694,13 @@ inside an iris page. Two styles ship today:
   `src/styles/styles/iris.tokens.css`, `src/styles/styles/iris.font.css`
   and `src/styles/styles/iris.css`; an install flattens them (below).
 
-A void subtree inside an iris page must carry `data-cm-theme` (or
-`data-cm-style="void"`) of its own: the palette a subtree resolves is the
-one its nearest themed ancestor declares, so a void subtree with no theme
-attribute of its own inherits iris's colours.
+A void subtree inside an iris page must carry `data-cm-theme` of its own,
+and `data-cm-style="void"` only counts together with a theme attribute:
+no palette block matches a bare `data-cm-style="void"` without one (the
+void selectors are `[data-cm-style="void"][data-cm-theme="dark"]` and
+`[data-cm-style="void"][data-cm-theme="light"]`). The palette a subtree
+resolves is the one its nearest themed ancestor declares, so a void
+subtree with no theme attribute of its own inherits iris's colours.
 
 ### Load order
 

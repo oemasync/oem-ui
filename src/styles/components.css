@@ -183,7 +183,7 @@
 	gap: var(--space-1);
 	padding: var(--space-4);
 	border: 1px solid var(--line);
-	/* M1: the surface job. Void's --radius-lg is 0, so this is invisible
+	/* The surface job. Void's --radius-lg is 0, so this is invisible
 	   there and a card is square exactly as it was. */
 	border-radius: var(--radius-lg);
 	background: var(--panel-nested);
@@ -756,7 +756,7 @@
    shrinks below the shared floor. */
 .cm-spec__label {
 	flex: 0 0 auto;
-	/* B1: the label is a code identifier (`cm-crumbs__link`), and a 6.5rem
+	/* The label is a code identifier (`cm-crumbs__link`), and a 6.5rem
 	   floor is narrower than one, so a long label broke mid-token in iris
 	   (void ellipsized it until M2 removed the clip).
 
@@ -769,9 +769,8 @@
 	min-inline-size: 6.5rem;
 	max-inline-size: 100%;
 	white-space: nowrap;
-	/* B1: `overflow-wrap` and `text-overflow` are no-ops under `nowrap` -
-	   there is no break to wrap and no clip to draw - so they are gone.
-	   Dropping overflow-wrap also halves the B1 noise in the void dump. */
+	/* `overflow-wrap` and `text-overflow` are no-ops under `nowrap` -
+	   there is no break to wrap and no clip to draw - so they are gone. */
 }
 .cm-spec__sample { flex: 1; min-width: 0; line-height: 1.1; }
 .cm-spec__sample--display { line-height: var(--leading-display); }
@@ -1221,7 +1220,7 @@ html {
    code follows the inversion; only controls that cannot be inverted (inputs,
    selects, textareas, summaries, pre blocks, switches, disclosures) make the
    row tint instead. */
-/* M4: the inversion is VOID's behaviour, so the reset is gated on the style
+/* The inversion is VOID's behaviour, so the reset is gated on the style
    of the row's NEAREST style root, not on any style ancestor. In iris the row
    takes the quiet control-hover fill and the descendants keep their own paint
    - a chip's tone is information, and stripping it left a near-black chip on
@@ -1252,7 +1251,7 @@ html {
 	color: var(--bg);
 	border-color: currentColor;
 }
-/* M4: the general row hover takes the CONTROL HOVER pair - the quiet fill
+/* The general row hover takes the CONTROL HOVER pair - the quiet fill
    in iris, the same ink inversion in void (void's --control-hover-bg is
    --ink), so the void build is unchanged. */
 :is(.cm-row, button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover {
@@ -1324,7 +1323,7 @@ button.cm-row--on,
 button.cm-row--on:hover {
 	background: var(--bg-2);
 }
-/* M4: the selected row's hover is the QUIET pair, not an unscoped ink
+/* The selected row's hover is the QUIET pair, not an unscoped ink
    inversion - the inversion is void's, and in iris it stripped every chip
    tint in the row. Void's --control-hover-bg IS --ink and its
    --control-hover-fg IS --bg, so the void row still inverts and the void
@@ -3578,7 +3577,7 @@ button.cm-row--on:hover {
 	min-width: 0;
 	overflow-wrap: break-word;
 }
-/* B7: in a three-column grid the column is narrower than a path segment,
+/* In a three-column grid the column is narrower than a path segment,
    so `break-word` split "/deplo|ys". The row may wrap as a whole instead -
    the badge on its own line, the path under it - which needs no mid-token
    break. Wrapping is unconditional but only bites when the box is too
@@ -3873,7 +3872,7 @@ button.cm-row--on:hover {
 .cm-header__link[aria-current='page'] {
 	color: var(--ink);
 	font-weight: var(--nav-active-weight);
-	/* L3: the active item's FILL is a hook. Void's is transparent - the
+	/* The active item's FILL is a hook. Void's is transparent - the
 	   weight and the colour step are the whole marker there - and iris
 	   spends its sidebar accent. A style-gated rule in this file would be
 	   a second source of truth for a state the forced-colors block has to
@@ -4756,7 +4755,7 @@ dialog.cm-dialog--spec:not([open]) {
 .cm-toast__text { margin: 0; color: var(--ink-dim); }
 .cm-toast__close {
 	flex: 0 0 auto;
-	/* B5: the × is the last thing in the row, so it takes the free space
+	/* The × is the last thing in the row, so it takes the free space
 	   rather than sitting against the text. */
 	margin-inline-start: auto;
 	align-self: flex-start;
@@ -5229,7 +5228,7 @@ dialog.cm-dialog--spec:not([open]) {
 	.cm-header--rail .cm-header__group .cm-header__link {
 		display: flex;
 		align-items: center;
-		/* L3: the row height is a hook so a fine pointer can shorten it.
+		/* The row height is a hook so a fine pointer can shorten it.
 		   Void's value IS --tap, so the void rail is unchanged. */
 		min-height: var(--rail-nav-row-h);
 		padding: 0 var(--gutter);
@@ -5251,7 +5250,7 @@ dialog.cm-dialog--spec:not([open]) {
 	.cm-header--rail .cm-header__links > .cm-header__link[aria-current='page'],
 	.cm-header--rail .cm-header__group .cm-header__link.is-active,
 	.cm-header--rail .cm-header__group .cm-header__link[aria-current='page'] {
-		/* L3: the start mark is a hook - void's ink, iris's transparent,
+		/* The start mark is a hook - void's ink, iris's transparent,
 		   because iris marks the current item with the fill instead. */
 		border-inline-start-color: var(--nav-active-mark);
 		padding-inline-start: calc(var(--gutter) - 2px);
@@ -7248,7 +7247,7 @@ button.cm-link:focus-visible {
 	min-inline-size: 1.1rem;
 	padding: 0 var(--space-1);
 	background: var(--selected-bg);
-	/* M3: the count's text is --count-fg, a per-theme literal - void's
+	/* The count's text is --count-fg, a per-theme literal - void's
 	   --panel, iris's white. It was --panel here, which in iris is the
 	   near-black panel on the indigo fill: 3.11:1, under the 4.5:1 that
 	   small text needs. The hook is declared in each theme block so a
@@ -7498,7 +7497,7 @@ button.cm-link:focus-visible {
 	width: var(--track-w);
 	height: var(--track-h);
 	border-radius: var(--radius-pill);
-	/* M4: the OFF track and its ring are hooks. Void's off track is the
+	/* The OFF track and its ring are hooks. Void's off track is the
 	   ink-dim it always was and its ring is `none` - the knob's border is
 	   the whole boundary - so the void build is unchanged; iris spends a
 	   neutral and a ring. The checked track below reads
@@ -8407,11 +8406,9 @@ input.cm-slider:disabled {
 	padding: 0 0.75em;
 	/* The addon shares the field's frame, so it shares the field's edge:
 	   a `--line` addon beside an `--ink-faint` field drew a boundary that
-	   stopped halfway along the control. */
-	/* M2: the addon's frame is the FIELD's frame. It was --ink-faint while
-	   the field moved to --control-border, so in iris the two halves of one
-	   control drew two different greys (#63636b / #a1a1aa against
-	   #71717a). */
+	   stopped halfway along the control. It is --control-border, the
+	   field's own frame, and its seam corners square off against the
+	   field below (the group rules after the field seam rules). */
 	border: 1px solid var(--control-border);
 	border-radius: var(--radius-sm);
 	background: var(--bg-2);
@@ -8424,14 +8421,18 @@ input.cm-slider:disabled {
 	position: relative;
 	z-index: var(--z-raised);
 }
-/* M2: a joined input group is ONE control.
+/* A joined input group is ONE control.
    The seam rules that collapse the inner corners have to OUTRANK the base
    field rule (base.css: `input:not([type='checkbox'])…` is (0,5,1) and sets
    `border-radius: var(--radius-sm)`). A `:where()`-prefixed rule in iris.css
    is (0,2,0) and lost, so an `<input>` member of `.cm-input-group` kept all
    four corners rounded in iris and the join read as two controls. These
    carry the base rule's own shape at (0,6,1) and, loading after base.css,
-   win on source order. Token-driven: the radius is the style's --radius. */
+   win on source order. Token-driven: the radius is the style's
+   --radius-sm, the token every joined member's base rule reads. The addon
+   takes the same seam treatment: its base rule sets border-radius on all
+   four corners, so without these it rounded against the field's squared
+   seam; in void --radius-sm is 0, so void is unchanged. */
 .cm-input-group > :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not(.cm-search__input):not(.cm-inline__input):not(:first-child) {
 	border-start-start-radius: 0;
 	border-end-start-radius: 0;
@@ -8449,10 +8450,19 @@ input.cm-slider:disabled {
 	border-end-end-radius: var(--radius-sm);
 }
 .cm-input-group--framed > * {
-	/* M2: the framed addon and the field share ONE frame. This was
-	   --ink-faint while the field's frame is --control-border, so in
-	   iris the two halves of the join differed again. */
+	/* The framed addon and the field share ONE frame. */
 	border-color: var(--control-border);
+}
+/* The addon's seam corners, both directions of the join: an addon that is
+   not last squares its end corners against the field it precedes; one that
+   is not first squares its start corners against the field before it. */
+.cm-input-group > .cm-input-group__addon:not(:last-child) {
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+}
+.cm-input-group > .cm-input-group__addon:not(:first-child) {
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
 }
 
 /* ============ shadcn-parity: OTP input + command palette ============ */
@@ -8685,7 +8695,7 @@ input.cm-slider:disabled {
 .cm-step__label { font-size: var(--text-sm); color: var(--ink-dim); }
 .cm-step.is-done .cm-step__marker { border-color: var(--ink); color: var(--ink); }
 .cm-step.is-done .cm-step__label { color: var(--ink); }
-/* M3: the current step is the SELECTION pair, so iris can spend its
+/* The current step is the SELECTION pair, so iris can spend its
    indigo here without the rule naming a hue. It was written twice - the
    second copy still said `background: var(--ink)` and, at the same
    specificity and later in source order, won: iris painted an ink marker
@@ -9390,12 +9400,7 @@ input.cm-slider:disabled {
 	   inside it. The card takes ITS width from the grid instead. */
 	width: max-content;
 	max-width: 100%;
-	/* B2: the grid hugs its --tap pitch, so in a card drawn WIDER than
-	   the grid it used to sit stranded against the start edge with the
-	   empty space all on one side. Centring it splits the slack both
-	   ways and the card reads as a card again. The pitch is untouched -
-	   verify-calendar still measures 44px cells. */
-	margin-inline: auto;
+	margin: 0;
 	padding: var(--space-3);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-lg);
@@ -9450,13 +9455,22 @@ input.cm-slider:disabled {
 	   hold it and the box when it cannot - the column count never moves,
 	   only the cell does. `table-layout: fixed` then divides whatever the
 	   grid got by seven, so nothing inside can push it back out. */
-	/* B2 stays a HUGGING grid. Filling the panel was tried and reverted:
-	   `table-layout: fixed` divides whatever the table got by seven, so a
-	   grid stretched to an 820px panel handed every column 113.3px and the
-	   44px day floated inside it - MEASURED, and it broke verify-calendar's
-	   pinned "the day fills a --tap cell" in both styles. The card taking
-	   ITS width from the grid is the invariant; the month bar spans the
-	   card, which is what keeps the wide box from reading as empty. */
+	/* The grid hugs its --tap pitch, so in a card drawn WIDER than the
+	   grid it would sit stranded against the start edge with the empty
+	   space all on one side. Centring the GRID splits the slack both
+	   ways. It is on the grid, not the card: `margin-inline: auto` on
+	   .cm-cal does nothing to an inline-block and, as a flex item in
+	   .cm-cal-pair, spreads the pair apart. The pitch is untouched -
+	   verify-calendar still measures 44px cells. */
+	/* `display: table` is WEBKIT's initial for a table: in Chromium the
+	   same rule computes to `block`. Auto margins resolve to 0 on a
+	   block table, so this centres in Chromium and strands in WebKit -
+	   and the default harness renders WebKit, where the grid measured
+	   85px left / 0px right against its 420px card. The dump slabs set
+	   `display: table` on purpose; the gallery must name it, or the
+	   centring is browser-dependent. */
+	display: table;
+	margin-inline: auto;
 	width: min(calc(var(--tap) * 7), 100%);
 	border-collapse: collapse;
 	table-layout: fixed;
@@ -9805,7 +9819,7 @@ input.cm-slider:disabled {
 	align-self: flex-start;
 	max-width: var(--bubble-max, 80%);
 	border: 1px solid transparent;
-	/* M1: the radius is a TOKEN, so void's 0 keeps the house shape sharp
+	/* The radius is a TOKEN, so void's 0 keeps the house shape sharp
 	   and iris rounds. It lives here rather than in the delta file because
 	   the corner checks read this file: a radius added only in iris.css
 	   routes around them instead of updating them. */
@@ -13085,7 +13099,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	width: var(--trace-icon);
 	height: var(--trace-icon);
 	border: 1px solid var(--line);
-	/* M1: the marker is a small framed box, so it takes the control chip
+	/* The marker is a small framed box, so it takes the control chip
 	   radius. Void's --radius-sm is 0, which is the "sharp, like
 	   everything else in this system" the note here used to claim as a
 	   property of the house rather than of one token. The state is still
@@ -13491,7 +13505,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
    that is also long keeps the dimensions visible: the name truncates,
    the meta wraps. Same split `.cm-media-grid__meta` makes. */
 .cm-audio__meta {
-	/* L4: a caption is chrome, not code. --font-ui is mono in void and the
+	/* A caption is chrome, not code. --font-ui is mono in void and the
 	   UI face in iris, so the void build is unchanged. */
 	font-family: var(--font-ui);
 	font-size: max(var(--min-font), var(--text-micro));

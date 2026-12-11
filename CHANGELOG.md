@@ -78,8 +78,10 @@
     `min(tap*7, 100%)` - filling the panel was tried and reverted, because
     `table-layout: fixed` divided the stretched table into 113.3px columns and
     the 44px day floated inside (verify-calendar failed in both styles) - and
-    it is CENTRED in its card with `margin-inline: auto`, so a wide panel no
-    longer leaves it stranded at the start.
+    it is CENTRED in its card with `margin-inline: auto` on a `display:
+    table` grid (named, because Chromium initialises a table to `block`,
+    where the auto margins resolve to 0 and the grid strands), so a wide
+    panel no longer leaves it stranded at the start.
   - M4 the table hover, the scroller link hover, the row icon and the
     selected-row hover read the control-hover pair instead of an unscoped ink
     inversion. Void's selected-row hover keeps its own ink inversion with a
@@ -104,10 +106,13 @@
   engine accepts the cell-first `:where()` gate it ships; the proof that the
   gate works is the real hover, because WebKit accepts the old shape too and
   simply never matches it.
-- A void subtree inside an iris page must carry `data-cm-theme` (or
-  `data-cm-style="void"`) of its own. The palette a subtree resolves is the
-  one its nearest themed ancestor declares, so a void subtree with no theme
-  attribute inherits iris's colours; tokens alone cannot change that.
+- A void subtree inside an iris page must carry `data-cm-theme` of its own;
+  `data-cm-style="void"` alone does not suffice, because no palette block
+  matches it without a theme attribute (the void selectors are
+  `[data-cm-style="void"][data-cm-theme="dark"]` and `"light"`). The palette
+  a subtree resolves is the one its nearest themed ancestor declares, so a
+  void subtree with no theme attribute inherits iris's colours; tokens alone
+  cannot change that.
 
 ### Added
 - `<Head stylesDir="/cli-mono">` — the URL prefix the three iris stylesheets

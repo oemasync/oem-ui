@@ -213,26 +213,27 @@ with sync_playwright() as pw:
                 faint: probe('var(--ink-faint)'),
                 dim: probe('var(--ink-dim)'),
                 ink: probe('var(--ink)'),
+                bg: probe('var(--bg)'),
                 selToken: probe('var(--selected-bg)'),
                 selFgToken: probe('var(--selected-fg)')
             };
-       }""")
+        }""")
         # The selected day's fill is the SELECTION fill: void's --ink
         # (#e8e8e8) and iris's indigo. The invariant is that the fill IS
         # --selected-bg and the text IS --selected-fg, which is what a
-        # filled selection means in either palette - it used to be spelled
-        # --ink / --bg, and iris is exactly the style that needs the name.
-        # Finding 10: VOID's selected day is the ink inversion, and that is a
-        # pinned claim, not a consequence of the token names. In void
+        # filled selection means in either palette.
+        # Void's selected day is the ink inversion, and that is a pinned
+        # claim, not a consequence of the token names. In void
         # --selected-bg IS --ink and --selected-fg IS --bg, so a drift in
         # either token would still satisfy the name-based check below while
-        # repainting void. Assert the identity in void explicitly.
+        # repainting void. Assert both identities in void explicitly:
+        # selInk equals var(--bg)'s resolved value, not merely != ink.
         is_void = (style is None or style == 'void')
         check('selection is inversion, today wears a ring, outside days read faint' + tag,
               paint['selBg'] == paint['selToken'] and
               paint['selInk'] == paint['selFgToken'] and
               (paint['selBg'] == paint['ink'] if is_void else True) and
-              (paint['selInk'] != paint['ink'] if is_void else True) and
+              (paint['selInk'] == paint['bg'] if is_void else True) and
               paint['selInk'] != paint['plainInk'] and
               paint['todayRing'] is not None and
               paint['todayRing'] not in ('rgba(0, 0, 0, 0)', 'transparent') and
@@ -516,6 +517,58 @@ with sync_playwright() as pw:
 
     check('no page JS errors', not errors and not perr,
           {'desktop': errors, 'phone': perr})
+
+    # Centring: the grid's slack splits evenly when the CARD is wider than
+    # the grid. Chromium initialises a table to display:block (auto margins
+    # resolve to 0, so the grid strands at the start edge); WebKit to
+    # display:table. The gallery rule names display:table so the centring
+    # holds in both. Measured on the specimens as shipped (card hugs the
+    # grid, slack ~0 on both sides even when stranded) plus a widened card.
+    centre = page.evaluate("""() => {
+        const card = document.querySelector('#cal-single');
+        const grid = card.querySelector('.cm-cal__grid');
+        const slack = () => {
+            const cs = getComputedStyle(card);
+            const cr = card.getBoundingClientRect(), gr = grid.getBoundingClientRect();
+            const l = Math.round(gr.left - (cr.left + parseFloat(cs.paddingLeft) - parseFloat(cs.borderLeftWidth)));
+            const r = Math.round((cr.right - parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth)) - gr.right);
+            return {l, r, diff: Math.abs(l - r)};
+        };
+        const natural = slack();
+        const saved = card.style.width;
+        card.style.width = '420px';
+        const wide = slack();
+        card.style.width = saved;
+        // pair: the two calendars in the pair sit side by side with the
+        // pair gap between them - #cal-single and #cal-multiple, not
+        // :scope > .cm-cal, because the range calendar is a third direct
+        // child of .cm-cal-pair on this page. "One row" is not the
+        // contract: the pair is flex-wrap, and at every width the dump
+        // measures (390 header, 1280 body) the cards wrap onto their own
+        // rows by design (pairGap reads -820 in the 7203630 dumps), so
+        // the side-by-side case (gap > 0) and the wrapped case (stacked,
+        // inside the pair) both pass.
+        const pair = document.querySelector('.cm-cal-pair');
+        const pairCards = ['#cal-single', '#cal-multiple']
+            .map(s => document.querySelector(s))
+            .filter(Boolean)
+            .map(e => e.getBoundingClientRect());
+        const pairInside = pairCards.every(r =>
+            r.left >= pair.getBoundingClientRect().left - 1 &&
+            r.right <= pair.getBoundingClientRect().right + 1);
+        const pairGap = pairCards.length === 2 &&
+            Math.abs(pairCards[0].top - pairCards[1].top) < 4
+            ? Math.round(pairCards[1].left - pairCards[0].right) : null;
+        const stacked = pairCards.length === 2 && pairGap === null &&
+            pairCards[1].top >= pairCards[0].bottom - 1;
+        return {natural, wide, pairGap, kids: pairCards.length, pairInside, stacked};
+    }""")
+    check('the grid is centred in its card (slack splits evenly)',
+          centre['natural']['diff'] <= 1 and centre['wide']['diff'] <= 1, centre)
+    check('the cal-pair sits side by side or stacked inside itself',
+          centre['kids'] == 2 and centre['pairInside'] and
+          ((centre['pairGap'] is not None and centre['pairGap'] > 0) or
+           centre['stacked']), centre)
 
     browser.close()
 

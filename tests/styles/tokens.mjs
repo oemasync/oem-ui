@@ -405,6 +405,18 @@ function suiteFor(file, src) {
 			assert(r >= 4.5, `--selected-fg ${fg} on --selected-bg ${bg} = ${r.toFixed(2)}:1 (need 4.5)`);
 		});
 
+		// The bell count sits ON --selected-bg (components.css: the count
+		// badge's background is --selected-bg), so its text is graded on
+		// that fill too - an ungraded --count-fg is free to drift.
+		check(`${label} ${theme}: --count-fg is AA on --selected-bg`, () => {
+			const fg = resolveHex(decls, 'count-fg');
+			const bg = resolveHex(decls, 'selected-bg');
+			assert(fg, '--count-fg does not resolve to a hex');
+			assert(bg, '--selected-bg does not resolve to a hex');
+			const r = contrast(fg, bg);
+			assert(r >= 4.5, `--count-fg ${fg} on --selected-bg ${bg} = ${r.toFixed(2)}:1 (need 4.5)`);
+		});
+
 		check(`${label} ${theme}: every chroma hue is AA on every surface and on its own tint`, () => {
 			const surfaces = CHROMA_SURFACES.map((n) => [n, resolveHex(decls, n)]);
 			for (const [n, hex] of surfaces) assert(hex, `--${n} does not resolve to a hex`);
@@ -576,7 +588,7 @@ function suiteFor(file, src) {
 		}
 		// The per-theme pair: a fill and its foreground, graded by the suite.
 		for (const n of ['--primary', '--primary-fg', '--control-hover-bg', '--control-hover-fg',
-			'--selected-bg', '--selected-fg', '--meter-fill', '--control-checked',
+			'--selected-bg', '--selected-fg', '--count-fg', '--meter-fill', '--control-checked',
 			'--control-off', '--control-off-line', '--control-border']) {
 			assert(themeNames.every((k) => blocks[k].decls[n] !== undefined),
 				`--${n} is not declared in every theme block, so one theme would fall back to another's fill`);

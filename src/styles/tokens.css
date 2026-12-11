@@ -470,40 +470,39 @@
 	--tracking-tight: -0.04em;
 	--tracking-wide: 0.12em;
 	--tracking-snug: -0.02em;
-/* ---- control and rail geometry --------------------------------
-	   Sizes and per-theme hooks that are NOT type tracking. They sat
-	   inside the tracking group while the slice grew; the group is
-	   single-purpose again so a retune of the type scale does not
-	   scroll past a rail height. */
-	/* L1: the slider thumb's width. A token because it was a literal 10px
+	/* ---- control and rail geometry --------------------------------
+	   Sizes and per-theme hooks that are NOT type tracking, kept apart
+	   from the type scale so a retune of one does not scroll past the
+	   other. */
+	/* The slider thumb's width. A token because it was a literal 10px
 	   in components.css - a rule-1 violation in both styles. */
 	--slider-thumb-w: 10px;
-	/* L3: the flat header's nav row height. It was --space-6 (1.5rem =
-	   24px) at every pointer; iris shortens it under a fine pointer. The
-	   literal, not `var(--space-6)`: a theme block may not reference the
-	   spacing scale, which is theme-independent by contract. */
+	/* The flat header's nav row height. It was --space-6 (1.5rem = 24px)
+	   at every pointer in both styles; a fine pointer does not grow it.
+	   The literal, not `var(--space-6)`: a theme block may not reference
+	   the spacing scale, which is theme-independent by contract. */
 	--rail-row-h: 1.5rem;
-	/* L3: the vertical rail's nav row height. It was --tap (44px) and
+	/* The vertical rail's nav row height. It was --tap (44px) and
 	   stays 44px in void - the rail is the coarse-pointer surface - while
 	   iris shortens it under a fine pointer. A second hook because the
 	   two rows were never the same height and must not become so. */
 	--rail-nav-row-h: var(--tap);
-	/* L3: the current nav item's weight. The two COLOUR hooks that go
+	/* The current nav item's weight. The two COLOUR hooks that go
 	   with it (--nav-active-bg, --nav-active-mark) are declared per
 	   theme block below, not aliased here: a var() alias resolves on
 	   :root, so a themed island would inherit the outer theme's ink
-	   (finding 7). */
+. */
 	--nav-active-weight: 700;
-	/* L5: a form control's type size and frame. Void keeps the 16px iOS-zoom
+	/* A form control's type size and frame. Void keeps the 16px iOS-zoom
 	   floor and the faint frame; iris drops the type under a fine pointer
 	   and quiets the frame to a zinc that still clears 3:1. The colour
-	   hooks that go with them are per theme block below (finding 7). */
+	   hooks that go with them are per theme block below. */
 	--field-font: max(var(--min-font), 1rem);
 	--control-border: var(--ink-faint);
-	/* M4: the off switch's ring, a per-theme depth token. Void paints
+	/* The off switch's ring, a per-theme depth token. Void paints
 	   none - the knob's own border is the whole boundary there. */
 	--control-off-ring: none;
-	/* M3: the current step marker's text. Void's is --bg-2, the exact
+	/* The current step marker's text. Void's is --bg-2, the exact
 	   value it painted before the selection hook existed; iris spends
 	   white on its indigo. A separate hook because --selected-fg is
 	   void's --bg (#0a0a0a), which is NOT what void painted here. */
@@ -659,8 +658,9 @@
 	   here or it inherits iris's 0. */
 	--tracking-wide: 0.12em;
 	--slider-thumb-w: 10px;
-	/* L3: a rail row's height. It was --space-6 (1.5rem = 24px) at every
-	   pointer; iris shortens it further under a fine pointer. */
+	/* A rail row's height. It was --space-6 (1.5rem = 24px) at every
+	   pointer; iris does not grow it under a fine pointer either - only
+	   the vertical rail's nav row shortens there. */
 	--rail-row-h: 1.5rem;
 	--rail-nav-row-h: var(--tap);
 	--nav-active-bg: transparent;
@@ -684,7 +684,7 @@
 	--bg-2: #101010;
 	--bg-3: #161616;
 	--panel: #111111;
-	/* M3: the bell badge's text, this block's --panel literal. */
+	/* The bell badge's text, this block's --panel literal. */
 	--count-fg: #111111;
 	/* A surface NESTED inside a panel. It needed its own step: a tile
 	   inside a panel was painted `--bg-2` (#101010) on a `--panel`
@@ -809,21 +809,21 @@
 	--primary-fg: #0a0a0a;
 	--control-hover-bg: #e8e8e8;
 	--control-hover-fg: #0a0a0a;
-	/* M3: the SELECTION pair. Void's selected state IS the ink inversion,
+	/* The SELECTION pair. Void's selected state IS the ink inversion,
 	   so these are the ink and the page - the same two values as the
 	   primary pair, named for the job so a second LOOK can move
 	   selection without moving the primary button. */
 	--selected-bg: #e8e8e8;
 	--selected-fg: #0a0a0a;
-	/* M3: the current step marker's text, void's exact value. */
+	/* The current step marker's text, void's exact value. */
 	--step-current-fg: #101010;
-	/* M3: the meter is a bar in the selection fill. It is the same ink
+	/* The meter is a bar in the selection fill. It is the same ink
 	   the bar always was; the name says the JOB so iris can move the bar
 	   to its indigo and leave the selection alone. */
 	--meter-fill: #e8e8e8;
-	/* M3: a checked box is filled, and the fill is the selection fill. */
+	/* A checked box is filled, and the fill is the selection fill. */
 	--control-checked: #e8e8e8;
-	/* M4: the OFF track is the ink-dim it has always been - void's off
+	/* The OFF track is the ink-dim it has always been - void's off
 	   switch is a grey track with a grey knob border and no ring. The
 	   hooks are named for the job so iris can spend a neutral and a ring
 	   here without moving void. */
@@ -831,10 +831,10 @@
 	--control-off-line: #9c9c9c;
 	--control-off-ring: none;
 	--control-border: var(--ink-faint);
-	/* L3: the current item's fill and start mark, this theme's own. */
+	/* The current item's fill and start mark, this theme's own. */
 	--nav-active-bg: transparent;
 	--nav-active-mark: var(--ink);
-	/* M3: a checked box's fill, this theme's ink-dim. */
+	/* A checked box's fill, this theme's ink-dim. */
 	--check-fill: var(--ink-dim);
 
 	/* terminal vignette */
@@ -852,7 +852,7 @@
 	--bg-2: #ffffff;
 	--bg-3: #f0f0f0;
 	--panel: #f5f5f5;
-	/* M3: the bell badge's text, this block's --panel literal. */
+	/* The bell badge's text, this block's --panel literal. */
 	--count-fg: #f5f5f5;
 	/* The same logic inverts in a light UI: a nested surface is
 	   RECESSED, so it is darker than the panel that holds it. */
@@ -957,7 +957,7 @@
 	/* M3, light: the same inversion, ink on paper. */
 	--selected-bg: #111111;
 	--selected-fg: #fafafa;
-	/* M3: the current step marker's text, void's exact value. */
+	/* The current step marker's text, void's exact value. */
 	--step-current-fg: #ffffff;
 	--meter-fill: #111111;
 	--control-checked: #111111;
@@ -965,10 +965,10 @@
 	--control-off-line: #4a4a4a;
 	--control-off-ring: none;
 	--control-border: var(--ink-faint);
-	/* L3: the current item's fill and start mark, this theme's own. */
+	/* The current item's fill and start mark, this theme's own. */
 	--nav-active-bg: transparent;
 	--nav-active-mark: var(--ink);
-	/* M3: a checked box's fill, this theme's ink-dim. */
+	/* A checked box's fill, this theme's ink-dim. */
 	--check-fill: var(--ink-dim);
 
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
@@ -1008,8 +1008,7 @@
 /* The scoped block stays attribute-first, exactly as master has it: a
    block's FIRST selector is what tells the palette parsers which kind of
    block it is, and the document dark default above is the one that leads
-   with :root. (980c6ce briefly added :root here and d7876a6 removed it;
-   the net change is zero, so no comment is owed to it.) */
+   with :root. */
 [data-cm-theme='dark'],
 [data-cm-style='void'][data-cm-theme='dark'] {
 	color-scheme: dark;
@@ -1017,7 +1016,7 @@
 	--bg-2: #101010;
 	--bg-3: #161616;
 	--panel: #111111;
-	/* M3: the bell badge's text, this block's --panel literal. */
+	/* The bell badge's text, this block's --panel literal. */
 	--count-fg: #111111;
 	/* A surface NESTED inside a panel. It needed its own step: a tile
 	   inside a panel was painted `--bg-2` (#101010) on a `--panel`
@@ -1100,21 +1099,21 @@
 	--primary-fg: #0a0a0a;
 	--control-hover-bg: #e8e8e8;
 	--control-hover-fg: #0a0a0a;
-	/* M3: the SELECTION pair. Void's selected state IS the ink inversion,
+	/* The SELECTION pair. Void's selected state IS the ink inversion,
 	   so these are the ink and the page - the same two values as the
 	   primary pair, named for the job so a second LOOK can move
 	   selection without moving the primary button. */
 	--selected-bg: #e8e8e8;
 	--selected-fg: #0a0a0a;
-	/* M3: the current step marker's text, void's exact value. */
+	/* The current step marker's text, void's exact value. */
 	--step-current-fg: #101010;
-	/* M3: the meter is a bar in the selection fill. It is the same ink
+	/* The meter is a bar in the selection fill. It is the same ink
 	   the bar always was; the name says the JOB so iris can move the bar
 	   to its indigo and leave the selection alone. */
 	--meter-fill: #e8e8e8;
-	/* M3: a checked box is filled, and the fill is the selection fill. */
+	/* A checked box is filled, and the fill is the selection fill. */
 	--control-checked: #e8e8e8;
-	/* M4: the OFF track is the ink-dim it has always been - void's off
+	/* The OFF track is the ink-dim it has always been - void's off
 	   switch is a grey track with a grey knob border and no ring. The
 	   hooks are named for the job so iris can spend a neutral and a ring
 	   here without moving void. */
@@ -1122,10 +1121,10 @@
 	--control-off-line: #9c9c9c;
 	--control-off-ring: none;
 	--control-border: var(--ink-faint);
-	/* L3: the current item's fill and start mark, this theme's own. */
+	/* The current item's fill and start mark, this theme's own. */
 	--nav-active-bg: transparent;
 	--nav-active-mark: var(--ink);
-	/* M3: a checked box's fill, this theme's ink-dim. */
+	/* A checked box's fill, this theme's ink-dim. */
 	--check-fill: var(--ink-dim);
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.5));
 
@@ -1161,7 +1160,7 @@
 	--bg-2: #ffffff;
 	--bg-3: #f0f0f0;
 	--panel: #f5f5f5;
-	/* M3: the bell badge's text, this block's --panel literal. */
+	/* The bell badge's text, this block's --panel literal. */
 	--count-fg: #f5f5f5;
 	/* The same logic inverts in a light UI: a nested surface is
 	   RECESSED, so it is darker than the panel that holds it. */
@@ -1241,7 +1240,7 @@
 	/* M3, light: the same inversion, ink on paper. */
 	--selected-bg: #111111;
 	--selected-fg: #fafafa;
-	/* M3: the current step marker's text, void's exact value. */
+	/* The current step marker's text, void's exact value. */
 	--step-current-fg: #ffffff;
 	--meter-fill: #111111;
 	--control-checked: #111111;
@@ -1249,10 +1248,10 @@
 	--control-off-line: #4a4a4a;
 	--control-off-ring: none;
 	--control-border: var(--ink-faint);
-	/* L3: the current item's fill and start mark, this theme's own. */
+	/* The current item's fill and start mark, this theme's own. */
 	--nav-active-bg: transparent;
 	--nav-active-mark: var(--ink);
-	/* M3: a checked box's fill, this theme's ink-dim. */
+	/* A checked box's fill, this theme's ink-dim. */
 	--check-fill: var(--ink-dim);
 	--vignette: radial-gradient(120% 90% at 50% 0%, transparent 62%, rgba(0, 0, 0, 0.06));
 
@@ -1305,7 +1304,7 @@
 		--bg-2: #ffffff;
 		--bg-3: #f0f0f0;
 		--panel: #f5f5f5;
-		/* M3: the bell badge's text, this block's --panel literal. */
+		/* The bell badge's text, this block's --panel literal. */
 		--count-fg: #f5f5f5;
 		--panel-nested: #ececec;
 		--surface-raised: #ffffff;
@@ -1345,7 +1344,12 @@
 		--control-off-line: #4a4a4a;
 		--control-off-ring: none;
 		--control-border: var(--ink-faint);
-		/* M3: a checked box's fill, this theme's ink-dim. */
+		/* The flat header's active item and its start mark: void's own
+		   values, restated because this block paints surfaces and a
+		   printed nav row still reads its active state. */
+		--nav-active-bg: transparent;
+		--nav-active-mark: var(--ink);
+		/* A checked box's fill, this theme's ink-dim. */
 		--check-fill: var(--ink-dim);
 		/* Declared because this block paints surfaces, and a block that
 		   paints surfaces defines its scrim; the light value keeps the

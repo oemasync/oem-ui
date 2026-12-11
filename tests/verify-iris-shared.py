@@ -17,9 +17,11 @@ at a phone width (390) and a desktop width (1440):
   M5  --tracking-wide is void's 0.12em and iris's 0;
   L1  the slider thumb is a 10px square in void and a pill in iris;
   L2  the byline's separator is not pulled back in iris;
-  L3  the flat header's nav row keeps its 24px height in both styles, and
-      iris shortens it to 32px under a fine pointer (measured by
-      verify-iris-pointer.py, not here - WebKit reports pointer: none);
+  L3  the flat header's nav row (--rail-row-h) is 24px at every pointer in
+      both styles; the vertical rail's nav row (--rail-nav-row-h) is 44px
+      coarse/none/void and 32px iris-under-fine. Headless WebKit here
+      reports pointer: fine (measured), and the coarse branch is measured
+      by verify-iris-pointer.py in Chromium - see its docstring;
   L4  a field keeps the 16px iOS-zoom floor, which is what stops a focused
       field zooming the page;
   L5  a field's frame is --control-border in both styles;
@@ -139,30 +141,80 @@ TOKENS_JS = """() => {
     };
 }"""
 
-# M2: the seam of a joined group. A middle member must be square on both
-# ends, the first must round only its start corners, the last only its end.
+# M2: the seam of a joined group, probed per GROUP. A single generic probe
+# is blind in two ways that both shipped: picking the first 3+ member group
+# in the DOM measures the 3-button group and never the input group, and
+# reading the first child's border colour as "the field" reads the addon
+# when the addon is first, so the same-frame check compared it with itself.
+# So: one probe for the button group (middle square, ends rounded), one for
+# the input group (the ADDON's radii against the field it joins, plus the
+# addon's frame against the <input>'s own).
 SEAM_JS = """() => {
-    // Prefer a group with 3+ members: a 2-member group has no middle child,
-    // so its seam cannot be measured at all.
-    const groups = [...document.querySelectorAll('.cm-input-group, .cm-btn-group--joined')];
-    const g = groups.find((x) => x.children.length > 2) || groups[0];
-    if (!g) return null;
-    const kids = [...g.children];
-    const mid = kids.length > 2 ? kids[1] : null;
-    const first = kids[0], last = kids[kids.length - 1];
     const cs = (el) => getComputedStyle(el);
-    return {
-        n: kids.length,
-        cls: g.className,
-        mid: mid ? [cs(mid).borderStartStartRadius, cs(mid).borderEndEndRadius] : null,
-        firstStart: cs(first).borderStartStartRadius,
-        firstEnd: cs(first).borderStartEndRadius,
-        lastStart: cs(last).borderEndStartRadius,
-        lastEnd: cs(last).borderEndEndRadius,
-        addon: g.querySelector('.cm-input-group__addon') ? cs(g.querySelector('.cm-input-group__addon')).borderColor : null,
-        field: first ? cs(first).borderColor : null
-    };
+    const sq = (v) => v === '0px' || v === '0';
+    const r = (el, a, b) => el ? [cs(el)[a], cs(el)[b]] : null;
+    const out = {};
+
+    // The joined BUTTON group: middle square on both ends, outer ends round.
+    const bg = document.querySelector('.cm-btn-group--joined');
+    if (bg) {
+        const kids = [...bg.children];
+        const mid = kids.length > 2 ? kids[1] : null;
+        out.btn = {
+            n: kids.length,
+            midStart: mid && sq(cs(mid).borderStartStartRadius),
+            midEnd: mid && sq(cs(mid).borderEndEndRadius),
+            firstStart: cs(kids[0]).borderStartStartRadius,
+            firstEnd: cs(kids[0]).borderStartEndRadius,
+            lastStart: cs(kids[kids.length - 1]).borderEndStartRadius,
+            lastEnd: cs(kids[kids.length - 1]).borderEndEndRadius
+        };
+    }
+
+    // The INPUT group, addon BEFORE the field: the addon's end radii and
+    // the field's start radii are the seam, and its frame is the field's.
+    const ig = document.querySelector('.cm-input-group');
+    if (ig) {
+        const addon = ig.querySelector('.cm-input-group__addon');
+        const field = ig.querySelector('input, select, textarea');
+        out.input = {
+            addonEnd: r(addon, 'borderStartEndRadius', 'borderEndEndRadius'),
+            fieldStart: r(field, 'borderStartStartRadius', 'borderEndStartRadius'),
+            addonFrame: addon ? cs(addon).borderColor : null,
+            fieldFrame: field ? cs(field).borderColor : null
+        };
+    }
+    return out;
 }"""
+
+SEAM_OK = ('0px', '0')
+
+
+def seam_checks(seam, is_void, tag):
+    """Item 2: the input-group half is measured on the input group itself."""
+    btn = seam.get('btn') if seam else None
+    if btn is None:
+        check('M2 the joined button group is one control%s' % tag, False,
+              'no .cm-btn-group--joined specimen on the page')
+    else:
+        square = bool(btn['midStart'] and btn['midEnd'])
+        ends = is_void or (btn['firstStart'] not in SEAM_OK
+                           and btn['lastEnd'] not in SEAM_OK)
+        inner = btn['firstEnd'] in SEAM_OK and btn['lastStart'] in SEAM_OK
+        check('M2 the joined button group is one control%s' % tag,
+              square and ends and inner, btn)
+
+    inp = seam.get('input') if seam else None
+    if inp is None or inp['addonEnd'] is None or inp['fieldStart'] is None:
+        check('M2 the input group addon squares against the field%s' % tag,
+              False, 'no .cm-input-group specimen on the page')
+        return
+    addon_sq = all(v in SEAM_OK for v in inp['addonEnd'])
+    field_sq = all(v in SEAM_OK for v in inp['fieldStart'])
+    same_frame = (inp['addonFrame'] is not None
+                  and inp['addonFrame'] == inp['fieldFrame'])
+    check('M2 the input group addon squares against the field%s' % tag,
+          addon_sq and field_sq and same_frame, inp)
 
 # M3: the fills. Each is read as a colour so a token that resolves to
 # nothing is a failure rather than an empty string that compares equal.
@@ -200,6 +252,12 @@ LJS = """() => {
     const head = document.querySelector('.cm-header__link');
     const sliderW = cs.getPropertyValue('--slider-thumb-w').trim();
     const railH = cs.getPropertyValue('--rail-row-h').trim();
+    // --rail-nav-row-h is declared as var(--tap) in void and in iris's
+    // coarse block, so resolve one var() hop or the comparison sees the
+    // reference, not the length.
+    const railNavRaw = cs.getPropertyValue('--rail-nav-row-h').trim();
+    const railNavH = railNavRaw.startsWith('var(--')
+        ? cs.getPropertyValue(railNavRaw.slice(4, -1)).trim() : railNavRaw;
     const fieldFontToken = cs.getPropertyValue('--field-font').trim();
     const thumb = document.querySelector('input.cm-slider');
     const byline = document.querySelector('.cm-byline > :not(:first-child)');
@@ -215,7 +273,7 @@ LJS = """() => {
         fieldFont: field ? getComputedStyle(field).fontSize : null,
         fieldBorder: field ? getComputedStyle(field).borderColor : null,
         headH: head ? getComputedStyle(head).minHeight : null,
-        sliderW: sliderW, railH: railH, fieldFontToken: fieldFontToken,
+        sliderW: sliderW, railH: railH, railNavH: railNavH, fieldFontToken: fieldFontToken,
         thumbRadius: thumb ? getComputedStyle(thumb).borderRadius : null,
         bylineMargin: byline ? getComputedStyle(byline, '::before').marginInlineStart : null,
         labelMin: label ? getComputedStyle(label).minInlineSize : null,
@@ -283,20 +341,10 @@ def probe_style(page, style, theme, w, h, tag):
           t['trackingWide'] in want_track,
           {'trackingWide': t['trackingWide'], 'want': want_track})
 
-    # Finding 11: M2 must not take the FIRST group in the DOM - the showcase
-    # has several, and the first is not necessarily a joined one. Prefer a
-    # group that actually has 3+ members, and say which one was measured.
+    # Item 2: the seam, probed per group - the button group keeps its old
+    # probe; the input group is measured on the addon and the field it joins.
     seam = page.evaluate(SEAM_JS)
-    if not seam:
-        check('M2 a joined group is one control%s' % tag, False,
-              'no .cm-input-group / .cm-btn-group--joined on the page')
-    else:
-        square = all(v in ('0px', '0') for v in (seam['mid'] or ['0px', '0px']))
-        ends = is_void or (seam['firstStart'] not in ('0px', '0') and seam['lastEnd'] not in ('0px', '0'))
-        inner = seam['firstEnd'] in ('0px', '0') and seam['lastStart'] in ('0px', '0')
-        same_frame = seam['addon'] is None or seam['addon'] == seam['field']
-        check('M2 a joined group is one control%s' % tag,
-              square and ends and inner and same_frame, seam)
+    seam_checks(seam, is_void, tag)
 
     f = page.evaluate(FILLS_JS)
     if is_void:
@@ -344,36 +392,45 @@ def probe_style(page, style, theme, w, h, tag):
               {'off': f['off'], 'checkFill': f['checkFill']})
 
     l = page.evaluate(LJS)
-    # Finding 3/11: the field size is now pointer-gated. A fine pointer gets
-    # iris's 14px and a 32px rail row; a coarse pointer (and a browser that
-    # reports pointer: none, as headless WebKit does) keeps the void 16px/44px
-    # floor. So read the pointer the page actually reports and expect the
-    # matching pair - do not hard-code one. verify-iris-pointer.py drives both
-    # cases explicitly in Chromium.
+    # The field size is pointer-gated: a fine pointer gets iris's 14px;
+    # a coarse/none pointer keeps the 16px floor. Headless WebKit here
+    # reports pointer: fine (measured: fine=True, coarse=False,
+    # none=False), so read what the page reports and expect the matching
+    # value - never hard-code. The coarse branch is exercised by
+    # verify-iris-pointer.py (Chromium touch context).
     fine = page.evaluate("() => matchMedia('(pointer: fine)').matches")
     if is_void:
-        want_field, want_rail = '16px', '44px'
+        want_field = '16px'
     else:
-        want_field, want_rail = ('14px', '32px') if fine else ('16px', '44px')
+        want_field = '14px' if fine else '16px'
     check('L4 a field keeps the 16px iOS-zoom floor%s' % tag,
           l['fieldFont'] == want_field,
           {'fieldFont': l['fieldFont'], 'want': want_field, 'fine': fine,
            'token': l['fieldFontToken']})
     check('L5 a field frame is --control-border%s' % tag,
           l['fieldBorder'] not in ('', None), l)
-    # Finding 3/11: `2rem` and `32px` are the same length; compare in px.
-    # The rail row keeps void's 24px only on a coarse pointer - a fine one
-    # gets iris's 32px (2rem). verify-iris-pointer.py drives both explicitly.
-    rail_px = l['railH']
-    if rail_px.endswith('rem'):
-        rail_px = '%gpx' % (float(rail_px[:-3]) * 16)
-    check('L3 the rail row keeps void\'s 24px%s' % tag,
-          rail_px == ('24px' if is_void or not fine else '32px'),
+    # Item 5: `--rail-row-h` is the flat header row, `--rail-nav-row-h` the
+    # vertical rail's row, and only the latter is pointer-sized (item 7:
+    # --rail-row-h stays 1.5rem at every pointer; fine pointer shortens the
+    # nav row 44px -> 32px). One token, two consumers - read separately.
+    # `2rem` and `32px` are the same length; compare in px.
+    def to_px(v):
+        if isinstance(v, str) and v.endswith('rem'):
+            return '%gpx' % (float(v[:-3]) * 16)
+        return v
+    rail_px = to_px(l['railH'])
+    nav_px = to_px(l.get('railNavH'))
+    check('L3 the rail row is 24px in both styles at every pointer%s' % tag,
+          rail_px == '24px',
           {'railH': l['railH'], 'px': rail_px, 'headMin': l['headH'],
            'fine': fine})
-    check('L3 the rail row follows the pointer%s' % tag,
-          rail_px == (want_rail if not is_void else '24px'),
-          {'railH': l['railH'], 'px': rail_px, 'want': want_rail, 'fine': fine})
+    # The nav row: 44px on a coarse/none pointer (and throughout void);
+    # 32px only in iris under a fine pointer.
+    want_nav = '32px' if (fine and not is_void) else '44px'
+    check('L4 the rail nav row follows the pointer%s' % tag,
+          nav_px == want_nav,
+          {'railNavH': l.get('railNavH'), 'px': nav_px, 'want': want_nav,
+           'fine': fine, 'is_void': is_void})
     check('L1 the slider thumb is 10px in void and 14px in iris%s' % tag,
           l['sliderW'] == ('10px' if is_void else '14px'),
           {'sliderW': l['sliderW'], 'want': '10px' if is_void else '14px'})
@@ -474,11 +531,12 @@ def probe_style(page, style, theme, w, h, tag):
           and nested['inkDim'] not in ('', None),
           nested)
 
-    # Finding 1: the engine is the authority, but "is it parseable" is the
-    # wrong question - WebKit ACCEPTS `td::before:where(...)` and simply never
-    # matches it, so CSS.supports is true for both shapes. What proves the fix
-    # is that the cell-first form actually paints on hover, which M4 does. This
-    # case only pins that the shape we ship is one the engine accepts, so a
+    # The engine is the authority, but "is it parseable" is the wrong
+    # question alone: measured here, CSS.supports('selector(::before:where(.x))')
+    # is False and the cell-first form is True in both engines, yet a shape
+    # can parse and still never match. What proves the fix is that the
+    # cell-first form actually paints on hover, which M4 does. This case
+    # only pins that the shape we ship is one the engine accepts, so a
     # future edit cannot swap in something it rejects outright.
     check('the engine accepts the cell-first gate',
           page.evaluate("() => CSS.supports('selector(td:where(:not(a *))::before)')")
@@ -500,9 +558,22 @@ def probe_style(page, style, theme, w, h, tag):
             before = chip.evaluate('(e) => getComputedStyle(e).color')
             bg_before = row.evaluate('(e) => getComputedStyle(e).backgroundColor')
             row.hover()
-            page.wait_for_timeout(120)
-            after = chip.evaluate('(e) => getComputedStyle(e).color')
-            bg_after = row.evaluate('(e) => getComputedStyle(e).backgroundColor')
+            # Item 13: a loaded host made the single fixed sleep read the
+            # row before the hover paint landed - the tint read as
+            # rgba(0,0,0,0) on an otherwise correct build. Poll the pair
+            # until the hover style has actually applied (bounded), instead
+            # of trusting one wait_for_timeout.
+            after = before
+            bg_after = bg_before
+            for _ in range(60):
+                page.wait_for_timeout(100)
+                after = chip.evaluate('(e) => getComputedStyle(e).color')
+                bg_after = row.evaluate('(e) => getComputedStyle(e).backgroundColor')
+                applied = (bg_after != bg_before) if is_void else (
+                    bg_after not in ('', 'rgba(0, 0, 0, 0)')
+                    and (after != before or bg_after != bg_before))
+                if applied:
+                    break
             # Void INVERTS on hover, so the chip inside it is repainted -
             # that is master's behaviour and it must keep happening. Iris
             # only tints the row, and the chip keeps its own colour.
@@ -548,9 +619,18 @@ def probe_style(page, style, theme, w, h, tag):
         else:
             c_before = code.evaluate('(e) => getComputedStyle(e).color')
             tro.hover()
-            page.wait_for_timeout(120)
-            c_after = code.evaluate('(e) => getComputedStyle(e).color')
-            bg_after = tro.evaluate('(e) => getComputedStyle(e).backgroundColor')
+            # Item 13: same polling as the row above - one fixed sleep is a
+            # timing flake under load.
+            c_after = c_before
+            bg_after = ''
+            for _ in range(60):
+                page.wait_for_timeout(100)
+                c_after = code.evaluate('(e) => getComputedStyle(e).color')
+                bg_after = tro.evaluate('(e) => getComputedStyle(e).backgroundColor')
+                if is_void and c_after != c_before:
+                    break
+                if not is_void and bg_after not in ('', 'rgba(0, 0, 0, 0)'):
+                    break
             if is_void:
                 # Void inverts: the child is repainted with the PAGE colour.
                 page_bg = page.evaluate(
