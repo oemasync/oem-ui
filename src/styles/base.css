@@ -541,8 +541,10 @@ button:focus-visible,
 	line-height: 1.7;
 	color: var(--ink);
 	display: block;
-	min-width: 0;
-	max-width: 100%;
+	/* Same sizing as the bare twin above (css7-4): this rule ties it
+	   in specificity and loads later, so the cap would win here. */
+	min-width: max-content;
+	max-width: none;
 }
 :where([data-cm-theme]) blockquote {
 	margin: 0 0 1.4em;

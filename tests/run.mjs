@@ -26385,10 +26385,15 @@ check('css7-4: code scrolls inside the pre, so the line and code boxes never cli
 	const pre = ruleBodies(compSrc, '.cm-codebar > pre').concat(
 		ruleBodies(baseSrc, 'pre')).join('\n');
 	assert(/overflow-x:\s*auto/.test(pre), 'no overflow-x: auto on .cm-codebar > pre / pre');
-	const inner = ruleBodies(compSrc, '.cm-codebar > pre code').concat(
-		ruleBodies(baseSrc, 'pre > code')).join('\n');
-	assert(/min-width:\s*max-content/.test(inner) || /width:\s*max-content/.test(inner),
-		'pre > code sizes to the pre, so a long span.cm-code__line still reports scrollWidth > clientWidth');
+	// Both twins, by exact selector: the :where()-scoped twin ties the
+	// bare rule in specificity and loads later, so a cap there re-clips
+	// every line on a [data-cm-theme] root even with the bare rule fixed.
+	const inner = ruleBodies(baseSrc, 'pre > code')
+		.concat(ruleBodies(baseSrc, ':where([data-cm-theme]) pre > code')).join('\n');
+	assert((inner.match(/min-width:\s*max-content/g) || []).length >= 2,
+		'both pre > code twins must size to the longest line, or the scoped twin still clips span.cm-code__line');
+	assert(!/max-width:\s*100%/.test(inner),
+		'pre > code still caps at max-width: 100%, so its longest line reports scrollWidth > clientWidth');
 });
 
 check('css7-5: the small button takes the tap floor on a coarse pointer', () => {
