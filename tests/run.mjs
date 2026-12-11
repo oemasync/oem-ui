@@ -12649,22 +12649,34 @@ for (const [name, fn] of pending.splice(0)) {
 			throw new Error("no (pointer: coarse) rule giving .cm-state__actions .cm-btn min-height: var(--tap)");
 	});
 
-	check("the coarse-pointer floor on the small variant is the component's own rule", () => {
-		// QA css7-5, reversing the previous reading. The earlier claim
-		// relied on base.css's coarse-pointer ELEMENT default flooring
-		// <button class="cm-btn--sm">. It cannot: `.cm-btn--sm
-		// { min-height: 0 }` is declared later at equal specificity, so
-		// the element default loses the cascade and the button stayed
-		// below the floor on a coarse pointer. The floor is owned by
-		// the component rule in components.css; the fine-pointer
-		// step-down beside it is what keeps the variant readable.
+	check("the coarse-pointer floor on the small variant is the one the phone owes", () => {
+		// Restored in full (audit round 1, item 3): a previous cycle
+		// replaced this with an existence-only assertion and dropped
+		// the scope guard and the fine-pointer half. Both are back.
+		// The floor is the component's own coarse rule because the
+		// base ELEMENT default loses to `.cm-btn--sm { min-height: 0 }`
+		// at equal specificity (see the note at the rule in
+		// components.css) - but it must be pinned to the variant alone:
+		// a floor that leaked onto .cm-btn generally would resize every
+		// button in the library.
 		const css = read("src/styles/components.css");
-		const coarse = allAtRuleBodies(css, '@media (pointer: coarse)');
-		assert(/\.cm-btn--sm\s*\{[^}]*min-height:\s*var\(--tap\)/.test(coarse),
-			'no component-owned coarse-pointer floor for .cm-btn--sm');
+		const coarseBlocks = [...css.matchAll(/@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?)\n\}/g)]
+			.map(m => m[1]);
+		assert(coarseBlocks.length > 0, 'there is no coarse-pointer block to inspect');
+		const leaky = coarseBlocks.filter(b => /\.cm-btn--sm\s*\{[^}]*min-height/.test(b));
+		assert(leaky.length === 1,
+			`exactly one coarse-pointer block may set .cm-btn--sm min-height, found ${leaky.length} ` +
+			'- a floor that reached more than the small variant would resize every button in the library');
+		assert(/\.cm-btn--sm\s*\{[^}]*min-height:\s*var\(--tap\)/.test(leaky[0]),
+			'the coarse-pointer floor on .cm-btn--sm must come from var(--tap), not a literal');
+		// And the fine-pointer half has to be the one that steps below, or
+		// the coarse rule is overriding a base that never opted out.
+		const baseSm = /\.cm-btn--sm\s*\{([^}]*)\}/.exec(css);
+		assert(baseSm && /min-height:\s*0/.test(baseSm[1]),
+			'.cm-btn--sm no longer steps below the floor on a fine pointer, so the coarse rule has nothing to restore');
 	});
 
-check("the tap floor is a token, not a literal", () => {
+	check("the tap floor is a token, not a literal", () => {
 		if (!/min-height:\s*var\(--tap\)/.test(css))
 			throw new Error("the coarse-pointer floor does not use var(--tap)");
 	});
@@ -26353,23 +26365,40 @@ check('style/iris-shared: no :where() gate sits after a pseudo-element', () => {
    The seven geometry defects. Each is a CONTRACT on the source, because
    the QA geometry is engine+pointer specific: headless WebKit reports
    pointer:none (fine path), Chromium has_touch reports coarse, and
-   run.mjs has no DOM. A coarse-pointer block alone reads green in both
-   probes while the fine-pointer crawl still flags the box, so each fix
-   puts the floor in the COMPONENT's own rule (the base element default
-   is the element's, not the component's, and a bare span/a variant that
-   never matches it stays short). The browser evidence (probe base vs
-   after, both styles) is recorded in the commit messages. */
+   run.mjs has no DOM. The qa-crawl measures with a FINE pointer at
+   390px, so its small-target hits for the tab, the tight input and
+   the small button are the documented fine-pointer step-down, not a
+   phone defect: measured at base 7203630 with Chromium has_touch at
+   390px, all three already compute 44px in both styles (the tab via
+   [role='tab'], the tight input via the bare input floor, the small
+   button via its component coarse rule). css7-1/2 therefore pin the
+   NEGATIVE - no ungated floor on the component, so desktop stays
+   compact - and the coarse floor itself is pinned where it lives:
+   base.css for 1-2, css7-5 and item 3's check for the button. */
 
-check('css7-1: a tab takes the tap floor from its own rule', () => {
+check('css7-1: a tab takes the tap floor from the coarse element default, and no ungated floor', () => {
+	// Measured (probe-coarse, base 7203630, 390px, has_touch): tab 44px
+	// coarse in both styles, 39.1px void / 35px iris FINE. The floor
+	// reaches the tab through base.css's [role='tab'] coarse rule;
+	// an ungated component floor would resize every desktop tab.
 	const all = ruleBodies(compSrc, '.cm-tabs__tab').join('\n');
-	assert(/min-(?:block-)?height:\s*var\(--tap\)/.test(all),
-		'.cm-tabs__tab sets no min-height: var(--tap); 39px void / 35px iris at 390px in the crawl');
+	assert(!/min-(?:block-)?height:\s*var\(--tap\)/.test(all),
+		'.cm-tabs__tab carries an ungated min-height: var(--tap); the floor belongs in the coarse block, not on every fine-pointer tab');
+	const coarse = allAtRuleBodies(baseSrc, '@media (pointer: coarse)');
+	assert(/\[role='tab'\]/.test(coarse) && /min-height:\s*var\(--tap\)/.test(coarse),
+		"base.css coarse block no longer floors [role='tab'] at var(--tap), so a tab falls below the floor on touch");
 });
 
-check('css7-2: the tight inline input takes the tap floor from its own rule', () => {
+check('css7-2: the tight input takes the tap floor from the coarse element default, and no ungated floor', () => {
+	// Measured (probe-coarse, base 7203630, 390px, has_touch): tight
+	// input 44px coarse in both styles, 29.2px void / 26px iris FINE.
+	// base.css floors every input on coarse with no exclusion.
 	const all = ruleBodies(compSrc, '.cm-inline__input.cm-inline__input--tight').join('\n');
-	assert(/min-(?:block-)?height:\s*var\(--tap\)/.test(all),
-		'input.cm-inline__input--tight sets no min-height: var(--tap); 29px at 390px in the crawl');
+	assert(!/min-(?:block-)?height:\s*var\(--tap\)/.test(all),
+		'.cm-inline__input--tight carries an ungated min-height: var(--tap); a "tight" input that is 44px everywhere is not tight');
+	const coarse = allAtRuleBodies(baseSrc, '@media (pointer: coarse)');
+	assert(/\binput\b/.test(coarse) && /min-height:\s*var\(--tap\)/.test(coarse),
+		'base.css coarse block no longer floors input at var(--tap), so a tight input falls below the floor on touch');
 });
 
 check('css7-3: the narrow msglist gutter holds a nowrap stamp', () => {
@@ -26396,18 +26425,23 @@ check('css7-4: code scrolls inside the pre, so the line and code boxes never cli
 });
 
 check('css7-5: the small button takes the tap floor on a coarse pointer', () => {
-	// The floor is base.css's coarse-pointer ELEMENT default, not the
-	// class's: a <button class=cm-btn--sm> is a <button>. Measured 28px
-	// fine / 44px coarse (Chromium has_touch, both styles), so the fix
-	// already existed; what regressed was that nothing asserted it was
-	// the element default rather than a class rule that hides the
-	// fine-pointer step-down. Assert both halves.
-	const base = ruleBodies(baseSrc, 'button').join('\n');
-	const coarse = allAtRuleBodies(baseSrc, '@media (pointer: coarse)');
-	assert(/min-height:\s*var\(--tap\)/.test(coarse) && /button/.test(coarse),
-		'base.css coarse-pointer block no longer floors <button> at var(--tap)');
+	// The QA crawl hit is the FINE-pointer step-down working as
+	// designed (28px void / 26px iris); on a coarse pointer the button
+	// already measures 44px in both styles (probe-coarse, base
+	// 7203630, 390px, has_touch). The floor is the COMPONENT's coarse
+	// rule in components.css - base.css's element default for <button>
+	// loses to the later `.cm-btn--sm { min-height: 0 }` at equal
+	// specificity - and it predates this branch. What this branch pins
+	// is that the phone half cannot silently vanish while the fine
+	// half keeps the variant looking deliberately small. (The full
+	// scope guard lives in "the coarse-pointer floor on the small
+	// variant is the one the phone owes" above; this is the short
+	// pointer-pair assertion beside the other css7 checks.)
 	assert(/min-height:\s*0/.test(ruleBodies(compSrc, '.cm-btn--sm').join('\n')),
 		'.cm-btn--sm no longer steps below the floor on a fine pointer');
+	const coarse = allAtRuleBodies(compSrc, '@media (pointer: coarse)');
+	assert(/\.cm-btn--sm\s*\{[^}]*min-height:\s*var\(--tap\)/.test(coarse),
+		'no component coarse-pointer floor for .cm-btn--sm, so a small button stays below the floor on touch');
 });
 
 check('css7-6: the header link strip carries a scroll-fade mask', () => {
