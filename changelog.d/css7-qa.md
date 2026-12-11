@@ -15,9 +15,10 @@
     its track on narrow screens.
   - `pre > code` sizes to its longest line (`min-width: max-content`),
     so a long code line scrolls inside the block instead of clipping.
-  - The small button's coarse-pointer floor is asserted as base.css's
-    element default: restating it on `.cm-btn--sm` would hide the
-    documented fine-pointer step-down.
+  - The small button takes its coarse-pointer floor from its own
+    component rule: base.css's element default lost the cascade to
+    `.cm-btn--sm { min-height: 0 }`, so the button stayed under the
+    floor on touch despite the element default existing.
   - The scrolling header link strip fades at its cut edge, and the
     mask is cleared under forced colors.
   - `[id]` targets carry `scroll-margin-block-start` from

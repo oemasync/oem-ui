@@ -1010,12 +1010,13 @@
    base.css loads first, and `.cm-btn--sm { min-height: 0 }` is declared
    later at equal specificity, so a base.css rule would lose the cascade
    silently and this whole decision would vanish with a green suite. */
-/* The coarse floor is NOT restated here (QA css7-5): base.css's
-   coarse-pointer element default gives a <button> min-height: var(--tap),
-   and restating it here would make the fine-pointer step-down below
-   unreadable. A .cm-btn--sm that is an <a> or <span> still steps below
-   on a coarse pointer - that is the documented dense-row exception,
-   and css7-5 counts only the <button> form the crawl measured. */
+/* The coarse floor is owned by this component rule (QA css7-5):
+   base.css's coarse-pointer element default would lose to the later
+   `.cm-btn--sm { min-height: 0 }` at equal specificity, so this rule
+   must live here. It does not affect the fine-pointer step-down. */
+@media (pointer: coarse) {
+	.cm-btn--sm { min-height: var(--tap); }
+}
 .cm-btn--block { width: 100%; }
 
 .cm-btn-group { display: flex; gap: var(--space-3); flex-wrap: wrap; }

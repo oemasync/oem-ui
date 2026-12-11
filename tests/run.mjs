@@ -7493,16 +7493,18 @@ check('the small button is the one documented exception, and says so', () => {
 	// ...and the coarse half has to exist, or the fine-pointer half is a
 	// phone regression: `min-height: 0` alone measured 28px on rpm at 390px,
 	// which is 64% of the floor.
-	// The floor comes from base.css's coarse-pointer ELEMENT default: a
-	// <button class="cm-btn--sm"> is a <button>, so it takes var(--tap)
-	// there. Restating it on the class would make the fine-pointer
-	// step-down above unreadable (QA css7-5), so the claim is the element
-	// default's, asserted here rather than on a class rule that must not exist.
-	const coarseEl = allAtRuleBodies(read('src/styles/base.css'), '@media (pointer: coarse)');
-	assert(/button/.test(coarseEl) && /min-height:\s*var\(--tap\)/.test(coarseEl),
-		'base.css coarse-pointer element default no longer floors a <button>, so a small button stays below the floor on touch');
-	assert(!/\.cm-btn--sm\s*\{[^}]*min-height:\s*var\(--tap\)/.test(compSrc),
-		'.cm-btn--sm restates the floor on the class; the step-down must be readable as the element default');
+	// The floor is the component's own coarse-pointer rule (QA css7-5):
+	// base.css's coarse-pointer ELEMENT default loses to the later
+	// `.cm-btn--sm { min-height: 0 }` at equal specificity, so the
+	// element default alone left <button class="cm-btn--sm"> under
+	// the floor on a coarse pointer.
+	const coarseRule = allAtRuleBodies(compSrc, '@media (pointer: coarse)');
+	assert(/\.cm-btn--sm\s*\{[^}]*min-height:\s*var\(--tap\)/.test(coarseRule),
+		'.cm-btn--sm never takes the tap floor back on a coarse pointer');
+	// The old claim - that requiring the absence of a class-level rule
+	// is what makes the step-down readable - is retired. The readable
+	// half is the fine-pointer `min-height: 0` above; the coarse rule
+	// is the phone half of the same decision.
 });
 // A component that reaches the floor by hardcoding 44 instead of the token
 // passes the rule above and is still wrong: a consumer that retunes --tap
@@ -12647,22 +12649,19 @@ for (const [name, fn] of pending.splice(0)) {
 			throw new Error("no (pointer: coarse) rule giving .cm-state__actions .cm-btn min-height: var(--tap)");
 	});
 
-	check("the coarse-pointer floor on the small variant is the element default's", () => {
-		// Reversed again on QA css7-5 evidence: the previous reading of this
-		// check required a class-level coarse rule. Measured at 390px: a
-		// <button class="cm-btn--sm"> already computes min-height: var(--tap)
-		// from base.css's coarse-pointer element default (28px fine, 44px
-		// coarse in Chromium has_touch), so a class rule would be a second
-		// source for the same fact and would hide the fine-pointer step-down.
-		// What must hold is the NEGATIVE: no class-level restatement, and the
-		// element default that floors the button.
+	check("the coarse-pointer floor on the small variant is the component's own rule", () => {
+		// QA css7-5, reversing the previous reading. The earlier claim
+		// relied on base.css's coarse-pointer ELEMENT default flooring
+		// <button class="cm-btn--sm">. It cannot: `.cm-btn--sm
+		// { min-height: 0 }` is declared later at equal specificity, so
+		// the element default loses the cascade and the button stayed
+		// below the floor on a coarse pointer. The floor is owned by
+		// the component rule in components.css; the fine-pointer
+		// step-down beside it is what keeps the variant readable.
 		const css = read("src/styles/components.css");
-		assert(!/\.cm-btn--sm\s*\{[^}]*min-height:\s*var\(--tap\)/.test(css),
-			'.cm-btn--sm restates the tap floor on the class; the floor is the base element default, restated nowhere');
-		const baseCss = read("src/styles/base.css");
-		const coarse = allAtRuleBodies(baseCss, '@media (pointer: coarse)');
-		assert(/button/.test(coarse) && /min-height:\s*var\(--tap\)/.test(coarse),
-			'base.css coarse-pointer block no longer gives <button> min-height: var(--tap)');
+		const coarse = allAtRuleBodies(css, '@media (pointer: coarse)');
+		assert(/\.cm-btn--sm\s*\{[^}]*min-height:\s*var\(--tap\)/.test(coarse),
+			'no component-owned coarse-pointer floor for .cm-btn--sm');
 	});
 
 check("the tap floor is a token, not a literal", () => {
