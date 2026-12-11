@@ -10692,6 +10692,14 @@ input.cm-slider:disabled {
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	padding-block: var(--space-2);
+	/* The rail is a 12px grab strip flush inside the panel's right edge
+	   (inset-inline-end: 0), so the scroll content must stop 12px short
+	   of the panel edge or the rail covers the last clicks: MEASURED in
+	   WebKit at 1024 coarse, the group action's 44px box lost its final
+	   4px to the rail (hit 40). The gutter is the rail's own width, so
+	   the rail stays a direct child of the clipping panel and the content
+	   never enters it. */
+	padding-inline-end: var(--space-3);
 }
 .cm-sidebar__inset {
 	flex: 1 1 auto;
@@ -10881,7 +10889,7 @@ input.cm-slider:disabled {
 	position: absolute;
 	inset-block: 0;
 	inset-inline-end: 0;
-	width: 12px;
+	width: var(--space-3);
 	cursor: col-resize;
 	touch-action: none;
 	z-index: var(--z-raised);
