@@ -518,6 +518,41 @@ with sync_playwright() as pw:
     check('no page JS errors', not errors and not perr,
           {'desktop': errors, 'phone': perr})
 
+    # Centring: the grid's slack splits evenly when the CARD is wider than
+    # the grid. Chromium initialises a table to display:block (auto margins
+    # resolve to 0, so the grid strands at the start edge); WebKit to
+    # display:table. The gallery rule names display:table so the centring
+    # holds in both. Measured on the specimens as shipped (card hugs the
+    # grid, slack ~0 on both sides even when stranded) plus a widened card.
+    centre = page.evaluate("""() => {
+        const card = document.querySelector('#cal-single');
+        const grid = card.querySelector('.cm-cal__grid');
+        const slack = () => {
+            const cs = getComputedStyle(card);
+            const cr = card.getBoundingClientRect(), gr = grid.getBoundingClientRect();
+            const l = Math.round(gr.left - (cr.left + parseFloat(cs.paddingLeft) - parseFloat(cs.borderLeftWidth)));
+            const r = Math.round((cr.right - parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth)) - gr.right);
+            return {l, r, diff: Math.abs(l - r)};
+        };
+        const natural = slack();
+        const saved = card.style.width;
+        card.style.width = '420px';
+        const wide = slack();
+        card.style.width = saved;
+        // pair: the two cards sit on one row with the pair gap between them
+        const pair = document.querySelector('.cm-cal-pair');
+        const kids = [...pair.querySelectorAll(':scope > .cm-cal')]
+            .map(e => e.getBoundingClientRect());
+        const pairGap = kids.length > 1 && Math.abs(kids[0].top - kids[1].top) < 4
+            ? Math.round(kids[1].left - kids[0].right) : null;
+        return {natural, wide, pairGap, kids: kids.length};
+    }""")
+    check('the grid is centred in its card (slack splits evenly)',
+          centre['natural']['diff'] <= 1 and centre['wide']['diff'] <= 1, centre)
+    check('the cal-pair sits on one row with its gap',
+          centre['kids'] == 2 and centre['pairGap'] is not None and
+          centre['pairGap'] > 0, centre)
+
     browser.close()
 
 failed = [r for r in results if not r[1]]

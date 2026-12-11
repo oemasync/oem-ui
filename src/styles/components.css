@@ -9441,6 +9441,14 @@ input.cm-slider:disabled {
 	   .cm-cal does nothing to an inline-block and, as a flex item in
 	   .cm-cal-pair, spreads the pair apart. The pitch is untouched -
 	   verify-calendar still measures 44px cells. */
+	/* `display: table` is WEBKIT's initial for a table: in Chromium the
+	   same rule computes to `block`. Auto margins resolve to 0 on a
+	   block table, so this centres in Chromium and strands in WebKit -
+	   and the default harness renders WebKit, where the grid measured
+	   85px left / 0px right against its 420px card. The dump slabs set
+	   `display: table` on purpose; the gallery must name it, or the
+	   centring is browser-dependent. */
+	display: table;
 	margin-inline: auto;
 	width: min(calc(var(--tap) * 7), 100%);
 	border-collapse: collapse;
