@@ -546,6 +546,25 @@ button:focus-visible,
 	min-width: max-content;
 	max-width: none;
 }
+/* A wrapping code block must still WRAP: min-width: max-content on a
+   pre-wrap code element sizes it to its unwrapped width and turns the
+   wrap into a horizontal overflow (audit round 1, item 8 - measured:
+   the data-wrap specimen went 308px wrapped at base to a 908px
+   unwrapped box at HEAD). The selectors carry their block scopes so
+   they OUT-RANK both twins above ((0,1,2)/(0,2,2) against (0,0,2)):
+   source order alone would lose to the scoped twin, which loads
+   later at equal specificity. Non-wrapping pres keep max-content. */
+.cm-codebar > pre[data-wrap='true'] > code,
+.cm-code--scroll > code,
+pre.cm-code--scroll code,
+.cm-msglist__md pre code,
+:where([data-cm-theme]) .cm-codebar > pre[data-wrap='true'] > code,
+:where([data-cm-theme]) .cm-code--scroll > code,
+:where([data-cm-theme]) pre.cm-code--scroll code,
+:where([data-cm-theme]) .cm-msglist__md pre code {
+	min-width: 0;
+	max-width: 100%;
+}
 :where([data-cm-theme]) blockquote {
 	margin: 0 0 1.4em;
 	padding: 0.5em 0 0.5em 1.1em;

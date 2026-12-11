@@ -26423,6 +26423,17 @@ check('css7-4: code scrolls inside the pre, so the line and code boxes never cli
 		'both pre > code twins must size to the longest line, or the scoped twin still clips span.cm-code__line');
 	assert(!/max-width:\s*100%/.test(inner),
 		'pre > code still caps at max-width: 100%, so its longest line reports scrollWidth > clientWidth');
+	// Item 8 (audit round 1): the same max-content must NOT reach a
+	// wrapping block. Measured: the data-wrap specimen unwrapped at
+	// HEAD (908px box vs 308px wrapped at base). The guard pins the
+	// four wrapping contexts back to min-width: 0 / max-width: 100%
+	// with selectors that out-rank both twins.
+	const guard = ruleBodies(baseSrc, ".cm-codebar > pre[data-wrap='true'] > code").join('\n');
+	assert(/min-width:\s*0/.test(guard) && /max-width:\s*100%/.test(guard),
+		'no wrap guard for .cm-codebar > pre[data-wrap=true] > code; max-content unwraps it');
+	for (const sel of ['.cm-code--scroll > code', 'pre.cm-code--scroll code', '.cm-msglist__md pre code'])
+		assert(/min-width:\s*0/.test(ruleBodies(baseSrc, sel).join('\n')),
+			`wrap guard missing for ${sel}`);
 });
 
 check('css7-5: the small button takes the tap floor on a coarse pointer', () => {
