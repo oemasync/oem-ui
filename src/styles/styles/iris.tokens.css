@@ -45,6 +45,7 @@
 	   is what keeps a coarse-pointer iris page identical to void. */
 	--rail-row-h: 1.5rem;
 	--rail-nav-row-h: var(--tap);
+	--resize-seam: 9px;
 	--field-font: max(var(--min-font), 1rem);
 	/* The current nav item is a soft fill with no start border, and a
 	   checked box is the indigo, filled. Both are declared in each

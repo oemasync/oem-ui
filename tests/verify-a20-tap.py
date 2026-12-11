@@ -68,7 +68,7 @@ SIDEBAR_TARGETS = [
 # WCAG 2.5.8 target-size audits, which read the element's box): the chip's
 # remove, the resize seam and a menubar word must each *be* tap-sized under a
 # coarse pointer, with the paint kept small by negative margins instead.
-BOX_TARGETS = {".cm-chip__x"}
+BOX_TARGETS = {".cm-chip__x", ".cm-resize__handle"}
 
 STYLES = ["void", "iris"]
 
@@ -78,6 +78,7 @@ STYLES = ["void", "iris"]
 # shrinks a word (iris "file" measured 42.3px) would sail past it.
 STYLE_SWEEP = [
     ("", ".cm-chip__x", "a chip's remove button"),
+    ("f/layout/", ".cm-resize__handle", "the resize handle"),
 ]
 
 # Measure every reachable element of `sel`: scroll each to the middle of

@@ -9308,8 +9308,8 @@ input.cm-slider:disabled {
 .cm-resize__handle {
 	position: relative;
 	flex: 0 0 auto;
-	width: 9px;
-	margin: 0 -1px;
+	inline-size: var(--resize-seam);
+	margin: 0 calc(var(--hairline) * -1);
 	border: 0;
 	border-inline-start: 1px solid var(--line);
 	border-inline-end: 1px solid var(--line);
@@ -9337,9 +9337,9 @@ input.cm-slider:disabled {
 	   runtime reads flexDirection, so the same --cm-resize drives height. */
 	.cm-resize { flex-direction: column; }
 	.cm-resize__handle {
-		width: auto;
-		height: 9px;
-		margin: -1px 0;
+		inline-size: auto;
+		block-size: var(--resize-seam);
+		margin: calc(var(--hairline) * -1) 0;
 		border-inline-start: 0;
 		border-inline-end: 0;
 		border-top: 1px solid var(--line);
@@ -9357,15 +9357,60 @@ input.cm-slider:disabled {
 }
 
 /* A 9px seam is a hard thing to press, and the ::after grip inside it is
-   smaller still. A transparent square centred on the seam is the target:
-   hit testing resolves to the handle, so the drag still starts here. Its
-   own coarse block rather than a line in the phone query above, because
-   the seam is 9px on a touch tablet at any width. */
-@media (pointer: coarse) {
+   smaller still. On a coarse pointer the handle's BOX takes --tap in the
+   drag axis and negative margins hand the growth back, so the panels do not
+   move; the seam's paint moves to ::before, centred in the grown box at
+   --resize-seam, because a 44px box wearing the seam's background would
+   paint a 44px bar. (The old ::before halo centred a --tap square on the
+   9px box by inset — a hit walk read 44px while the box stayed 9px in the
+   drag axis, which is what a target-size audit reads: 310x9 at 390,
+   audit 2026-12-10.) The focus ring follows the paint: offset by where the
+   seam edge sits inside the grown box, plus the usual 3px. Its own coarse
+   blocks rather than a line in the phone query above, because the seam is
+   9px on a touch tablet at any width. */
+@media (pointer: coarse) and (min-width: 641px) {
+	.cm-resize__handle {
+		inline-size: var(--tap);
+		margin-inline: calc((var(--resize-seam) - var(--tap)) / 2 + var(--hairline) * -1);
+		background: transparent;
+		border-inline-start: 0;
+		border-inline-end: 0;
+	}
 	.cm-resize__handle::before {
 		content: '';
 		position: absolute;
-		inset: calc((100% - var(--tap)) / 2);
+		inset-block: 0;
+		inset-inline-start: 50%;
+		inline-size: var(--resize-seam);
+		transform: translateX(-50%);
+		border-inline-start: var(--hairline) solid var(--line);
+		border-inline-end: var(--hairline) solid var(--line);
+		background: var(--bg-3);
+	}
+	.cm-resize__handle:focus-visible {
+		outline-offset: calc((var(--resize-seam) - var(--tap)) / 2 - 3px);
+	}
+}
+@media (pointer: coarse) and (max-width: 640px) {
+	.cm-resize__handle {
+		block-size: var(--tap);
+		margin-block: calc((var(--resize-seam) - var(--tap)) / 2 + var(--hairline) * -1);
+		background: transparent;
+		border: 0;
+	}
+	.cm-resize__handle::before {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		inset-block-start: 50%;
+		block-size: var(--resize-seam);
+		transform: translateY(-50%);
+		border-top: var(--hairline) solid var(--line);
+		border-bottom: var(--hairline) solid var(--line);
+		background: var(--bg-3);
+	}
+	.cm-resize__handle:focus-visible {
+		outline-offset: calc((var(--resize-seam) - var(--tap)) / 2 - 3px);
 	}
 }
 

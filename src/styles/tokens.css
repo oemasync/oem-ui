@@ -526,6 +526,11 @@
 	   padding box, and the summary's own top border is what the 1px accounts
 	   for. Written as a token so the border width is named once. */
 	--hairline: 1px;
+	/* The resize seam's thickness: the 9px bar a split drags by. It is a
+	   paint size, not a target size — on a coarse pointer the handle's box
+	   grows to --tap and the seam stays this thick, centred in the box,
+	   with negative margins handing the growth back to the layout. */
+	--resize-seam: 9px;
 	/* ---- focus ring geometry --------------------------------------
 	   Widths and offset for the keyboard focus ring. Colours come from
 	   --focus; geometry lives here so it is retuned once. */
@@ -663,6 +668,7 @@
 	   the vertical rail's nav row shortens there. */
 	--rail-row-h: 1.5rem;
 	--rail-nav-row-h: var(--tap);
+	--resize-seam: 9px;
 	--nav-active-bg: transparent;
 	--nav-active-mark: var(--ink);
 	--nav-active-weight: 700;

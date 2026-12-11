@@ -23472,7 +23472,21 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 		assert(f['row-gap'] === 'var(--space-5)',
 			`.cm-toolbar__filters row-gap is ${f['row-gap'] ?? '(nothing)'}, expected var(--space-5): wrapped chip lines must be --tap apart (25.6 + 20)`);
 	});
-	check('tap: the resize handle takes a 44px hit square on a coarse pointer', () => extends44('.cm-resize__handle'));
+	check('tap: the resize handle takes a 44px hit square on a coarse pointer', () => {
+	// The box is the square in the drag axis (audit 2026-12-10): the old
+	// ::before halo centred a --tap square on the 9px seam, so a hit walk
+	// read 44px while the box measured 310x9 at 390. The seam paint moved
+	// to ::before at --resize-seam so the grown box does not paint a bar.
+	const h = coarseDecls('.cm-resize__handle');
+	assert(h['inline-size'] === TAPV && h['block-size'] === TAPV,
+		`.cm-resize__handle declares inline-size ${h['inline-size'] ?? '(nothing)'} / block-size ${h['block-size'] ?? '(nothing)'} on a coarse pointer, expected ${TAPV} on both: whichever axis the split drags along, the box must be the floor`);
+	for (const prop of ['margin-inline', 'margin-block']) {
+		assert((h[prop] ?? '').includes('var(--resize-seam)') && (h[prop] ?? '').includes('var(--tap)'),
+			`.cm-resize__handle ${prop} is ${h[prop] ?? '(nothing)'} on a coarse pointer: the grown box keeps the panels where they were only if the negative margin hands the growth back`);
+	}
+	const seam = read('src/styles/tokens.css');
+	assert(/--resize-seam:\s*9px/.test(seam), '--resize-seam is not declared in tokens.css, so the seam thickness is a literal again');
+});
 	check('tap: a data-table checkbox takes a 44px hit square inside a cell that holds it whole', () => {
 		const sel = ".cm-table__check input[type='checkbox']";
 		extends44(sel);

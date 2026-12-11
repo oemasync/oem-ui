@@ -8,6 +8,14 @@
   var(--tap)` with negative margins handing the growth back, so the chip's
   layout and paint do not move. `tests/verify-a20-tap.py` now asserts the box
   floor for it (in both styles), and that no two removes' boxes overlap.
+- **the resize handle was a 310×9 box at 390 coarse.** The `::before` halo
+  centred a `--tap` square on the 9px seam by inset, so a hit walk read 44px
+  while the box stayed 9px in the drag axis. On a coarse pointer the handle's
+  box now takes `--tap` in the drag axis (block when stacked, inline when
+  side-by-side) with negative margins handing the growth back; the seam's
+  paint moved to `::before` at the new `--resize-seam` token (9px, declared in
+  both styles' theme-independent blocks) so the grown box does not paint a
+  bar. The focus ring offsets to the painted seam.
 - **/testing tabs pointed at panels that did not exist.** The four `pt1`–`pt4`
   tabs carried `aria-controls="pp1"`…`"pp4"` but no element had those ids, so
   the references dangled. The panels now exist (`role="tabpanel"`,
