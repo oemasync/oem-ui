@@ -6594,7 +6594,9 @@
 	/* Five tones, because --chart-c1..5 are five: a sixth series wraps
 	   to c1, and a legend that shows c1 twice is honest about it. A
 	   sixth grey would not be - it could not clear 3:1 on the surface
-	   it is drawn on, which is the WCAG figure for a non-text mark. */
+	   it is drawn on, which is the WCAG figure for a non-text mark.
+	   All five DO clear 3:1: tests/verify-chart-contrast.py proves the
+	   ramp against both themes' surfaces. */
 	var CHART_TONES = 5;
 
 	function chEsc(s) {
