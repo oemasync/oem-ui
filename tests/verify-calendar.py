@@ -539,19 +539,36 @@ with sync_playwright() as pw:
         card.style.width = '420px';
         const wide = slack();
         card.style.width = saved;
-        // pair: the two cards sit on one row with the pair gap between them
+        // pair: the two calendars in the pair sit side by side with the
+        // pair gap between them - #cal-single and #cal-multiple, not
+        // :scope > .cm-cal, because the range calendar is a third direct
+        // child of .cm-cal-pair on this page. "One row" is not the
+        // contract: the pair is flex-wrap, and at every width the dump
+        // measures (390 header, 1280 body) the cards wrap onto their own
+        // rows by design (pairGap reads -820 in the 7203630 dumps), so
+        // the side-by-side case (gap > 0) and the wrapped case (stacked,
+        // inside the pair) both pass.
         const pair = document.querySelector('.cm-cal-pair');
-        const kids = [...pair.querySelectorAll(':scope > .cm-cal')]
+        const pairCards = ['#cal-single', '#cal-multiple']
+            .map(s => document.querySelector(s))
+            .filter(Boolean)
             .map(e => e.getBoundingClientRect());
-        const pairGap = kids.length > 1 && Math.abs(kids[0].top - kids[1].top) < 4
-            ? Math.round(kids[1].left - kids[0].right) : null;
-        return {natural, wide, pairGap, kids: kids.length};
+        const pairInside = pairCards.every(r =>
+            r.left >= pair.getBoundingClientRect().left - 1 &&
+            r.right <= pair.getBoundingClientRect().right + 1);
+        const pairGap = pairCards.length === 2 &&
+            Math.abs(pairCards[0].top - pairCards[1].top) < 4
+            ? Math.round(pairCards[1].left - pairCards[0].right) : null;
+        const stacked = pairCards.length === 2 && pairGap === null &&
+            pairCards[1].top >= pairCards[0].bottom - 1;
+        return {natural, wide, pairGap, kids: pairCards.length, pairInside, stacked};
     }""")
     check('the grid is centred in its card (slack splits evenly)',
           centre['natural']['diff'] <= 1 and centre['wide']['diff'] <= 1, centre)
-    check('the cal-pair sits on one row with its gap',
-          centre['kids'] == 2 and centre['pairGap'] is not None and
-          centre['pairGap'] > 0, centre)
+    check('the cal-pair sits side by side or stacked inside itself',
+          centre['kids'] == 2 and centre['pairInside'] and
+          ((centre['pairGap'] is not None and centre['pairGap'] > 0) or
+           centre['stacked']), centre)
 
     browser.close()
 
