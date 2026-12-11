@@ -104,10 +104,13 @@
   engine accepts the cell-first `:where()` gate it ships; the proof that the
   gate works is the real hover, because WebKit accepts the old shape too and
   simply never matches it.
-- A void subtree inside an iris page must carry `data-cm-theme` (or
-  `data-cm-style="void"`) of its own. The palette a subtree resolves is the
-  one its nearest themed ancestor declares, so a void subtree with no theme
-  attribute inherits iris's colours; tokens alone cannot change that.
+- A void subtree inside an iris page must carry `data-cm-theme` of its own;
+  `data-cm-style="void"` alone does not suffice, because no palette block
+  matches it without a theme attribute (the void selectors are
+  `[data-cm-style="void"][data-cm-theme="dark"]` and `"light"`). The palette
+  a subtree resolves is the one its nearest themed ancestor declares, so a
+  void subtree with no theme attribute inherits iris's colours; tokens alone
+  cannot change that.
 
 ### Added
 - `<Head stylesDir="/cli-mono">` — the URL prefix the three iris stylesheets
