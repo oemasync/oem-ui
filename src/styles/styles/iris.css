@@ -125,33 +125,30 @@
    rounded. The radii now live in components.css behind `var(--radius*)`,
    which is 0 in void, and the corner checks accept a radius token. */
 
-/* ---------- L1: the slider thumb is a round dot ---------- */
+/* ---------- The slider thumb is a round dot ---------- */
 /* The width comes from the token block; only the radius is a delta,
    because void's thumb is a 10px square and a pill radius would round
    it. */
 :where([data-cm-style='iris']) input.cm-slider::-webkit-slider-thumb { border-radius: var(--radius-pill); }
 :where([data-cm-style='iris']) input.cm-slider::-moz-range-thumb { border-radius: var(--radius-pill); }
 
-/* ---------- L2: the byline's separator is not pulled back ---------- */
+/* ---------- The byline's separator is not pulled back ---------- */
 /* The pull-back is --space-2, a distance tuned to mono glyph widths; under
    iris's UI face the dot hugs the word before it ("@omiinaya· Sep 25").
    The mark is generated on the item it precedes, so the fix is to stop
    pulling it back at all. */
 :where([data-cm-style='iris']) .cm-byline > :not(:first-child)::before { margin-inline-start: 0; }
 
-/* ---------- M2: a joined group is ONE control ---------- */
-/* components.css collapses the neighbouring borders and leaves every member
-   with its own radius, which in iris draws a row of separate pills with
-   their corners overlapping in the seam. The outer corners round, the inner
-   ones square off, and the group reads as one control again. Logical
-   corner properties only, so the group is the same in both directions.
-
-   The input group is handled in components.css, not here - see the note
-   below the button rules. */
-/* The input-group half of M2 is NOT here: base.css's field rule is (0,5,1)
-   and a `:where()` rule is (0,2,0), so it could never win. components.css
-   carries seam rules at (0,6,1) for `.cm-input-group` instead; this file
-   keeps the button group, whose members no base rule outranks. */
+/* ---------- A joined group is ONE control ---------- */
+/* components.css collapses the neighbouring borders and leaves every
+   member with its own radius, which in iris draws a row of separate
+   pills with their corners overlapping in the seam. The outer corners
+   round, the inner ones square off, and the group reads as one control
+   again. Logical corner properties only, so the group is the same in
+   both directions. The input group is handled in components.css: base.css's
+   field rule is (0,5,1) and a `:where()` rule here is (0,2,0), so it could
+   never win; this file keeps the button group, whose members no base rule
+   outranks. */
 :where([data-cm-style='iris']) .cm-btn-group--joined > :not(:first-child) { border-radius: 0; }
 :where([data-cm-style='iris']) .cm-btn-group--joined > :not(:last-child) { border-radius: 0; }
 :where([data-cm-style='iris']) .cm-btn-group--joined > :first-child {

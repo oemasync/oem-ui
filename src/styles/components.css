@@ -183,7 +183,7 @@
 	gap: var(--space-1);
 	padding: var(--space-4);
 	border: 1px solid var(--line);
-	/* M1: the surface job. Void's --radius-lg is 0, so this is invisible
+	/* The surface job. Void's --radius-lg is 0, so this is invisible
 	   there and a card is square exactly as it was. */
 	border-radius: var(--radius-lg);
 	background: var(--panel-nested);
@@ -756,7 +756,7 @@
    shrinks below the shared floor. */
 .cm-spec__label {
 	flex: 0 0 auto;
-	/* B1: the label is a code identifier (`cm-crumbs__link`), and a 6.5rem
+	/* The label is a code identifier (`cm-crumbs__link`), and a 6.5rem
 	   floor is narrower than one, so a long label broke mid-token in iris
 	   (void ellipsized it until M2 removed the clip).
 
@@ -769,9 +769,8 @@
 	min-inline-size: 6.5rem;
 	max-inline-size: 100%;
 	white-space: nowrap;
-	/* B1: `overflow-wrap` and `text-overflow` are no-ops under `nowrap` -
-	   there is no break to wrap and no clip to draw - so they are gone.
-	   Dropping overflow-wrap also halves the B1 noise in the void dump. */
+	/* `overflow-wrap` and `text-overflow` are no-ops under `nowrap` -
+	   there is no break to wrap and no clip to draw - so they are gone. */
 }
 .cm-spec__sample { flex: 1; min-width: 0; line-height: 1.1; }
 .cm-spec__sample--display { line-height: var(--leading-display); }
@@ -1217,7 +1216,7 @@ html {
    code follows the inversion; only controls that cannot be inverted (inputs,
    selects, textareas, summaries, pre blocks, switches, disclosures) make the
    row tint instead. */
-/* M4: the inversion is VOID's behaviour, so the reset is gated on the style
+/* The inversion is VOID's behaviour, so the reset is gated on the style
    of the row's NEAREST style root, not on any style ancestor. In iris the row
    takes the quiet control-hover fill and the descendants keep their own paint
    - a chip's tone is information, and stripping it left a near-black chip on
@@ -1248,7 +1247,7 @@ html {
 	color: var(--bg);
 	border-color: currentColor;
 }
-/* M4: the general row hover takes the CONTROL HOVER pair - the quiet fill
+/* The general row hover takes the CONTROL HOVER pair - the quiet fill
    in iris, the same ink inversion in void (void's --control-hover-bg is
    --ink), so the void build is unchanged. */
 :is(.cm-row, button.cm-row):not(:has(:where(input, select, textarea, summary, pre, .cm-switch, .cm-disclosure))):hover {
@@ -1320,7 +1319,7 @@ button.cm-row--on,
 button.cm-row--on:hover {
 	background: var(--bg-2);
 }
-/* M4: the selected row's hover is the QUIET pair, not an unscoped ink
+/* The selected row's hover is the QUIET pair, not an unscoped ink
    inversion - the inversion is void's, and in iris it stripped every chip
    tint in the row. Void's --control-hover-bg IS --ink and its
    --control-hover-fg IS --bg, so the void row still inverts and the void
@@ -3574,7 +3573,7 @@ button.cm-row--on:hover {
 	min-width: 0;
 	overflow-wrap: break-word;
 }
-/* B7: in a three-column grid the column is narrower than a path segment,
+/* In a three-column grid the column is narrower than a path segment,
    so `break-word` split "/deplo|ys". The row may wrap as a whole instead -
    the badge on its own line, the path under it - which needs no mid-token
    break. Wrapping is unconditional but only bites when the box is too
@@ -3869,7 +3868,7 @@ button.cm-row--on:hover {
 .cm-header__link[aria-current='page'] {
 	color: var(--ink);
 	font-weight: var(--nav-active-weight);
-	/* L3: the active item's FILL is a hook. Void's is transparent - the
+	/* The active item's FILL is a hook. Void's is transparent - the
 	   weight and the colour step are the whole marker there - and iris
 	   spends its sidebar accent. A style-gated rule in this file would be
 	   a second source of truth for a state the forced-colors block has to
@@ -4746,7 +4745,7 @@ dialog.cm-dialog--spec:not([open]) {
 .cm-toast__text { margin: 0; color: var(--ink-dim); }
 .cm-toast__close {
 	flex: 0 0 auto;
-	/* B5: the × is the last thing in the row, so it takes the free space
+	/* The × is the last thing in the row, so it takes the free space
 	   rather than sitting against the text. */
 	margin-inline-start: auto;
 	align-self: flex-start;
@@ -5213,7 +5212,7 @@ dialog.cm-dialog--spec:not([open]) {
 	.cm-header--rail .cm-header__group .cm-header__link {
 		display: flex;
 		align-items: center;
-		/* L3: the row height is a hook so a fine pointer can shorten it.
+		/* The row height is a hook so a fine pointer can shorten it.
 		   Void's value IS --tap, so the void rail is unchanged. */
 		min-height: var(--rail-nav-row-h);
 		padding: 0 var(--gutter);
@@ -5235,7 +5234,7 @@ dialog.cm-dialog--spec:not([open]) {
 	.cm-header--rail .cm-header__links > .cm-header__link[aria-current='page'],
 	.cm-header--rail .cm-header__group .cm-header__link.is-active,
 	.cm-header--rail .cm-header__group .cm-header__link[aria-current='page'] {
-		/* L3: the start mark is a hook - void's ink, iris's transparent,
+		/* The start mark is a hook - void's ink, iris's transparent,
 		   because iris marks the current item with the fill instead. */
 		border-inline-start-color: var(--nav-active-mark);
 		padding-inline-start: calc(var(--gutter) - 2px);
@@ -7227,7 +7226,7 @@ button.cm-link:focus-visible {
 	min-inline-size: 1.1rem;
 	padding: 0 var(--space-1);
 	background: var(--selected-bg);
-	/* M3: the count's text is --count-fg, a per-theme literal - void's
+	/* The count's text is --count-fg, a per-theme literal - void's
 	   --panel, iris's white. It was --panel here, which in iris is the
 	   near-black panel on the indigo fill: 3.11:1, under the 4.5:1 that
 	   small text needs. The hook is declared in each theme block so a
@@ -7477,7 +7476,7 @@ button.cm-link:focus-visible {
 	width: var(--track-w);
 	height: var(--track-h);
 	border-radius: var(--radius-pill);
-	/* M4: the OFF track and its ring are hooks. Void's off track is the
+	/* The OFF track and its ring are hooks. Void's off track is the
 	   ink-dim it always was and its ring is `none` - the knob's border is
 	   the whole boundary - so the void build is unchanged; iris spends a
 	   neutral and a ring. The checked track below reads
@@ -8675,7 +8674,7 @@ input.cm-slider:disabled {
 .cm-step__label { font-size: var(--text-sm); color: var(--ink-dim); }
 .cm-step.is-done .cm-step__marker { border-color: var(--ink); color: var(--ink); }
 .cm-step.is-done .cm-step__label { color: var(--ink); }
-/* M3: the current step is the SELECTION pair, so iris can spend its
+/* The current step is the SELECTION pair, so iris can spend its
    indigo here without the rule naming a hue. It was written twice - the
    second copy still said `background: var(--ink)` and, at the same
    specificity and later in source order, won: iris painted an ink marker
@@ -9791,7 +9790,7 @@ input.cm-slider:disabled {
 	align-self: flex-start;
 	max-width: var(--bubble-max, 80%);
 	border: 1px solid transparent;
-	/* M1: the radius is a TOKEN, so void's 0 keeps the house shape sharp
+	/* The radius is a TOKEN, so void's 0 keeps the house shape sharp
 	   and iris rounds. It lives here rather than in the delta file because
 	   the corner checks read this file: a radius added only in iris.css
 	   routes around them instead of updating them. */
@@ -13071,7 +13070,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	width: var(--trace-icon);
 	height: var(--trace-icon);
 	border: 1px solid var(--line);
-	/* M1: the marker is a small framed box, so it takes the control chip
+	/* The marker is a small framed box, so it takes the control chip
 	   radius. Void's --radius-sm is 0, which is the "sharp, like
 	   everything else in this system" the note here used to claim as a
 	   property of the house rather than of one token. The state is still
@@ -13477,7 +13476,7 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
    that is also long keeps the dimensions visible: the name truncates,
    the meta wraps. Same split `.cm-media-grid__meta` makes. */
 .cm-audio__meta {
-	/* L4: a caption is chrome, not code. --font-ui is mono in void and the
+	/* A caption is chrome, not code. --font-ui is mono in void and the
 	   UI face in iris, so the void build is unchanged. */
 	font-family: var(--font-ui);
 	font-size: max(var(--min-font), var(--text-micro));
