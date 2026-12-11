@@ -5087,12 +5087,6 @@ dialog.cm-dialog--spec:not([open]) {
 		scrollbar-width: none;
 		-ms-overflow-style: none;
 	}
-	/* Scroll cue: the strip fades at the end it is cut at, the same
-	   mask the tables use. Forced colors clears it below. */
-	.cm-header__links {
-		-webkit-mask-image: linear-gradient(to right, black calc(100% - var(--space-4)), transparent);
-		mask-image: linear-gradient(to right, black calc(100% - var(--space-4)), transparent);
-	}
 	.cm-header__links::-webkit-scrollbar { display: none; }
 	/* The row is a scroller, so it may shrink; the brand and the theme
 	   toggle may not, or the bar collapses instead of the links. */
@@ -14658,8 +14652,6 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-scroll-fade,
 	.cm-scroll-fade-x,
 	.cm-scroll-fade-y { -webkit-mask-image: none !important; mask-image: none !important; }
-	/* The header strip's own mask (css7-6) is cleared by the same reset. */
-	.cm-header__links { -webkit-mask-image: none !important; mask-image: none !important; }
 	/* The switch's checked state was a fill and a transform and nothing
 	   else, so in this mode it was the same pixels as off. The outline is
 	   already there; Highlight is what says "on". */

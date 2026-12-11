@@ -26445,13 +26445,28 @@ check('css7-5: the small button takes the tap floor on a coarse pointer', () => 
 		'no component coarse-pointer floor for .cm-btn--sm, so a small button stays below the floor on touch');
 });
 
-check('css7-6: the header link strip carries a scroll-fade mask', () => {
-	const strip = ruleBodies(compSrc, '.cm-header__links').join('\n');
-	assert(/mask-image:/.test(strip) || /\.cm-scroll-fade-x/.test(allAtRuleBodies(compSrc, '@media (min-width: 641px) and (max-width: 999px)')),
-		'the 641-999px header scroller has no mask; nothing says the strip scrolls');
+check('css7-6: the header link strip carries the scroll-driven fade, cleared by forced colors', () => {
+	// Exactly what ships (audit round 1, items 5-6): the .cm-scroll-fade-x
+	// CLASS on both .cm-header__links elements in the header markup, so
+	// --sf-on/--sf-p track the real scroll position - no fade when nothing
+	// overflows, end fade only while content is cut, no end fade at the
+	// end. No mask declaration on .cm-header__links itself, and no
+	// dedicated forced-colors rule for the header: the shared
+	// .cm-scroll-fade-x reset in the forced-colors block clears it.
+	const header = read('src/astro/Header.astro');
+	const strips = [...header.matchAll(/<div class="([^"]*cm-header__links[^"]*)"/g)].map(m => m[1]);
+	assert(strips.length === 2 && strips.every(c => /cm-scroll-fade-x/.test(c)),
+		`header strips carrying cm-scroll-fade-x: ${strips.length ? strips.join(' | ') : 'none'} - the cue must be the scroll-driven class, not a static mask`);
+	assert(!/\.cm-header__links\s*\{[^}]*mask-image/.test(compSrc),
+		'.cm-header__links still carries its own static mask-image; the fade must track scroll via .cm-scroll-fade-x');
+	assert(!/\.cm-header__links/.test(allAtRuleBodies(compSrc, '@media (forced-colors: active)')),
+		'forced-colors still carries a header-specific mask reset; the shared .cm-scroll-fade-x reset is the one that must clear it');
 	const fc = allAtRuleBodies(compSrc, '@media (forced-colors: active)');
-	assert(/\.cm-header__links/.test(fc) || /mask-image:\s*none/.test(fc) && /\.cm-scroll-fade/.test(fc),
-		'forced-colors does not clear the header strip (or scroll-fade) mask');
+	// The reset rule's selector LIST names all three fade classes; the
+	// declaration sits on the shared rule, not on .cm-scroll-fade-x alone.
+	assert(/\.cm-scroll-fade-x/.test(fc) && /\.cm-scroll-fade-y/.test(fc) &&
+		/-webkit-mask-image:\s*none/.test(fc) && /mask-image:\s*none/.test(fc),
+		'forced-colors no longer clears the scroll-fade masks (shared reset)');
 });
 
 check('css7-7: anchor targets clear the sticky header by scroll-margin', () => {
