@@ -1,6 +1,12 @@
 ## Unreleased — terminal-refined redesign
 
 ### Fixed
+- **/testing tabs pointed at panels that did not exist.** The four `pt1`–`pt4`
+  tabs carried `aria-controls="pp1"`…`"pp4"` but no element had those ids, so
+  the references dangled. The panels now exist (`role="tabpanel"`,
+  `aria-labelledby` back at their tabs, first shown, rest `hidden`), matching
+  the showcase tabs, and `tests/run.mjs` checks the /testing page's
+  references the way it already checked the showcase's.
 - **iris: the shared-CSS reasons it read as "void recoloured".** All of them
   are in the layers both styles load, and void's computed values are pinned:
   `tests/dump-computed.py` diffs a void build against `origin/master`'s, in

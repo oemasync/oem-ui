@@ -5942,6 +5942,22 @@ check('cm-tabs: every tab points at a panel that exists, and back at it', () => 
 	}
 });
 
+check('cm-tabs: the /testing page tabs point at panels that exist', () => {
+	// Same dangling-reference check on the review page: its pt1-pt4 tabs
+	// named pp1-pp4 panels that were never in the markup (audit 2026-12-10).
+	const testing = read('src/pages/testing.astro');
+	const controls = [...testing.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1]);
+	assert(controls.length >= 1, 'the /testing page has no aria-controls to check');
+	for (const id of controls) {
+		assert(testing.includes(`id="${id}"`), `/testing aria-controls="${id}" names no element`);
+	}
+	for (const m of testing.matchAll(/aria-labelledby="([^"]+)"/g)) {
+		for (const id of m[1].split(/\s+/).filter(Boolean)) {
+			assert(testing.includes(`id="${id}"`), `/testing aria-labelledby="${id}" names no element`);
+		}
+	}
+});
+
 check('cm-tabs: only one tab is ever selected', () => {
 	// Two selected tabs is a tablist that answers two different
 	// questions at once; AT reports the set, not the winner.
