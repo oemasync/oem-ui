@@ -2260,7 +2260,17 @@ console.log('\nspacing scale');
 // Read the scale out of tokens.css rather than restating it. A test that
 // hardcodes the step NAMES breaks on a rename, and a rename is exactly the
 // moment you least want the suite to be arguing about anything else.
-const scaleSteps = () => [...read('src/styles/tokens.css')
+/* The scale's canonical run is the :root block's. Density blocks
+ * legitimately re-value steps under [data-cm-density], so the bare
+ * :root block is what this helper reads; a step declared anywhere
+ * outside :root must instead be a density revaluation, which the
+ * theme-independence check below grades. */
+const rootBlockOf = (src) => {
+	const clean = src.replace(/\/\*[\s\S]*?\*\//g, '');
+	const m = clean.match(/(^|\n):root\s*\{([\s\S]*?)\n\}/);
+	return m ? m[2] : '';
+};
+const scaleSteps = () => [...rootBlockOf(read('src/styles/tokens.css'))
 	.matchAll(/--space-([\d]+):\s*([\d.]+)rem/g)]
 	.map(m => ({ name: m[1], rem: parseFloat(m[2]) }));
 
@@ -2367,9 +2377,17 @@ check('the scale is theme-independent, declared once in :root', () => {
 	// Spacing does not vary by theme, so the scale belongs in the shared
 	// :root block only. A step redeclared in a theme block would let the two
 	// themes drift apart on rhythm, which is the bug the scale exists to stop.
+	// The [data-cm-density] blocks are the one sanctioned re-declaration:
+	// density is a switch, not a theme, and it must be able to re-value
+	// steps wherever it appears. Anything else outside :root is a step
+	// that slipped its home.
 	const t = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
-	assert([...t.matchAll(/--space-[\d]+:/g)].length === 11,
-		'expected exactly 11 --space-* declarations across the file');
+	const rootBody = rootBlockOf(t);
+	assert([...rootBody.matchAll(/--space-[\d]+:/g)].length === 11,
+		'expected exactly 11 --space-* declarations in the :root block');
+	const outsideRoot = t.replace(/:root\s*\{[\s\S]*?\n\}/, '');
+	const stray = [...outsideRoot.matchAll(/[^\n{]+\{[^}]*--space-[\d]+:[^}]*\}/g)]
+		.filter(b => !b[0].includes('data-cm-density'));
 	// Find the :root block and every theme block, then assert the space
 	// tokens live only in :root.
 	const blocks = [...t.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -2379,9 +2397,14 @@ check('the scale is theme-independent, declared once in :root', () => {
 	assert(rootBlocks.length === 1, `expected one plain :root block, found ${rootBlocks.length}`);
 	const themeBlocks = blocks.filter(b => b.sel !== ':root');
 	for (const b of themeBlocks) {
+		/* Density blocks re-value steps by design (they are a switch,
+		 * not a theme); every other block outside :root must not. */
+		if (b.sel.includes('data-cm-density')) continue;
 		assert(!/--space-\d/.test(b.body),
 			`theme block ${b.sel} redefines --space-*; spacing must be theme-independent`);
 	}
+	assert(stray.length === 0,
+		`--space-* redeclared outside :root and outside a density block: ${stray.map(b => b[0].split('{')[0].trim()).join(', ')}`);
 });
 
 /* ================= theme key ================= */
@@ -3380,7 +3403,7 @@ check('relative time: the showcase demonstrates a range of ages', () => {
 console.log('\ndesign language');
 
 check('the spacing scale is a run: 0,1,2…10 with no gaps or strays', () => {
-	const names = [...tokenSrc.matchAll(/--space-(\S+?):/g)].map(m => m[1]);
+	const names = [...rootBlockOf(tokenSrc).matchAll(/--space-(\S+?):/g)].map(m => m[1]);
 	assert(names.length === 11, `expected 11 steps, found ${names.length}: ${names}`);
 	const expect = [...Array(11).keys()].map(String);
 	assert(JSON.stringify(names) === JSON.stringify(expect),
