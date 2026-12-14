@@ -118,7 +118,7 @@
 	   axes of its children's geometry. */
 	min-width: 0;
 }
-.cm-stack > * { min-width: 0; }
+.cm-stack.cm-stack > * { min-width: 0; margin-block: 0; }
 .cm-stack--section { gap: var(--stack-section); }
 .cm-stack--tight { gap: var(--stack-tight); }
 .cm-stack--flush { gap: 0; }
@@ -163,7 +163,6 @@
 	border-block-start: 1px solid var(--line);
 	padding-block-start: var(--stack-section);
 }
-.cm-section--pad { padding: var(--space-4) var(--space-5); }
 /* A section that opens with a heading must not also pad AND carry the
    heading's own top margin: measured gap from the card border to its h2
    was 65px against 17.6px of padding, so the padding was invisible. The
@@ -226,6 +225,7 @@
    at the top so it wins on source order against every component rule
    above it, exactly like `.cm-stack > *`. */
 .cm-section--pad {
+	padding: var(--space-4) var(--space-5);
 	display: flex;
 	flex-direction: column;
 	gap: var(--stack-gap);
@@ -500,6 +500,7 @@
 	align-items: center;
 	gap: var(--space-3);
 	min-width: 0;
+	flex: 1 1 auto;
 }
 /* A row, so a caller who wrapped a `.cm-head__badge` with a title gets the
    icon BESIDE the text. But the section lede is a title and a sub, and in a
@@ -534,10 +535,6 @@
    invariant this floor exists for -- a header title may wrap but may not
    collapse -- belongs to the title, so the floor stays here, on the
    title, and the sub is left free to take the remainder. */
-.cm-head-row__text {
-	flex: 1 1 auto;
-	min-width: 0;
-}
 .cm-head-row__text > .cm-section__title,
 .cm-head-row__text > .cm-head__title {
 	flex: 0 1 auto;
@@ -1135,12 +1132,11 @@
 	letter-spacing: calc(0.1em * var(--label-track));
 	font-size: var(--text-micro);
 }
-.cm-status__value { color: var(--ink); }
+.cm-status__value { color: var(--ink); padding-inline-start: 1.15em; text-indent: -1.15em; }
 /* A ::before glyph is part of the text run, so a wrapped line snaps back to
    the container's left edge and runs UNDER the bullet (measured 15px left of
    the first line). Indent the run instead, so continuation lines align under
    the text and not under the marker. */
-.cm-status__value { padding-inline-start: 1.15em; text-indent: -1.15em; }
 .cm-status--ok .cm-status__value::before { content: '\25cf\00a0'; color: var(--tone, var(--ink-dim)); }
 .cm-status--warn .cm-status__value::before { content: '\25b2\00a0'; color: var(--tone, var(--ink-dim)); }
 .cm-status--err .cm-status__value::before { content: '\2715\00a0'; color: var(--tone, var(--ink)); }
@@ -2271,7 +2267,7 @@ button.cm-row--on:hover {
    ~118px and wraps through the middle of an identifier). Stack instead. */
 @media (max-width: 520px) {
 	.cm-kv { grid-template-columns: 1fr; gap: var(--space-0); }
-	.cm-kv dd { margin-bottom: var(--space-2); }
+	.cm-kv dd { margin-bottom: var(--space-2); font-size: var(--text-xs); color: var(--ink-dim); }
 	.cm-kv dt { font-size: var(--text-micro); letter-spacing: calc(0.06em * var(--label-track)); text-transform: var(--label-case); }
 	/* The chip is the label and the annotation is the detail. On one line
 	   they wrap into each other and the continuation looks like a new value,
@@ -2281,11 +2277,11 @@ button.cm-row--on:hover {
 		width: fit-content;
 		max-width: 100%;
 		margin-bottom: var(--space-1);
+		font-size: var(--text-xs);
+		color: var(--ink);
 	}
 	/* The chip is the primary path and the parenthetical is its caption.
 	   Same size and weight made them compete; the caption steps down. */
-	.cm-kv dd { font-size: var(--text-xs); color: var(--ink-dim); }
-	.cm-kv dd code { font-size: var(--text-xs); color: var(--ink); }
 }
 
 /* ---------- the kv row that is itself a link ----------
@@ -3021,6 +3017,7 @@ button.cm-row--on:hover {
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
 	box-shadow: var(--shadow-1);
+	background: var(--bg);
 	-webkit-overflow-scrolling: touch;
 	/* A wide table that scrolls horizontally has no scrollbar affordance
 	   on many phone touch UIs. A subtle left edge fade hints the content
@@ -3031,7 +3028,7 @@ button.cm-row--on:hover {
 	/* The mask itself lives on the element now: .cm-scroll-fade-x
 	   tracks the scroll instead of fading blind. */
 }
-.cm-table { width: 100%; border-collapse: collapse; font-size: var(--text-xs); }
+.cm-table { width: 100%; border-collapse: collapse; font-family: var(--font-ui); font-size: var(--text-xs); }
 /* Sticky needs the wrapper to be the scroll box, not the page. */
 .cm-table th, .cm-table td {
 	text-align: start;
@@ -3986,9 +3983,6 @@ button.cm-row--on:hover {
 	transition: transform var(--cm-t) var(--cm-ease),
 		opacity var(--cm-t) var(--cm-ease);
 }
-.cm-nav-toggle[aria-expanded='true'] .cm-nav-toggle__bar {
-	opacity: 0;
-}
 /* The X morph. Both edge bars rotate about the BOX centre, so the
    translate is half the box height minus half the bar, not half the box
    height: (11 - 1.5) / 2 = 4.75px. Using 5.5px (half the box) put the
@@ -4341,7 +4335,7 @@ button.cm-row--on:hover {
 	inset-inline-end: 0;
 	transform: translateY(-50%);
 }
-.cm-form { display: flex; flex-direction: column; }
+.cm-form { display: flex; flex-direction: column; gap: var(--space-4); }
 /* actions sit apart from the last field and align to the right */
 .cm-form__actions {
 	display: flex;
@@ -4547,13 +4541,13 @@ button.cm-row--on:hover {
    display: none in the UA sheet - so every "preview" on this page
    painted nothing while prose described it. Only the specimen class
    overrides that; the live dialogs keep every UA rule intact. */
-dialog.cm-dialog--spec:not([open]) { display: block; }
 /* An in-flow preview is not anchored to a viewport edge: the sheet
    modifiers strip the side borders and claim 100% width for edge
    docking, which in the page reads as two hairlines instead of a
    dialog. The preview gets its frame back - bounded, centred,
    four borders, the shadow a real dialog paints with. */
 dialog.cm-dialog--spec:not([open]) {
+	display: block;
 	width: min(24rem, 100%);
 	/* The root cause is POSITION, not size. The UA sheet is
 	   `position: fixed`, so the box is out of flow and sized against the
@@ -4830,16 +4824,14 @@ dialog.cm-dialog--spec:not([open]) {
 
 	   The cap below is derived from the viewport so it is correct at
 	   every width; the centring transform and the alignment variants
-	   are in the second .cm-tooltip__tip block, further down. */
+	   are at the end of this block. */
 	inset-inline-start: 50%;
 	bottom: calc(100% + var(--space-2));
 	z-index: var(--z-popover);
 	width: max-content;
-	/* The viewport cap lives in the second .cm-tooltip__tip block, with
-	   the centring transform and the alignment variants. It is declared
-	   once, not here too: two identical declarations in two blocks is
-	   duplication that reads as two decisions and survives a deletion of
-	   either one. */
+	/* The viewport cap and centring transform live at the END of this
+	   block, below: declared once, here, so a deletion cannot leave a
+	   silent half behind. */
 	margin: 0;
 	padding: var(--space-1) var(--space-2);
 	border: 1px solid var(--line);
@@ -4857,6 +4849,12 @@ dialog.cm-dialog--spec:not([open]) {
 	visibility: hidden;
 	pointer-events: none;
 	transition: opacity var(--cm-t) var(--cm-ease);
+	max-width: min(18rem, 50vw);
+
+	/* Without this transform `left:50%` put the trigger's MIDDLE at the
+	   tip's left edge, so the tip always hung to the right of the
+	   trigger. Centring is the transform's whole job. */
+	transform: translateX(-50%);
 }
 .cm-tooltip:hover .cm-tooltip__tip,
 .cm-tooltip:focus-within .cm-tooltip__tip {
@@ -4878,41 +4876,6 @@ dialog.cm-dialog--spec:not([open]) {
    scroll` alongside it, WebKit computes the x axis to `hidden`, which
    is still scrollable. So the tip has to be genuinely inside the
    viewport, which is what the cap does. */
-.cm-tooltip__tip {
-	width: max-content;
-
-	/* A centred tip hangs half its width either side of its trigger, so
-	   half a tip has to fit between the trigger and the screen edge. The cap
-	   is derived from the VIEWPORT, not from the trigger: capping at the
-	   trigger's own width (tried, measured) made the tip 93px wide and
-	   wrapped it to 5-6 lines, which is worse than the overflow it fixed.
-
-	   `100vw - 2*gutter` is right for a CENTRED tip in the middle of a wide
-	   page, and wrong for every edge-anchored variant: `--start` puts the
-	   tip's LEFT edge on the trigger's left edge, so a trigger at x=131 in
-	   a 360px window leaves 229px, not 360, and a `100vw` cap let a 281px
-	   tip run to x=412 — 52px past the viewport, scrolling the whole page
-	   sideways (measured; 92px at 320).
-
-	   `anchor-size()` is the honest fix and WebKit 26.6 does not have it. So
-	   there are two caps, deliberately unequal:
-
-	     * the CSS floor below, a plain fraction of the viewport. It is
-	       TIGHTER than the room actually available, because a tip that is
-	       too narrow merely wraps to another line while a tip that is too
-	       wide scrolls the entire page sideways. This is what a
-	       no-JS reader gets, and `html { overflow-x: clip }` is only a
-	       backstop, not the fix.
-	     * the runtime's clamp, which measures the trigger and writes a
-	       real `max-width`, and only ever tightens the CSS floor.
-	*/
-	max-width: min(18rem, 50vw);
-
-	/* Without this transform `left:50%` put the trigger's MIDDLE at the
-	   tip's left edge, so the tip always hung to the right of the
-	   trigger. Centring is the transform's whole job. */
-	transform: translateX(-50%);
-}
 .cm-tooltip--start .cm-tooltip__tip {
 	inset-inline-start: 0;
 	transform: none;
@@ -4993,42 +4956,33 @@ dialog.cm-dialog--spec:not([open]) {
 @media (min-width: 1000px) {
 	/* The rail only exists once the header opts in, so a consumer that
 	   does not want it is unaffected. */
-	.cm-header--rail { padding: 0; }
-
-	.cm-header--rail,
-	.cm-header--rail .cm-header__nav {
+	.cm-header--rail {
+		padding: 0;
 		max-width: none;
-		/* The rail is a COLUMN of viewport height, so `height: 100vh` is what
-		   makes the link list a bounded flex child. Without a bound the 20
-		   links stacked to 3655px and ran off the bottom of the rail:
-		   measured, the last link sat at y=3640 with the rail ending at
-		   900. `overflow: hidden` on the rail stops a tall column from
-		   painting outside its own edge. */
+		position: fixed;
+		inset-block: 0;
+		inset-inline-start: 0;
+		width: var(--rail-w);
+		border-bottom: 0;
+		border-inline-end: 1px solid var(--line);
+		z-index: var(--z-header);
+		/* The rail is a COLUMN of viewport height, so `height: 100vh` is
+		   what makes the link list a bounded flex child: without a bound
+		   the 20 links stacked to 3655px and ran off the bottom. The
+		   position/fixed declarations above are the rail column itself;
+		   height and overflow complete it. */
 		height: 100vh;
 		overflow: hidden;
 	}
 	.cm-header--rail .cm-header__nav {
-		align-items: flex-start;
+		max-width: none;
+		height: 100vh;
+		overflow: hidden;
 		padding: var(--gutter) 0;
-	}
-	/* Rail geometry. The nav row becomes a column: brand on top, links
-	   beneath it, controls last. `justify-content: flex-start` replaces
-	   the bar's space-between, which in a column would fling the groups to
-	   the far ends of the height. */
-	.cm-header--rail .cm-header__nav {
 		flex-direction: column;
 		justify-content: flex-start;
 		align-items: stretch;
 		gap: var(--space-5);
-		/* `flex-wrap: wrap` is inherited from the bar's nav rule and it is
-		   actively wrong here. A COLUMN that wraps breaks the moment the
-		   four children no longer fit the viewport HEIGHT: at 1280x800 they
-		   stacked, at 1280x760 the controls hopped back up beside the
-		   brand, and at 1280x700 the list and controls landed on one row
-		   — the list ran to x=389 and the controls to x=493 inside a 231px
-		   rail, so `overflow: hidden` clipped the whole index away and
-		   left the brand alone. `nowrap` is what keeps the column a column
-		   at any height; the list scrolls instead. */
 		flex-wrap: nowrap;
 	}
 	.cm-header--rail .cm-header__brand {
@@ -5174,6 +5128,8 @@ dialog.cm-dialog--spec:not([open]) {
 	.cm-shell--rail {
 		padding-inline-start: calc(var(--rail-w) + var(--gutter));
 		margin-inline: 0;
+		width: auto;
+		max-width: none;
 	}
 	/* ...and the measure is then centred inside the space BESIDE the rail,
 	   not inside the viewport. `main` keeps `width: var(--maxw)` with
@@ -5182,10 +5138,6 @@ dialog.cm-dialog--spec:not([open]) {
 	   to be RELAXED to the space that is actually left, and the inner
 	   measure re-imposed at the old width, so the column centres in the
 	   column the reader has. */
-	.cm-shell--rail {
-		width: auto;
-		max-width: none;
-	}
 	.cm-shell--rail > * {
 		max-width: var(--maxw);
 		margin-inline: auto;
@@ -5235,15 +5187,6 @@ dialog.cm-dialog--spec:not([open]) {
 	   column, so `position: sticky` is dropped in favour of a fixed rail:
 	   a sticky column that is as tall as the viewport never actually
 	   scrolls, and `fixed` says what is meant. */
-	.cm-header--rail {
-		position: fixed;
-		inset-block: 0;
-		inset-inline-start: 0;
-		width: var(--rail-w);
-		border-bottom: 0;
-		border-inline-end: 1px solid var(--line);
-		z-index: var(--z-header);
-	}
 	/* Scroll anchoring: with a fixed rail the in-page anchors must clear it,
 	   and `--header-h` is the token the scroll-padding already reads.
 
@@ -8058,7 +8001,6 @@ textarea.cm-code {
 /* A form is a column with a real rhythm. The auth card carried
    `gap: var(--space-4)` inline on BOTH of its forms, which is the same
    decision written twice in markup where no guard could see it. */
-.cm-form { gap: var(--space-4); }
 
 /* A control group that pushes its last item to the far end: a
    "cancel / confirm" pair, or a secondary action opposite a primary. */
@@ -10401,10 +10343,11 @@ input.cm-slider:disabled {
 	margin-inline-start: auto;
 	color: var(--ink-faint);
 	font-size: var(--text-micro);
+	-webkit-user-select: none;
+	user-select: none;
 }
 /* Read as part of the row's name, "rename Ctrl R" is noise; the glyph is the
    affordance and the keyboard still works. */
-.cm-dropdown__shortcut { -webkit-user-select: none; user-select: none; }
 .cm-dropdown__item[aria-haspopup='menu'] > .cm-dropdown__caret {
 	flex: none;
 	margin-inline-start: auto;
@@ -10939,6 +10882,7 @@ input.cm-slider:disabled {
 	stroke: var(--panel);
 	stroke-width: 1;
 	transition: opacity var(--cm-t) var(--cm-ease);
+	fill: var(--cm-chart-tone, var(--ink-dim));
 }
 /* A pie's rows are its CATEGORIES, so a slice is painted from its
    own tone and not from its series: one series over four shares
@@ -10967,7 +10911,6 @@ input.cm-slider:disabled {
 .cm-chart__ring[data-cm-tone='4'] { --cm-chart-tone: var(--chart-c4); }
 .cm-chart__slice[data-cm-tone='5'],
 .cm-chart__ring[data-cm-tone='5'] { --cm-chart-tone: var(--chart-c5); }
-.cm-chart__slice { fill: var(--cm-chart-tone, var(--ink-dim)); }
 .cm-chart__ring {
 	fill: var(--line-soft);
 	stroke: none;
@@ -13971,9 +13914,13 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 }
 
 /* ============ stack ownership (LAST, on purpose) ============
-   These two rules must beat every component's own block margin. They are
-   at the end of the layer for that reason, and `gap` is a single number
-   that cannot drift between projects.
+   These two rules must beat every component's own block margin. The
+   `.cm-stack > *` reset declares its selector ONCE, merged with the
+   early `min-width` rule, and wins by SPECIFICITY: `.cm-stack.cm-stack
+   > *` is (0,2,0), above every bare component class (0,1,0) no matter
+   where it sits. These two rules stay at the end of the layer for the
+   section-gap rule below, which is (0,1,0) and still needs source
+   order. `gap` is a single number that cannot drift between projects.
 
    Placed at the TOP of the layer - the intuitive spot, next to the
    definition - they silently lost: `.cm-stack > *` and `.cm-section`
@@ -13985,8 +13932,9 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 
    `margin-block: 0` on a direct child is safe because `gap` applies
    BETWEEN siblings only - the first and last children keep the space
-   the page gives them (.cm-shell padding, --head-top on the head). */
-.cm-stack > * { margin-block: 0; }
+   the page gives them (.cm-shell padding, --head-top on the head).
+   (This declaration sits on the early `.cm-stack > *` rule so the
+   selector is declared once; the rationale above is why it must win.) */
 /* `--section` must win over the base `.cm-stack` gap, so it is scoped
    higher rather than relying on order alone. */
 .cm-stack.cm-stack--section { gap: var(--stack-section); }
@@ -14010,21 +13958,6 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
    cm-table — mono data grid (DataTable.astro)
    rows-in, table-out; the caller owns the array.
    ============================================================ */
-.cm-table-wrap {
-	overflow-x: auto;
-	border: 1px solid var(--line);
-	border-radius: var(--radius-sm);
-	box-shadow: var(--shadow-1);
-	background: var(--bg);
-	position: relative;
-	max-height: var(--table-max-h, 30rem);
-}
-.cm-table {
-	width: 100%;
-	border-collapse: collapse;
-	font-family: var(--font-ui);
-	font-size: var(--text-xs);
-}
 .cm-table__th {
 	text-align: start;
 	padding: var(--space-2) var(--space-3);
@@ -14270,32 +14203,6 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-spark__line { stroke: CanvasText !important; }
 	.cm-spark__dot { stroke: CanvasText !important; }
 	.cm-spark__area { fill: Canvas !important; }
-	/* A chart's marks are FILLS, and a fill is the whole of what a bar
-	   or a slice says, so the mode has to repaint them: CanvasText for
-	   the mark, `forced-color-adjust: none` so the UA does not force
-	   the fill a second time, and a Canvas seam so two adjacent slices
-	   stay two slices. The pie's resting highlight is OPACITY, which
-	   the mode does not drop, so the active slice is still the bright
-	   one. The track behind a radial band goes the other way - it is
-	   the empty part of the slot, so it is the page colour. */
-	.cm-chart__bar,
-	.cm-chart__slice,
-	.cm-chart__radar {
-		forced-color-adjust: none;
-		fill: CanvasText !important;
-		stroke: Canvas !important;
-	}
-	.cm-chart__ring {
-		forced-color-adjust: none;
-		fill: Canvas !important;
-	}
-	.cm-chart__line,
-	.cm-chart__marker,
-	.cm-chart__cursor {
-		forced-color-adjust: none;
-		stroke: CanvasText !important;
-	}
-
 	.cm-tabs__tab[aria-selected='true'],
 	.cm-seg__opt[aria-pressed='true'],
 	.cm-pager__link[aria-current='page'],

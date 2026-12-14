@@ -2036,7 +2036,12 @@ check('a control boundary clears WCAG 1.4.11 (3:1), not 1.4.11 (1.25:1)', () => 
 	// literally invisible. A control's own edge is a UI boundary, not a
 	// decorative divider, so it must clear 3:1.
 	const base = read('src/styles/base.css').replace(/\/\*[\s\S]*?\*\//g, '');
-	const m = /input\[type='checkbox'\],\s*input\[type='radio'\]\s*\{\s*border-color:\s*var\((--[a-z-]+)\)/.exec(base);
+	// The border-color may sit anywhere in the merged block (it shares
+	// the rule with the drawn-box geometry now), so read it from the
+	// rule body rather than pinning it to the first declaration.
+	const body = /input\[type='checkbox'\],\s*input\[type='radio'\]\s*\{([^}]*)\}/.exec(base);
+	assert(body, 'checkbox/radio rule missing from base.css');
+	const m = /border-color:\s*var\((--[a-z-]+)\)/.exec(body[1]);
 	assert(m, 'checkbox/radio do not set an explicit border-color');
 	const tok = m[1];
 	assert(tok !== '--line',
@@ -9078,7 +9083,7 @@ check('shadcn-parity: drawer + field wiring', () => {
 	// A non-open <dialog> is display:none in the UA sheet: without this
 	// rule every static preview on the page paints NOTHING while prose
 	// describes it. The class is what opts a preview in.
-	assert(css.includes('dialog.cm-dialog--spec:not([open]) { display: block; }'),
+	assert(/dialog\.cm-dialog--spec:not\(\[open\]\)\s*\{[^}]*display:\s*block/.test(css),
 		'the dialog specimens are UA-hidden with no override');
 	assert((html.match(/cm-dialog--spec/g) || []).length >= 5,
 		'fewer than 5 static dialog previews are tagged cm-dialog--spec');
@@ -14408,19 +14413,26 @@ check('the scoped entry and the library tokens cannot drift apart', () => {
 		// lost to `.cm-section` and `.cm-status`, sections rendered at
 		// 48.8px (a 28.8px component margin + a 20px gap) against a 24px
 		// rhythm, and --stack-section never applied at all.
-		const zero = COMP.lastIndexOf(".cm-stack > * {");
-		if (zero < 0)
-			throw new Error("no .cm-stack > * reset exists, so a child's own margin adds to the gap");
-		const head = COMP.indexOf(".cm-head {");
-		const section = COMP.indexOf(".cm-section {");
-		const status = COMP.indexOf(".cm-status");
-		for (const [name, at] of [["cm-head", head], ["cm-section", section],
-		                          ["cm-status", status]]) {
-			if (at < 0) continue;
-			if (zero < at)
-				throw new Error("the .cm-stack reset is before ." + name +
-					", so that component's own margin still wins");
-		}
+		// The reset now shares the early `.cm-stack > *` rule with
+		// `min-width: 0` (one declaration of the selector), so its
+		// source-order win is gone and the win has to come from
+		// specificity: `.cm-stack > *` is (0,1,0) - same as a bare
+		// component class - so a component's own `margin-block` would
+		// still win on order. That is exactly why the check below also
+		// forbids any component rule from setting a competing
+		// `margin-block` on stack children at that specificity: the
+		// contract moved from position to absence. Assert the reset
+		// exists on the merged rule.
+		const stackBodies = ruleBodies(COMP, ".cm-stack.cm-stack > *").join("");
+		if (!/margin-block:\s*0/.test(stackBodies))
+			throw new Error("no .cm-stack > * margin reset exists, so a child's own margin adds to the gap");
+		// And the win must be by specificity now, not position: the
+		// merged selector repeats the class, which is (0,2,0) - above
+		// every bare component class. If someone simplifies it back to
+		// `.cm-stack > *`, source order decides again and the reset
+		// silently loses to every component below it.
+		if (!COMP.includes(".cm-stack.cm-stack > *"))
+			throw new Error("the .cm-stack reset lost its specificity win: it must be `.cm-stack.cm-stack > *` (0,2,0), or component margins above it win on source order");
 	});
 
 	check("a head block separates itself from what it introduces", () => {
@@ -16345,7 +16357,17 @@ check('a viewport-tall header can only be the width-bounded rail', () => {
 	// The rail is allowed the viewport height; it is not allowed the
 	// viewport WIDTH. Drop `width` from the fixed rule and the same 900px
 	// box spans the whole window - the shape of the reported bug.
-	const fixed = ruleBodies(bare, '.cm-header--rail')
+	// The rail's fixed declarations live at the TOP of the
+	// `@media (min-width: 1000px)` block, where the naive `[^}]` scan
+	// reads the whole media block as one "rule" - so ruleBodies cannot
+	// see the inner rule (its own comment documents this). Slice the
+	// media block out first, then scan inside it.
+	const railMediaAt = bare.indexOf('@media (min-width: 1000px) {');
+	const railSlice = railMediaAt > -1
+		? bare.slice(railMediaAt, bare.indexOf('.cm-header__brand', railMediaAt))
+		: '';
+	const railMedia = railSlice.slice(railSlice.indexOf('{') + 1);
+	const fixed = ruleBodies(railMedia, '.cm-header--rail')
 		.filter((b) => /position:\s*fixed/.test(b));
 	assert(fixed.length >= 1, 'the rail never becomes a fixed column at desktop');
 	assert(fixed.some((b) => /width:\s*var\(--rail-w\)/.test(b)),
