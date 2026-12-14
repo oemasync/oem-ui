@@ -5684,7 +5684,7 @@ OEM_UI_URL=http://127.0.0.1:4321/ python3 tests/mutate-init-idempotent.py
 A *style* is a second LOOK — typeface, radii, palette — and it is
 **independent of the theme**. `data-cm-style` never writes `data-theme`,
 so a site can offer iris in dark and in light, and a subtree can be void
-inside an iris page. Two styles ship today:
+inside an iris page. Three styles ship today:
 
 - **`void`** — the terminal look, and the default. A page that declares
   no `data-cm-styles` has exactly this one style and the whole axis is
@@ -5693,6 +5693,17 @@ inside an iris page. Two styles ship today:
   rounded corners, the zinc palette. In this repo the three files live at
   `src/styles/styles/iris.tokens.css`, `src/styles/styles/iris.font.css`
   and `src/styles/styles/iris.css`; an install flattens them (below).
+- **`studio`** — the production-console look: Space Grotesk for the
+  display voice over Inter for the chrome and the body, 4/7/11px radii,
+  the warm-dark palette (`#121010`) and the paper light palette
+  (`#f6f1e9`), and the kit hooks (`--playbar-h`, `--tray-w`,
+  `--inspector-w`, `--rail-w`, `--lane-h`, `--knob-size`, `--thumb-min`,
+  `--select-bar`) at console sizes. `studio.css` is colourless by
+  contract: it scopes every rule under `:where([data-cm-style='studio'])`
+  and re-states no colour, so components.css's forced-colors block keeps
+  the last word. In this repo the three files live at
+  `src/styles/styles/studio.tokens.css`, `src/styles/styles/studio.font.css`
+  and `src/styles/styles/studio.css`; an install flattens them (below).
 
 A void subtree inside an iris page must carry `data-cm-theme` of its own,
 and `data-cm-style="void"` only counts together with a theme attribute:
