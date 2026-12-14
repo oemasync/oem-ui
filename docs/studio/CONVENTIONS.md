@@ -63,6 +63,14 @@ changelog.d/studio-<name>.md         (changelog fragment)
 - JS programmatic APIs MUST live on `window.cliMono.studio.<camelName>`.
   *Why: one namespace, discoverable from the one runtime object every
   consumer already loads.*
+- A component MUST NOT redefine an existing `.cm-*` class.
+  `.cm-slider` and `.cm-field` already exist in `components.css`:
+  field-like components (enum-field, seed-field, param-row's
+  label/hint) build on `.cm-field`, and range inputs use `.cm-slider`.
+  A change to an existing class is a requirement sent to oem-ui-61,
+  never a rule in the component's own file. *Why: two files defining
+  one class is two implementations of it — the cascade picks one
+  silently and the other style's look is lost.*
 
 ## 4. Values
 
@@ -179,6 +187,11 @@ doc alone. All of it is MUST.
    `console.warn` naming the component. *Why: host data crosses a
    network boundary; one malformed record must not take down the page
    that hosts twenty good ones.*
+10. **Nothing private.** This repo is public, so a component and its
+    docs, tests and fixtures MUST NOT contain anything private: no
+    host names, IP addresses, local filesystem paths, credentials or
+    tokens. *Why: a path or address in a fixture is published the
+    moment the branch is pushed, and it cannot be unpublished.*
 
 ## 8. Runtime rules
 
@@ -211,16 +224,47 @@ doc alone. All of it is MUST.
   - forced-colors emulation;
   - widths 1280 and 390;
   - both themes and all three styles.
-- Runner wiring (`tests/studio.mjs`) comes in S0 lane B; until then run
-  `node tests/studio/<name>.test.mjs` standalone. *Why: the contract
-  test is the component's own, so it can be written before the runner
-  exists.*
+- A harness MUST read `OEM_UI_URL` and NEVER default to a fixed host
+  or port. *Why: a harness with a baked-in address measures some other
+  build, or fails on a machine where that port is taken, and reports
+  green either way.*
+
+### Verify in a clean checkout
+
+Prerequisite: `npm ci`.
+
+Node contract test — MUST exit 0 and print the `N passed, 0 failed`
+line:
+
+```bash
+node tests/studio/<name>.test.mjs
+```
+
+Browser harness — build in the background, then serve `dist/` on a
+free loopback port with `OEM_UI_URL` set; Python comes from
+`OEM_UI_PY` (a venv with Playwright and WebKit):
+
+```bash
+npm run build                                        # background
+node scripts/run-browser-harnesses.mjs --no-build --studio verify-<name>
+```
+
+`--studio`, which discovers `tests/studio/verify-*.py` without the
+manifest, arrives with S0 lane B. Until lane B lands, serve `dist/`
+yourself in the background and set `OEM_UI_URL` by hand:
+
+```bash
+python3 -m http.server --directory dist <port>       # background
+OEM_UI_URL=http://127.0.0.1:<port>/ $OEM_UI_PY tests/studio/verify-<name>.py
+```
+
 - Agent limits MUST be respected: builds, tests and servers run in the
   background (`background=true`, `notify_on_complete=true`; never a
   foreground server); full suites run under
   `systemd-run --scope -q -p MemoryMax=8G -p MemorySwapMax=0 --nice=19`;
-  everything lives on `/reiki`. *Why: a foreground server blocks the
-  session, and an unbounded suite can starve the host it shares.*
+  everything stays inside the worktree. *Why: a foreground server
+  blocks the session, and an unbounded suite can starve the host it
+  shares.*
 
 ## 10. Showcase
 
@@ -244,10 +288,15 @@ doc alone. All of it is MUST.
    to its owner; never fork it. *Why: two implementations of one tray
    is the exact duplication the kit exists to remove.*
 3. Branch `design/studio-<name>` from the current `style/studio` head,
-   in your own worktree under `/reiki/projects/oem-ui.worktrees/`.
+   in your own worktree under `/reiki/projects/oem-ui.worktrees/`
+   (the shared repo, visible to every worker host).
 4. Commit as `oemasync <21226554+oemasync@users.noreply.github.com>`,
    in small commits.
-5. Never push `master`; never touch another branch.
+5. Push ONLY your own `design/studio-<name>` branch to origin. Never
+   push `master`, `style/studio`, another component's branch or a tag;
+   never force-push; never touch another branch. *Why: the repo is
+   public and shared — your branch is yours, everything else is the
+   controller's or another owner's.*
 6. Ask the controller to integrate; it merges into `style/studio`
    after the audit and tests.
 7. Apps vendor from a tag `studio-vX.Y` via
