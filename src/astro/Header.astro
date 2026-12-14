@@ -317,7 +317,7 @@ const currentPath = Astro.url.pathname;
 				>
 					{styleList.map((name, i) => (
 						<button
-							class:list={['cm-seg__opt', name === currentStyle && 'is-pressed']}
+							class="cm-seg__opt"
 							type="button"
 							role="radio"
 							data-testid="style-toggle.option"

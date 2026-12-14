@@ -5369,16 +5369,8 @@ check('the spy and the current page are DIFFERENT attributes', () => {
 		.replace(/<!--[\s\S]*?-->/g, '')
 		.replace(/\/\*[\s\S]*?\*\//g, '')
 		.replace(/^\s*\/\/.*$/gm, '');
-	// Scoped to the nav links: the segmented style toggle (3+ styles) also
-	// carries a state class, and it is the toggle's own state, not the
-	// spy's. The ban is that no `cm-header__link` element ships `is-active`
-	// statically; the spy writes it at runtime.
-	for (const m of h.matchAll(/class="cm-header__link[^"]*"/g)) {
-		assert(!/is-active/.test(m[0]),
-			"Header must not hardcode the spy's is-active class on a nav link — the runtime owns it");
-	}
-	assert(!/class:list=\{[^}]*'is-active'/.test(h.replace(/cm-seg__opt[\s\S]*?'is-pressed'/, '')),
-		"Header must not hardcode the spy's is-active class outside the segmented toggle");
+	assert(h.indexOf('is-active') === -1,
+		"Header must not hardcode the spy's is-active class — the runtime owns it");
 	assert(/aria-current/.test(h), 'the page state must be aria-current, not a class');
 });
 
