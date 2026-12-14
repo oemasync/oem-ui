@@ -1,0 +1,302 @@
+---
+/**
+ * storyboard-grid — showcase page for the studio kit component.
+ *
+ * The host script below is the "host app" the component asks:
+ * it owns the board data, answers every `cm:storyboard-grid-*`
+ * request event by setting new data, and logs each event so a
+ * reader can see the contract. Example data is invented and
+ * generic (a lighthouse keeper's short film); thumbnails are
+ * drawn by this page as inline SVG from tokens, never fetched.
+ *
+ * Load order is the core one: tokens -> [iris.tokens, iris.font]
+ * -> base -> components -> storyboard-grid.css -> [iris.css].
+ * The FOUC guards come before every stylesheet, inline.
+ */
+import '../../styles/tokens.css';
+import '../../styles/styles/iris.tokens.css';
+import '../../styles/styles/iris.font.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
+import '../../styles/studio/storyboard-grid.css';
+import '../../styles/styles/iris.css';
+import themeGuard from '../../js/cli-mono-theme-guard.js?raw';
+import styleGuard from '../../js/cli-mono-style-guard.js?raw';
+import Header from '../../astro/Header.astro';
+import Footer from '../../astro/Footer.astro';
+import PageHead from '../../astro/PageHead.astro';
+import { SITE } from '../../astro/config';
+
+const pageTitle = `storyboard-grid · ${SITE.title}`;
+const pageDescription =
+	'An ordered grid of storyboard panels grouped into scenes: thumbnails, captions, lengths and production status, driven by cancelable request events.';
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark" data-cm-styles="void,iris">
+	<head>
+		<script is:inline set:html={themeGuard} />
+		<script is:inline set:html={styleGuard} />
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
+		<link rel="icon" type="image/png" sizes="32x32" href={SITE.faviconPng} />
+		<link rel="shortcut icon" href={SITE.faviconIco} />
+		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? SITE.url)} />
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDescription} />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={Astro.url} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={pageDescription} />
+		<meta property="og:image" content={new URL(SITE.ogImage, SITE.url)} />
+	</head>
+	<body>
+		<Header
+			brand={SITE.title}
+			homeHref="/"
+			links={[{ href: '/', label: 'showcase' }, { href: '/testing/', label: 'testing' }]}
+			extraLinks={[{ href: SITE.github, label: 'github' }]}
+			styles={['void', 'iris']}
+			trail
+		/>
+		<main class="cm-shell cm-stack cm-stack--section">
+			<PageHead
+				kicker="studio kit"
+				title="storyboard-grid"
+				sub="an ordered grid of panels grouped into scenes, each with a thumbnail, a caption, a length and a production status. the host owns the data; the component only asks."
+				caret
+			/>
+
+			<section aria-labelledby="sbg-default-title">
+				<h2 id="sbg-default-title">Default</h2>
+				<p>Three scenes of a short film about a lighthouse keeper. Click a panel to select it, press Enter to open it, move it with the visible buttons or Alt+Arrow keys, add one after the selection, or remove the selection. Every change is a request event the host script below answers.</p>
+				<cm-storyboard-grid data-testid="storyboard-grid.main" aria-label="Storyboard: the lighthouse keeper"></cm-storyboard-grid>
+			</section>
+
+			<section aria-labelledby="sbg-states-title">
+				<h2 id="sbg-states-title">States</h2>
+				<p>Every status, a missing thumbnail, a failed panel with its reason, the empty, loading and error boards, and the readonly contact sheet. The locked panel refuses moves and removal, and says so in the live region.</p>
+				<cm-storyboard-grid data-testid="storyboard-grid.states" aria-label="Storyboard states"></cm-storyboard-grid>
+				<h3>Empty</h3>
+				<cm-storyboard-grid data-testid="storyboard-grid.empty" aria-label="Empty board"></cm-storyboard-grid>
+				<h3>Loading</h3>
+				<cm-storyboard-grid data-testid="storyboard-grid.loading" aria-label="Loading board"></cm-storyboard-grid>
+				<h3>Error</h3>
+				<cm-storyboard-grid data-testid="storyboard-grid.error" aria-label="Board error"></cm-storyboard-grid>
+				<h3>Readonly contact sheet</h3>
+				<p>Only select and open remain; the move, add and remove controls are not rendered.</p>
+				<cm-storyboard-grid data-testid="storyboard-grid.readonly" aria-label="Readonly contact sheet"></cm-storyboard-grid>
+			</section>
+
+			<section aria-labelledby="sbg-keyboard-title">
+				<h2 id="sbg-keyboard-title">Keyboard map</h2>
+				<table>
+					<thead>
+						<tr><th scope="col">Key</th><th scope="col">On a panel</th></tr>
+					</thead>
+					<tbody>
+						<tr><td><kbd>Arrow Left</kbd> / <kbd>Right</kbd></td><td>Move focus one panel earlier / later, across scenes. Selects the panel it lands on.</td></tr>
+						<tr><td><kbd>Arrow Up</kbd> / <kbd>Down</kbd></td><td>Move focus one visual row earlier / later.</td></tr>
+						<tr><td><kbd>Shift</kbd> + arrows</td><td>Extend the selection to the panel focus lands on.</td></tr>
+						<tr><td><kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + arrows</td><td>Move focus without changing the selection.</td></tr>
+						<tr><td><kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + click</td><td>Toggle the clicked panel in the selection.</td></tr>
+						<tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>First / last panel on the board.</td></tr>
+						<tr><td><kbd>Enter</kbd></td><td>Open the focused panel.</td></tr>
+						<tr><td><kbd>Alt</kbd> + <kbd>Arrow Left</kbd> / <kbd>Right</kbd></td><td>Move the focused panel earlier / later, across scene boundaries.</td></tr>
+						<tr><td><kbd>+</kbd></td><td>Add a panel after the focused one.</td></tr>
+						<tr><td><kbd>Delete</kbd></td><td>Remove the selected panels (or the focused one).</td></tr>
+					</tbody>
+				</table>
+			</section>
+
+			<section aria-labelledby="sbg-events-title">
+				<h2 id="sbg-events-title">Events log</h2>
+				<p>Each request the component makes, newest last. A prevented event changes nothing: try the “cancel next remove” toggle, then press Delete.</p>
+				<label><input type="checkbox" id="sbg-cancel-remove" /> cancel next remove</label>
+				<output data-testid="storyboard-grid.events" aria-live="polite"></output>
+			</section>
+
+			<section aria-labelledby="sbg-forced-title">
+				<h2 id="sbg-forced-title">Forced colors notes</h2>
+				<p>Under <code>forced-colors: active</code> the selected panel takes the system Highlight fill and a double border, the status word and its glyph carry the state without any hue, and focus outlines use Highlight. Nothing in this component’s sheet paints a fill as the only cue: selection is also <code>aria-selected</code>, status is also a word, and a locked panel is also <code>aria-disabled</code>. The browser harness emulates the mode and checks the selected panel still differs from its neighbours.</p>
+			</section>
+
+			<section aria-labelledby="sbg-host-title">
+				<h2 id="sbg-host-title">Host contract</h2>
+				<p>Set <code>scenes</code>, <code>selected</code>, <code>readonly</code> and <code>state</code> as properties; answer <code>cm:storyboard-grid-select</code>, <code>-open</code>, <code>-reorder</code>, <code>-add</code> and <code>-remove</code> by setting new data, or prevent an event to leave the board as it was. The demo host below does exactly that.</p>
+			</section>
+		</main>
+		<Footer />
+		<script is:inline>
+			window.__sbgDemo = true;
+		</script>
+		<script type="module">
+			import { init, register } from '../../js/studio/storyboard-grid.js';
+			register();
+			window.__sbgApi = { init, register };
+		</script>
+		<script type="module">
+			const api = window.cliMono && window.cliMono.studio && window.cliMono.studio.storyboardGrid;
+			const log = document.querySelector('[data-testid="storyboard-grid.events"]');
+
+			function thumb(seed, label) {
+				const hues = ['var(--chart-c1)', 'var(--chart-c2)', 'var(--chart-c3)', 'var(--chart-c4)', 'var(--chart-c5)'];
+				const c = hues[seed % hues.length];
+				const svg =
+					'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90" role="img" aria-label="' + label + '">' +
+					'<rect width="160" height="90" fill="var(--bg-3)"/>' +
+					'<circle cx="118" cy="26" r="10" fill="' + c + '"/>' +
+					'<path d="M0 78 L52 40 L86 66 L112 46 L160 78 Z" fill="' + c + '" opacity="0.55"/>' +
+					'<rect x="18" y="34" width="10" height="34" fill="' + c + '"/>' +
+					'<rect x="21" y="28" width="4" height="8" fill="' + c + '"/>' +
+					'</svg>';
+				return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+			}
+
+			const board = [
+				{
+					id: 'scene-arrival',
+					label: 'Scene 1 — Arrival',
+					panels: [
+						{ id: 'p1', thumb: thumb(0, 'The lighthouse at dawn'), caption: 'Wide: the lighthouse stands over a grey sea at first light.', length_s: 8, status: 'final', badges: ['hero'] },
+						{ id: 'p2', thumb: thumb(1, 'The keeper climbs the stairs'), caption: 'The keeper climbs the tower stairs with a lantern.', length_s: 6, status: 'picked' },
+						{ id: 'p3', caption: 'Close on hands winding the lamp mechanism.', length_s: 4, status: 'keyframed' },
+						{ id: 'p4', thumb: thumb(3, 'The lamp room'), caption: 'The lamp room fills with light; gulls scatter.', length_s: 12, status: 'drafted' },
+					],
+				},
+				{
+					id: 'scene-storm',
+					label: 'Scene 2 — The storm',
+					panels: [
+						{ id: 'p5', thumb: thumb(4, 'Rain against the glass'), caption: 'Rain lashes the lamp-room glass; the beam swings through spray.', length_s: 9, status: 'planned' },
+						{ id: 'p6', thumb: thumb(2, 'A boat in the swell'), caption: 'A small boat rises and falls in the swell below the rocks.', length_s: 11, status: 'failed', reason: 'Plate missing: the swell pass never rendered.' },
+						{ id: 'p7', thumb: thumb(1, 'The keeper at the logbook'), caption: 'At the logbook, writing through the worst of it.', length_s: 7, status: 'drafted' },
+					],
+				},
+				{
+					id: 'scene-morning',
+					label: 'Scene 3 — Morning after',
+					panels: [
+						{ id: 'p8', thumb: thumb(0, 'Calm water at dawn'), caption: 'Calm water, gulls settling on the rail.', length_s: 10, status: 'picked', badges: ['alt take'] },
+						{ id: 'p9', thumb: thumb(5, 'The lamp going dark'), caption: 'The lamp goes dark; the keeper closes the logbook.', length_s: 5, status: 'final' },
+					],
+				},
+			];
+
+			const statesBoard = [
+				{
+					id: 'scene-states',
+					label: 'Scene 1 — Every status',
+					panels: [
+						{ id: 's1', thumb: thumb(0, 'Planned panel'), caption: 'Planned, not yet drawn.', length_s: 3, status: 'planned' },
+						{ id: 's2', thumb: thumb(1, 'Keyframed panel'), caption: 'Keyframed: poses placed.', length_s: 4, status: 'keyframed' },
+						{ id: 's3', caption: 'Drafted, and the thumbnail is missing.', length_s: 5, status: 'drafted' },
+						{ id: 's4', thumb: thumb(3, 'Picked panel'), caption: 'Picked by the director.', length_s: 6, status: 'picked' },
+						{ id: 's5', thumb: thumb(4, 'Final panel'), caption: 'Final and approved.', length_s: 7, status: 'final' },
+						{ id: 's6', thumb: thumb(2, 'Failed panel'), caption: 'Failed: the render farm dropped the job.', length_s: 8, status: 'failed', reason: 'Render job dropped by the farm.' },
+						{ id: 's7', thumb: thumb(0, 'Locked panel'), caption: 'Locked: signed off, do not touch.', length_s: 9, status: 'locked' },
+					],
+				},
+			];
+
+			function openBoard(testid, scenes, selected, opts) {
+				const host = document.querySelector('[data-testid="' + testid + '"]');
+				if (!host) return null;
+				host.scenes = scenes;
+				host.selected = selected || [];
+				if (opts && opts.readonly) host.readonly = true;
+				if (opts && opts.state) host.state = opts.state;
+				return host;
+			}
+
+			const main = openBoard('storyboard-grid.main', board, ['p2']);
+			openBoard('storyboard-grid.states', statesBoard, ['s4']);
+			openBoard('storyboard-grid.empty', [], []);
+			openBoard('storyboard-grid.loading', [], [], { state: 'loading' });
+			openBoard('storyboard-grid.error', [], [], { state: 'error' });
+			openBoard('storyboard-grid.readonly', board, ['p1'], { readonly: true });
+
+			function note(text) {
+				if (!log) return;
+				const lines = log.dataset.lines ? JSON.parse(log.dataset.lines) : [];
+				lines.push(text);
+				log.dataset.lines = JSON.stringify(lines);
+				log.textContent = lines.join('\n');
+			}
+
+			function flat(host) {
+				const out = [];
+				(host.scenes || []).forEach((scene, si) => {
+					(scene.panels || []).forEach((panel, pi) => out.push({ scene, panel, si, pi }));
+				});
+				return out;
+			}
+
+			function applyMove(detail) {
+				const entry = flat(main).find((f) => String(f.panel.id) === detail.id);
+				if (!entry) return;
+				const fromList = entry.scene.panels;
+				fromList.splice(entry.pi, 1);
+				const dest = (main.scenes || []).find((s) => String(s.id) === detail.scene);
+				if (!dest) return;
+				const at = Math.max(0, Math.min(detail.index, dest.panels.length));
+				dest.panels.splice(at, 0, entry.panel);
+				main.scenes = main.scenes.slice();
+			}
+
+			function applyAdd(detail) {
+				const scene = (main.scenes || []).find((s) => String(s.id) === detail.scene);
+				if (!scene) return;
+				let at = scene.panels.length;
+				if (detail.after) {
+					const idx = scene.panels.findIndex((p) => String(p.id) === detail.after);
+					if (idx !== -1) at = idx + 1;
+				}
+				const id = 'new-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+				scene.panels.splice(at, 0, { id, caption: 'New panel (host-inserted).', length_s: 5, status: 'planned' });
+				main.scenes = main.scenes.slice();
+				main.selected = [id];
+			}
+
+			function applyRemove(detail) {
+				const drop = new Set(detail.ids.map(String));
+				main.scenes = (main.scenes || []).map((scene) => ({
+					...scene,
+					panels: (scene.panels || []).filter((p) => !drop.has(String(p.id))),
+				}));
+				main.selected = (main.selected || []).filter((id) => !drop.has(String(id)));
+			}
+
+			const EVENTS = [
+				'cm:storyboard-grid-select',
+				'cm:storyboard-grid-open',
+				'cm:storyboard-grid-reorder',
+				'cm:storyboard-grid-add',
+				'cm:storyboard-grid-remove',
+			];
+			EVENTS.forEach((name) => {
+				document.addEventListener(name, (event) => {
+					const detail = event.detail || {};
+					note(name + ' ' + JSON.stringify(detail));
+					if (name === 'cm:storyboard-grid-select') main.selected = detail.ids;
+					if (name === 'cm:storyboard-grid-open') note('opened ' + detail.id);
+					if (name === 'cm:storyboard-grid-reorder') applyMove(detail);
+					if (name === 'cm:storyboard-grid-add') applyAdd(detail);
+					if (name === 'cm:storyboard-grid-remove') {
+						const toggle = document.querySelector('#sbg-cancel-remove');
+						if (toggle && toggle.checked) {
+							toggle.checked = false;
+							event.preventDefault();
+							note('remove prevented by host; board unchanged');
+							return;
+						}
+						applyRemove(detail);
+					}
+				});
+			});
+
+			if (api && typeof api.init === 'function') api.init(document);
+		</script>
+	</body>
+</html>

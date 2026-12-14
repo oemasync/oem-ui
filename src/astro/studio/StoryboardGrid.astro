@@ -1,0 +1,184 @@
+---
+/**
+ * StoryboardGrid — server-rendered shell for <cm-storyboard-grid>.
+ *
+ * The data belongs to the host: this wrapper only paints the
+ * board it is handed, and every change the runtime cannot make
+ * itself (it owns no data) is asked for with a cancelable event.
+ * `scenes`/`selected`/`readonly`/`state` are set as properties
+ * by the client runtime; `data-*` attributes are the static
+ * state a no-JS reader sees. No site identity is hardcoded here:
+ * labels come from props, never from config.
+ */
+/** Panel status vocabulary. Anything outside it renders as "unknown". */
+export type StoryboardStatus =
+	| 'planned'
+	| 'keyframed'
+	| 'drafted'
+	| 'picked'
+	| 'final'
+	| 'failed'
+	| 'locked';
+
+export interface Panel {
+	id: string;
+	/** Host thumbnail URL. Absent (or a failed load) shows the placeholder. */
+	thumb?: string;
+	caption: string;
+	length_s: number;
+	status: StoryboardStatus | string;
+	reason?: string;
+	badges?: string[];
+}
+
+export interface Scene {
+	id: string;
+	label: string;
+	panels: Panel[];
+}
+
+interface Props {
+	scenes?: Scene[];
+	selected?: string[];
+	readonly?: boolean;
+	state?: 'idle' | 'empty' | 'loading' | 'error';
+}
+
+const {
+	scenes = [],
+	selected = [],
+	readonly = false,
+	state = 'idle',
+} = Astro.props as Props;
+
+function formatLength(seconds: number): string {
+	const total = Math.max(0, Math.round(Number(seconds) || 0));
+	if (total < 60) return `${total}s`;
+	const minutes = Math.floor(total / 60);
+	const rest = total % 60;
+	if (minutes < 60) return rest ? `${minutes}m ${rest}s` : `${minutes}m`;
+	const hours = Math.floor(minutes / 60);
+	const mins = minutes % 60;
+	if (!mins && !rest) return `${hours}h`;
+	if (!rest) return `${hours}h ${mins}m`;
+	return `${hours}h ${mins}m ${rest}s`;
+}
+
+const KNOWN = ['planned', 'keyframed', 'drafted', 'picked', 'final', 'failed', 'locked'];
+const TONE: Record<string, string> = {
+	picked: 'cm-tone--ok',
+	keyframed: 'cm-tone--info',
+	drafted: 'cm-tone--warn',
+	final: 'cm-tone--ok',
+	failed: 'cm-tone--err',
+};
+
+function statusOf(panel: Panel): string {
+	return KNOWN.includes(panel.status) ? panel.status : 'unknown';
+}
+
+let running = 0;
+const totalPanels = scenes.reduce((n, s) => n + (s.panels?.length ?? 0), 0);
+const effectiveState = state === 'idle' && totalPanels === 0 ? 'empty' : state;
+---
+<cm-storyboard-grid
+	class="cm-storyboard-grid"
+	data-state={effectiveState}
+	data-readonly={readonly ? 'true' : undefined}
+	data-selected={JSON.stringify(selected)}
+>
+	{effectiveState === 'loading' && (
+		<p class="cm-storyboard-grid__message">Loading board…</p>
+	)}
+	{effectiveState === 'error' && (
+		<p class="cm-storyboard-grid__message">The board could not be loaded.</p>
+	)}
+	{effectiveState === 'empty' && (
+		<p class="cm-storyboard-grid__message">No panels yet.</p>
+	)}
+	{effectiveState !== 'loading' && effectiveState !== 'error' && effectiveState !== 'empty' && scenes.map((scene, sceneIndex) => {
+		const panels = scene.panels ?? [];
+		const total = panels.reduce((sum, p) => sum + Math.max(0, Number(p.length_s) || 0), 0);
+		const titleId = `cm-sbg-title-${sceneIndex}`;
+		return (
+			<section class="cm-storyboard-grid__scene" data-id={scene.id}>
+				<div class="cm-storyboard-grid__scene-head">
+					<h3 class="cm-storyboard-grid__scene-title" id={titleId}>{scene.label}</h3>
+					<p class="cm-storyboard-grid__scene-meta">
+						{panels.length} {panels.length === 1 ? 'panel' : 'panels'} · {formatLength(total)}
+					</p>
+				</div>
+				<ul class="cm-storyboard-grid__grid" role="grid" aria-labelledby={titleId}>
+					{panels.map((panel) => {
+						running += 1;
+						const status = statusOf(panel);
+						const isSelected = selected.includes(String(panel.id));
+						const tone = TONE[status] ?? '';
+						const caption = panel.caption || 'Untitled panel';
+						return (
+							<li role="presentation">
+								<article
+									class={`cm-storyboard-grid__panel${tone ? ` ${tone}` : ''}`}
+									role="gridcell"
+									tabindex={running === 1 ? 0 : -1}
+									data-id={panel.id}
+									data-status={status}
+									aria-selected={isSelected ? 'true' : 'false'}
+									aria-disabled={status === 'locked' ? 'true' : undefined}
+									aria-label={`Panel ${running}: ${caption}, ${formatLength(panel.length_s)}, ${status}${status === 'locked' ? ', locked' : ''}.`}
+								>
+									<div class="cm-storyboard-grid__thumb">
+										{panel.thumb ? (
+											<img src={panel.thumb} alt="" loading="lazy" decoding="async" data-cm-thumb="true" />
+										) : (
+											<div
+												class="cm-storyboard-grid__placeholder"
+												data-status-word={status}
+												data-cm-thumb-placeholder="true"
+											></div>
+										)}
+									</div>
+									<p class="cm-storyboard-grid__caption">{caption}</p>
+									<p class="cm-storyboard-grid__meta">
+										<span class="cm-storyboard-grid__number">#{running}</span>
+										<span class="cm-storyboard-grid__length">{formatLength(panel.length_s)}</span>
+										<span class="cm-storyboard-grid__status" data-status={status}>{status}</span>
+									</p>
+									{status === 'failed' && panel.reason && (
+										<p class="cm-storyboard-grid__reason">{panel.reason}</p>
+									)}
+									{Array.isArray(panel.badges) && panel.badges.length > 0 && (
+										<ul class="cm-storyboard-grid__badges">
+											{panel.badges.map((badge) => (
+												<li class="cm-storyboard-grid__badge">{badge}</li>
+											))}
+										</ul>
+									)}
+									{!readonly && (
+										<div class="cm-storyboard-grid__controls">
+											<button type="button" class="cm-btn cm-btn--sm" data-action="open" data-panel={panel.id}>Open</button>
+											<button
+												type="button"
+												class="cm-btn cm-btn--sm"
+												data-action="earlier"
+												data-panel={panel.id}
+												disabled={status === 'locked'}
+											>Move earlier</button>
+											<button
+												type="button"
+												class="cm-btn cm-btn--sm"
+												data-action="later"
+												data-panel={panel.id}
+												disabled={status === 'locked'}
+											>Move later</button>
+										</div>
+									)}
+								</article>
+							</li>
+						);
+					})}
+				</ul>
+			</section>
+		);
+	})}
+</cm-storyboard-grid>
