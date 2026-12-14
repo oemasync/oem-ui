@@ -51,13 +51,13 @@ const MUTATIONS = [
 	{
 		name: 'config.ts is overwritten like any other component',
 		why: 'the asymmetry that protects a real site identity, removed',
-		apply: (s) => s.replace(/if \[ "\$f" = "config\.ts" \] && \[ -f "\$ASTRO_DEST\/\$f" \]; then\n(\s*)say "config\.ts     -> \$ASTRO_DEST\/config\.ts \(KEPT - the consumer owns its site identity\)"\n\s*continue\n\s*fi/, ''),
+		apply: (s) => s.replace(/if \[ "\$f" = "config\.ts" \] && \[ -f "\$ASTRO_DEST\/\$f" \]; then\n(\s*)say "config\.ts {5}-> \$ASTRO_DEST\/config\.ts \(KEPT - the consumer owns its site identity\)"\n\s*continue\n\s*fi/, ''),
 		file: 'install.sh',
 	},
 	{
 		name: 'config.ts is kept but SILENTLY',
 		why: 'the operator cannot see that a file was spared, so the flag still destroys nothing but starts lying about what it did',
-		apply: (s) => s.replace(/say "config\.ts     -> \$ASTRO_DEST\/config\.ts \(KEPT - the consumer owns its site identity\)"/, 'say "config.ts     -> $ASTRO_DEST/config.ts"'),
+		apply: (s) => s.replace(/say "config\.ts {5}-> \$ASTRO_DEST\/config\.ts \(KEPT - the consumer owns its site identity\)"/, 'say "config.ts     -> $ASTRO_DEST/config.ts"'),
 		file: 'install.sh',
 	},
 	{
@@ -161,17 +161,15 @@ for (const m of MUTATIONS) {
 		killed++;
 		const line = (out.split('\n').find((l) => l.startsWith('FAIL')) || '').trim();
 		rows.push({ name: m.name, result: 'KILLED', detail: line.slice(0, 90) });
-	} else {
+	} else if (m.expectSurvive) {
 		// An expected survivor is a documented property of the suite, not
 		// an unexplained hole - but it still has to be the mutation that was
 		// EXPECTED to survive, or the harness is lying in the other
 		// direction and the whole count is meaningless.
-		if (m.expectSurvive) {
-			rows.push({ name: m.name, result: 'SURVIVED (expected)', detail: 'coverage is layered; the other install test still covers this path' });
-		} else {
-			survived++;
-			rows.push({ name: m.name, result: 'SURVIVED', detail: 'suite still green - UNEXPECTED' });
-		}
+		rows.push({ name: m.name, result: 'SURVIVED (expected)', detail: 'coverage is layered; the other install test still covers this path' });
+	} else {
+		survived++;
+		rows.push({ name: m.name, result: 'SURVIVED', detail: 'suite still green - UNEXPECTED' });
 	}
 }
 

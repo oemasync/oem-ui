@@ -19,7 +19,7 @@
  * file taken BEFORE the mutation, never `git checkout -- <file>`, which
  * reverts the whole cycle's work rather than the mutation.
  */
-import { readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -47,7 +47,7 @@ function runSuite() {
 }
 
 function report(out) {
-	const fails = out.split('\n').filter((l) => /^  FAIL/.test(l));
+	const fails = out.split('\n').filter((l) => /^ {2}FAIL/.test(l));
 	const score = (out.match(/\d+ passed, \d+ failed/) || ['?'])[0];
 	return { killed: fails.length > 0, fails, score };
 }
