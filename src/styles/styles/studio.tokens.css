@@ -1,0 +1,640 @@
+/* studio — a warm production console.
+ *
+ * A STYLE, not a theme: it paints the same components with a different set of
+ * values and adds nothing of its own. The file is five blocks in the shape
+ * src/styles/tokens.css uses, so the same parser reads both:
+ *
+ *   1. theme-independent: the scale and the hooks, once
+ *   2. dark   `:root[data-cm-style='studio']:not([data-theme='light'])`
+ *   3. light  `:root[data-cm-style='studio'][data-theme='light']`
+ *   4. scoped dark/light, for a subtree that names its own theme
+ *   5. print, which is light
+ *
+ * Block 1 carries NO colour: the palette lives in blocks 2-5, so a colour is
+ * declared once per theme and never in two places. What block 1 carries is
+ * the shape — radius, case, tracking, leading, weight, the type scale, the
+ * spacing ladder, the measures, the motion curve and the kit hooks — none of
+ * which varies by theme in studio.
+ *
+ * The `[data-cm-style='studio']` half of block 1 is what makes the whole file
+ * inert on a page that never opts in: it matches nothing there, so every
+ * value below is a no-op until something sets the attribute.
+ *
+ * The dark palette is a warm near-black ground with one brass accent and a
+ * verdigris second accent; the light palette is the same console on paper.
+ * Check the two `--bg` values against each other before trusting a block: a
+ * dark selector carrying the paper values is the failure this file's history
+ * already has once.
+ */
+
+:root[data-cm-style='studio'],
+[data-cm-style='studio'] {
+	/* ---- shape ----
+	 * Soft corners, deliberately small: 4/7/11, not void’s square zero. */
+	--radius-lg: 11px;
+	--radius: 7px;
+	--radius-sm: 4px;
+	--radius-pill: 999px;
+	/* The slider thumb a fine pointer can grip, at the tap floor */
+	--slider-thumb-w: 12px;
+	/* The coarse-pointer values, which are void’s. A pointer
+	   capability is not something a token block can read, so the default
+	   here is the finger floor and the 16px field that stops iOS zooming
+	   on focus; the `@media (pointer: fine)` block immediately BELOW this
+	   one lowers both. Restating void’s values rather than omitting them
+	   is what keeps a coarse-pointer studio page identical to void. */
+	--rail-row-h: 1.5rem;
+	--rail-nav-row-h: var(--tap);
+	--field-font: max(var(--min-font), 1rem);
+	/* The current nav item is a soft fill with no start border, and a
+	   checked box is the brass, filled. Both are declared in each
+	   theme block below rather than aliased here — a var() alias on the
+	   style root resolves against the OUTER theme, so a themed island
+	   would paint the wrong one. */
+	--nav-active-weight: 500;
+
+	/* ---- type ----
+	 * One proportional face for the chrome (`--font-ui`) and the body,
+	 * mono kept for numbers and code. The family names are the ones the
+	 * @font-face in studio.font.css declares. */
+	--font-body: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--font-ui: var(--font-body);
+	--font-features: normal;
+	--text: 0.8125rem;
+	--text-sm: 0.75rem;
+	--text-xs: 0.6875rem;
+	--text-micro: 0.625rem;
+	--text-md: 0.9375rem;
+	--text-lg: 1.125rem;
+	--head-h1: 1.375rem;
+	--head-h2: 1rem;
+	--tracking-tight: -0.01em;
+	--leading-body: 1.45;
+	--head-weight: 600;
+
+	/* ---- case and tracking ----
+	 * `--label-track` and `--control-track` are MULTIPLIERS, not lengths: a
+	 * component writes `calc(0.18em * var(--label-track))`, so void’s 1 keeps
+	 * every literal tracking in components.css exact and studio’s 0 removes
+	 * it. Labels are sentence case in studio, so both case hooks are `none`,
+	 * and the one length tracking void declares is zeroed with them. */
+	--label-case: none;
+	--control-case: none;
+	--label-track: 0;
+	--control-track: 0;
+	--tracking-wide: 0;
+
+	/* ---- measures and motion ---- */
+	--measure: 62ch;
+	--measure-narrow: 32ch;
+	--measure-title: 40ch;
+	--cm-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+	--cm-t-fast: 90ms;
+	--cm-t: 140ms;
+	--cm-t-slow: 240ms;
+	/* The kit hooks, at studio values (the studio kit’s vocabulary;
+	   --control-h(-compact) feed the density hook in tokens.css, whose
+	   compact rung is the 28px control and whose default is 32px). */
+	--playbar-h: 112px;
+	--tray-w: 320px;
+	--inspector-w: 300px;
+	--rail-w: 56px;
+	--lane-h: 56px;
+	--knob-size: 36px;
+	--thumb-min: 112px;
+	--select-bar: inset 2px 0 0 var(--accent);
+	--control-h: 2rem;
+	--control-h-compact: 1.75rem;
+	--font-display: "Space Grotesk", "Inter Variable", Inter, sans-serif;
+	--display-weight: 600;
+}
+
+@media (pointer: fine) {
+	:root[data-cm-style='studio'],
+	[data-cm-style='studio'] {
+		--field-font: var(--text);
+		--rail-nav-row-h: 2rem;
+	}
+}
+
+/* ---- dark ----
+ * The first selector is (0,3,0), so it beats void’s light block at (0,2,0)
+ * whatever the load order. The VALUES are the warm-dark set: a near-black
+ * warm ground (#121010), paper-warm ink (#f1e9df) and the brass accent
+ * (#e0a245). */
+:root[data-cm-style='studio']:not([data-theme='light']),
+[data-cm-style='studio'][data-cm-theme='dark'] {
+	--bg: #121010;
+	--bg-2: #171413;
+	--bg-3: #1d1917;
+	--panel: #1a1716;
+	--panel-nested: #211c1a;
+	--surface-raised: #28221f;
+	--line: #3a322d;
+	--line-soft: rgba(255, 240, 225, 0.07);
+	--ink: #f1e9df;
+	--ink-dim: #cfc3b5;
+	--ink-faint: #a89a8b;
+	/* ---- brass, the warm accent ---- */
+	--accent: #e0a245;
+	--accent-bright: #f0b75e;
+	--accent-dim: #5a4630;
+	--accent-glow: rgba(224, 162, 69, 0.18);
+	--focus: #f0b75e;
+	--chroma-ok: #8cc483;
+	--chroma-ok-soft: rgba(140, 196, 131, 0.12);
+	--chroma-ok-line: rgba(140, 196, 131, 0.4);
+	--chroma-warn: #e8b04a;
+	--chroma-warn-soft: rgba(232, 176, 74, 0.12);
+	--chroma-warn-line: rgba(232, 176, 74, 0.4);
+	--chroma-err: #ef7f6c;
+	--chroma-err-soft: rgba(239, 127, 108, 0.12);
+	--chroma-err-line: rgba(239, 127, 108, 0.4);
+	--chroma-info: #7fb4e6;
+	--chroma-info-soft: rgba(127, 180, 230, 0.12);
+	--chroma-info-line: rgba(127, 180, 230, 0.4);
+	--cyan: #63b5a9;
+	--green: #8cc483;
+	/* ---- data ---- */
+	--chart-c1: #e0a245;
+	--chart-c2: #63b5a9;
+	--chart-c3: #b58ce0;
+	--chart-c4: #ef7f6c;
+	--chart-c5: #8cc483;
+	/* ---- depth and texture ---- */
+	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+	--shadow-card: 0 12px 36px -12px rgba(0, 0, 0, 0.7);
+	--scrim: rgba(8, 6, 5, 0.66);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
+	/* ---- chrome ---- */
+	--header-bg: #121010;
+	--footer-bg: #171413;
+	/* ---- sidebar and selection ---- */
+	--sidebar-background: #121010;
+	--sidebar-foreground: #f1e9df;
+	--sidebar-primary: #e0a245;
+	--sidebar-primary-foreground: #1e1404;
+	--sidebar-accent: #1d1917;
+	--sidebar-accent-foreground: #f1e9df;
+	--sidebar-border: #3a322d;
+	--sidebar-ring: #f0b75e;
+	--selection-bg: rgba(224, 162, 69, 0.18);
+	--selection-color: #f1e9df;
+	/* ---- primary and control hover ---- */
+	--primary: #e0a245;
+	--primary-fg: #1e1404;
+	--control-hover-bg: #2a2421;
+	--control-hover-fg: #f1e9df;
+	--selected-bg: #e0a245;
+	--selected-fg: #1e1404;
+	--count-fg: #1e1404;
+	--step-current-fg: #1e1404;
+	--meter-fill: #e0a245;
+	--control-checked: #e0a245;
+	--control-off: #2a2421;
+	--control-border: #8a7a68;
+	/* This theme’s own. */
+	--nav-active-bg: var(--sidebar-accent);
+	--nav-active-mark: transparent;
+	--check-fill: var(--control-checked);
+	--control-off-line: #a89a8b;
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
+	/* ---- on-scrim ---- */
+	--on-scrim: #e8e8e8;
+	--on-scrim-wash: rgba(0, 0, 0, 0.86);
+	--on-scrim-line: #6e6e6e;
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #ff7b72;
+	--on-scrim-info: #79b8ff;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+	--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+	/* ---- waveform (kit hooks) ---- */
+	--wave-ink: #d8cbb8;
+	--wave-played: #e0a245;
+	--wave-cursor: #f0b75e;
+}
+
+/* ---- light ----
+ * The paper variant: the same console on a warm paper ground. */
+:root[data-cm-style='studio'][data-theme='light'],
+[data-cm-style='studio'][data-cm-theme='light'] {
+	--bg: #f6f1e9;
+	--bg-2: #efe8dd;
+	--bg-3: #e6ddcf;
+	--panel: #efe8dd;
+	--panel-nested: #e6ddcf;
+	--surface-raised: #ddd2be;
+	--line: #cdbfab;
+	--line-soft: rgba(42, 33, 26, 0.08);
+	--ink: #2a211a;
+	--ink-dim: #54473b;
+	--ink-faint: #635243;
+	/* ---- brass on paper ---- */
+	--accent: #6b450c;
+	--accent-bright: #7a500f;
+	--accent-dim: #e6ddcf;
+	--accent-glow: rgba(107, 69, 12, 0.14);
+	--focus: #6b450c;
+	--chroma-ok: #1a552b;
+	--chroma-ok-soft: rgba(26, 85, 43, 0.12);
+	--chroma-ok-line: rgba(26, 85, 43, 0.4);
+	--chroma-warn: #6b450c;
+	--chroma-warn-soft: rgba(107, 69, 12, 0.12);
+	--chroma-warn-line: rgba(107, 69, 12, 0.4);
+	--chroma-err: #93342a;
+	--chroma-err-soft: rgba(147, 52, 42, 0.12);
+	--chroma-err-line: rgba(147, 52, 42, 0.4);
+	--chroma-info: #1a4f7d;
+	--chroma-info-soft: rgba(26, 79, 125, 0.12);
+	--chroma-info-line: rgba(26, 79, 125, 0.4);
+	--cyan: #25685d;
+	--green: #1a552b;
+	/* ---- data ---- */
+	--chart-c1: #6b450c;
+	--chart-c2: #25685d;
+	--chart-c3: #6d4a9e;
+	--chart-c4: #93342a;
+	--chart-c5: #1a552b;
+	/* ---- depth and texture ---- */
+	--shadow-1: 0 1px 2px rgba(42, 33, 26, 0.12);
+	--shadow-card: 0 12px 36px -12px rgba(42, 33, 26, 0.22);
+	--scrim: rgba(42, 33, 26, 0.4);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
+	/* ---- chrome ---- */
+	--header-bg: #f6f1e9;
+	--footer-bg: #efe8dd;
+	/* ---- sidebar and selection ---- */
+	--sidebar-background: #f6f1e9;
+	--sidebar-foreground: #2a211a;
+	--sidebar-primary: #6b450c;
+	--sidebar-primary-foreground: #f6f1e9;
+	--sidebar-accent: #e6ddcf;
+	--sidebar-accent-foreground: #2a211a;
+	--sidebar-border: #cdbfab;
+	--sidebar-ring: #6b450c;
+	--selection-bg: rgba(107, 69, 12, 0.16);
+	--selection-color: #2a211a;
+	/* ---- primary and control hover ---- */
+	--primary: #6b450c;
+	--primary-fg: #f6f1e9;
+	--control-hover-bg: #e6ddcf;
+	--control-hover-fg: #2a211a;
+	--selected-bg: #6b450c;
+	--selected-fg: #f6f1e9;
+	--count-fg: #f6f1e9;
+	--step-current-fg: #f6f1e9;
+	--meter-fill: #6b450c;
+	--control-checked: #6b450c;
+	--control-off: #e6ddcf;
+	--control-border: #6d5f51;
+	/* This theme’s own. */
+	--nav-active-bg: var(--sidebar-accent);
+	--nav-active-mark: transparent;
+	--check-fill: var(--control-checked);
+	--control-off-line: #6d5f51;
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
+	/* ---- on-scrim ---- */
+	--on-scrim: #e8e8e8;
+	--on-scrim-wash: rgba(0, 0, 0, 0.86);
+	--on-scrim-line: #6e6e6e;
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #ff7b72;
+	--on-scrim-info: #79b8ff;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+	--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+	/* ---- waveform (kit hooks) ---- */
+	--wave-ink: #54473b;
+	--wave-played: #6b450c;
+	--wave-cursor: #6b450c;
+}
+
+/* ---- scoped ----
+ * `[data-cm-theme]` lets one subtree name its own theme; it scopes to the
+ * subtree, so a component cannot repaint the document. The `:not([data-cm-style])`
+ * half keeps a studio root’s own attribute — which is the style, not a theme —
+ * from making the subtree rule lose to the document blocks above. */
+[data-cm-style='studio'] [data-cm-theme='dark']:not([data-cm-style]) {
+	--bg: #121010;
+	--bg-2: #171413;
+	--bg-3: #1d1917;
+	--panel: #1a1716;
+	--panel-nested: #211c1a;
+	--surface-raised: #28221f;
+	--line: #3a322d;
+	--line-soft: rgba(255, 240, 225, 0.07);
+	--ink: #f1e9df;
+	--ink-dim: #cfc3b5;
+	--ink-faint: #a89a8b;
+	/* ---- brass, the warm accent ---- */
+	--accent: #e0a245;
+	--accent-bright: #f0b75e;
+	--accent-dim: #5a4630;
+	--accent-glow: rgba(224, 162, 69, 0.18);
+	--focus: #f0b75e;
+	--chroma-ok: #8cc483;
+	--chroma-ok-soft: rgba(140, 196, 131, 0.12);
+	--chroma-ok-line: rgba(140, 196, 131, 0.4);
+	--chroma-warn: #e8b04a;
+	--chroma-warn-soft: rgba(232, 176, 74, 0.12);
+	--chroma-warn-line: rgba(232, 176, 74, 0.4);
+	--chroma-err: #ef7f6c;
+	--chroma-err-soft: rgba(239, 127, 108, 0.12);
+	--chroma-err-line: rgba(239, 127, 108, 0.4);
+	--chroma-info: #7fb4e6;
+	--chroma-info-soft: rgba(127, 180, 230, 0.12);
+	--chroma-info-line: rgba(127, 180, 230, 0.4);
+	--cyan: #63b5a9;
+	--green: #8cc483;
+	/* ---- data ---- */
+	--chart-c1: #e0a245;
+	--chart-c2: #63b5a9;
+	--chart-c3: #b58ce0;
+	--chart-c4: #ef7f6c;
+	--chart-c5: #8cc483;
+	/* ---- depth and texture ---- */
+	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+	--shadow-card: 0 12px 36px -12px rgba(0, 0, 0, 0.7);
+	--scrim: rgba(8, 6, 5, 0.66);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
+	/* ---- chrome ---- */
+	--header-bg: #121010;
+	--footer-bg: #171413;
+	/* ---- sidebar and selection ---- */
+	--sidebar-background: #121010;
+	--sidebar-foreground: #f1e9df;
+	--sidebar-primary: #e0a245;
+	--sidebar-primary-foreground: #1e1404;
+	--sidebar-accent: #1d1917;
+	--sidebar-accent-foreground: #f1e9df;
+	--sidebar-border: #3a322d;
+	--sidebar-ring: #f0b75e;
+	--selection-bg: rgba(224, 162, 69, 0.18);
+	--selection-color: #f1e9df;
+	/* ---- primary and control hover ---- */
+	--primary: #e0a245;
+	--primary-fg: #1e1404;
+	--control-hover-bg: #2a2421;
+	--control-hover-fg: #f1e9df;
+	--selected-bg: #e0a245;
+	--selected-fg: #1e1404;
+	--count-fg: #1e1404;
+	--step-current-fg: #1e1404;
+	--meter-fill: #e0a245;
+	--control-checked: #e0a245;
+	--control-off: #2a2421;
+	--control-border: #8a7a68;
+	/* This theme’s own. */
+	--nav-active-bg: var(--sidebar-accent);
+	--nav-active-mark: transparent;
+	--check-fill: var(--control-checked);
+	--control-off-line: #a89a8b;
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
+	/* ---- on-scrim ---- */
+	--on-scrim: #e8e8e8;
+	--on-scrim-wash: rgba(0, 0, 0, 0.86);
+	--on-scrim-line: #6e6e6e;
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #ff7b72;
+	--on-scrim-info: #79b8ff;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+	--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+	/* ---- waveform (kit hooks) ---- */
+	--wave-ink: #d8cbb8;
+	--wave-played: #e0a245;
+	--wave-cursor: #f0b75e;
+}
+
+[data-cm-style='studio'] [data-cm-theme='light']:not([data-cm-style]) {
+	--bg: #f6f1e9;
+	--bg-2: #efe8dd;
+	--bg-3: #e6ddcf;
+	--panel: #efe8dd;
+	--panel-nested: #e6ddcf;
+	--surface-raised: #ddd2be;
+	--line: #cdbfab;
+	--line-soft: rgba(42, 33, 26, 0.08);
+	--ink: #2a211a;
+	--ink-dim: #54473b;
+	--ink-faint: #635243;
+	/* ---- brass on paper ---- */
+	--accent: #6b450c;
+	--accent-bright: #7a500f;
+	--accent-dim: #e6ddcf;
+	--accent-glow: rgba(107, 69, 12, 0.14);
+	--focus: #6b450c;
+	--chroma-ok: #1a552b;
+	--chroma-ok-soft: rgba(26, 85, 43, 0.12);
+	--chroma-ok-line: rgba(26, 85, 43, 0.4);
+	--chroma-warn: #6b450c;
+	--chroma-warn-soft: rgba(107, 69, 12, 0.12);
+	--chroma-warn-line: rgba(107, 69, 12, 0.4);
+	--chroma-err: #93342a;
+	--chroma-err-soft: rgba(147, 52, 42, 0.12);
+	--chroma-err-line: rgba(147, 52, 42, 0.4);
+	--chroma-info: #1a4f7d;
+	--chroma-info-soft: rgba(26, 79, 125, 0.12);
+	--chroma-info-line: rgba(26, 79, 125, 0.4);
+	--cyan: #25685d;
+	--green: #1a552b;
+	/* ---- data ---- */
+	--chart-c1: #6b450c;
+	--chart-c2: #25685d;
+	--chart-c3: #6d4a9e;
+	--chart-c4: #93342a;
+	--chart-c5: #1a552b;
+	/* ---- depth and texture ---- */
+	--shadow-1: 0 1px 2px rgba(42, 33, 26, 0.12);
+	--shadow-card: 0 12px 36px -12px rgba(42, 33, 26, 0.22);
+	--scrim: rgba(42, 33, 26, 0.4);
+	--vignette: none;
+	--dot-grid: none;
+	--scanline: none;
+	/* ---- chrome ---- */
+	--header-bg: #f6f1e9;
+	--footer-bg: #efe8dd;
+	/* ---- sidebar and selection ---- */
+	--sidebar-background: #f6f1e9;
+	--sidebar-foreground: #2a211a;
+	--sidebar-primary: #6b450c;
+	--sidebar-primary-foreground: #f6f1e9;
+	--sidebar-accent: #e6ddcf;
+	--sidebar-accent-foreground: #2a211a;
+	--sidebar-border: #cdbfab;
+	--sidebar-ring: #6b450c;
+	--selection-bg: rgba(107, 69, 12, 0.16);
+	--selection-color: #2a211a;
+	/* ---- primary and control hover ---- */
+	--primary: #6b450c;
+	--primary-fg: #f6f1e9;
+	--control-hover-bg: #e6ddcf;
+	--control-hover-fg: #2a211a;
+	--selected-bg: #6b450c;
+	--selected-fg: #f6f1e9;
+	--count-fg: #f6f1e9;
+	--step-current-fg: #f6f1e9;
+	--meter-fill: #6b450c;
+	--control-checked: #6b450c;
+	--control-off: #e6ddcf;
+	--control-border: #6d5f51;
+	/* This theme’s own. */
+	--nav-active-bg: var(--sidebar-accent);
+	--nav-active-mark: transparent;
+	--check-fill: var(--control-checked);
+	--control-off-line: #6d5f51;
+	--control-off-ring: inset 0 0 0 1px var(--control-off-line);
+	/* ---- on-scrim ---- */
+	--on-scrim: #e8e8e8;
+	--on-scrim-wash: rgba(0, 0, 0, 0.86);
+	--on-scrim-line: #6e6e6e;
+	--on-scrim-ok: #4ade80;
+	--on-scrim-warn: #facc15;
+	--on-scrim-err: #ff7b72;
+	--on-scrim-info: #79b8ff;
+	--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+	--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+	--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+	--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+	--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+	/* ---- waveform (kit hooks) ---- */
+	--wave-ink: #54473b;
+	--wave-played: #6b450c;
+	--wave-cursor: #6b450c;
+}
+
+/* ---- print, which is light ---- */
+@media print {
+	:root[data-cm-style='studio']:not([data-theme='light']),
+	[data-cm-style='studio'][data-cm-theme='dark'],
+	:root[data-cm-style='studio'][data-theme='light'],
+	[data-cm-style='studio'][data-cm-theme='light'],
+	[data-cm-style='studio'] [data-cm-theme='dark']:not([data-cm-style]),
+	[data-cm-style='studio'] [data-cm-theme='light']:not([data-cm-style]) {
+		--bg: #f6f1e9;
+		--bg-2: #efe8dd;
+		--bg-3: #e6ddcf;
+		--panel: #efe8dd;
+		--panel-nested: #e6ddcf;
+		--surface-raised: #ddd2be;
+		--line: #cdbfab;
+		--line-soft: rgba(42, 33, 26, 0.08);
+		--ink: #2a211a;
+		--ink-dim: #54473b;
+		--ink-faint: #635243;
+		/* ---- brass on paper ---- */
+		--accent: #6b450c;
+		--accent-bright: #7a500f;
+		--accent-dim: #e6ddcf;
+		--accent-glow: rgba(107, 69, 12, 0.14);
+		--focus: #6b450c;
+		--chroma-ok: #1a552b;
+		--chroma-ok-soft: rgba(26, 85, 43, 0.12);
+		--chroma-ok-line: rgba(26, 85, 43, 0.4);
+		--chroma-warn: #6b450c;
+		--chroma-warn-soft: rgba(107, 69, 12, 0.12);
+		--chroma-warn-line: rgba(107, 69, 12, 0.4);
+		--chroma-err: #93342a;
+		--chroma-err-soft: rgba(147, 52, 42, 0.12);
+		--chroma-err-line: rgba(147, 52, 42, 0.4);
+		--chroma-info: #1a4f7d;
+		--chroma-info-soft: rgba(26, 79, 125, 0.12);
+		--chroma-info-line: rgba(26, 79, 125, 0.4);
+		--cyan: #25685d;
+		--green: #1a552b;
+		/* ---- data ---- */
+		--chart-c1: #6b450c;
+		--chart-c2: #25685d;
+		--chart-c3: #6d4a9e;
+		--chart-c4: #93342a;
+		--chart-c5: #1a552b;
+		/* ---- depth and texture ---- */
+		--shadow-1: 0 1px 2px rgba(42, 33, 26, 0.12);
+		--shadow-card: 0 12px 36px -12px rgba(42, 33, 26, 0.22);
+		--scrim: rgba(42, 33, 26, 0.4);
+		--vignette: none;
+		--dot-grid: none;
+		--scanline: none;
+		/* ---- chrome ---- */
+		--header-bg: #f6f1e9;
+		--footer-bg: #efe8dd;
+		/* ---- sidebar and selection ---- */
+		--sidebar-background: #f6f1e9;
+		--sidebar-foreground: #2a211a;
+		--sidebar-primary: #6b450c;
+		--sidebar-primary-foreground: #f6f1e9;
+		--sidebar-accent: #e6ddcf;
+		--sidebar-accent-foreground: #2a211a;
+		--sidebar-border: #cdbfab;
+		--sidebar-ring: #6b450c;
+		--selection-bg: rgba(107, 69, 12, 0.16);
+		--selection-color: #2a211a;
+		/* ---- primary and control hover ---- */
+		--primary: #6b450c;
+		--primary-fg: #f6f1e9;
+		--control-hover-bg: #e6ddcf;
+		--control-hover-fg: #2a211a;
+		--selected-bg: #6b450c;
+		--selected-fg: #f6f1e9;
+		--count-fg: #f6f1e9;
+		--step-current-fg: #f6f1e9;
+		--meter-fill: #6b450c;
+		--control-checked: #6b450c;
+		--control-off: #e6ddcf;
+		--control-border: #6d5f51;
+		/* This theme’s own. */
+		--nav-active-bg: var(--sidebar-accent);
+		--nav-active-mark: transparent;
+		--check-fill: var(--control-checked);
+		--control-off-line: #6d5f51;
+		--control-off-ring: inset 0 0 0 1px var(--control-off-line);
+		/* ---- on-scrim ---- */
+		--on-scrim: #e8e8e8;
+		--on-scrim-wash: rgba(0, 0, 0, 0.86);
+		--on-scrim-line: #6e6e6e;
+		--on-scrim-ok: #4ade80;
+		--on-scrim-warn: #facc15;
+		--on-scrim-err: #ff7b72;
+		--on-scrim-info: #79b8ff;
+		--on-scrim-ok-soft: rgba(74, 222, 128, 0.14);
+		--on-scrim-warn-soft: rgba(250, 204, 21, 0.14);
+		--on-scrim-err-soft: rgba(255, 123, 114, 0.14);
+		--on-scrim-info-soft: rgba(121, 184, 255, 0.14);
+		--on-scrim-ok-line: rgba(74, 222, 128, 0.4);
+		--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
+		--on-scrim-err-line: rgba(255, 123, 114, 0.4);
+		--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+		/* ---- waveform (kit hooks) ---- */
+		--wave-ink: #54473b;
+		--wave-played: #6b450c;
+		--wave-cursor: #6b450c;
+	}
+}
