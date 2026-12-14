@@ -37,6 +37,21 @@ interface Props {
 	 */
 	styles?: string[];
 	/**
+	 * Which files each non-void style ships, keyed by style name:
+	 * `{ iris: { tokens: true, font: true, css: true } }`. This is the
+	 * OVERRIDE for a flat install (see `stylesDir`), where the files are
+	 * served from a URL prefix and no repo-layout path exists on disk to
+	 * probe. In the repo layout the answer is discovered at build time
+	 * (see `styleFilesFor` below) and the prop may be omitted.
+	 *
+	 * A missing optional file is never linked: a 404 stylesheet in <head>
+	 * would cost a request on every page and paint nothing. A style whose
+	 * tokens file is absent is not linked at all, and its toggle option
+	 * stays a no-op because the page still declares the style - the
+	 * honest failure is a look that does not change, not a broken page.
+	 */
+	styleFiles?: Record<string, Partial<Record<'tokens' | 'font' | 'css', boolean>>>;
+	/**
 	 * The directory the style files live in, as a URL prefix, WITHOUT a
 	 * trailing slash: `'/cli-mono'` for a consumer that ran
 	 * `install.sh --styles iris` (which copies the style files FLAT,
@@ -85,17 +100,50 @@ interface Props {
 	ogImage?: string;
 }
 
-const { title, description = SITE.description, stylesHref, styles, stylesDir, themeKey, legacyKey, favicon = SITE.favicon, faviconPng = SITE.faviconPng, faviconIco = SITE.faviconIco, ogImage = SITE.ogImage } = Astro.props;
+const { title, description = SITE.description, stylesHref, styles, stylesDir, styleFiles, themeKey, legacyKey, favicon = SITE.favicon, faviconPng = SITE.faviconPng, faviconIco = SITE.faviconIco, ogImage = SITE.ogImage } = Astro.props;
 /* The offered list, normalised once. `styles` is the prop; the same names
    go on <html data-cm-styles> for the guard and the runtime, and the two
    must agree or the page offers a style it has no CSS for. */
 const styleList = (styles ?? []).map((s) => String(s).trim()).filter(Boolean);
-/* Only a style that SHIPS a stylesheet gets a link. `void` is tokens.css,
-   base.css and components.css, which the page already loads through
-   `stylesHref`; a name with no file behind it would be a 404 in the head
-   and a style the toggle can switch to with nothing to paint. */
-const hasIris = styleList.indexOf('iris') !== -1;
-/* The three iris hrefs are `${irisBase}<leaf>`, so `irisBase` carries the
+/* Which files a style ships. Mechanism: a build-time `import.meta.glob`
+   over the repo layout (`src/styles/styles/*.css`), keyed by pathname,
+   plus the `styleFiles` prop as the override for flat installs where
+   the files are served but not on disk next to this component. A
+   missing optional file must not become a 404 link, so each leaf is
+   linked only when shipped (or declared shipped by the prop).
+   `void` is tokens.css, base.css and components.css, which the page
+   already loads through `stylesHref`; it never gets a style link. */
+const _styleTree = import.meta.glob('../styles/styles/*.css', { eager: false });
+const _stylePaths = new Set(Object.keys(_styleTree).map((k) => k.split('/').pop()));
+function styleFilesFor(name: string): { tokens: boolean; font: boolean; css: boolean } {
+	const declared = (styleFiles ?? {})[name];
+	if (declared) {
+		return {
+			tokens: declared.tokens ?? true,
+			font: declared.font ?? false,
+			css: declared.css ?? false,
+		};
+	}
+	if (stylesDir !== undefined) {
+		/* Flat install: the files were copied beside tokens.css by
+		   `install.sh --styles <name>`, which only installs a style that
+		   exists, so presence is the caller's declaration. Without a
+		   probe path there is nothing honest to discover - link the
+		   trio the installer guarantees and let the caller narrow it
+		   with `styleFiles` when a style ships fewer files. */
+		return { tokens: true, font: true, css: true };
+	}
+	return {
+		tokens: _stylePaths.has(`${name}.tokens.css`),
+		font: _stylePaths.has(`${name}.font.css`),
+		css: _stylePaths.has(`${name}.css`),
+	};
+}
+const linkedStyles = styleList
+	.filter((n) => n !== 'void')
+	.map((name) => ({ name, files: styleFilesFor(name) }))
+	.filter((s) => s.files.tokens);
+/* The style hrefs are `${styleBase}<leaf>`, so `styleBase` carries the
    whole directory. It defaults to `<dir of stylesHref>/styles` — the repo
    layout, byte for byte what the page linked before this prop existed.
 
@@ -104,7 +152,7 @@ const hasIris = styleList.indexOf('iris') !== -1;
    there is no `styles/` subdirectory, so the default links three 404s and
    the page passes the tokens' own directory instead. A trailing slash on
    the prop is dropped, so `'/cli-mono'` and `'/cli-mono/'` agree. */
-const irisBase = stylesDir !== undefined
+const styleBase = stylesDir !== undefined
 	? `${String(stylesDir).replace(/\/$/, '')}/`
 	: stylesHref ? stylesHref.replace(/[^/]*$/, '') + 'styles/' : '';
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://example.com');
@@ -173,21 +221,22 @@ const guard =
 {ogImageURL && <meta property="og:image" content={ogImageURL} />}
 <meta name="twitter:card" content="summary" />
 
-{/* The iris layers, in the plan's load order: the token file and the
-    font BEFORE the page's own global stylesheet, because that sheet is
-    `tokens -> base -> components` and iris.tokens has to be able to lose
-    to nothing and win on order against tokens.css; then iris.css LAST,
-    because it is the delta and a delta that loads before components.css
-    is a delta components.css overrides. The page's own sheet stays a
-    single link - splitting it is the page's business, not this
-    component's.
+{/* The style layers, in the plan's load order, for every linked
+    non-void style: the token file and the font BEFORE the page's own
+    global stylesheet, because that sheet is `tokens -> base ->
+    components` and a style's tokens have to be able to lose to nothing
+    and win on order against tokens.css; then each style's delta LAST,
+    because it is the delta and a delta that loads before
+    components.css is a delta components.css overrides. With one style
+    this is byte-identical to the hard-coded iris links it replaced.
+    The page's own sheet stays a single link - splitting it is the
+    page's business, not this component's.
 
-    `irisBase` is `<stylesDir>/` when the page passes one, and the
+    `styleBase` is `<stylesDir>/` when the page passes one, and the
     `styles/` subdirectory of `stylesHref` otherwise. The flat install
     (`install.sh --styles`) is the case the prop exists for: there the
-    style files sit BESIDE tokens.css, so the default would link three
-    404s and the style would never paint. */}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.tokens.css`} />}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.font.css`} />}
+    style files sit BESIDE tokens.css, so the default would link 404s
+    and the style would never paint. */}
+{linkedStyles.map((s) => s.files.tokens && stylesHref && <link rel="stylesheet" href={`${styleBase}${s.name}.tokens.css`} />)}{linkedStyles.map((s) => s.files.font && stylesHref && <link rel="stylesheet" href={`${styleBase}${s.name}.font.css`} />)}
 {stylesHref && <link rel="stylesheet" href={stylesHref} />}
-{hasIris && stylesHref && <link rel="stylesheet" href={`${irisBase}iris.css`} />}
+{linkedStyles.map((s) => s.files.css && stylesHref && <link rel="stylesheet" href={`${styleBase}${s.name}.css`} />)}

@@ -120,6 +120,7 @@ const {
    in a page's declaration cannot produce a phantom style here. */
 const styleList = styles.map((s) => String(s).trim()).filter(Boolean);
 const showStyleToggle = styleList.length > 1;
+const segmentedStyles = styleList.length >= 3;
 /* The label names the style the button switches TO, which is the next
    entry after the one the page declares as current. The runtime
    overwrites both this and the aria-label on init, so this is the
@@ -286,7 +287,7 @@ const currentPath = Astro.url.pathname;
 			    every change, so none of the four can disagree with
 			    what a press will actually do. The label and title
 			    here are the no-JS values only. */}
-			{showStyleToggle && (
+			{showStyleToggle && !segmentedStyles && (
 				<button
 					class="cm-icon-btn"
 					type="button"
@@ -307,6 +308,28 @@ const currentPath = Astro.url.pathname;
 					    that class is reported as dead CSS. */}
 					<span data-cm-style-next aria-hidden="true">{nextStyle}</span>
 				</button>
+			)}
+			{showStyleToggle && segmentedStyles && (
+				<div
+					class="cm-seg"
+					role="radiogroup"
+					aria-label="Style"
+					data-testid="style-toggle"
+				>
+					{styleList.map((name, i) => (
+						<button
+							class:list={['cm-seg__opt', name === currentStyle && 'is-active']}
+							type="button"
+							role="radio"
+							data-testid="style-toggle.option"
+							data-id={name}
+							aria-checked={name === currentStyle ? 'true' : 'false'}
+							tabindex={name === currentStyle ? 0 : -1}
+						>
+							{name}
+						</button>
+					))}
+				</div>
 			)}
 			{
 				extraLinks.map((l) => (

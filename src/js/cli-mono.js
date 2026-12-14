@@ -305,6 +305,17 @@
 		var list = styleList();
 		var at = list.indexOf(getStyle());
 		var next = list.length ? list[(at + 1) % list.length] : '';
+		/* Three or more styles: the binary cycling button is wrong.
+		   The segmented group carries one checked option per style. */
+		document.querySelectorAll('[data-testid="style-toggle"]').forEach(function (group) {
+			group.querySelectorAll('[data-testid="style-toggle.option"]').forEach(function (opt) {
+				var id = opt.getAttribute('data-id');
+				var on = id === getStyle();
+				opt.setAttribute('aria-checked', on ? 'true' : 'false');
+				opt.setAttribute('aria-pressed', on ? 'true' : 'false');
+				if (opt.classList) { if (on) opt.classList.add('is-active'); else opt.classList.remove('is-active'); }
+			});
+		});
 		document.querySelectorAll(STYLE_TOGGLE_SEL).forEach(function (btn) {
 			btn.setAttribute('aria-label', 'Switch to ' + next + ' style');
 			/* The pressed state is only meaningful when there is a
@@ -5952,6 +5963,31 @@
 			if (btn.dataset.cmStyleToggleBound) return;
 			btn.dataset.cmStyleToggleBound = '1';
 			btn.addEventListener('click', cycleStyle);
+		});
+		root.querySelectorAll('[data-testid="style-toggle"]').forEach(function (group) {
+			if (group.dataset && group.dataset.cmStyleToggleBound) return;
+			if (group.dataset) group.dataset.cmStyleToggleBound = '1';
+			group.addEventListener('click', function (e) {
+				var opt = e.target && e.target.closest ? e.target.closest('[data-testid="style-toggle.option"]') : null;
+				if (opt) applyStyle(opt.getAttribute('data-id'));
+			});
+			group.addEventListener('keydown', function (e) {
+				var opt = e.target && e.target.closest ? e.target.closest('[data-testid="style-toggle.option"]') : e.target;
+				if (!opt || !opt.getAttribute) return;
+				var opts = Array.prototype.slice.call(group.querySelectorAll('[data-testid="style-toggle.option"]'));
+				var at2 = opts.indexOf(opt);
+				if (at2 === -1) return;
+				var dest = null;
+				if (e.key === 'ArrowRight' || e.key === 'ArrowDown') dest = opts[(at2 + 1) % opts.length];
+				else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') dest = opts[(at2 - 1 + opts.length) % opts.length];
+				else if (e.key === 'Home') dest = opts[0];
+				else if (e.key === 'End') dest = opts[opts.length - 1];
+				else if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { applyStyle(opt.getAttribute('data-id')); if (e.preventDefault) e.preventDefault(); return; }
+				else return;
+				if (e.preventDefault) e.preventDefault();
+				applyStyle(dest.getAttribute('data-id'));
+				if (dest.focus) dest.focus();
+			});
 		});
 		syncStyleToggles();
 		initHeader(document.querySelector('[data-cm-header]'));
