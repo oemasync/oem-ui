@@ -20,7 +20,12 @@
   Strings contract (`strings` / `data-strings`, `{placeholder}`
   interpolation, English defaults), the corrected reduced-motion rule
   (kit files add no block; a busy indicator stops to a static
-  `aria-busy` cue), harness facts (no Playwright in the worker
-  containers — the controller's verifier runs the browser harness;
+  `aria-busy` cue), harness facts (the shared Playwright environment
+  supplied by brief; the controller's verifier re-runs every harness;
   WebKit by default; no real-clipboard dependence), the product name
   "Shaper", and the new `take-sheet` registry row.
+- **Harness environment updated:** the worker containers now have a
+  shared Playwright environment (WebKit and Chromium) supplied by
+  brief via `OEM_UI_PY` / `PLAYWRIGHT_BROWSERS_PATH`; a worker with
+  `OEM_UI_PY` set MUST run its own harness, and the controller's
+  verifier re-runs every harness before integration either way.

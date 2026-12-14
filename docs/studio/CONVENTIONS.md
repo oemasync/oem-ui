@@ -281,12 +281,16 @@ doc alone. All of it is MUST.
   or port. *Why: a harness with a baked-in address measures some other
   build, or fails on a machine where that port is taken, and reports
   green either way.*
-- The worker containers currently have NO Python Playwright, so
-  `OEM_UI_PY` is unset there: a worker writes the harness and runs
-  the node test; the browser harness is run by the controller's
-  verifier on a host that has Playwright with WebKit. *Why: a harness
-  the worker cannot run must not be reported as run — the node test
-  is the worker's gate, the harness is the verifier's.*
+- The worker's brief supplies `OEM_UI_PY` and
+  `PLAYWRIGHT_BROWSERS_PATH` (the shared Playwright environment, with
+  WebKit and Chromium; the values live only in briefs, never in this
+  repo — §7.10). When `OEM_UI_PY` is set, the worker MUST run its own
+  harness and report the real output. The controller's verifier
+  re-runs every harness before integration either way. When
+  `OEM_UI_PY` is unset, the worker runs only the node test and says
+  so. *Why: a harness that was written but not run must never be
+  reported as run; the verifier's re-run is the gate that does not
+  depend on which environment the worker happened to have.*
 - Harnesses target WebKit by default, with Chromium optional. *Why:
   WebKit is the stricter engine for this kit's target (iPhone-class
   browsers); Chromium is a second opinion, not the gate.*
