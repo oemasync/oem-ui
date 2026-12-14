@@ -14,6 +14,8 @@
  *  - state: idle | busy | error | disabled -> data-state.
  *  - value/negative: initial text (the `negative` prop is the VALUE;
  *    the boolean `negativeField` prop shows the second field).
+ *    `negative-name` is not a wrapper prop: it is only meaningful on a
+ *    raw <cm-prompt-composer> element written by hand.
  */
 interface Tag { id: string; label: string; kind?: string }
 interface Props {

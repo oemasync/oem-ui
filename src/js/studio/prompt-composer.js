@@ -111,7 +111,10 @@
 	}
 
 	function collect(el, S) {
-		S.field = el.querySelector('.cm-prompt-composer__field:not(.cm-prompt-composer__negative-field)');
+		/* Document order: the main field is built before the negative
+		   field, so the first .cm-prompt-composer__field is the prompt. */
+		var fields = el.querySelectorAll('.cm-prompt-composer__field');
+		S.field = fields.length ? fields[0] : null;
 		S.negativeField = el.querySelector('.cm-prompt-composer__negative-field');
 		S.negWrap = el.querySelector('[data-part="negativewrap"]');
 		S.errorEl = el.querySelector('[data-part="error"]');
@@ -552,10 +555,6 @@
 		/* Preserve host light DOM (toolbar/footer slot content) by
 		   removing only previous component parts. Reading configuration
 		   attributes happens before this, so nothing is lost. */
-		Array.prototype.slice.call(el.querySelectorAll(':scope > [data-part]')).forEach(function (n) {
-			/* top-level parts only; nested parts go with their parent */
-			try { n.parentNode.removeChild(n); } catch (e) {}
-		});
 		Array.prototype.slice.call(el.querySelectorAll('[data-part]')).forEach(function (n) {
 			try { if (n.parentNode) n.parentNode.removeChild(n); } catch (e) {}
 		});
@@ -565,6 +564,7 @@
 		if (S.tagPopup) S.tagPopup.id = S.fieldId + '-tags';
 		if (S.histPopup) S.histPopup.id = S.fieldId + '-history';
 		if (S.errorEl) S.errorEl.id = S.errId;
+		if (S.negWrap) S.negWrap.id = baseId + '-negativewrap';
 		if (S.negativeField) {
 			S.negativeField.setAttribute('aria-label', 'Negative prompt');
 		}
@@ -596,11 +596,6 @@
 		}
 		/* Any other host light-DOM content (the wrapper's unnamed slot
 		   children, or a host's own nodes) is kept visible at the top. */
-		/* Toolbar presence: slot host content decides visibility. */
-		if (S.toolbar) {
-			var hasToolbarContent = S.toolbar.children.length > 0 || el.hasAttribute('negative');
-			S.toolbar.hidden = !hasToolbarContent;
-		}
 		/* Negative toggle lives in toolbar area: insert button if
 		   negative attr present and toolbar visible. */
 		if (el.hasAttribute('negative') && S.toolbar) {
@@ -610,7 +605,7 @@
 			tb.setAttribute('data-part', 'negative-toggle');
 			tb.setAttribute('data-testid', S.rootId + '.negative-toggle');
 			tb.setAttribute('aria-expanded', S.negativeOpen ? 'true' : 'false');
-			tb.setAttribute('aria-controls', S.negId);
+			tb.setAttribute('aria-controls', S.negWrap ? S.negWrap.id : '');
 			tb.textContent = 'Negative prompt';
 			tb.addEventListener('click', function () {
 				S.negativeOpen = !S.negativeOpen;
@@ -620,6 +615,14 @@
 			});
 			S.toolbar.appendChild(tb);
 			S.negToggle = tb;
+		}
+		/* Toolbar visibility is decided only by the parts this kit
+		   builds — never by the <slot> element itself, and never by
+		   the <negative> attribute. The <slot> element does not count;
+		   the negative toggle and host-relocated [slot] children do. */
+		if (S.toolbar) {
+			var hostToolbarChildren = S.toolbar.querySelectorAll('[slot="toolbar"]').length;
+			S.toolbar.hidden = !(S.negToggle || hostToolbarChildren > 0);
 		}
 		/* Initial state from attribute. */
 		var initState = el.getAttribute('data-state');

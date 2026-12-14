@@ -68,9 +68,6 @@
 	gap: var(--space-2) var(--space-4);
 }
 
-.cm-prompt-composer .cm-field {
-	margin-block-end: 0;
-}
 .cm-prompt-composer__field {
 	font-family: var(--field-font);
 }
@@ -94,12 +91,9 @@
 .cm-prompt-composer__error {
 	font-size: max(var(--min-font), var(--text-xs));
 	color: var(--tone, var(--ink));
-	display: flex;
 	align-items: baseline;
 	gap: var(--space-1);
 }
-.cm-prompt-composer__error[hidden] { display: none; }
-.cm-prompt-composer__error { display: none; }
 .cm-prompt-composer__error:not([hidden]) { display: flex; }
 
 .cm-prompt-composer__negative-toggle {
@@ -156,7 +150,6 @@
 .cm-prompt-composer__option-kind {
 	font-size: max(var(--min-font), var(--text-micro));
 	text-transform: var(--label-case);
-	letter-spacing: calc(0.12em * var(--label-track));
 	color: var(--ink-faint);
 }
 .cm-prompt-composer__option[data-active='true'] .cm-prompt-composer__option-kind {
@@ -170,17 +163,9 @@
 
 /* Density is token re-valuation only (CONVENTIONS §5): the space and
    tap tokens already change under a density scope, so nothing here
-   declares a second mechanism. */
-@media (prefers-reduced-motion: reduce) {
-	.cm-prompt-composer *,
-	.cm-prompt-composer *::before,
-	.cm-prompt-composer *::after {
-		animation-duration: 0s;
-		animation-iteration-count: 1;
-		transition-duration: 0s;
-		scroll-behavior: auto;
-	}
-}
+   declares a second mechanism. This file adds no reduced-motion
+   block of its own (CONVENTIONS §7.7): the busy state is announced by
+   aria-busy and the Cancel control, not by motion. */
 
 /* Forced colors keeps the last word: backgrounds repaint and shadows
    drop, so each state below is carried by a system-colour outline or
