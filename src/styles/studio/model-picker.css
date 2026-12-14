@@ -17,7 +17,7 @@
 	border-radius: var(--radius-sm);
 	background: var(--panel);
 	color: var(--ink);
-	font-family: var(--font-ui);
+	font-family: inherit;
 	overflow: hidden;
 }
 
@@ -40,7 +40,7 @@
 	min-width: 0;
 	min-height: var(--tap);
 	padding-inline: var(--space-3);
-	font-family: var(--font-ui);
+	font-family: inherit;
 	font-size: max(var(--min-font), var(--text));
 	color: var(--ink);
 	background: var(--bg-2);
@@ -60,7 +60,7 @@
 	gap: var(--space-2);
 	min-height: var(--tap);
 	padding-inline: var(--space-3);
-	font-family: var(--font-ui);
+	font-family: inherit;
 	font-size: var(--text-xs);
 	white-space: nowrap;
 	color: var(--ink);
@@ -126,16 +126,16 @@
 	outline-offset: var(--focus-offset-inset);
 }
 
-.cm-model-picker.cm-model-picker__row[aria-selected='true'] {
+.cm-model-picker .cm-model-picker__row[aria-selected='true'] {
 	background: var(--selected-bg);
 	color: var(--selected-fg);
 	border-color: var(--selected-bg);
 }
 
-.cm-model-picker.cm-model-picker__row[aria-selected='true'] .cm-model-picker__meta,
-.cm-model-picker.cm-model-picker__row[aria-selected='true'] .cm-model-picker__reason,
-.cm-model-picker.cm-model-picker__row[aria-selected='true'] .cm-model-picker__fit-reason,
-.cm-model-picker.cm-model-picker__row[aria-selected='true'] .cm-model-picker__error {
+.cm-model-picker .cm-model-picker__row[aria-selected='true'] .cm-model-picker__meta,
+.cm-model-picker .cm-model-picker__row[aria-selected='true'] .cm-model-picker__reason,
+.cm-model-picker .cm-model-picker__row[aria-selected='true'] .cm-model-picker__fit-reason,
+.cm-model-picker .cm-model-picker__row[aria-selected='true'] .cm-model-picker__error {
 	color: var(--selected-fg);
 }
 
@@ -169,8 +169,8 @@
 	gap: var(--space-1);
 }
 
-.cm-model-picker__glyph { color: var(--tone, var(--ink-faint)); }
-.cm-model-picker__word { color: var(--tone, var(--ink-dim)); }
+.cm-model-picker__glyph { color: var(--tone); }
+.cm-model-picker__word { color: var(--tone); }
 
 .cm-model-picker__fit-reason,
 .cm-model-picker__reason {
@@ -181,7 +181,7 @@
 
 .cm-model-picker__error {
 	font-size: var(--text-xs);
-	color: var(--tone, var(--ink));
+	color: var(--tone);
 	overflow-wrap: anywhere;
 }
 
@@ -217,7 +217,7 @@
 	justify-content: center;
 	min-height: var(--tap);
 	padding-inline: var(--space-3);
-	font-family: var(--font-ui);
+	font-family: inherit;
 	font-size: var(--text-xs);
 	color: var(--ink);
 	background: transparent;
@@ -298,23 +298,19 @@
 	.cm-model-picker__action { min-height: var(--tap); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.cm-model-picker__progress-fill { transition: none; }
-}
-
 /* Forced colors keeps the last word (CONVENTIONS section 6): the kit
    loads after components.css, so these system colours outrank the
    shared block. Selection is Highlight, progress is a CanvasText
    fill on an outlined track, and every state still carries its word. */
 @media (forced-colors: active) {
-	.cm-model-picker.cm-model-picker__row[aria-selected='true'] {
+	.cm-model-picker .cm-model-picker__row[aria-selected='true'] {
 		background-color: Highlight !important;
 		color: HighlightText !important;
 		border-color: Highlight !important;
 		forced-color-adjust: none;
 	}
 
-	.cm-model-picker__row[aria-selected='true'] * {
+	.cm-model-picker__row[aria-selected='true'] *:not(.cm-model-picker__action):not(.cm-model-picker__progress-fill) {
 		background-color: transparent !important;
 		color: HighlightText !important;
 	}

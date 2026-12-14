@@ -7,7 +7,6 @@
 // "Advance download" button is pressed — never by timer. The
 // component itself never downloads and never performs network
 // requests.
-import Head from '../../astro/Head.astro';
 import Header from '../../astro/Header.astro';
 import '../../styles/tokens.css';
 import '../../styles/styles/iris.tokens.css';
@@ -17,8 +16,8 @@ import '../../styles/components.css';
 import '../../styles/styles/iris.css';
 import '../../styles/studio/model-picker.css';
 
-const themeGuard = (await import('../../js/cli-mono-theme-guard.js?raw')).default as string;
-const styleGuard = (await import('../../js/cli-mono-style-guard.js?raw')).default as string;
+import themeGuard from '../../js/cli-mono-theme-guard.js?raw';
+import styleGuard from '../../js/cli-mono-style-guard.js?raw';
 
 const available = { vram_mb: 12288, ram_mb: 32768 };
 
@@ -273,13 +272,17 @@ const compactModels = [
 ---
 
 <!doctype html>
-<html lang="en">
-	<Head title="model-picker — studio kit">
+<html lang="en" data-theme="dark" data-cm-styles="void,iris">
+	<head>
 		<script is:inline set:html={themeGuard}></script>
 		<script is:inline set:html={styleGuard}></script>
-	</Head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>model-picker — studio kit</title>
+		<meta name="description" content="model-picker studio kit showcase: choose the generative model for an operation, with install status and memory fit on every row." />
+	</head>
 	<body>
-		<Header />
+		<Header styles={['void', 'iris']} />
 		<main class="cm-main">
 			<h1>model-picker</h1>
 			<p>
@@ -479,9 +482,6 @@ const compactModels = [
 							pushData();
 						} else if (name === 'cm:model-picker-details') {
 							logLine('details requested for ' + detail.id + (model ? ': ' + model.name : ''));
-							if (model && compactPicker && compactPicker.current !== detail.id) {
-								/* compact picker is a separate demo instance */
-							}
 						}
 					});
 				});
