@@ -12,7 +12,7 @@
    `cm:storyboard-grid-*` events. So the sheet only paints state -
    a panel's status hue arrives through the library's own setters
    (`cm-tone--ok/warn/err`, which `data-cm-chroma="off"` reaches)
-   and every reader here takes `var(--tone, <the grey it had>)`,
+   and every reader here takes `var(--tone, <the grey it had>)`
    the same fallback pattern the status-colour block uses.
    ============================================================ */
 
@@ -29,7 +29,7 @@
 .cm-storyboard-grid__message {
 	margin: 0;
 	padding: var(--space-4);
-	border: 1px dashed var(--line);
+	border: var(--hairline) dashed var(--line);
 	border-radius: var(--radius-sm);
 	color: var(--ink-dim);
 	font-size: max(var(--min-font), var(--text-sm));
@@ -62,15 +62,16 @@
 	color: var(--ink-dim);
 }
 /* the grid is the panel pattern's grid: one row of panels. The track
-   floor is a local custom property with the media lattice's 150px as
-   its fallback (the same documented exception as --cm-box: a scoped
-   adoption installs this sheet without tokens.css, and a bare
-   var(--storyboard-grid-min) would then collapse the lattice to
-   one column). --storyboard-grid-min is "Requested" in the
-   component doc: a future token replaces the fallback, not this rule. */
+   floor derives from the tap target (three of them), because the
+   --space scale has no panel step and CONVENTIONS section 4 forbids
+   a literal fallback that would hide the missing token: the floor
+   is requested as a token (`--storyboard-panel-min` in the doc) and
+   this derivative is replaced, not overloaded, when the controller
+   declares it. At phone widths the floor alone puts two columns on
+   the board, so there is no narrow-media literal to keep in step. */
 .cm-storyboard-grid__grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(var(--storyboard-grid-min, 150px), 100%), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(calc(var(--tap) * 3), 100%), 1fr));
 	gap: var(--space-3);
 	list-style: none;
 	margin: 0;
@@ -89,16 +90,16 @@
 	min-width: 0;
 	height: 100%;
 	padding: var(--space-3);
-	border: 1px solid var(--line);
+	border: var(--hairline) solid var(--line);
 	border-radius: var(--radius-sm);
 	background: var(--panel);
 	color: var(--ink);
 }
 .cm-storyboard-grid__panel[aria-selected='true'] {
-	border-color: var(--tone, var(--selected-bg));
+	border-color: var(--control-checked);
 	background: var(--selected-bg);
 	color: var(--selected-fg);
-	box-shadow: inset 0 0 0 1px var(--tone, var(--selected-bg));
+	box-shadow: inset 0 0 0 var(--hairline) var(--control-checked);
 }
 .cm-storyboard-grid__panel[aria-disabled='true'] {
 	cursor: not-allowed;
@@ -121,7 +122,7 @@
 	aspect-ratio: 16 / 9;
 	overflow: hidden;
 	background: var(--bg-3);
-	border: 1px solid var(--line);
+	border: var(--hairline) solid var(--line);
 	border-radius: var(--radius-sm);
 	color: var(--ink-dim);
 }
@@ -273,7 +274,7 @@
 }
 .cm-storyboard-grid__badge {
 	padding: var(--space-0) var(--space-2);
-	border: 1px solid var(--line);
+	border: var(--hairline) solid var(--line);
 	border-radius: var(--radius-pill);
 	background: var(--surface-raised);
 	color: var(--ink-dim);
@@ -332,16 +333,10 @@
 	padding: var(--space-2);
 }
 [data-cm-density='compact'] .cm-storyboard-grid__grid {
-	gap: var(--space-2);
+	grid-template-columns: repeat(auto-fill, minmax(min(calc(var(--tap) * 2), 100%), 1fr));
 }
-
-/* ---------- narrow: two columns, never one cramped column ----------
-   Below the brief's 390px the lattice is exactly two columns; the
-   controls keep the coarse-pointer tap floor above. */
-@media (max-width: 26rem) {
-	.cm-storyboard-grid__grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
+[data-cm-density='compact'] .cm-storyboard-grid__grid {
+	gap: var(--space-2);
 }
 
 /* ---------- forced colors ----------
@@ -355,7 +350,7 @@
 		background: Highlight;
 		color: HighlightText;
 		border-color: Highlight;
-		box-shadow: inset 0 0 0 2px Highlight;
+		box-shadow: inset 0 0 0 var(--focus-width-coarse) Highlight;
 	}
 	.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__caption,
 	.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__number,
