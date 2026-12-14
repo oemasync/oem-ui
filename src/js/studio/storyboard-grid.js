@@ -488,6 +488,11 @@
 
 		_announce: function (host, text) {
 			if (!this._live) return;
+			/* keep the text on the instance: _paint rebuilds the
+			   DOM after almost every action, and the pending
+			   announcement must ride through that rebuild or it
+			   is lost before a screen reader ever hears it */
+			this._pendingLive = text;
 			this._live.textContent = '';
 			/* re-set on the next tick so an identical refusal still
 			   re-announces; a live region that does not change is
@@ -510,7 +515,7 @@
 			else host.removeAttribute('data-readonly');
 			host.classList.add('cm-storyboard-grid');
 			host.innerHTML = '';
-			this._live = el('p', '', '');
+			this._live = el('p', '', this._pendingLive || '');
 			this._live.setAttribute('aria-live', 'polite');
 			this._live.setAttribute('role', 'status');
 			this._live.setAttribute('data-testid', this._part(host, 'live'));

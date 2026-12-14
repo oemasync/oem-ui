@@ -146,7 +146,7 @@ async def main():
         st = await board_state(pg)
         flat = [pid for scene in st['scenes'] for pid in scene]
         check('Move later crosses the scene boundary (one flatten step: p4 after p5)',
-              'p4' in st['scenes'][1] and flat.index('p4') == 5 and st['live'].startswith('Panel 4 moved to position 6'), str(st['scenes']) + ' :: ' + st['live'])
+              'p4' in st['scenes'][1] and flat.index('p4') == 4 and st['live'].startswith('Panel 4 moved to position 5'), str(st['scenes']) + ' :: ' + st['live'])
         check('move announced in the live region', 'moved to position' in st['live'], st['live'])
 
         # Alt+ArrowLeft moves back; locked panel refuses with a reason
@@ -157,13 +157,16 @@ async def main():
         await pg.wait_for_timeout(200)
         st = await board_state(pg)
         check('Alt+ArrowLeft moves the panel back earlier (before p5, still in scene 2)', 'p4' in st['scenes'][1] and st['scenes'][1][0] == 'p4', str(st['scenes']))
-        check('move confirmation names the new position', 'Scene 1' in st['live'], st['live'])
+        check('move confirmation names the new position', 'position 4' in st['live'] and 'Scene 2' in st['live'], st['live'])
 
         # locked refusal on the states board
         sts = await board_state(pg, 'storyboard-grid.states')
         check('states board: seven statuses, s7 locked', sts['statuses'] == ['planned', 'keyframed', 'drafted', 'picked', 'final', 'failed', 'locked'], str(sts['statuses']))
-        await pg.click('[data-testid="storyboard-grid.states"] .cm-storyboard-grid__panel[data-id="s7"] [data-testid$=".panel.later"]', force=True)
-        await pg.wait_for_timeout(200)
+        await pg.evaluate("""() => document.querySelector('[data-testid="storyboard-grid.states"] .cm-storyboard-grid__panel[data-id="s7"] [data-testid$=".panel.later"]').click()""")  # aria-disabled: a coordinate click is swallowed
+        await pg.wait_for_function("""() => {
+            const lr = document.querySelector('[data-testid="storyboard-grid.states"] [data-testid$=".live"]');
+            return lr && lr.textContent.includes('locked');
+        }""", timeout=3000)
         sts = await board_state(pg, 'storyboard-grid.states')
         check('locked move is refused and announced', 'locked' in sts['live'], sts['live'])
 
