@@ -235,10 +235,21 @@ const api = { module: { exports: {} }, window: undefined };
 vm.runInNewContext(runtimeSrc, api);
 const cli = api.module.exports;
 
+/* A synthetic third style: the real third (`studio`) is lane A's files
+   and may not exist on this branch, so the three-style cases below run
+   against a name nothing ships. That is the point — if these passed only
+   once studio's tokens landed, they would not prove the runtime honours
+   a declared list, only that one particular list. */
+const SYNTH = 'solstice';
+const TRI = `void,iris,${SYNTH}`;
+/* The stub's documentElement also dispatches, which is where applyStyle
+   emits cm:style; recording it here is what makes that observable. */
 function runtimeCtx(opts = {}) {
 	const attrs = Object.assign({}, opts.attrs);
 	const store = Object.assign({}, opts.store);
 	const els = [];
+	const styleEvents = [];
+	const segGroups = [];
 	const doc = {
 		documentElement: {
 			getAttribute: (n) => (n in attrs ? attrs[n] : null),
@@ -248,10 +259,18 @@ function runtimeCtx(opts = {}) {
 			removeAttribute: (n) => {
 				delete attrs[n];
 			},
+			dispatchEvent: (e) => {
+				styleEvents.push(e);
+				return true;
+			},
 			style: { setProperty: () => {} },
 		},
 		querySelector: () => null,
-		querySelectorAll: (sel) => (sel === '[data-cm-style-toggle]' ? els : []),
+		querySelectorAll: (sel) => {
+			if (sel === '[data-cm-style-toggle]') return els;
+			if (sel === '[data-testid="style-toggle"]') return segGroups;
+			return [];
+		},
 		addEventListener: () => {},
 		createElement: () => ({ setAttribute() {}, style: {}, classList: { add() {} }, appendChild() {} }),
 		getElementById: () => null,
@@ -268,11 +287,67 @@ function runtimeCtx(opts = {}) {
 		},
 		location: { search: opts.search || '' },
 		URLSearchParams,
+		CustomEvent: class {
+			constructor(type, init) {
+				this.type = type;
+				this.detail = init && init.detail;
+				this.bubbles = !!(init && init.bubbles);
+			}
+		},
 	};
 	ctx.globalThis = ctx;
 	vm.createContext(ctx);
 	vm.runInContext(runtimeSrc, ctx);
-	return { api: ctx.module.exports, attrs, store, els, doc };
+	return { api: ctx.module.exports, attrs, store, els, segGroups, styleEvents, doc };
+}
+
+/* A segmented option as Header.astro renders it (>= 3 styles): role=radio,
+   aria-checked + roving tabindex from the SSR current style, data-id the
+   name. `closest` answers the group's own selector the way a real option
+   (a descendant of the group) would. */
+function segOption(id, on) {
+	const opt = {
+		dataset: {},
+		attrs: { 'data-id': id, role: 'radio', 'aria-checked': on ? 'true' : 'false', tabindex: on ? '0' : '-1' },
+		listeners: {},
+		focused: false,
+		getAttribute(n) {
+			return n in this.attrs ? this.attrs[n] : null;
+		},
+		setAttribute(n, v) {
+			this.attrs[n] = String(v);
+		},
+		removeAttribute(n) {
+			delete this.attrs[n];
+		},
+		addEventListener(t, fn) {
+			this.listeners[t] = fn;
+		},
+		focus() {
+			this.focused = true;
+		},
+		closest(sel) {
+			return sel === '[data-testid="style-toggle.option"]' ? this : null;
+		},
+		querySelector: () => null,
+	};
+	return opt;
+}
+
+function segGroup(names, current) {
+	const opts = names.map((n) => segOption(n, n === current));
+	const group = {
+		dataset: {},
+		listeners: {},
+		addEventListener(t, fn) {
+			this.listeners[t] = fn;
+		},
+		querySelectorAll(sel) {
+			return sel === '[data-testid="style-toggle.option"]' ? opts : [];
+		},
+		querySelector: () => null,
+	};
+	return { group, opts };
 }
 
 check('the runtime exposes the style API', () => {
@@ -497,6 +572,117 @@ check('a toggle with no text node still gets its title updated', () => {
 	h.api.init();
 	h.api.cycleStyle();
 	assert(btn.attrs.title === 'Switch to void style', `title was ${JSON.stringify(btn.attrs.title)}`);
+});
+
+/* ---------------- a declared third style, under a name nothing ships ---------------- */
+console.log('\nstyle API — three styles (synthetic)');
+
+check('the guard honours a third declared style', () => {
+	const stored = runGuard({ attrs: { 'data-cm-styles': TRI }, store: { 'cm-style': SYNTH } });
+	assert(stored.attrs['data-cm-style'] === SYNTH, `stored third style must apply, wrote ${stored.attrs['data-cm-style']}`);
+	const url = runGuard({ attrs: { 'data-cm-styles': TRI }, store: { 'cm-style': 'iris' }, search: `?cm-style=${SYNTH}` });
+	assert(url.attrs['data-cm-style'] === SYNTH, 'the URL must be able to name the third style over storage');
+	const off = runGuard({ attrs: { 'data-cm-styles': 'void,iris' }, store: { 'cm-style': SYNTH } });
+	assert(!('data-cm-style' in off.attrs), 'a third style the page does not declare must not apply');
+});
+
+check('cycleStyle walks all three declared styles and wraps', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': TRI } });
+	assert(h.api.cycleStyle() === 'iris', 'void -> iris');
+	assert(h.api.cycleStyle() === SYNTH, `iris -> the third style, got ${h.api.getStyle()}`);
+	assert(h.api.cycleStyle() === 'void', 'the third style wraps to the first');
+	assert(h.store['cm-style'] === 'void', 'each step persists where it landed');
+});
+
+check('applyStyle accepts a declared third style and refuses an undeclared one', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': TRI } });
+	assert(h.api.applyStyle(SYNTH) === SYNTH, 'a declared third style must apply');
+	assert(h.attrs['data-cm-style'] === SYNTH && h.store['cm-style'] === SYNTH, 'the third style must be set and persisted');
+	const before = h.attrs['data-cm-style'];
+	h.api.applyStyle('nope');
+	assert(h.attrs['data-cm-style'] === before && h.store['cm-style'] === SYNTH, 'an undeclared name must leave both alone');
+});
+
+/* ---------------- the segmented toggle (>= 3 styles) ---------------- */
+console.log('\nsegmented style toggle (Header.astro + runtime)');
+
+check('the segmented group syncs aria-checked to the current style', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': TRI } });
+	const { group, opts } = segGroup(['void', 'iris', SYNTH], 'void');
+	h.segGroups.push(group);
+	h.api.init();
+	for (const o of opts) {
+		const id = o.getAttribute('data-id');
+		assert(o.attrs['aria-checked'] === (id === 'void' ? 'true' : 'false'),
+			`${id} aria-checked was ${o.attrs['aria-checked']} at init`);
+		assert(!('class' in o.attrs) && !/\bis-(active|pressed)\b/.test(JSON.stringify(o.attrs)),
+			`${id} carries a state class; state must live in attributes only`);
+	}
+	h.api.applyStyle(SYNTH);
+	for (const o of opts) {
+		const id = o.getAttribute('data-id');
+		assert(o.attrs['aria-checked'] === (id === SYNTH ? 'true' : 'false'),
+			`${id} aria-checked was ${o.attrs['aria-checked']} after applyStyle`);
+	}
+});
+
+check('clicking a segmented option applies that style and emits cm:style', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': TRI } });
+	const { group, opts } = segGroup(['void', 'iris', SYNTH], 'void');
+	h.segGroups.push(group);
+	h.api.init();
+	h.api.init();
+	group.listeners.click({ target: opts[2] });
+	assert(h.api.getStyle() === SYNTH, `a click must apply the clicked option, got ${h.api.getStyle()}`);
+	assert(h.store['cm-style'] === SYNTH, 'the click must persist');
+	const evs = h.styleEvents.filter((e) => e.type === 'cm:style');
+	assert(evs.length >= 1 && evs[evs.length - 1].detail.style === SYNTH,
+		'applyStyle must emit cm:style carrying the new style');
+	assert(opts[2].attrs['aria-checked'] === 'true' && opts[0].attrs['aria-checked'] === 'false',
+		'the checked option must follow the click');
+});
+
+check('arrow keys move within the segmented group and apply', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': TRI } });
+	const { group, opts } = segGroup(['void', 'iris', SYNTH], 'void');
+	h.segGroups.push(group);
+	h.api.init();
+	const key = (target, k) => group.listeners.keydown({ target, key: k, preventDefault() {} });
+	key(opts[0], 'ArrowRight');
+	assert(h.api.getStyle() === 'iris' && opts[1].focused, 'ArrowRight must apply + focus the next option');
+	key(opts[1], 'ArrowRight');
+	assert(h.api.getStyle() === SYNTH && opts[2].focused, 'ArrowRight again must reach the third style');
+	key(opts[2], 'ArrowRight');
+	assert(h.api.getStyle() === 'void' && opts[0].focused, 'ArrowRight must wrap past the end');
+	key(opts[0], 'ArrowLeft');
+	assert(h.api.getStyle() === SYNTH && opts[2].focused, 'ArrowLeft must wrap before the start');
+	key(opts[2], 'Home');
+	assert(h.api.getStyle() === 'void' && opts[0].focused, 'Home must apply + focus the first option');
+	key(opts[0], 'End');
+	assert(h.api.getStyle() === SYNTH && opts[2].focused, 'End must apply + focus the last option');
+	assert(h.store['cm-style'] === SYNTH, 'arrow navigation persists where it lands');
+});
+
+check('Enter and Space apply the focused segmented option', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': TRI } });
+	const { group, opts } = segGroup(['void', 'iris', SYNTH], 'void');
+	h.segGroups.push(group);
+	h.api.init();
+	let prevented = 0;
+	group.listeners.keydown({ target: opts[1], key: 'Enter', preventDefault: () => prevented++ });
+	assert(h.api.getStyle() === 'iris' && prevented === 1, 'Enter must apply the focused option and preventDefault');
+	group.listeners.keydown({ target: opts[2], key: ' ', preventDefault: () => prevented++ });
+	assert(h.api.getStyle() === SYNTH && prevented === 2, 'Space must apply the focused option and preventDefault');
+});
+
+check('an unrelated key in the segmented group changes nothing', () => {
+	const h = runtimeCtx({ attrs: { 'data-cm-styles': TRI } });
+	const { group, opts } = segGroup(['void', 'iris', SYNTH], 'void');
+	h.segGroups.push(group);
+	h.api.init();
+	group.listeners.keydown({ target: opts[0], key: 'Tab', preventDefault() {} });
+	assert(h.api.getStyle() === 'void' && h.store['cm-style'] === undefined && h.styleEvents.length === 0,
+		'a non-navigation key must not apply, persist, or emit');
 });
 
 /* ---------------- result ---------------- */

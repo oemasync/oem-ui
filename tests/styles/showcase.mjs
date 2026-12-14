@@ -64,14 +64,32 @@ const familyMarkup = family.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]
 const testingMarkup = testing.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
 
 /* ---------------- the page declares the axis ---------------- */
-check('the showcase declares both styles on <html>', () => {
-	assert(/<html[^>]*data-cm-styles="void,iris"/.test(familyMarkup),
-		'the showcase <html> must carry data-cm-styles="void,iris"');
+/* The expected list is read off the page's own <html>, not restated
+   here: restating `void,iris` made this check fail the moment a third
+   declared style was added, which is the page doing exactly what the
+   brief asked. What must NOT drift is that <html> and the Header prop
+   name the SAME list, in the same order - that agreement is the
+   contract, and it is checked pair-wise below. */
+function declaredStyles(markup, who) {
+	const m = markup.match(/<html[^>]*data-cm-styles="([^"]+)"/);
+	assert(m, `${who} <html> carries no data-cm-styles`);
+	return m[1].split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+check('the showcase declares every offered style on <html>', () => {
+	const list = declaredStyles(familyMarkup, 'the showcase');
+	assert(list[0] === 'void', `void must stay first (the default), got ${list.join(',')}`);
+	assert(list.includes('iris'), `iris must stay offered, got ${list.join(',')}`);
+	assert(list.length >= 2, 'a one-style declaration needs no toggle and no guard');
 });
 
-check('testing.astro declares both styles on <html>', () => {
-	assert(/<html[^>]*data-cm-styles="void,iris"/.test(testingMarkup),
-		'testing.astro <html> must carry data-cm-styles="void,iris"');
+check('testing.astro declares every offered style on <html>', () => {
+	const list = declaredStyles(testingMarkup, 'testing.astro');
+	assert(list[0] === 'void', `void must stay first (the default), got ${list.join(',')}`);
+	assert(list.includes('iris'), `iris must stay offered, got ${list.join(',')}`);
+	assert(list.length >= 2, 'a one-style declaration needs no toggle and no guard');
+	assert(declaredStyles(familyMarkup, 'the showcase').join(',') === list.join(','),
+		'testing.astro and the showcase declare different style lists');
 });
 
 /* ---------------- the layers load in the plan order ---------------- */
@@ -150,22 +168,77 @@ check('testing.astro inlines the style guard after the theme guard', () => {
 });
 
 /* ---------------- the toggle is on every page ---------------- */
+/* Resolve one page's effective style list: a literal
+   `styles={['void', 'iris']}` or a const alias (`styles={STUDIO_STYLES}`).
+   Both spellings must end up meaning the list <html> declares - a page
+   that passes a const the test cannot read would pass this unequalled. */
+function headerStyleList(markup, who) {
+	const inline = markup.match(/<Header[\s\S]*?styles=\{\[([^\]]*)\]\}/);
+	if (inline) return inline[1].split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+	const alias = markup.match(/<Header[\s\S]*?styles=\{([A-Za-z_$][\w$]*)\}/);
+	assert(alias, `${who} <Header> carries no styles prop`);
+	const decl = markup.match(new RegExp(`const\\s+${alias[1]}\\s*=\\s*\\[([^\\]]*)\\]`));
+	assert(decl, `${who} declares no visible list for ${alias[1]}`);
+	return decl[1].split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+}
+
 check('the showcase passes the style list to the header', () => {
-	assert(/<Header[\s\S]*?styles=\{\['void', 'iris'\]\}/.test(familyMarkup),
-		'the showcase <Header> must get styles={[\'void\', \'iris\']}');
+	const got = headerStyleList(familyMarkup, 'the showcase');
+	const want = declaredStyles(familyMarkup, 'the showcase');
+	assert(got.join(',') === want.join(','),
+		`the showcase <Header> gets ${got.join(',')}, <html> declares ${want.join(',')}`);
 });
 
 check('testing.astro passes the style list to the header', () => {
-	assert(/<Header[\s\S]*?styles=\{\['void', 'iris'\]\}/.test(testingMarkup),
-		'testing.astro <Header> must get styles={[\'void\', \'iris\']}');
+	const got = headerStyleList(testingMarkup, 'testing.astro');
+	const want = declaredStyles(testingMarkup, 'testing.astro');
+	assert(got.join(',') === want.join(','),
+		`testing.astro <Header> gets ${got.join(',')}, <html> declares ${want.join(',')}`);
 });
 
 check('the header renders the toggle only with two or more styles', () => {
 	// The component half is pinned in tests/styles/components.mjs; this is
-	// the wiring half: the pages that offer two styles get the button.
+	// the wiring half: the pages that offer two styles get the button, and
+	// three or more get the segmented radiogroup instead.
 	assert(/const\s+showStyleToggle\s*=\s*styleList\.length\s*>\s*1/.test(headerSrc),
 		'the toggle must be gated on length > 1');
 	assert(/data-cm-style-toggle/.test(headerSrc), 'the toggle hook is gone from the header');
+	assert(/const\s+segmentedStyles\s*=\s*styleList\.length\s*>=\s*3/.test(headerSrc),
+		'the segmented group must engage at three or more styles');
+});
+
+check('the built showcase renders the segmented radiogroup for three styles', () => {
+	// Behavioural half, because the source shape above stayed green while
+	// the rendered markup was a binary button on a three-style page: read
+	// the built page the reader actually gets.
+	assert(existsSync(join(root, 'dist/index.html')),
+		'dist/index.html is missing - run `npm run build` first');
+	const html = readFileSync(join(root, 'dist/index.html'), 'utf8');
+	const declared = (html.match(/<html[^>]*data-cm-styles="([^"]+)"/) || [])[1];
+	assert(declared, 'the built page carries no data-cm-styles');
+	const list = declared.split(',').map((s) => s.trim()).filter(Boolean);
+	const group = html.match(/<div[^>]*role="radiogroup"[^>]*data-testid="style-toggle"[^>]*>([\s\S]*?)<\/div>/);
+	if (list.length >= 3) {
+		assert(group, 'a three+-style page must render the segmented radiogroup');
+		assert(!/data-cm-style-toggle/.test(html), 'the binary cycle button must not render alongside the group');
+		const opts = [...group[1].matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+		assert(opts.length === list.length, `${opts.length} option(s) for ${list.length} declared styles`);
+		const ids = opts.map((o) => (o.match(/data-id="([^"]+)"/) || [])[1]);
+		assert(ids.join(',') === list.join(','), `options ${ids.join(',')} vs declared ${list.join(',')}`);
+		for (const o of opts) {
+			assert(/role="radio"/.test(o), 'a segmented option must be a radio');
+			assert(/aria-checked="(?:true|false)"/.test(o), 'a segmented option must carry aria-checked');
+			assert(/tabindex="(?:0|-1)"/.test(o), 'a segmented option must carry a roving tabindex');
+			assert(!/\bis-(active|pressed)\b/.test(o), 'state must be in attributes only, never a class');
+		}
+		const checked = opts.filter((o) => /aria-checked="true"/.test(o));
+		assert(checked.length === 1, `${checked.length} options checked; exactly one may be`);
+		const tab0 = opts.filter((o) => /tabindex="0"/.test(o));
+		assert(tab0.length === 1, `${tab0.length} options at tabindex 0; exactly one may be`);
+	} else {
+		assert(!group, 'a two-style page must keep the binary toggle, not the group');
+		assert(/data-cm-style-toggle/.test(html), 'a two-style page must render the binary toggle');
+	}
 });
 
 /* ---------------- the swatch specimen reads both palettes ---------------- */
@@ -204,12 +277,19 @@ check('the swatch specimen is one card per token, with a per-style swap', () => 
 });
 
 /* ---------------- the copy is style-neutral where it counts ---------------- */
-check('the foundation copy names both styles', () => {
+check('the foundation copy names every offered style', () => {
 	// "Greyscale only" is void's claim, not the library's: the page offers
-	// iris, whose whole point is a violet palette with status hues.
+	// iris, whose whole point is a violet palette with status hues. The
+	// count word is derived from the declared list, not restated: "Two
+	// styles" was true until a third was declared, and a restated
+	// expectation would have failed the page for doing exactly that.
+	const list = declaredStyles(familyMarkup, 'the showcase');
+	const counts = { 2: 'Two', 3: 'Three', 4: 'Four' };
+	const word = counts[list.length];
+	assert(word, `no count word wired for ${list.length} styles — extend the map`);
 	const f = family.slice(family.indexOf('id="foundation"'), family.indexOf('id="buttons"'));
-	assert(/Two styles, one vocabulary/.test(f),
-		'the colour specimen must say the system has two styles');
+	assert(new RegExp(`${word} styles, one vocabulary`).test(f),
+		`the colour specimen must say the system has ${word.toLowerCase()} styles`);
 	assert(!/Greyscale only\. There is no chroma anywhere/.test(f),
 		'the colour specimen still claims the whole library is greyscale');
 });
@@ -221,8 +301,12 @@ check('the foundation copy names both styles', () => {
 // styles, and it must NOT pass stylesDir - the repo layout is the default,
 // and a showcase that passed it would stop exercising that default.
 check('the showcase relies on the default stylesDir', () => {
-	assert(/styles=\{\['void',\s*'iris'\]\}/.test(familyMarkup),
-		'the showcase must offer both styles to Head.astro');
+	// Derived like the declarations above: the list Head gets must be the
+	// declared list (a literal `styles={['void', 'iris']}` here is the
+	// restatement this harness exists to remove).
+	const want = declaredStyles(familyMarkup, 'the showcase').join(',');
+	const got = headerStyleList(familyMarkup, 'the showcase').join(',');
+	assert(got === want, `the showcase must offer the declared list (${want}) to Head.astro, got ${got}`);
 	assert(!/stylesDir=/.test(familyMarkup),
 		'the showcase passes stylesDir; the repo layout is the default and must stay exercised');
 });

@@ -53,8 +53,22 @@ function assert(cond, msg) {
 const familiesSrc = read('src/astro/families.ts');
 const families = [...familiesSrc.matchAll(/\['([\w-]+)',\s*\d+\]/g)].map((m) => m[1]);
 
-/* The two styles the compare view shows, in the order it shows them. */
-const STYLES = ['void', 'iris'];
+/* The styles the compare view shows, in the order it shows them — read
+   off the compare page's own <html>, not restated here. Restating
+   `['void', 'iris']` is what made this harness fail the moment a third
+   style was declared: the page did the right thing and the test called
+   it wrong. What must not drift is that the list on <html> and the list
+   the frames are built from are the same list, in the same order —
+   that agreement is checked pair-wise below. Source first (it is the
+   declaration), built page as the cross-check. */
+const compareSrc = read('src/pages/compare/[...family].astro');
+const compareMarkup = compareSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+function declaredList(markup, who) {
+	const m = markup.match(/<html[^>]*data-cm-styles="([^"]+)"/);
+	assert(m, `${who} <html> carries no data-cm-styles`);
+	return m[1].split(',').map((s) => s.trim()).filter(Boolean);
+}
+const STYLES = declaredList(compareMarkup, 'the compare route');
 
 /* The families the RAIL links, read from the BUILT showcase rather than
    from the module the compare route imports. This is the independent
@@ -101,29 +115,71 @@ check('every family has a compare page', () => {
 	assert(missing.length === 0, `no compare page for: ${missing.join(', ')}`);
 });
 
-check('every compare page carries exactly two frames, one per style', () => {
+check('every compare page carries one frame per declared style, in order', () => {
 	const problems = [];
 	for (const f of families) {
 		const html = read(`dist/compare/${f}/index.html`);
 		const frames = [...html.matchAll(/<iframe\b[^>]*>/g)].map((m) => m[0]);
 		if (frames.length !== STYLES.length) {
-			problems.push(`${f}: ${frames.length} frame(s), want ${STYLES.length}`);
+			problems.push(`${f}: ${frames.length} frame(s), want ${STYLES.length} (${STYLES.join(',')})`);
 			continue;
 		}
-		for (const s of STYLES) {
-			// The frame must carry the style as a URL parameter. A frame
-			// without it renders the stored/default style, so both frames
-			// show the same thing - the exact failure this page prevents.
-			const want = `src="/f/${f}/?cm-style=${s}"`;
-			if (!frames.some((fr) => fr.includes(want))) {
-				problems.push(`${f}: no frame with ${want}`);
+		// Order matters, not just membership: the frames are side by side,
+		// so a swapped pair is a wrong page a set-membership check waves
+		// through. Compare the param sequence against the declared list.
+		const seq = frames.map((fr) => (fr.match(/\?cm-style=([\w-]+)/) || [])[1]);
+		if (seq.join(',') !== STYLES.join(',')) {
+			problems.push(`${f}: frames in order ${seq.join(',')}, declared ${STYLES.join(',')}`);
+		}
+	}
+	assert(problems.length === 0, problems.join('\n  '));
+});
+
+check('the built compare page declares the same style list as its source', () => {
+	const problems = [];
+	for (const f of families) {
+		const html = read(`dist/compare/${f}/index.html`);
+		let built;
+		try {
+			built = declaredList(html, `${f} compare page`);
+		} catch (e) {
+			problems.push(`${f}: ${e.message}`);
+			continue;
+		}
+		if (built.join(',') !== STYLES.join(',')) {
+			problems.push(`${f}: built page declares ${built.join(',')}, source declares ${STYLES.join(',')}`);
+		}
+	}
+	assert(problems.length === 0, problems.join('\n  '));
+});
+
+check('the grid track count follows the declared list, never a literal', () => {
+	// `repeat(var(--compareTracks), 1fr)` with the variable filled from
+	// STYLES.length: a literal `repeat(3, 1fr)` is a fourth declaration
+	// of the list, and it lags the moment a fourth style is declared.
+	// The built frames carry the rendered count, so assert both halves.
+	assert(/define:vars=\{\{\s*compareTracks:\s*STYLES\.length\s*\}\}/.test(compareSrc),
+		'compareTracks must be filled from STYLES.length');
+	assert(/grid-template-columns:\s*repeat\(var\(--compareTracks\),\s*1fr\)/.test(compareSrc),
+		'the frames grid must repeat var(--compareTracks) tracks');
+	assert(!/repeat\(\s*\d+\s*,\s*1fr\)/.test(compareSrc),
+		'a literal repeat(N, 1fr) restates the style list in the grid');
+	const problems = [];
+	for (const f of families) {
+		const html = read(`dist/compare/${f}/index.html`);
+		const frames = [...html.matchAll(/<iframe\b[^>]*>/g)].map((m) => m[0]);
+		for (const fr of frames) {
+			const t = fr.match(/--compareTracks:\s*(\d+)\s*;/);
+			if (!t) problems.push(`${f}: a frame carries no --compareTracks`);
+			else if (Number(t[1]) !== STYLES.length) {
+				problems.push(`${f}: a frame asks for ${t[1]} tracks, ${STYLES.length} styles declared`);
 			}
 		}
 	}
 	assert(problems.length === 0, problems.join('\n  '));
 });
 
-check('each frame is labelled, so the two are tellable apart', () => {
+check('each frame is labelled, so the frames are tellable apart', () => {
 	const problems = [];
 	for (const f of families) {
 		const html = read(`dist/compare/${f}/index.html`);
@@ -141,17 +197,29 @@ check('each frame is labelled, so the two are tellable apart', () => {
 	assert(problems.length === 0, problems.join('\n  '));
 });
 
-check('the frames carry their size as a CLASS, never an inline style', () => {
+check('the frames carry their size as a CLASS, never a sizing inline style', () => {
 	// An inline `style=` is a design decision in markup: the library keeps
 	// every value in tokens.css and every rule in a stylesheet, so a frame
 	// sized inline is a value the palette cannot reach and a rule no
 	// stylesheet owns. The class is what the page's <style> block targets.
+	//
+	// One inline declaration is exempt, and it is the grid count:
+	// `--compareTracks` is filled by Astro's define:vars from STYLES.length
+	// (the frames wrapper is what repeats it), so it is the declared list
+	// speaking, not a size. Anything beyond custom-property assignments —
+	// a block-size, a width — is the bug this check exists for.
 	const problems = [];
 	for (const f of families) {
 		const html = read(`dist/compare/${f}/index.html`);
 		const frames = [...html.matchAll(/<iframe\b[^>]*>/g)].map((m) => m[0]);
 		for (const fr of frames) {
-			if (/\sstyle=/.test(fr)) problems.push(`${f}: a frame carries an inline style`);
+			const inline = (fr.match(/\sstyle="([^"]*)"/) || [])[1] || '';
+			const decls = inline.split(';').map((d) => d.trim()).filter(Boolean);
+			for (const d of decls) {
+				if (!/^--[\w-]+:\s*\S/.test(d)) {
+					problems.push(`${f}: a frame carries an inline sizing declaration (${d})`);
+				}
+			}
 			if (!/class="[^"]*\bcm-compare__frame\b[^"]*"/.test(fr)) {
 				problems.push(`${f}: a frame has no cm-compare__frame class`);
 			}
