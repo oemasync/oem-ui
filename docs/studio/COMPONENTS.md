@@ -29,11 +29,11 @@ Statuses: `claimed` | `building` | `building (spec)` | `requirements` |
 | waveform | iris-a7 | Crepitus | claimed | | [waveform](components/waveform.md) | |
 | spectrogram | iris-a7 | Crepitus | claimed | | [spectrogram](components/spectrogram.md) | Overlays the waveform |
 | node-canvas | iris-a7 | Crepitus, Shaper Studio | claimed | | [node-canvas](components/node-canvas.md) | Owner iris-a7; co-owner iris-8e sends requirements, no rival spec |
-| prompt-composer | iris-9f | Kinora | claimed | | [prompt-composer](components/prompt-composer.md) | |
-| preset-picker | iris-9f | Kinora | claimed | | [preset-picker](components/preset-picker.md) | |
-| model-picker | iris-9f | Kinora | claimed | | [model-picker](components/model-picker.md) | |
-| timeline-lanes | iris-9f | Kinora | claimed | | [timeline-lanes](components/timeline-lanes.md) | |
-| storyboard-grid | iris-9f | Kinora | claimed | | [storyboard-grid](components/storyboard-grid.md) | |
+| prompt-composer | iris-9f | Kinora | building | design/studio-prompt-composer | [prompt-composer](components/prompt-composer.md) | |
+| preset-picker | iris-9f | Kinora | building | design/studio-preset-picker | [preset-picker](components/preset-picker.md) | |
+| model-picker | iris-9f | Kinora | building | design/studio-model-picker | [model-picker](components/model-picker.md) | Generic informational badge {label, tone}, not a licence field |
+| timeline-lanes | iris-9f | Kinora | building | design/studio-timeline-lanes | [timeline-lanes](components/timeline-lanes.md) | Requests lane-height and per-second-width tokens |
+| storyboard-grid | iris-9f | Kinora | building | design/studio-storyboard-grid | [storyboard-grid](components/storyboard-grid.md) | |
 | inspector | iris-8e | Shaper Studio | building (spec) | | [inspector](components/inspector.md) | |
 | param-row | iris-8e | Shaper Studio | building (spec) | | [param-row](components/param-row.md) | Separate component that inspector composes |
 | knob | iris-8e | Shaper Studio | building (spec) | | [knob](components/knob.md) | |
@@ -49,4 +49,4 @@ Statuses: `claimed` | `building` | `building (spec)` | `requirements` |
 
 37 rows: 36 components plus the slider requirements row (no new
 component) — 9 S0 rows building (owner oem-ui-61), 10 Crepitus claimed,
-5 Kinora claimed, 6 Shaper Studio building (spec), 5 Tessera claimed.
+5 Kinora building, 6 Shaper Studio building (spec), 5 Tessera claimed.

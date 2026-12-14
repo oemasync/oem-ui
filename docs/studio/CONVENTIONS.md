@@ -288,8 +288,8 @@ OEM_UI_URL=http://127.0.0.1:<port>/ $OEM_UI_PY tests/studio/verify-<name>.py
    to its owner; never fork it. *Why: two implementations of one tray
    is the exact duplication the kit exists to remove.*
 3. Branch `design/studio-<name>` from the current `style/studio` head,
-   in your own worktree under `/reiki/projects/oem-ui.worktrees/`
-   (the shared repo, visible to every worker host).
+   in your own git worktree of the shared clone (never in the shared
+   checkout itself).
 4. Commit as `oemasync <21226554+oemasync@users.noreply.github.com>`,
    in small commits.
 5. Push ONLY your own `design/studio-<name>` branch to origin. Never
