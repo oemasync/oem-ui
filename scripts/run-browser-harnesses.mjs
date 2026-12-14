@@ -4,6 +4,9 @@
  *   node scripts/run-browser-harnesses.mjs            # build, serve, run all
  *   node scripts/run-browser-harnesses.mjs --no-build # serve the dist/ there is
  *   node scripts/run-browser-harnesses.mjs verify-calendar verify-datepicker
+ *   node scripts/run-browser-harnesses.mjs --no-build --studio
+ *     # discover tests/studio/verify-*.py as verify-<name> entries instead
+ *     # of the manifest (zero files is a clean 0-harness pass)
  *
  * Why a manifest and not a glob: the harnesses in tests/ grew one at a time
  * and do not agree on how they are pointed at a page (a LAN address, three
@@ -18,7 +21,7 @@
  * WebKit installed), defaulting to `python3` on PATH.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,19 +34,37 @@ const TIMEOUT_S = Number(process.env.OEM_UI_HARNESS_TIMEOUT || 900);
 
 const args = process.argv.slice(2);
 const noBuild = args.includes('--no-build');
+const studio = args.includes('--studio');
 const only = args.filter((a) => !a.startsWith('--'));
 
-const listed = readFileSync(MANIFEST, 'utf8').split('\n')
-	.map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
-for (const name of listed) {
-	if (!existsSync(join(ROOT, 'tests', name + '.py'))) {
-		console.error(`manifest lists ${name}, and tests/${name}.py does not exist`);
-		process.exit(2);
+// --studio selects a different registry: the studio kit's own harnesses,
+// discovered as tests/studio/verify-<name>.py and named verify-<name> in
+// the output. The manifest is untouched (not even read), so positional
+// names and --no-build behave exactly as they do for manifest entries,
+// and an empty studio dir is a clean 0-harness pass rather than an
+// error: the kit may legitimately have no browser checks yet.
+let listed;
+if (studio) {
+	const dir = join(ROOT, 'tests', 'studio');
+	listed = existsSync(dir)
+		? readdirSync(dir)
+				.filter((f) => /^verify-.+\.py$/.test(f))
+				.map((f) => f.replace(/\.py$/, ''))
+				.sort()
+		: [];
+} else {
+	listed = readFileSync(MANIFEST, 'utf8').split('\n')
+		.map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
+	for (const name of listed) {
+		if (!existsSync(join(ROOT, 'tests', name + '.py'))) {
+			console.error(`manifest lists ${name}, and tests/${name}.py does not exist`);
+			process.exit(2);
+		}
 	}
 }
 const unknown = only.filter((n) => !listed.includes(n));
 if (unknown.length) {
-	console.error(`not in the manifest: ${unknown.join(', ')}`);
+	console.error(`not in the ${studio ? 'studio' : 'manifest'} registry: ${unknown.join(', ')}`);
 	process.exit(2);
 }
 const run = only.length ? listed.filter((n) => only.includes(n)) : listed;
@@ -96,7 +117,8 @@ for (const name of run) {
 	const env = { ...process.env, OEM_UI_URL: url, PYTHONUNBUFFERED: '1' };
 	delete env.PYTHONPATH;
 	const code = await new Promise((done) => {
-		const p = spawn(PY, ['-W', 'ignore', join('tests', name + '.py')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+		const harnessPath = studio ? join('tests', 'studio', name + '.py') : join('tests', name + '.py');
+	const p = spawn(PY, ['-W', 'ignore', harnessPath], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
 		let out = '';
 		p.stdout.on('data', (d) => { out += d; });
 		p.stderr.on('data', (d) => { out += d; });
