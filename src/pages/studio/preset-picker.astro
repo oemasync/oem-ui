@@ -1,0 +1,284 @@
+---
+/*
+  /studio/preset-picker — the showcase for the studio-kit preset-picker.
+
+  Why a separate route: the family showcase at / asserts its exact
+  shape (62 sections, one rail); this page shows a CONSUMER of the
+  studio kit, not the core library restating itself.
+
+  Why the host answers inline: a preset picker is a request/response
+  widget. The demo host below is deliberately the smallest honest
+  version of that contract — it listens for the five request events,
+  mutates its own copy, and writes the new data back through the
+  element properties. The component never changes its own list.
+*/
+import '../../styles/tokens.css';
+import '../../styles/styles/iris.tokens.css';
+import '../../styles/styles/iris.font.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
+import '../../styles/studio/preset-picker.css';
+import '../../styles/styles/iris.css';
+import themeGuard from '../../js/cli-mono-theme-guard.js?raw';
+import styleGuard from '../../js/cli-mono-style-guard.js?raw';
+import { SITE } from '../../astro/config';
+import PresetPicker from '../../astro/studio/PresetPicker.astro';
+
+const INITIAL = [
+	{ id: 'studio-default', name: 'Studio Default', kind: 'Session', description: 'Balanced starting point for a new session.', builtin: true },
+	{ id: 'draft-wide', name: 'Draft Wide', kind: 'Session', description: 'Generous margins for long reads.' },
+	{ id: 'review-compact', name: 'Review Compact', kind: 'Review', description: 'Tight rows for scanning many items.' },
+	{ id: 'review-annotated', name: 'Review Annotated', kind: 'Review', description: 'Shows notes beside every item.', builtin: true },
+	{ id: 'archive-readonly', name: 'Archive Read-only', kind: 'Archive', description: 'Locked-down view for finished work.' },
+];
+---
+
+<html lang="en" data-theme="dark" data-cm-styles="void,iris">
+	<head>
+		<script is:inline set:html={themeGuard}></script>
+		<script is:inline set:html={styleGuard}></script>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Preset Picker — Studio Kit</title>
+		<meta name="description" content="The shared preset picker for the studio kit: choose, save and manage named presets." />
+		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? SITE.url)} />
+	</head>
+	<body>
+		<main class="cm-shell">
+			<header class="cm-shell__head">
+				<h1>Preset Picker</h1>
+				<p>Choose, save and manage named presets. A preset is a saved set of settings owned by the host app; this component never sees the settings themselves, and it never changes its own list — every action is a cancelable request event and the demo host below answers it by writing new data back.</p>
+			</header>
+
+			<section aria-labelledby="pp-default">
+				<h2 id="pp-default">Default</h2>
+				<p>The current preset is marked with a visible “current” word and <code>aria-selected</code>. When the host reports <code>dirty</code>, the word “modified” appears beside it and the Update action becomes available.</p>
+				<PresetPicker presets={INITIAL} current="draft-wide" dirty={false} testid="preset-picker" />
+				<p>
+					<button type="button" class="cm-btn cm-btn--ghost" data-host-toggle-dirty>Toggle dirty (host reports live settings changed)</button>
+					<button type="button" class="cm-btn cm-btn--ghost" data-host-clear-error>Clear host error</button>
+					<button type="button" class="cm-btn cm-btn--ghost" data-host-set-error>Set host error</button>
+				</p>
+			</section>
+
+			<section aria-labelledby="pp-states">
+				<h2 id="pp-states">States</h2>
+				<p>Empty, busy and error are first-class states, not afterthoughts. The empty picker below starts with no presets; saving from it demonstrates the inline name field with validation.</p>
+				<PresetPicker presets={[]} current={null} dirty={false} testid="preset-picker-empty" label="Saved presets" />
+				<PresetPicker presets={INITIAL} current="studio-default" dirty={true} testid="preset-picker-dirty" label="Dirty example" />
+			</section>
+
+			<section aria-labelledby="pp-compact">
+				<h2 id="pp-compact">Compact</h2>
+				<p>With the <code>compact</code> attribute the picker renders as a single-row select-like control and opens the same list in a platform popover.</p>
+				<PresetPicker presets={INITIAL} current="review-compact" dirty={false} compact={true} testid="preset-picker-compact" label="Compact preset" />
+			</section>
+
+			<section aria-labelledby="pp-keyboard">
+				<h2 id="pp-keyboard">Keyboard map</h2>
+				<table class="cm-table">
+					<thead>
+						<tr><th>Key</th><th>Action</th></tr>
+					</thead>
+					<tbody>
+						<tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Move through the preset list (roving tabindex)</td></tr>
+						<tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>First / last preset in the list</td></tr>
+						<tr><td><kbd>Enter</kbd></td><td>Apply the focused preset (also the Apply button and the preset name)</td></tr>
+						<tr><td><kbd>F2</kbd></td><td>Rename the focused preset inline (also the Rename button)</td></tr>
+						<tr><td><kbd>Delete</kbd></td><td>Delete the focused preset (also the Delete button). <kbd>Backspace</kbd> never deletes.</td></tr>
+						<tr><td><kbd>Escape</kbd></td><td>Leave inline editing; in compact mode, close the popover and return focus to the trigger</td></tr>
+					</tbody>
+				</table>
+				<p>Built-in presets cannot be renamed, deleted or updated; their controls are disabled and the reason is in the accessible description.</p>
+			</section>
+
+			<section aria-labelledby="pp-events">
+				<h2 id="pp-events">Events log</h2>
+				<p>Every request the component makes is logged here with its detail. Preventing an event leaves the list unchanged — try the “Block next apply” control, then apply a preset.</p>
+				<p>
+					<button type="button" class="cm-btn cm-btn--ghost" data-host-block-next>Block next apply</button>
+					<button type="button" class="cm-btn cm-btn--ghost" data-host-reset>Reset demo data</button>
+				</p>
+				<output data-testid="preset-picker.events" aria-live="polite"></output>
+				<pre data-testid="preset-picker.log"><code></code></pre>
+			</section>
+
+			<section aria-labelledby="pp-forced">
+				<h2 id="pp-forced">Forced colors notes</h2>
+				<p>Windows High Contrast repaints every background and drops every box-shadow, so the selected row is marked with <code>Highlight</code>/<code>HighlightText</code> plus a visible “current” word, the modified badge keeps its bullet and word, and focus rings use system colors. Nothing in this component relies on a fill alone.</p>
+				<p>Verify with forced-colors emulation enabled: the current row inverts, disabled actions read as grey text, and the error glyph stays visible without color.</p>
+			</section>
+		</main>
+
+		<script is:inline>
+			(function () {
+				var logEl = document.querySelector('[data-testid="preset-picker.log"] code');
+				var outEl = document.querySelector('[data-testid="preset-picker.events"]');
+				var lines = [];
+				function log(type, detail) {
+					var line = type + ' ' + JSON.stringify(detail);
+					lines.push(line);
+					if (logEl) logEl.textContent = lines.join('\n');
+					if (outEl) outEl.textContent = line;
+				}
+
+				// Demo host state (the component never owns this).
+				var hostState = {
+					presets: [
+						{ id: 'studio-default', name: 'Studio Default', kind: 'Session', description: 'Balanced starting point for a new session.', builtin: true },
+						{ id: 'draft-wide', name: 'Draft Wide', kind: 'Session', description: 'Generous margins for long reads.' },
+						{ id: 'review-compact', name: 'Review Compact', kind: 'Review', description: 'Tight rows for scanning many items.' },
+						{ id: 'review-annotated', name: 'Review Annotated', kind: 'Review', description: 'Shows notes beside every item.', builtin: true },
+						{ id: 'archive-readonly', name: 'Archive Read-only', kind: 'Archive', description: 'Locked-down view for finished work.' },
+					],
+					current: 'draft-wide',
+					dirty: false,
+					seq: 100,
+				};
+
+				function mainPicker() {
+					return document.querySelector('cm-preset-picker[data-testid="preset-picker"]');
+				}
+				function emptyPicker() {
+					return document.querySelector('cm-preset-picker[data-testid="preset-picker-empty"]');
+				}
+				function syncMain() {
+					var el = mainPicker();
+					if (!el) return;
+					el.presets = hostState.presets.slice();
+					el.current = hostState.current;
+					el.dirty = hostState.dirty;
+				}
+				function nextId() {
+					hostState.seq += 1;
+					return 'preset-' + hostState.seq;
+				}
+				function findById(list, id) {
+					for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+					return null;
+				}
+
+				var blockNextApply = false;
+				document.addEventListener('click', function (e) {
+					var t = e.target;
+					if (!t || !t.getAttribute) return;
+					if (t.hasAttribute('data-host-toggle-dirty')) {
+						hostState.dirty = !hostState.dirty;
+						syncMain();
+						log('host:dirty', { dirty: hostState.dirty });
+					} else if (t.hasAttribute('data-host-set-error')) {
+						var el2 = mainPicker();
+						if (el2) el2.error = 'The host could not save just now. Try again.';
+						log('host:error', { error: 'set' });
+					} else if (t.hasAttribute('data-host-clear-error')) {
+						var el3 = mainPicker();
+						if (el3) el3.error = null;
+						log('host:error', { error: null });
+					} else if (t.hasAttribute('data-host-block-next')) {
+						blockNextApply = true;
+						log('host:block-next-apply', {});
+					} else if (t.hasAttribute('data-host-reset')) {
+						hostState = {
+							presets: [
+								{ id: 'studio-default', name: 'Studio Default', kind: 'Session', description: 'Balanced starting point for a new session.', builtin: true },
+								{ id: 'draft-wide', name: 'Draft Wide', kind: 'Session', description: 'Generous margins for long reads.' },
+								{ id: 'review-compact', name: 'Review Compact', kind: 'Review', description: 'Tight rows for scanning many items.' },
+								{ id: 'review-annotated', name: 'Review Annotated', kind: 'Review', description: 'Shows notes beside every item.', builtin: true },
+								{ id: 'archive-readonly', name: 'Archive Read-only', kind: 'Archive', description: 'Locked-down view for finished work.' },
+							],
+							current: 'draft-wide',
+							dirty: false,
+							seq: 100,
+						};
+						syncMain();
+						var ep = emptyPicker();
+						if (ep) { ep.presets = []; ep.current = null; ep.dirty = false; }
+						log('host:reset', {});
+					}
+				});
+
+				document.addEventListener('submit', function () {}, true);
+
+				function answer(el, type, detail) {
+					log(type, detail);
+					// The empty-demo picker keeps its own tiny host so
+					// saving from an empty list is visible end-to-end.
+					var isEmpty = el && el.getAttribute('data-testid') === 'preset-picker-empty';
+					if (type === 'cm:preset-picker-apply') {
+						if (blockNextApply) {
+							blockNextApply = false;
+							return; // detail already logged; host prevents below
+						}
+						if (isEmpty) {
+							el.current = detail.id;
+							el.dirty = false;
+						} else {
+							hostState.current = detail.id;
+							hostState.dirty = false;
+							syncMain();
+						}
+					} else if (type === 'cm:preset-picker-save') {
+						var rec = { id: nextId(), name: detail.name, kind: detail.kind, description: '', builtin: false };
+						if (isEmpty) {
+							var cur = el.presets.slice();
+							cur.push(rec);
+							el.presets = cur;
+							el.current = rec.id;
+							el.dirty = false;
+						} else {
+							hostState.presets.push(rec);
+							hostState.current = rec.id;
+							hostState.dirty = false;
+							syncMain();
+						}
+					} else if (type === 'cm:preset-picker-update') {
+						if (!isEmpty) {
+							hostState.dirty = false;
+							syncMain();
+						} else {
+							el.dirty = false;
+						}
+					} else if (type === 'cm:preset-picker-rename') {
+						if (isEmpty) {
+							var list = el.presets.slice();
+							var item = findById(list, detail.id);
+							if (item) item.name = detail.name;
+							el.presets = list;
+						} else {
+							var found = findById(hostState.presets, detail.id);
+							if (found) found.name = detail.name;
+							syncMain();
+						}
+					} else if (type === 'cm:preset-picker-delete') {
+						if (isEmpty) {
+							el.presets = el.presets.filter(function (p) { return p.id !== detail.id; });
+							if (el.current === detail.id) el.current = null;
+						} else {
+							hostState.presets = hostState.presets.filter(function (p) { return p.id !== detail.id; });
+							if (hostState.current === detail.id) { hostState.current = null; hostState.dirty = false; }
+							syncMain();
+						}
+					}
+				}
+
+				['cm:preset-picker-apply', 'cm:preset-picker-save', 'cm:preset-picker-update', 'cm:preset-picker-rename', 'cm:preset-picker-delete'].forEach(function (type) {
+					document.addEventListener(type, function (e) {
+						var el = e.target;
+						if (type === 'cm:preset-picker-apply' && blockNextApply) {
+							e.preventDefault();
+						}
+						answer(el, type, e.detail || {});
+						if (type === 'cm:preset-picker-apply' && blockNextApply) {
+							log('cm:preset-picker-apply (prevented by host)', e.detail || {});
+						}
+					});
+				});
+
+				// Allow the harness to block the very next apply from
+				// the host side without a visible control round-trip.
+				window.__ppBlockNextApply = function () { blockNextApply = true; };
+				window.__ppAnswer = answer;
+			})();
+		</script>
+	</body>
+</html>

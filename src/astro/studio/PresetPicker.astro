@@ -1,0 +1,54 @@
+---
+/*
+  PresetPicker — the studio-kit preset list wrapper.
+  Why src over import: Astro tree-shakes side-effect-only imports,
+  so a frontmatter import would compile and silently never run.
+  The runtime is loaded as an external script, the same way the
+  core runtime is loaded in Head.astro.
+*/
+import { readFileSync } from 'node:fs';
+
+// Inlined so a host that copies only the wrapper gets a working
+// component; a frontmatter import would be tree-shaken to nothing.
+const runtimeSrc = readFileSync('src/js/studio/preset-picker.js', 'utf8');
+
+interface Props {
+	presets?: Array<{ id: string; name: string; kind: string; description?: string; builtin?: boolean }>;
+	current?: string | null;
+	dirty?: boolean;
+	compact?: boolean;
+	label?: string;
+	testid?: string;
+	class?: string;
+}
+
+const {
+	presets = [],
+	current = null,
+	dirty = false,
+	compact = false,
+	label = 'Presets',
+	testid = 'preset-picker',
+	class: className = '',
+} = Astro.props as Props;
+
+const dataPresets = JSON.stringify(presets);
+const dataCurrent = current ?? '';
+const dataDirty = dirty ? 'true' : 'false';
+const isCompact = compact === true;
+---
+
+<cm-preset-picker
+	class:list={['cm-preset-picker', isCompact && 'cm-preset-picker--compact', className]}
+	data-testid={testid}
+	data-presets={dataPresets}
+	data-current={dataCurrent}
+	data-dirty={dataDirty}
+	compact={isCompact ? true : undefined}
+	data-label={label}
+>
+	<noscript>Enable JavaScript to choose, save and manage presets.</noscript>
+</cm-preset-picker>
+
+<script is:inline set:html={runtimeSrc}></script>
+
