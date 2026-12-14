@@ -33,6 +33,7 @@ interface Props {
 	current?: string | null;
 	operation?: string | null;
 	available?: ModelPickerAvailable | null;
+	strings?: Record<string, string>;
 	compact?: boolean;
 	testid?: string;
 }
@@ -42,18 +43,22 @@ const {
 	current = null,
 	operation = null,
 	available = null,
+	strings,
 	compact = false,
 	testid = 'model-picker'
 } = Astro.props as Props;
 
 const modelsJson = models ? JSON.stringify(models) : undefined;
 const availableJson = available ? JSON.stringify(available) : undefined;
+const stringsJson = strings ? JSON.stringify(strings) : undefined;
 ---
 
 <cm-model-picker
 	data-testid={testid}
 	data-models={modelsJson}
 	data-available={availableJson}
+	data-strings={stringsJson}
+	data-strings={stringsJson}
 	current={current ?? undefined}
 	operation={operation ?? undefined}
 	compact={compact || undefined}

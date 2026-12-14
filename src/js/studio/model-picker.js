@@ -12,7 +12,10 @@
 
    Bad host data never throws: an unknown status renders as
    "unknown" with a console.warn naming this component, and a
-   malformed models value renders the error state.
+   malformed models value renders the error state. Built-in text
+   ( labels, aria-labels, status and failure sentences ) comes from
+   the strings property or the data-strings JSON attribute over
+   English defaults.
    ============================================================ */
 (function () {
 	'use strict';
@@ -23,13 +26,6 @@
 	var WARN = '[cm-model-picker] ';
 	var STATUSES = ['ready', 'missing', 'downloading', 'error'];
 	var FITS = ['yes', 'tight', 'no'];
-	var STATUS_WORD = {
-		ready: 'ready',
-		missing: 'not installed',
-		downloading: 'downloading',
-		error: 'error',
-		unknown: 'unknown'
-	};
 	var STATUS_GLYPH = {
 		ready: '●',
 		missing: '○',
@@ -51,12 +47,6 @@
 		error: 'err',
 		unknown: ''
 	};
-	var FIT_WORD = {
-		yes: 'fits',
-		tight: 'tight',
-		no: 'does not fit',
-		unknown: 'fit unknown'
-	};
 	var FIT_GLYPH = { yes: '●', tight: '▲', no: '✕', unknown: '?' };
 	var FIT_TONE = {
 		yes: 'cm-tone--ok',
@@ -66,6 +56,58 @@
 	};
 	var FIT_TONE_WORD = { yes: 'ok', tight: 'warn', no: 'err', unknown: '' };
 	var BADGE_TONES = { ok: 'cm-chip--ok', warn: 'cm-chip--warn', err: 'cm-chip--err', info: 'cm-chip--info' };
+
+	var DEFAULT_STRINGS = {
+		searchLabel: 'Search models',
+		listLabel: 'Models',
+		noModelSelected: 'No model selected',
+		statusReady: 'ready',
+		statusMissing: 'not installed',
+		statusDownloading: 'downloading',
+		statusError: 'error',
+		statusUnknown: 'unknown',
+		statusNone: 'none',
+		fitYes: 'fits',
+		fitTight: 'tight',
+		fitNo: 'does not fit',
+		fitUnknown: 'fit unknown',
+		rowLabel: '{name}, {status}, {fit}',
+		sizeOnDisk: '{value} on disk',
+		vramMeta: '{value} VRAM',
+		ramMeta: '{value} RAM',
+		vramNeededAvailable: '{needed} VRAM needed, {available} available',
+		ramNeededAvailable: '{needed} RAM needed, {available} available',
+		doesNotFitReason: 'Does not fit on this machine. It can still be selected.',
+		progressLabel: 'Downloading {name}',
+		progressUnknown: 'unknown',
+		progressDownloaded: '{percent}% downloaded',
+		downloadFailed: 'Download failed.',
+		selectLabel: 'Select',
+		selectedLabel: 'Selected',
+		selectLabelFor: 'Select {name}',
+		downloadLabel: 'Download',
+		downloadLabelFor: 'Download {name}',
+		retryLabel: 'Retry',
+		retryLabelFor: 'Retry download of {name}',
+		downloadingLabel: 'Downloading',
+		downloadingLabelFor: 'Downloading {name}',
+		detailsLabel: 'Details',
+		detailsLabelFor: 'Details for {name}',
+		errorTitle: 'Models unavailable',
+		errorBody: 'The host supplied model data that could not be read.',
+		noMatchesTitle: 'No matches',
+		noMatchesBody: 'No model matches "{query}".',
+		noModelsTitle: 'No models',
+		noModelsForOperation: 'No model serves the "{operation}" operation.',
+		noModelsBody: 'The host has not supplied any models.'
+	};
+
+	function interpolateString(template, vars) {
+		return String(template).replace(/\{(\w+)\}/g, function (match, key) {
+			return key in vars && vars[key] !== undefined && vars[key] !== null ? String(vars[key]) : match;
+		});
+	}
+
 
 	var instanceSeq = 0;
 
@@ -161,7 +203,7 @@
 
 	class ModelPickerElement extends HTMLElement {
 		static get observedAttributes() {
-			return ['compact', 'data-models', 'data-available', 'current', 'operation', 'data-testid'];
+			return ['compact', 'data-models', 'data-available', 'data-strings', 'current', 'operation', 'data-testid'];
 		}
 
 		constructor() {
@@ -176,6 +218,9 @@
 			this._seq = instanceSeq++;
 			this._built = false;
 			this._panelOpen = false;
+			this._strings = {};
+			this._stringsAttr = {};
+			this._missingStringWarned = {};
 		}
 
 		/* ---------- host data ---------- */
@@ -189,6 +234,7 @@
 			if ('current' in data) this.current = data.current;
 			if ('operation' in data) this.operation = data.operation;
 			if ('available' in data) this.available = data.available;
+			if ('strings' in data) this.strings = data.strings;
 			return this;
 		}
 
@@ -202,6 +248,7 @@
 				current: this._current,
 				operation: this._operation,
 				available: this._available ? Object.assign({}, this._available) : null,
+				strings: Object.assign({}, this._strings),
 				query: this._query,
 				state: this.getAttribute('data-state') || 'idle'
 			};
@@ -232,6 +279,7 @@
 			this.dataset.cmModelPickerBound = '1';
 			this._build();
 			this._readAttributes();
+			this._syncStrings();
 			this._syncCompact();
 			this._renderAll();
 		}
@@ -242,6 +290,11 @@
 			else if (name === 'data-testid') this._syncTestIds();
 			else if (name === 'data-models') this._setModelsJson(newValue);
 			else if (name === 'data-available') this._setAvailableJson(newValue);
+			else if (name === 'data-strings') {
+				this._applyStringsAttr(newValue);
+				this._syncStrings();
+				this._renderAll();
+			}
 			else if (name === 'current') {
 				this._current = newValue ? String(newValue) : null;
 				this._renderAll();
@@ -260,6 +313,8 @@
 			if (current) this._current = current;
 			var operation = this.getAttribute('operation');
 			if (operation) this._operation = operation;
+			var stringsJson = this.getAttribute('data-strings');
+			if (stringsJson) this._applyStringsAttr(stringsJson);
 		}
 
 		_setModelsJson(json) {
@@ -314,6 +369,55 @@
 			return this.getAttribute('data-testid') || 'model-picker';
 		}
 
+		_str(key, vars) {
+			var fromProp = this._strings && typeof this._strings[key] === 'string' ? this._strings[key] : null;
+			var fromAttr = this._stringsAttr && typeof this._stringsAttr[key] === 'string' ? this._stringsAttr[key] : null;
+			var raw = fromProp !== null ? fromProp : fromAttr;
+			if (raw === null) {
+				var supplied = (this._strings && Object.keys(this._strings).length > 0) ||
+					(this._stringsAttr && Object.keys(this._stringsAttr).length > 0);
+				if (supplied && !this._missingStringWarned[key]) {
+					this._missingStringWarned[key] = true;
+					warn('missing string "' + key + '"; using the English default');
+				}
+				raw = DEFAULT_STRINGS[key] || '';
+			}
+			return interpolateString(raw, vars || {});
+		}
+
+		_applyStringsAttr(json) {
+			this._stringsAttr = {};
+			if (!json) return;
+			try {
+				var parsed = JSON.parse(json);
+				if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+					this._stringsAttr = parsed;
+				} else {
+					warn('data-strings must be a JSON object; ignored');
+				}
+			} catch (e) {
+				warn('data-strings is not valid JSON; ignored');
+			}
+		}
+
+		_syncStrings() {
+			if (!this._built) return;
+			var label = this._str('searchLabel');
+			this._search.setAttribute('aria-label', label);
+			this._search.setAttribute('placeholder', label);
+			this._list.setAttribute('aria-label', this._str('listLabel'));
+		}
+
+		_statusWord(status) {
+			var keys = { ready: 'statusReady', missing: 'statusMissing', downloading: 'statusDownloading', error: 'statusError', unknown: 'statusUnknown' };
+			return this._str(keys[status] || 'statusUnknown');
+		}
+
+		_fitWord(fit) {
+			var keys = { yes: 'fitYes', tight: 'fitTight', no: 'fitNo', unknown: 'fitUnknown' };
+			return this._str(keys[fit] || 'fitUnknown');
+		}
+
 		_build() {
 			this._built = true;
 			this.classList.add('cm-model-picker');
@@ -327,7 +431,7 @@
 			this._toggle.setAttribute('aria-controls', panelId);
 			this._toggle.setAttribute('data-testid', this._rootTestId() + '.toggle');
 			var triggerSummary = el('span', 'cm-model-picker__trigger-summary');
-			this._triggerName = el('span', 'cm-model-picker__summary-name', 'No model selected');
+			this._triggerName = el('span', 'cm-model-picker__summary-name', this._str('noModelSelected'));
 			this._triggerStatus = el('span', 'cm-model-picker__status');
 			this._triggerFit = el('span', 'cm-model-picker__fit');
 			triggerSummary.appendChild(this._triggerName);
@@ -345,8 +449,8 @@
 			var searchWrap = el('div', 'cm-model-picker__search cm-field');
 			this._search = el('input', 'cm-model-picker__search-input');
 			this._search.type = 'search';
-			this._search.setAttribute('aria-label', 'Search models');
-			this._search.setAttribute('placeholder', 'Search models');
+			this._search.setAttribute('aria-label', this._str('searchLabel'));
+			this._search.setAttribute('placeholder', this._str('searchLabel'));
 			this._search.setAttribute('data-testid', this._rootTestId() + '.search');
 			searchWrap.appendChild(this._search);
 			head.appendChild(searchWrap);
@@ -357,7 +461,7 @@
 
 			this._summary = el('div', 'cm-model-picker__summary');
 			this._summary.setAttribute('data-testid', this._rootTestId() + '.summary');
-			this._summaryName = el('span', 'cm-model-picker__summary-name', 'No model selected');
+			this._summaryName = el('span', 'cm-model-picker__summary-name', this._str('noModelSelected'));
 			this._summaryStatus = el('span', 'cm-model-picker__status');
 			this._summaryFit = el('span', 'cm-model-picker__fit');
 			this._summary.appendChild(this._summaryName);
@@ -366,7 +470,7 @@
 
 			this._list = el('div', 'cm-model-picker__list');
 			this._list.setAttribute('role', 'listbox');
-			this._list.setAttribute('aria-label', 'Models');
+			this._list.setAttribute('aria-label', this._str('listLabel'));
 			this._list.setAttribute('aria-multiselectable', 'false');
 			this._list.setAttribute('data-testid', this._rootTestId() + '.list');
 
@@ -477,22 +581,22 @@
 
 		_renderSummary() {
 			var current = this._current ? this._find(this._current) : null;
-			var name = current ? current.name : 'No model selected';
+			var name = current ? current.name : this._str('noModelSelected');
 			this._summaryName.textContent = name;
 			this._summaryName.className = current ? 'cm-model-picker__summary-name' : 'cm-model-picker__summary-name cm-model-picker__summary-none';
 			this._summaryStatus.replaceChildren(
-				this._wordSpan('status', current ? STATUS_TONE[current.status] : '', current ? STATUS_TONE_WORD[current.status] : '', current ? STATUS_WORD[current.status] : 'none', current ? STATUS_GLYPH[current.status] : '')
+				this._wordSpan('status', current ? STATUS_TONE[current.status] : '', current ? STATUS_TONE_WORD[current.status] : '', current ? this._statusWord(current.status) : this._str('statusNone'), current ? STATUS_GLYPH[current.status] : '')
 			);
 			this._summaryFit.replaceChildren(
-				this._wordSpan('fit', current ? FIT_TONE[current.fit] : '', current ? FIT_TONE_WORD[current.fit] : '', current ? FIT_WORD[current.fit] : 'fit unknown', current ? FIT_GLYPH[current.fit] : '')
+				this._wordSpan('fit', current ? FIT_TONE[current.fit] : '', current ? FIT_TONE_WORD[current.fit] : '', current ? this._fitWord(current.fit) : this._str('fitUnknown'), current ? FIT_GLYPH[current.fit] : '')
 			);
 			this._triggerName.textContent = name;
 			this._triggerName.className = current ? 'cm-model-picker__summary-name' : 'cm-model-picker__summary-name cm-model-picker__summary-none';
 			this._triggerStatus.replaceChildren(
-				this._wordSpan('status', current ? STATUS_TONE[current.status] : '', current ? STATUS_TONE_WORD[current.status] : '', current ? STATUS_WORD[current.status] : 'none', current ? STATUS_GLYPH[current.status] : '')
+				this._wordSpan('status', current ? STATUS_TONE[current.status] : '', current ? STATUS_TONE_WORD[current.status] : '', current ? this._statusWord(current.status) : this._str('statusNone'), current ? STATUS_GLYPH[current.status] : '')
 			);
 			this._triggerFit.replaceChildren(
-				this._wordSpan('fit', current ? FIT_TONE[current.fit] : '', current ? FIT_TONE_WORD[current.fit] : '', current ? FIT_WORD[current.fit] : 'fit unknown', current ? FIT_GLYPH[current.fit] : '')
+				this._wordSpan('fit', current ? FIT_TONE[current.fit] : '', current ? FIT_TONE_WORD[current.fit] : '', current ? this._fitWord(current.fit) : this._str('fitUnknown'), current ? FIT_GLYPH[current.fit] : '')
 			);
 		}
 
@@ -512,10 +616,10 @@
 			if (!this._available) return '';
 			var parts = [];
 			if (model.vram_mb !== undefined && this._available.vram_mb !== undefined) {
-				parts.push(formatMemory(model.vram_mb) + ' VRAM needed, ' + formatMemory(this._available.vram_mb) + ' available');
+				parts.push(this._str('vramNeededAvailable', { needed: formatMemory(model.vram_mb), available: formatMemory(this._available.vram_mb) }));
 			}
 			if (model.ram_mb !== undefined && this._available.ram_mb !== undefined) {
-				parts.push(formatMemory(model.ram_mb) + ' RAM needed, ' + formatMemory(this._available.ram_mb) + ' available');
+				parts.push(this._str('ramNeededAvailable', { needed: formatMemory(model.ram_mb), available: formatMemory(this._available.ram_mb) }));
 			}
 			return parts.join('; ');
 		}
@@ -523,9 +627,9 @@
 		_metaParts(model) {
 			var parts = [];
 			var size = formatBytes(model.size_bytes);
-			if (size) parts.push(size + ' on disk');
-			if (model.vram_mb !== undefined) parts.push(formatMemory(model.vram_mb) + ' VRAM');
-			if (model.ram_mb !== undefined) parts.push(formatMemory(model.ram_mb) + ' RAM');
+			if (size) parts.push(this._str('sizeOnDisk', { value: size }));
+			if (model.vram_mb !== undefined) parts.push(this._str('vramMeta', { value: formatMemory(model.vram_mb) }));
+			if (model.ram_mb !== undefined) parts.push(this._str('ramMeta', { value: formatMemory(model.ram_mb) }));
 			if (model.speed_note) parts.push(model.speed_note);
 			if (model.quality_note) parts.push(model.quality_note);
 			return parts;
@@ -534,17 +638,23 @@
 		_renderList() {
 			if (!this._built) return;
 			var focusedId = null;
+			var restoreFocus = false;
+			var activeId = this._activeId;
+			var wasRowFocused = false;
 			var active = document.activeElement;
 			if (active && this._list.contains(active) && active.getAttribute && active.getAttribute('data-id')) {
 				focusedId = active.getAttribute('data-id');
+				wasRowFocused = true;
+				restoreFocus = true;
 			}
+			if (!focusedId && activeId) focusedId = activeId;
 			while (this._list.firstChild) this._list.removeChild(this._list.firstChild);
 
 			if (this._error) {
 				this.setAttribute('data-state', 'error');
 				this._list.hidden = true;
-				this._stateTitle.textContent = 'Models unavailable';
-				this._stateBody.textContent = 'The host supplied model data that could not be read.';
+				this._stateTitle.textContent = this._str('errorTitle');
+				this._stateBody.textContent = this._str('errorBody');
 				this._stateBox.hidden = false;
 				return;
 			}
@@ -554,13 +664,13 @@
 				this.setAttribute('data-state', 'empty');
 				this._list.hidden = true;
 				if (this._query.trim()) {
-					this._stateTitle.textContent = 'No matches';
-					this._stateBody.textContent = 'No model matches "' + this._query.trim() + '".';
+					this._stateTitle.textContent = this._str('noMatchesTitle');
+					this._stateBody.textContent = this._str('noMatchesBody', { query: this._query.trim() });
 				} else {
-					this._stateTitle.textContent = 'No models';
+					this._stateTitle.textContent = this._str('noModelsTitle');
 					this._stateBody.textContent = this._operation
-						? 'No model serves the "' + this._operation + '" operation.'
-						: 'The host has not supplied any models.';
+						? this._str('noModelsForOperation', { operation: this._operation })
+						: this._str('noModelsBody');
 				}
 				this._stateBox.hidden = false;
 				this._stateBox.classList.add('cm-model-picker__empty');
@@ -606,6 +716,11 @@
 					if (rows[i].getAttribute('data-id') === focusedId) activeRow = rows[i];
 				}
 			}
+			if (!activeRow && activeId) {
+				for (var k = 0; k < rows.length; k++) {
+					if (rows[k].getAttribute('data-id') === activeId) activeRow = rows[k];
+				}
+			}
 			if (!activeRow) {
 				for (var j = 0; j < rows.length; j++) {
 					if (rows[j].getAttribute('aria-selected') === 'true') activeRow = rows[j];
@@ -616,6 +731,9 @@
 				row.setAttribute('tabindex', row === activeRow ? '0' : '-1');
 			});
 			this._activeId = activeRow ? activeRow.getAttribute('data-id') : null;
+			if (restoreFocus && activeRow && typeof activeRow.focus === 'function') {
+				activeRow.focus();
+			}
 		}
 
 		_renderRow(model) {
@@ -629,7 +747,7 @@
 			var isCurrent = this._current === model.id;
 			row.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
 			if (model.status === 'downloading') row.setAttribute('aria-busy', 'true');
-			row.setAttribute('aria-label', model.name + ', ' + STATUS_WORD[model.status] + ', ' + FIT_WORD[model.fit]);
+			row.setAttribute('aria-label', this._str('rowLabel', { name: model.name, status: this._statusWord(model.status), fit: this._fitWord(model.fit) }));
 
 			var main = el('span', 'cm-model-picker__main');
 
@@ -645,11 +763,11 @@
 			main.appendChild(nameRow);
 
 			var meta = el('span', 'cm-model-picker__meta');
-			var statusSpan = this._wordSpan('status', STATUS_TONE[model.status], STATUS_TONE_WORD[model.status], STATUS_WORD[model.status], STATUS_GLYPH[model.status]);
+			var statusSpan = this._wordSpan('status', STATUS_TONE[model.status], STATUS_TONE_WORD[model.status], this._statusWord(model.status), STATUS_GLYPH[model.status]);
 			statusSpan.setAttribute('data-testid', root + '.row.status');
 			meta.appendChild(statusSpan);
 
-			var fitSpan = this._wordSpan('fit', FIT_TONE[model.fit], FIT_TONE_WORD[model.fit], FIT_WORD[model.fit], FIT_GLYPH[model.fit]);
+			var fitSpan = this._wordSpan('fit', FIT_TONE[model.fit], FIT_TONE_WORD[model.fit], this._fitWord(model.fit), FIT_GLYPH[model.fit]);
 			fitSpan.setAttribute('data-testid', root + '.row.fit');
 			meta.appendChild(fitSpan);
 
@@ -660,7 +778,7 @@
 
 			var reason = this._fitReason(model);
 			if (model.fit === 'no') {
-				main.appendChild(el('span', 'cm-model-picker__reason', reason || 'Does not fit on this machine. It can still be selected.'));
+				main.appendChild(el('span', 'cm-model-picker__reason', reason || this._str('doesNotFitReason')));
 			} else if (model.fit === 'tight' && reason) {
 				main.appendChild(el('span', 'cm-model-picker__fit-reason', reason));
 			} else if (model.reason && model.fit === 'yes') {
@@ -671,13 +789,13 @@
 				var pct = model.progress === undefined ? null : Math.round(model.progress * 100);
 				var progress = el('div', 'cm-model-picker__progress');
 				progress.setAttribute('role', 'progressbar');
-				progress.setAttribute('aria-label', 'Downloading ' + model.name);
+				progress.setAttribute('aria-label', this._str('progressLabel', { name: model.name }));
 				progress.setAttribute('aria-valuemin', '0');
 				progress.setAttribute('aria-valuemax', '100');
 				progress.setAttribute('data-testid', root + '.row.progress');
 				if (pct === null) {
 					progress.setAttribute('data-value', 'indeterminate');
-					progress.setAttribute('aria-valuetext', 'unknown');
+					progress.setAttribute('aria-valuetext', this._str('progressUnknown'));
 				} else {
 					progress.setAttribute('data-value', String(pct));
 					progress.setAttribute('aria-valuenow', String(pct));
@@ -688,51 +806,51 @@
 				progress.appendChild(fill);
 				main.appendChild(progress);
 				if (pct !== null) {
-					main.appendChild(el('span', 'cm-model-picker__progress-text', pct + '% downloaded'));
+					main.appendChild(el('span', 'cm-model-picker__progress-text', this._str('progressDownloaded', { percent: pct })));
 				}
 			}
 
 			if (model.status === 'error') {
-				main.appendChild(el('span', 'cm-model-picker__error', model.reason || 'Download failed.'));
+				main.appendChild(el('span', 'cm-model-picker__error', model.reason || this._str('downloadFailed')));
 			}
 
 			var actions = el('span', 'cm-model-picker__actions');
 			var mainBtn = null;
 			if (model.status === 'ready') {
-				mainBtn = el('button', 'cm-model-picker__action cm-model-picker__action--primary', isCurrent ? 'Selected' : 'Select');
+				mainBtn = el('button', 'cm-model-picker__action cm-model-picker__action--primary', isCurrent ? this._str('selectedLabel') : this._str('selectLabel'));
 				mainBtn.type = 'button';
 				mainBtn.setAttribute('data-action', 'main');
 				mainBtn.setAttribute('data-testid', root + '.row.select');
 				mainBtn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
-				mainBtn.setAttribute('aria-label', 'Select ' + model.name);
+				mainBtn.setAttribute('aria-label', this._str('selectLabelFor', { name: model.name }));
 				if (isCurrent) mainBtn.disabled = true;
 			} else if (model.status === 'missing') {
-				mainBtn = el('button', 'cm-model-picker__action cm-model-picker__action--primary', 'Download');
+				mainBtn = el('button', 'cm-model-picker__action cm-model-picker__action--primary', this._str('downloadLabel'));
 				mainBtn.type = 'button';
 				mainBtn.setAttribute('data-action', 'main');
 				mainBtn.setAttribute('data-testid', root + '.row.download');
-				mainBtn.setAttribute('aria-label', 'Download ' + model.name);
+				mainBtn.setAttribute('aria-label', this._str('downloadLabelFor', { name: model.name }));
 			} else if (model.status === 'error') {
-				mainBtn = el('button', 'cm-model-picker__action cm-model-picker__action--primary', 'Retry');
+				mainBtn = el('button', 'cm-model-picker__action cm-model-picker__action--primary', this._str('retryLabel'));
 				mainBtn.type = 'button';
 				mainBtn.setAttribute('data-action', 'main');
 				mainBtn.setAttribute('data-testid', root + '.row.retry');
-				mainBtn.setAttribute('aria-label', 'Retry download of ' + model.name);
+				mainBtn.setAttribute('aria-label', this._str('retryLabelFor', { name: model.name }));
 			} else if (model.status === 'downloading') {
-				mainBtn = el('button', 'cm-model-picker__action', 'Downloading');
+				mainBtn = el('button', 'cm-model-picker__action', this._str('downloadingLabel'));
 				mainBtn.type = 'button';
 				mainBtn.setAttribute('data-action', 'main');
 				mainBtn.setAttribute('data-testid', root + '.row.downloading');
-				mainBtn.setAttribute('aria-label', 'Downloading ' + model.name);
+				mainBtn.setAttribute('aria-label', this._str('downloadingLabelFor', { name: model.name }));
 				mainBtn.disabled = true;
 			}
 			if (mainBtn) actions.appendChild(mainBtn);
 
-			var detailsBtn = el('button', 'cm-model-picker__action', 'Details');
+			var detailsBtn = el('button', 'cm-model-picker__action', this._str('detailsLabel'));
 			detailsBtn.type = 'button';
 			detailsBtn.setAttribute('data-action', 'details');
 			detailsBtn.setAttribute('data-testid', root + '.row.details');
-			detailsBtn.setAttribute('aria-label', 'Details for ' + model.name);
+			detailsBtn.setAttribute('aria-label', this._str('detailsLabelFor', { name: model.name }));
 			actions.appendChild(detailsBtn);
 
 			row.appendChild(main);
@@ -948,6 +1066,21 @@
 		enumerable: true
 	});
 
+	Object.defineProperty(ModelPickerElement.prototype, 'strings', {
+		get: function () { return Object.assign({}, this._strings); },
+		set: function (value) {
+			if (!value || typeof value !== 'object' || Array.isArray(value)) {
+				warn('strings must be an object; ignored');
+				return;
+			}
+			this._strings = Object.assign({}, value);
+			this._syncStrings();
+			this._renderAll();
+		},
+		configurable: true,
+		enumerable: true
+	});
+
 	if (!customElements.get(NAME)) customElements.define(NAME, ModelPickerElement);
 
 	function resolveElement(target) {
@@ -983,6 +1116,7 @@
 				if (p.current) node.setAttribute('current', String(p.current));
 				if ('models' in p) node.models = p.models;
 				if ('available' in p) node.available = p.available;
+				if ('strings' in p) node.strings = p.strings;
 				if (p.parent) {
 					var parent = resolveElement(p.parent);
 					if (parent && parent.appendChild) parent.appendChild(node);
