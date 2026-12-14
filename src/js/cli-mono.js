@@ -34,38 +34,44 @@
 	var STYLE_GUARD = [
 		"(function () {",
 		"\ttry {",
-		"\t\tvar d = document.documentElement;",
-		"\t\tvar g = function (a) {",
+		"\t\tconst d = document.documentElement;",
+		"\t\tconst g = function (a) {",
 		"\t\t\ttry {",
 		"\t\t\t\treturn d.getAttribute(a);",
 		"\t\t\t} catch (e) {",
 		"\t\t\t\treturn null;",
 		"\t\t\t}",
 		"\t\t};",
-		"\t\tvar raw = g('data-cm-styles');",
+		"\t\tconst raw = g('data-cm-styles');",
 		"\t\tif (!raw) return;",
-		"\t\tvar list = raw.split(',');",
-		"\t\tvar has = function (v) {",
-		"\t\t\tfor (var i = 0; i < list.length; i++) {",
-		"\t\t\t\tif (list[i].trim() === v) return true;",
+		"\t\tconst list = raw.split(',');",
+		"\t\tconst has = function (v) {",
+		"\t\t\tfor (const item of list) {",
+		"\t\t\t\tif (item.trim() === v) return true;",
 		"\t\t\t}",
 		"\t\t\treturn false;",
 		"\t\t};",
-		"\t\tvar pick = function (v) {",
+		"\t\tconst pick = function (v) {",
 		"\t\t\treturn v && has(v) ? v : null;",
 		"\t\t};",
-		"\t\tvar q = null;",
+		"\t\tlet q = null;",
 		"\t\ttry {",
 		"\t\t\tq = new URLSearchParams(location.search).get('cm-style');",
-		"\t\t} catch (e) {}",
-		"\t\tvar s = null;",
+		"\t\t} catch (e) {",
+		"\t\t\t/* No URL to read: not fatal, the stored choice still applies. */",
+		"\t\t}",
+		"\t\tlet s = null;",
 		"\t\ttry {",
 		"\t\t\ts = localStorage.getItem(g('data-cm-style-key') || 'cm-style');",
-		"\t\t} catch (e) {}",
-		"\t\tvar one = pick(q) || pick(s) || pick(g('data-cm-style'));",
+		"\t\t} catch (e) {",
+		"\t\t\t/* Storage unavailable (locked-down context): fall through. */",
+		"\t\t}",
+		"\t\tconst one = pick(q) || pick(s) || pick(g('data-cm-style'));",
 		"\t\tif (one) d.setAttribute('data-cm-style', one);",
-		"\t} catch (e) {}",
-		"})();",
+		"\t} catch (e) {",
+		"\t\t/* A guard that throws stops the page painting: swallow. */",
+		"\t}",
+		"})();"
 	].join('\n');
 
 	function styleGuardBody() {
@@ -368,12 +374,12 @@
 	   before its <html> is parsed. */
 	function themeInitScript(storageKey) {
 		return (
-			'(function(){try{var d=document.documentElement;' +
-			'var g=function(a){try{return d.getAttribute(a);}catch(e){return null;}};' +
-			'var k=(g("data-cm-theme-key")||' +
+			'(function(){try{const d=document.documentElement;' +
+			'const g=function(a){try{return d.getAttribute(a);}catch(e){return null;}};' +
+			'const k=(g("data-cm-theme-key")||' +
 			JSON.stringify(storageKey || 'cm-theme') +
 			').split(",").concat((g("data-cm-theme-legacy")||"").split(","));' +
-			'for(var i=0;i<k.length;i++){var s=localStorage.getItem(k[i].trim());' +
+			'for(const key of k){const s=localStorage.getItem(key.trim());' +
 			'if(s==="light"||s==="dark"){if(s==="light")' +
 			'{d.setAttribute("data-theme","light");}' +
 			'return;}}}catch(e){}})();'
