@@ -1,0 +1,264 @@
+---
+/**
+ * /studio/prompt-composer — showcase for the studio-kit
+ * <cm-prompt-composer> component.
+ *
+ * Shell: copied from src/pages/testing.astro (CONVENTIONS §10: no
+ * studio page layout exists on this branch yet). FOUC guards first,
+ * then tokens -> style tokens/font -> base -> components -> iris
+ * deltas -> this component's stylesheet last, so its forced-colors
+ * block keeps the last word. (Kept last: iris.css carries no colour
+ * properties, so it cannot undo the component's forced-colors block.)
+ *
+ * Example data is invented and generic: a lighthouse keeper, described
+ * for a picture-generation app. No host app is named.
+ */
+import '../../styles/tokens.css';
+import '../../styles/styles/iris.tokens.css';
+import '../../styles/styles/iris.font.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
+import '../../styles/styles/iris.css';
+import '../../styles/studio/prompt-composer.css';
+import themeGuard from '../../js/cli-mono-theme-guard.js?raw';
+import styleGuard from '../../js/cli-mono-style-guard.js?raw';
+import PageHead from '../../astro/PageHead.astro';
+import Header from '../../astro/Header.astro';
+import Footer from '../../astro/Footer.astro';
+import StatusStrip from '../../astro/StatusStrip.astro';
+import SectionHead from '../../astro/SectionHead.astro';
+import PromptComposer from '../../astro/studio/PromptComposer.astro';
+import { SITE } from '../../astro/config';
+
+const TAGS = [
+	{ id: 'lighthouse', label: 'lighthouse', kind: 'subject' },
+	{ id: 'storm', label: 'storm', kind: 'weather' },
+	{ id: 'golden-hour', label: 'golden hour', kind: 'light' },
+	{ id: 'keeper', label: 'keeper', kind: 'subject' },
+];
+const HISTORY = [
+	'a lighthouse keeper at dawn, wide shot',
+	'storm over a rocky coast, long lens',
+	'the keeper polishing the lamp room lens',
+];
+
+const pageTitle = 'prompt-composer — studio kit in oem/ui';
+const pageDescription =
+	'The studio-kit prompt composer: an auto-growing prompt field with tag insertion, history recall, a character counter and submit/cancel.';
+---
+<!doctype html>
+<html lang="en" data-theme="dark" data-cm-styles="void,iris">
+	<head>
+		<script is:inline set:html={themeGuard}></script>
+		<script is:inline set:html={styleGuard}></script>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
+		<link rel="icon" type="image/png" sizes="32x32" href={SITE.faviconPng} />
+		<link rel="shortcut icon" href={SITE.faviconIco} />
+		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? SITE.url)} />
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDescription} />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={Astro.url} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={pageDescription} />
+		<meta property="og:image" content={new URL(SITE.ogImage, SITE.url)} />
+		<meta name="twitter:card" content="summary" />
+	</head>
+	<body>
+		<Header
+			brand={SITE.title}
+			homeHref="/"
+			links={[
+				{ href: '/', label: 'showcase' },
+				{ href: '/studio/prompt-composer/', label: 'prompt-composer', active: true },
+			]}
+			extraLinks={[{ href: SITE.github, label: 'github' }]}
+			styles={['void', 'iris']}
+			trail
+		/>
+
+		<main class="cm-shell cm-stack cm-stack--section">
+			<PageHead
+				kicker="studio kit"
+				title="prompt-composer"
+				sub="the text entry used to describe what to generate: a growing prompt field, an optional negative field, tag insertion, history recall and a character counter. invented example data only."
+			/>
+			<StatusStrip label="status" status="ok">
+				this page is a review surface. type in the field, press @, or use the
+				visible buttons — every action works by keyboard and by click.
+			</StatusStrip>
+
+			<section id="default" class="cm-section cm-section--pad">
+				<SectionHead title="Default">
+					The field grows with its content up to the vertical resize limit.
+					Typing <code>@</code> opens the tag list; the <strong>Insert tag</strong>
+					button opens the same list, and <strong>History</strong> opens past
+					prompts. Submit by the button or Ctrl+Enter / Cmd+Enter.
+				</SectionHead>
+
+				<form data-testid="prompt-composer-form" onsubmit="return false">
+				<PromptComposer
+					testid="prompt-composer-default"
+					name="prompt"
+					maxlen={140}
+					tags={TAGS}
+					history={HISTORY}
+					value="a lighthouse keeper at dawn"
+				>
+					<span slot="toolbar"><code>.cm-chip</code> toolbar slot</span>
+					<span slot="footer">host meter: 3 slots free</span>
+				</PromptComposer>
+				</form>
+			</section>
+
+			<section id="states" class="cm-section cm-section--pad">
+				<SectionHead title="States">
+					Busy replaces Submit with Cancel and makes the fields read-only.
+					Over the character limit is the error state, shown with a word and
+					a ✕ glyph through --tone — never colour alone. Disabled dims the
+					whole composer and disables every control.
+				</SectionHead>
+
+				<PromptComposer
+					testid="prompt-composer-busy"
+					name="prompt-busy"
+					maxlen={140}
+					state="busy"
+					tags={TAGS}
+					history={HISTORY}
+					value="storm over a rocky coast"
+				/>
+				<PromptComposer
+					testid="prompt-composer-error"
+					name="prompt-error"
+					maxlen={140}
+					state="error"
+					tags={TAGS}
+					history={HISTORY}
+					value="a lighthouse keeper at dawn, in a storm, golden hour"
+				/>
+				<PromptComposer
+					testid="prompt-composer-disabled"
+					name="prompt-disabled"
+					maxlen={140}
+					disabled
+					tags={TAGS}
+					history={HISTORY}
+					value="the keeper polishing the lens"
+				/>
+				<PromptComposer
+					testid="prompt-composer-negative"
+					name="prompt-negative"
+					maxlen={140}
+					negativeField
+					negative="blurry, watermark, text"
+					tags={TAGS}
+					history={HISTORY}
+					value="a lighthouse keeper at dawn"
+				/>
+				<p>Use the buttons below to drive the first composer through its states.</p>
+				<div class="cm-prompt-composer__actions">
+					<button type="button" class="cm-btn" data-drive="busy">Set busy</button>
+					<button type="button" class="cm-btn" data-drive="idle">Set idle</button>
+					<button type="button" class="cm-btn" data-drive="error">Set error</button>
+					<button type="button" class="cm-btn" data-drive="disabled">Set disabled</button>
+					<button type="button" class="cm-btn" data-drive="reset">Reset form</button>
+				</div>
+			</section>
+
+			<section id="keyboard" class="cm-section cm-section--pad">
+				<SectionHead title="Keyboard map">
+					Every action has a keyboard path and a visible click path.
+				</SectionHead>
+				<table class="cm-table">
+					<thead><tr><th>Key</th><th>Action</th></tr></thead>
+					<tbody>
+						<tr><td><kbd>Ctrl+Enter</kbd> / <kbd>Cmd+Enter</kbd></td><td>Submit</td></tr>
+						<tr><td><kbd>@</kbd> then type</td><td>Open the tag list, filtered</td></tr>
+						<tr><td><kbd>↑</kbd> / <kbd>↓</kbd> in a list</td><td>Move the active option</td></tr>
+						<tr><td><kbd>Enter</kbd> in a list</td><td>Insert the tag / pick the history entry</td></tr>
+						<tr><td><kbd>Esc</kbd></td><td>Close the open list</td></tr>
+						<tr><td><kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd></td><td>Step through history</td></tr>
+					</tbody>
+				</table>
+			</section>
+
+			<section id="events" class="cm-section cm-section--pad">
+				<SectionHead title="Events log">
+					Every <code>cm:prompt-composer-*</code> event (plus native
+					<code>input</code>/<code>change</code>) from every composer on this
+					page, printed by the page itself — this output is the evidence the
+					browser harness reads.
+				</SectionHead>
+				<output data-testid="prompt-composer.events" aria-live="polite"></output>
+			</section>
+
+			<section id="forced" class="cm-section cm-section--pad">
+				<SectionHead title="Forced colors notes">
+					Under Windows High Contrast the backgrounds repaint and shadows
+					drop, so state is carried by system-colour outlines plus the word
+					and glyph that already name it: the ✕ and “Too long” error, the
+					active listbox option’s Highlight outline, and the aria-invalid
+					field’s outline. The component stylesheet ends with its own
+					<code>@media (forced-colors: active)</code> block, which keeps the
+					last word over the shared block.
+				</SectionHead>
+				<p>
+					Emulate it: DevTools → Rendering → Emulate CSS forced-colors, or
+					the browser harness’s <code>forced_colors=active</code> context.
+				</p>
+			</section>
+		</main>
+
+		<Footer />
+		<script src="../../js/cli-mono.js"></script>
+		<script src="../../js/studio/prompt-composer.js"></script>
+		<script is:inline>
+			(function () {
+				var log = document.querySelector('[data-testid="prompt-composer.events"]');
+				function line(ev) {
+					if (!log) return;
+					var d = ev.detail || {};
+					var bits = [ev.type];
+					if (d.value != null) bits.push('value=' + JSON.stringify(d.value));
+					if (d.negative != null) bits.push('negative=' + JSON.stringify(d.negative));
+					if (d.tags) bits.push('tags=' + JSON.stringify(d.tags));
+					if (d.id != null) bits.push('id=' + JSON.stringify(d.id));
+					if (d.index != null) bits.push('index=' + d.index);
+					var root = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-testid');
+					if (root) bits.push('root=' + root);
+					log.textContent += bits.join(' ') + '\n';
+				}
+				document.addEventListener('cm:prompt-composer-submit', line);
+				document.addEventListener('cm:prompt-composer-cancel', line);
+				document.addEventListener('cm:prompt-composer-tag-insert', line);
+				document.addEventListener('cm:prompt-composer-history-pick', line);
+				document.addEventListener('input', function (ev) {
+					var t = ev.target;
+					if (t && t.closest && t.closest('cm-prompt-composer')) line({ type: 'input', target: t.closest('cm-prompt-composer'), detail: {} });
+				});
+				document.addEventListener('change', function (ev) {
+					var t = ev.target;
+					if (t && t.closest && t.closest('cm-prompt-composer')) line({ type: 'change', target: t.closest('cm-prompt-composer'), detail: ev.detail || {} });
+				});
+				Array.prototype.forEach.call(document.querySelectorAll('[data-drive]'), function (b) {
+					b.addEventListener('click', function () {
+						var el = document.querySelector('[data-testid="prompt-composer-default"]');
+						if (!el) return;
+						var what = b.getAttribute('data-drive');
+						if (what === 'reset') {
+							var f = el.closest('form');
+							if (f) f.reset();
+							else { el.value = ''; }
+						} else {
+							el.state = what;
+						}
+					});
+				});
+			})();
+		</script>
+	</body>
+</html>
+

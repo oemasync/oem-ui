@@ -1,0 +1,76 @@
+---
+/**
+ * oem-ui studio kit <PromptComposer> — Astro wrapper for
+ * <cm-prompt-composer> (src/js/studio/prompt-composer.js).
+ *
+ * The wrapper emits the element and its configuration; all behaviour
+ * binds in the runtime. `toolbar` and `footer` are SLOTS: a host app
+ * puts its own controls before the field and its meters in the footer,
+ * and the component never invents them.
+ *
+ * Props map to properties/attributes the runtime reads at bind time:
+ *  - tags/history: arrays of {id,label,kind} / strings. Emitted as JSON
+ *    data-* attributes so server-rendered markup is complete before JS.
+ *  - state: idle | busy | error | disabled -> data-state.
+ *  - value/negative: initial text (the `negative` prop is the VALUE;
+ *    the boolean `negativeField` prop shows the second field).
+ */
+interface Tag { id: string; label: string; kind?: string }
+interface Props {
+	/** Root test id. Defaults to "prompt-composer". */
+	testid?: string;
+	/** Form field name. The value participates in a form. */
+	name?: string;
+	/** Initial prompt text. */
+	value?: string;
+	/** Initial negative-prompt text. */
+	negative?: string;
+	/** Show the collapsible second field. */
+	negativeField?: boolean;
+	/** Character limit. Over it is the error state. */
+	maxlen?: number;
+	/** Typing this character opens the tag listbox. Default "@". */
+	trigger?: string;
+	/** Tags the host offers for insertion: {id, label, kind}. */
+	tags?: Tag[];
+	/** Previous prompts, oldest first. */
+	history?: string[];
+	/** data-state: idle | busy | error | disabled. */
+	state?: 'idle' | 'busy' | 'error' | 'disabled';
+	/** Disable the whole composer. */
+	disabled?: boolean;
+}
+const {
+	testid = 'prompt-composer',
+	name,
+	value = '',
+	negative = '',
+	negativeField = false,
+	maxlen,
+	trigger,
+	tags = [],
+	history = [],
+	state = 'idle',
+	disabled = false,
+} = Astro.props as Props;
+const attrs: Record<string, string | boolean> = {
+	'data-testid': testid,
+	'data-state': state,
+	'data-tags': JSON.stringify(tags),
+	'data-history': JSON.stringify(history),
+	'data-cm-prompt-composer': '',
+};
+if (name) attrs.name = name;
+if (maxlen != null) attrs.maxlen = String(maxlen);
+if (trigger) attrs.trigger = trigger;
+attrs.value = value;
+attrs['negative-value'] = negative;
+if (negativeField) attrs.negative = true;
+if (disabled) attrs.disabled = true;
+---
+
+<cm-prompt-composer {...attrs}>
+	<slot name="toolbar" />
+	<slot name="footer" />
+	<slot />
+</cm-prompt-composer>

@@ -1,0 +1,222 @@
+/* ============================================================
+   cli-mono studio kit — prompt-composer
+   The multi-line text entry used to describe what to generate:
+   an auto-growing field, an optional negative-prompt field, tag
+   insertion, history recall, a character counter and a submit
+   control. Light DOM on <cm-prompt-composer>; behaviour lives in
+   src/js/studio/prompt-composer.js.
+
+   Values are tokens only (CONVENTIONS §4): spacing from --space-*,
+   the tap floor from --tap, radii from --radius-*, ink from --ink-*.
+   State hue goes through --tone on the error word and glyph, set
+   below on top of .cm-field__error — which already carries its ✕ —
+   so over-limit reads as a word plus a mark, never colour alone.
+   The forced-colors block at the end keeps the last word, because
+   this file loads after components.css (CONVENTIONS §6).
+   ============================================================ */
+
+/* The existing error tone setter, re-declared for this kit file: the
+   shared status-colour block in components.css names .cm-field__error,
+   but a consumer that installs the studio kit without that block must
+   still get the hue. `:where()` keeps the weight at zero. */
+:where(.cm-prompt-composer__error) {
+	--tone: var(--chroma-err);
+	--tone-soft: var(--chroma-err-soft);
+	--tone-line: var(--chroma-err-line);
+}
+
+.cm-prompt-composer {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+.cm-prompt-composer[disabled] {
+	color: var(--ink-faint);
+}
+.cm-prompt-composer__toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+.cm-prompt-composer__toolbar[hidden],
+.cm-prompt-composer__negative[hidden],
+.cm-prompt-composer__error[hidden],
+.cm-prompt-composer__popup[hidden],
+.cm-prompt-composer__submit[hidden],
+.cm-prompt-composer__cancel[hidden] {
+	display: none;
+}
+.cm-prompt-composer__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	min-block-size: var(--tap);
+}
+.cm-prompt-composer__footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
+}
+.cm-prompt-composer__footer-side {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-2) var(--space-4);
+}
+
+.cm-prompt-composer .cm-field {
+	margin-block-end: 0;
+}
+.cm-prompt-composer__field {
+	font-family: var(--field-font);
+}
+.cm-prompt-composer__fieldwrap {
+	position: relative;
+}
+.cm-prompt-composer__field {
+	inline-size: 100%;
+	min-block-size: calc(var(--tap) * 2);
+	resize: vertical;
+}
+
+/* The counter is a word and a glyph first: over the limit it gains the
+   ✕ and "Too long" from .cm-field__error, so hue is the third channel. */
+.cm-prompt-composer__count {
+	font-family: var(--font-ui);
+	font-size: max(var(--min-font), var(--text-xs));
+	color: var(--ink-faint);
+	white-space: nowrap;
+}
+.cm-prompt-composer__error {
+	font-size: max(var(--min-font), var(--text-xs));
+	color: var(--tone, var(--ink));
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-1);
+}
+.cm-prompt-composer__error[hidden] { display: none; }
+.cm-prompt-composer__error { display: none; }
+.cm-prompt-composer__error:not([hidden]) { display: flex; }
+
+.cm-prompt-composer__negative-toggle {
+	min-block-size: var(--tap);
+}
+.cm-prompt-composer__negative {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+.cm-prompt-composer__negative[hidden] { display: none; }
+
+/* Tag and history popups: a plain listbox panel under the field.
+   Positioned by the field wrap, so it tracks the field in RTL too. */
+.cm-prompt-composer__popup {
+	position: absolute;
+	inset-block-start: 100%;
+	inset-inline-start: 0;
+	z-index: var(--z-popover);
+	min-inline-size: calc(var(--tap) * 6);
+	max-inline-size: 100%;
+	max-block-size: calc(var(--tap) * 6);
+	overflow-y: auto;
+	margin: 0;
+	padding: var(--space-1);
+	list-style: none;
+	background-color: var(--surface-raised);
+	border: var(--hairline) solid var(--control-border);
+	border-radius: var(--radius-sm);
+	box-shadow: var(--shadow-1);
+}
+.cm-prompt-composer__option {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-2);
+	inline-size: 100%;
+	min-block-size: var(--tap);
+	margin: 0;
+	padding: var(--space-1) var(--space-2);
+	border: var(--hairline) solid transparent;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--ink);
+	font-family: var(--font-ui);
+	font-size: max(var(--min-font), var(--text-sm));
+	text-align: start;
+	cursor: pointer;
+}
+.cm-prompt-composer__option[data-active='true'] {
+	background-color: var(--selected-bg);
+	color: var(--selected-fg);
+	border-color: var(--control-border);
+}
+.cm-prompt-composer__option-kind {
+	font-size: max(var(--min-font), var(--text-micro));
+	text-transform: var(--label-case);
+	letter-spacing: calc(0.12em * var(--label-track));
+	color: var(--ink-faint);
+}
+.cm-prompt-composer__option[data-active='true'] .cm-prompt-composer__option-kind {
+	color: var(--selected-fg);
+}
+.cm-prompt-composer__popup-empty {
+	padding: var(--space-2);
+	color: var(--ink-faint);
+	font-size: max(var(--min-font), var(--text-xs));
+}
+
+/* Density is token re-valuation only (CONVENTIONS §5): the space and
+   tap tokens already change under a density scope, so nothing here
+   declares a second mechanism. */
+@media (prefers-reduced-motion: reduce) {
+	.cm-prompt-composer *,
+	.cm-prompt-composer *::before,
+	.cm-prompt-composer *::after {
+		animation-duration: 0s;
+		animation-iteration-count: 1;
+		transition-duration: 0s;
+		scroll-behavior: auto;
+	}
+}
+
+/* Forced colors keeps the last word: backgrounds repaint and shadows
+   drop, so each state below is carried by a system-colour outline or
+   border plus the glyph/word that already names it. */
+@media (forced-colors: active) {
+	.cm-prompt-composer__field {
+		border-color: CanvasText;
+	}
+	.cm-prompt-composer__field[aria-invalid='true'] {
+		outline: var(--hairline) solid Highlight;
+		outline-offset: calc(var(--focus-offset) * -1);
+	}
+	.cm-prompt-composer__error {
+		color: CanvasText;
+		border-inline-start: var(--hairline) solid Highlight;
+		padding-inline-start: var(--space-2);
+	}
+	.cm-prompt-composer__option {
+		border-color: transparent;
+		color: CanvasText;
+	}
+	.cm-prompt-composer__option[data-active='true'] {
+		outline: var(--hairline) solid Highlight;
+		outline-offset: calc(var(--focus-offset) * -1);
+		background-color: Highlight;
+		color: HighlightText;
+	}
+	.cm-prompt-composer__popup {
+		border-color: CanvasText;
+		background-color: Canvas;
+		box-shadow: none;
+	}
+	.cm-prompt-composer[disabled] {
+		color: CanvasText;
+	}
+	.cm-prompt-composer__count {
+		color: CanvasText;
+	}
+}
