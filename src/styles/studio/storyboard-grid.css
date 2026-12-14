@@ -62,13 +62,11 @@
 	color: var(--ink-dim);
 }
 /* the grid is the panel pattern's grid: one row of panels. The track
-   floor derives from the tap target (three of them), because the
-   --space scale has no panel step and CONVENTIONS section 4 forbids
-   a literal fallback that would hide the missing token: the floor
-   is requested as a token (`--storyboard-panel-min` in the doc) and
-   this derivative is replaced, not overloaded, when the controller
-   declares it. At phone widths the floor alone puts two columns on
-   the board, so there is no narrow-media literal to keep in step. */
+   floor derives from the tap target (three of them): the --space
+   scale has no panel step, and section 4 reserves new tokens for
+   sizes the scale cannot express. At phone widths the floor alone
+   puts two columns on the board, so there is no narrow-media literal
+   to keep in step. */
 .cm-storyboard-grid__grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(calc(var(--tap) * 3), 100%), 1fr));
