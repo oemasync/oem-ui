@@ -39,28 +39,29 @@ PAGES = [
 URL_CHECK_CACHE = {}
 
 
+def _fetch_status(url, method):
+    """(status, error) for one request; an HTTPError yields its code."""
+    try:
+        req = urllib.request.Request(url, method=method, headers={"User-Agent": "oem-ui-qa/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, None
+    except urllib.error.HTTPError as he:
+        return he.code, None
+    except Exception as e:
+        return None, str(e)[:120]
+
+
 def check_url(url):
     if url in URL_CHECK_CACHE:
         return URL_CHECK_CACHE[url]
-    status = None
-    head_error = None
-    try:
-        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "oem-ui-qa/1.0"})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            status = r.status
-    except urllib.error.HTTPError as he:
-        status = he.code
-    except Exception as e:
-        head_error = str(e)[:120]
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "oem-ui-qa/1.0"})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                status = r.status
-        except urllib.error.HTTPError as he:
-            status = he.code
-        except Exception as e2:
-            status = "ERR:" + str(e2)[:80]
-            head_error = head_error + "; GET: " + str(e2)[:80]
+    status, head_error = _fetch_status(url, "HEAD")
+    if status is None:
+        get_status, get_error = _fetch_status(url, "GET")
+        if get_status is not None:
+            status = get_status
+        else:
+            status = "ERR:" + get_error[:80]
+            head_error = head_error + "; GET: " + get_error[:80]
     result = {"status": status, "headError": head_error}
     URL_CHECK_CACHE[url] = result
     return result
@@ -275,23 +276,7 @@ JS_DETECT = r"""
 """
 
 
-def run_one(page, url, engine, viewport, theme, shot_dir, screenshots_only):
-    result = {
-        "page": url,
-        "engine": engine,
-        "viewport": viewport,
-        "theme": theme,
-        "console": [],
-        "pageerrors": [],
-        "failedRequests": [],
-        "httpErrors": [],
-        "findings": {},
-    }
-    console_msgs = []
-    page_errors = []
-    failed_reqs = []
-    http_errors = []
-
+def _attach_page_handlers(page, console_msgs, page_errors, failed_reqs, http_errors):
     def on_console(msg):
         if msg.type in ("error", "warning"):
             console_msgs.append({"type": msg.type, "text": msg.text[:500]})
@@ -314,6 +299,8 @@ def run_one(page, url, engine, viewport, theme, shot_dir, screenshots_only):
     page.on("requestfailed", on_requestfailed)
     page.on("response", on_response)
 
+
+def _navigate(page, url, theme):
     page.goto(url, wait_until="domcontentloaded", timeout=30000)
     try:
         page.wait_for_load_state("networkidle", timeout=5000)
@@ -326,31 +313,20 @@ def run_one(page, url, engine, viewport, theme, shot_dir, screenshots_only):
         pass
     page.wait_for_timeout(800)
 
-    if shot_dir:
-        os.makedirs(shot_dir, exist_ok=True)
-        slug = url.rstrip("/").split("/")[-1] or "home"
-        fname = f"{slug}-{viewport}-{theme}-{engine}.png"
-        fpath = os.path.join(shot_dir, fname)
-        try:
-            page.screenshot(path=fpath, full_page=True)
-            result["screenshot"] = fpath
-        except Exception as e:
-            result["screenshot_error"] = str(e)
 
-    if screenshots_only:
-        result["console"] = console_msgs
-        result["pageerrors"] = page_errors
-        result["failedRequests"] = failed_reqs
-        result["httpErrors"] = http_errors
-        return result
-
-    w, h = [int(x) for x in viewport.split("x")]
-    mobile = w <= 768
+def _take_screenshot(page, url, viewport, theme, engine, shot_dir, result):
+    os.makedirs(shot_dir, exist_ok=True)
+    slug = url.rstrip("/").split("/")[-1] or "home"
+    fname = f"{slug}-{viewport}-{theme}-{engine}.png"
+    fpath = os.path.join(shot_dir, fname)
     try:
-        data = page.evaluate(JS_DETECT, mobile)
+        page.screenshot(path=fpath, full_page=True)
+        result["screenshot"] = fpath
     except Exception as e:
-        data = {"error": str(e)}
+        result["screenshot_error"] = str(e)
 
+
+def _measure_shift(page, data):
     tops2 = {}
     try:
         page.wait_for_timeout(1500)
@@ -363,9 +339,10 @@ def run_one(page, url, engine, viewport, theme, shot_dir, screenshots_only):
             t2 = tops2.get(sid)
             if t2 is not None and abs(t2 - t1) > 2:
                 shifted.append({"section": sid, "from": t1, "to": t2, "delta": t2 - t1})
-    if isinstance(data, dict):
-        data["shiftedSections"] = shifted
+    return shifted
 
+
+def _measure_cls(page, data):
     try:
         cls = page.evaluate("""() => {
           try {
@@ -380,43 +357,131 @@ def run_one(page, url, engine, viewport, theme, shot_dir, screenshots_only):
     except Exception:
         pass
 
+
+def _broken_link_item(url, href, base_host, seen):
+    if not href:
+        return None
+    if href.startswith(("#", "mailto:", "tel:", "javascript:")):
+        return None
+    full = urljoin(url, href)
+    if full in seen:
+        return None
+    seen.add(full)
+    if not full.startswith("http"):
+        return None
+    parsed = urllib.parse.urlparse(full)
+    if parsed.netloc != base_host and 'github.com' not in parsed.netloc:
+        return None
+    check = check_url(full)
+    status = check["status"] if isinstance(check, dict) else check
+    if not ((isinstance(status, int) and status >= 400) or (isinstance(status, str) and status.startswith("ERR"))):
+        return None
+    item = {"href": href, "resolved": full, "status": status}
+    if isinstance(check, dict) and check.get("headError"):
+        item["headError"] = check["headError"]
+    return item
+
+
+def _find_broken_links(page, url):
     try:
         links = page.evaluate("""() => Array.from(document.querySelectorAll('a[href]')).map(a=>a.getAttribute('href'))""")
     except Exception:
         links = []
     broken_links = []
     seen = set()
+    base_host = urllib.parse.urlparse(url).netloc
     for href in links or []:
-        if not href:
-            continue
-        if href.startswith("#") or href.startswith("mailto:") or href.startswith("tel:") or href.startswith("javascript:"):
-            continue
-        full = urljoin(url, href)
-        if full in seen:
-            continue
-        seen.add(full)
-        if not full.startswith("http"):
-            continue
-        parsed = urllib.parse.urlparse(full)
-        base_host = urllib.parse.urlparse(url).netloc
-        if parsed.netloc != base_host and 'github.com' not in parsed.netloc:
-            continue
-        check = check_url(full)
-        status = check["status"] if isinstance(check, dict) else check
-        if (isinstance(status, int) and status >= 400) or (isinstance(status, str) and status.startswith("ERR")):
-            item = {"href": href, "resolved": full, "status": status}
-            if isinstance(check, dict) and check.get("headError"):
-                item["headError"] = check["headError"]
+        item = _broken_link_item(url, href, base_host, seen)
+        if item is not None:
             broken_links.append(item)
-    if isinstance(data, dict):
-        data["brokenLinks"] = broken_links
+    return broken_links
 
+
+def _finalize(result, console_msgs, page_errors, failed_reqs, http_errors, data):
     result["console"] = console_msgs
     result["pageerrors"] = page_errors
     result["failedRequests"] = failed_reqs
     result["httpErrors"] = http_errors
     result["findings"] = data if isinstance(data, dict) else {"error": str(data)}
     return result
+
+
+def run_one(page, url, engine, viewport, theme, shot_dir, screenshots_only):
+    result = {
+        "page": url,
+        "engine": engine,
+        "viewport": viewport,
+        "theme": theme,
+        "console": [],
+        "pageerrors": [],
+        "failedRequests": [],
+        "httpErrors": [],
+        "findings": {},
+    }
+    console_msgs = []
+    page_errors = []
+    failed_reqs = []
+    http_errors = []
+
+    _attach_page_handlers(page, console_msgs, page_errors, failed_reqs, http_errors)
+    _navigate(page, url, theme)
+
+    if shot_dir:
+        _take_screenshot(page, url, viewport, theme, engine, shot_dir, result)
+
+    if screenshots_only:
+        return _finalize(result, console_msgs, page_errors, failed_reqs, http_errors, {})
+
+    w, _ = [int(x) for x in viewport.split("x")]
+    mobile = w <= 768
+    try:
+        data = page.evaluate(JS_DETECT, mobile)
+    except Exception as e:
+        data = {"error": str(e)}
+
+    shifted = _measure_shift(page, data)
+    if isinstance(data, dict):
+        data["shiftedSections"] = shifted
+
+    _measure_cls(page, data)
+
+    broken_links = _find_broken_links(page, url)
+    if isinstance(data, dict):
+        data["brokenLinks"] = broken_links
+
+    return _finalize(result, console_msgs, page_errors, failed_reqs, http_errors, data)
+
+
+def _run_theme(browser, args, base, engine, viewport, theme, all_results):
+    w, h = [int(x) for x in viewport.split("x")]
+    context = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1)
+    context.add_init_script(f"try{{localStorage.setItem('cm-theme','{theme}');}}catch(e){{}}")
+    page = context.new_page()
+    for path, fam in PAGES:
+        url = base + path
+        if args.style:
+            url += ("&" if "?" in url else "?") + "cm-style=" + args.style
+        print(f"[{engine} {viewport} {theme}] {url}", file=sys.stderr, flush=True)
+        try:
+            r = run_one(page, url, engine, viewport, theme, args.screenshots_dir, args.screenshots_only)
+            r["family"] = fam
+            all_results.append(r)
+        except Exception as e:
+            all_results.append({"page": url, "family": fam, "engine": engine, "viewport": viewport, "theme": theme, "error": str(e)})
+    page.close()
+    context.close()
+
+
+def _run_viewport(browser, args, base, engine, viewport, themes, all_results):
+    for theme in themes:
+        _run_theme(browser, args, base, engine, viewport, theme, all_results)
+
+
+def _run_engine(p, args, base, engine, viewports, themes, all_results):
+    browser = getattr(p, engine).launch(headless=True)
+    for viewport in viewports:
+        _run_viewport(browser, args, base, engine, viewport, themes, all_results)
+    browser.close()
 
 
 def main():
@@ -440,27 +505,7 @@ def main():
     all_results = []
     with sync_playwright() as p:
         for engine in engines:
-            browser = getattr(p, engine).launch(headless=True)
-            for viewport in viewports:
-                w, h = [int(x) for x in viewport.split("x")]
-                for theme in themes:
-                    context = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1)
-                    context.add_init_script(f"try{{localStorage.setItem('cm-theme','{theme}');}}catch(e){{}}")
-                    page = context.new_page()
-                    for path, fam in PAGES:
-                        url = base + path
-                        if args.style:
-                            url += ("&" if "?" in url else "?") + "cm-style=" + args.style
-                        print(f"[{engine} {viewport} {theme}] {url}", file=sys.stderr, flush=True)
-                        try:
-                            r = run_one(page, url, engine, viewport, theme, args.screenshots_dir, args.screenshots_only)
-                            r["family"] = fam
-                            all_results.append(r)
-                        except Exception as e:
-                            all_results.append({"page": url, "family": fam, "engine": engine, "viewport": viewport, "theme": theme, "error": str(e)})
-                    page.close()
-                    context.close()
-            browser.close()
+            _run_engine(p, args, base, engine, viewports, themes, all_results)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:
