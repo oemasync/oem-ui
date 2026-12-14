@@ -607,6 +607,37 @@
 	scrollbar-color: #3a3a3a #0a0a0a;
 }
 
+/* ---- density -----------------------------------------------
+   `[data-cm-density]` is a page- or subtree-level switch, like the
+   style: it re-values the control height and the spacing steps.
+   `--control-h` is the kit's nominal control height and
+   `--control-h-compact` the compact rung; in cozy, `--control-h`
+   takes the compact value because the kit's cozy controls ARE the
+   compact height (measured on the studio kit). Without the
+   attribute every token keeps its declared value, so a page that
+   never opts in is byte-identical.
+
+   Selector weight matters here: a density block that must win over a
+   style's --space-N at (0,2,0) has to be at least that. On the
+   style-bearing element the rule below IS (0,2,0); on a plain element
+   it is (0,1,0) and wins by source order inside this sheet, which is
+   all a no-style page needs. */
+:root[data-cm-density='compact'],
+[data-cm-density='compact'] {
+	--control-h: var(--control-h-compact);
+	--space-2: 0.375rem;
+	--space-3: 0.625rem;
+	--space-4: 0.875rem;
+}
+:root[data-cm-density='cozy'],
+[data-cm-density='cozy'] {
+	--control-h: var(--control-h-compact);
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+}
+
 /* ================= void, named — the same look under an attribute ======
    A style is chosen by `data-cm-style`, and it is INDEPENDENT of the
    theme: a page can be `data-cm-style="iris" data-theme="light"` and a
@@ -663,6 +694,27 @@
 	   the vertical rail's nav row shortens there. */
 	--rail-row-h: 1.5rem;
 	--rail-nav-row-h: var(--tap);
+	/* The kit hooks, at void values. A style re-values them in its own
+	   block 1; a void subtree inside a style page has to restate void's
+	   values here or it inherits the style's. Nothing reads them yet —
+	   they are the studio kit's vocabulary, declared so every style
+	   carries the same names. --control-h(-compact) are the density
+	   hook's inputs, see the density blocks below. */
+	--playbar-h: 3rem;
+	--tray-w: 16rem;
+	--inspector-w: 18rem;
+	--rail-w: 3rem;
+	--lane-h: 2.5rem;
+	--knob-size: 0.75rem;
+	--thumb-min: 1.5rem;
+	--select-bar: 0;
+	--control-h: 2.25rem;
+	--control-h-compact: 1.75rem;
+	--font-display: var(--font-mono);
+	--display-weight: 700;
+	--cm-t-fast: 0.1s;
+	--cm-t: 0.12s;
+	--cm-t-slow: 0.2s;
 	--nav-active-bg: transparent;
 	--nav-active-mark: var(--ink);
 	--nav-active-weight: 700;
@@ -843,6 +895,11 @@
 	/* ---- texture + rule tokens (dark) ---- */
 	--dot-grid: radial-gradient(circle, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
 	--scanline: repeating-linear-gradient(0deg, transparent 0px, transparent 2px, rgba(255, 255, 255, 0.025) 2px, rgba(255, 255, 255, 0.025) 3px);
+
+	/* ---- waveform (kit hooks) ---- */
+	--wave-ink: var(--ink-dim);
+	--wave-played: var(--ink);
+	--wave-cursor: var(--accent);
 }
 
 /* ================= light — explicit opt-in ================= */
@@ -989,6 +1046,10 @@
 	--chart-c3: #4f4f4f;
 	--chart-c4: #6a6a6a;
 	--chart-c5: #888888;
+	/* ---- waveform (kit hooks) ---- */
+	--wave-ink: var(--ink-dim);
+	--wave-played: var(--ink);
+	--wave-cursor: var(--accent);
 }
 
 /* ============================================================
@@ -1151,6 +1212,11 @@
 	--chart-c3: #a3a3a3;
 	--chart-c4: #868686;
 	--chart-c5: #6c6c6c;
+
+	/* ---- waveform (kit hooks) ---- */
+	--wave-ink: var(--ink-dim);
+	--wave-played: var(--ink);
+	--wave-cursor: var(--accent);
 }
 
 [data-cm-theme='light'],
@@ -1267,6 +1333,10 @@
 	--chart-c3: #4f4f4f;
 	--chart-c4: #6a6a6a;
 	--chart-c5: #888888;
+	/* ---- waveform (kit hooks) ---- */
+	--wave-ink: var(--ink-dim);
+	--wave-played: var(--ink);
+	--wave-cursor: var(--accent);
 
 }
 

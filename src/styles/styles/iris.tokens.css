@@ -95,6 +95,27 @@
 	--measure-narrow: 32ch;
 	--measure-title: 40ch;
 	--cm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	/* Motion durations at void's own values (only the curve differs,
+	   which is the style's). Declared here so every style carries the
+	   same motion names; void values keep iris rendering identical. */
+	--cm-t-fast: 0.1s;
+	--cm-t: 0.12s;
+	--cm-t-slow: 0.2s;
+	/* The kit hooks, at iris values (the studio kit's vocabulary; the
+	   same names studio carries, and --control-h(-compact) feed the
+	   density hook in tokens.css). Nothing reads them yet. */
+	--playbar-h: 3.5rem;
+	--tray-w: 17.5rem;
+	--inspector-w: 19rem;
+	--rail-w: 3.25rem;
+	--lane-h: 2.75rem;
+	--knob-size: 0.875rem;
+	--thumb-min: 2rem;
+	--select-bar: 0;
+	--control-h: 2.5rem;
+	--control-h-compact: 2rem;
+	--font-display: var(--font-body);
+	--display-weight: 600;
 }
 
 /* L3 and L5, the FINE-POINTER half.
@@ -250,6 +271,11 @@
 	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
 	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
 	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+	--wave-ink: rgba(250, 250, 250, 0.65);
+	--wave-played: #818cf8;
+	--wave-cursor: #818cf8;
+
+	/* ---- waveform (kit hooks) ---- */
 }
 
 /* ---- light ---- */
@@ -378,6 +404,11 @@
 	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
 	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
 	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+	--wave-ink: rgba(9, 9, 11, 0.65);
+	--wave-played: #4f46e5;
+	--wave-cursor: #4f46e5;
+
+	/* ---- waveform (kit hooks) ---- */
 }
 
 /* ---- scoped ----
@@ -509,6 +540,9 @@
 	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
 	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
 	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+	--wave-ink: rgba(250, 250, 250, 0.65);
+	--wave-played: #818cf8;
+	--wave-cursor: #818cf8;
 }
 
 /* ---- scoped, light ---- */
@@ -626,6 +660,9 @@
 	--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
 	--on-scrim-err-line: rgba(255, 123, 114, 0.4);
 	--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+	--wave-ink: rgba(9, 9, 11, 0.65);
+	--wave-played: #4f46e5;
+	--wave-cursor: #4f46e5;
 }
 
 /* ---- print ----
@@ -745,6 +782,9 @@
 		--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
 		--on-scrim-err-line: rgba(255, 123, 114, 0.4);
 		--on-scrim-info-line: rgba(121, 184, 255, 0.4);
+		--wave-ink: rgba(250, 250, 250, 0.65);
+		--wave-played: #818cf8;
+		--wave-cursor: #818cf8;
 	}
 
 }
