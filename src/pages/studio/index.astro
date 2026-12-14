@@ -1,0 +1,36 @@
+---
+// /studio/ — the studio lane's index. It lists the screens Lane C adds
+// under this directory, discovered at build time so a new screen appears
+// here with no second edit (the same one-ledger rule the family list
+// keeps). Until Lane C lands, the directory holds only this page and the
+// listing says so — an empty state, not a broken list.
+//
+// Each screen is a .astro page beside this one; the glob excludes this
+// file itself, since a page listing itself is a link to nowhere new.
+import StudioPage from '../../astro/studio/StudioPage.astro';
+
+const pages = import.meta.glob('./*.astro', { eager: true });
+
+const screens = Object.entries(pages)
+	.filter(([path]) => !path.endsWith('/index.astro'))
+	.map(([path]) => ({
+		path,
+		label: path.replace(/^\.\//, '').replace(/\.astro$/, ''),
+		href: `/studio/${path.replace(/^\.\//, '').replace(/\.astro$/, '')}/`,
+	}))
+	.sort((a, b) => a.label.localeCompare(b.label));
+---
+
+<StudioPage title="studio" description="oem-ui studio screens, discovered at build time.">
+	<div slot="main">
+		{screens.length === 0 ? (
+			<p class="cm-head__sub">No studio screens yet. Lane C adds them under <code>src/pages/studio/</code>.</p>
+		) : (
+			<ul>
+				{screens.map((s) => (
+					<li><a href={s.href}>{s.label}</a></li>
+				))}
+			</ul>
+		)}
+	</div>
+</StudioPage>

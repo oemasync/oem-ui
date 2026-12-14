@@ -1,0 +1,91 @@
+---
+// oem-ui <StudioPage> — the studio shell every Lane C screen mounts in.
+//
+// WHY A COMPONENT, NOT A PAGE: the header, the style/theme toggles and the
+// script order are the same on every studio screen, and restating them per
+// page is how one screen ends up missing the FOUC guard or loading the
+// runtime after the kit. This file is the one place the shell is written.
+//
+// WHY CONVENTIONS §10'S SHAPE: the ten sections are the kit's landmarks —
+// sidebar, toolbar, main, detail, nav, status, dialog, callout, empty,
+// toast. A screen that omits a landmark says so with its empty state
+// rather than leaving the region implied: an unnamed landmark is a
+// region a screen reader cannot navigate to, and an unlabelled one is a
+// heading nobody can find. Slots: `sidebar`, `toolbar`, `main`, `detail`,
+// `status`, plus caller-owned `dialog`, `callout`, `empty` and `toast`
+// regions laid over or after the shell.
+//
+// Imports, in the plan's load order: tokens, iris.tokens, iris.font, base,
+// components, iris.css — then the studio kit's own sheet LAST, because it
+// can win specificity ties only by coming after everything it builds on
+// (the same reason a style's delta loads last). The kit sheet is Lane C's;
+// while it is a header comment it paints nothing, which is the point: the
+// link mechanism is proven before the look exists.
+import '../../styles/tokens.css';
+import '../../styles/styles/iris.tokens.css';
+import '../../styles/styles/iris.font.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
+import '../../styles/styles/iris.css';
+import '../../styles/studio/kit.css';
+import Head from '../Head.astro';
+import Header from '../Header.astro';
+import Footer from '../Footer.astro';
+import { SITE } from '../config';
+
+interface Props {
+	title: string;
+	description?: string;
+	/** Nav links for the header rail; a studio screen fills these in. */
+	links?: { href: string; label: string; active?: boolean }[];
+}
+
+const { title, description, links = [] } = Astro.props;
+
+/* The kit's three styles, in display order. `studio` is offered here even
+   before Lane A ships its files: Head's styleFiles mechanism links a
+   style only when its tokens file exists on disk, so the toggle option is
+   inert until then rather than a 404 in <head>. */
+const STUDIO_STYLES = ['void', 'iris', 'studio'];
+---
+
+<!doctype html>
+<html lang="en" data-cm-styles="void,iris,studio">
+	<head>
+		<Head title={title} description={description} styles={STUDIO_STYLES} />
+	</head>
+	<body>
+		<Header
+			brand={SITE.title}
+			homeHref="/studio/"
+			links={links}
+			styles={STUDIO_STYLES}
+			showThemeToggle
+		/>
+
+		<slot name="sidebar" />
+		<slot name="toolbar" />
+
+		<main class="cm-shell cm-stack cm-stack--section" aria-label={title}>
+			<slot name="main">
+				<p class="cm-head__sub">No <code>main</code> content on this studio screen yet.</p>
+			</slot>
+		</main>
+
+		<slot name="detail" />
+		<slot name="status" />
+		<slot name="dialog" />
+		<slot name="callout" />
+		<slot name="empty" />
+		<slot name="toast" />
+
+		<Footer />
+
+		<!-- The runtime, then the kit hook it registers on. A frontmatter
+		     import of either side-effect-only file would be tree-shaken, so
+		     both are tag form; kit.js after cli-mono.js because it attaches
+		     to window.cliMono.studio on the runtime object. -->
+		<script src="../../js/cli-mono.js"></script>
+		<script src="../../js/studio/kit.js"></script>
+	</body>
+</html>

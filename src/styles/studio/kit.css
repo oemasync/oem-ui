@@ -1,0 +1,10 @@
+/* oem-ui studio kit — the APPS lane's layout shell (Lane C).
+ *
+ * This file is plumbing only: the runtime's first studio stylesheet. Lane C
+ * fills it with the kit's rules; nothing here paints yet, by design, so the
+ * load order and the link mechanism are proven before the look exists.
+ *
+ * Loaded after components.css by StudioPage (see src/astro/studio/), the
+ * same position a style's delta file takes — the last word, able to win
+ * ties. Every value belongs in tokens; no literals live in this file.
+ */
