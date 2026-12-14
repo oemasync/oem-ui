@@ -9,7 +9,7 @@ and `AGENTS.md` still wins on conflict.
 ## 1. Scope
 
 - The studio kit MUST be shared app components for the four apps: Kinora
-  (video), Crepitus (game SFX), Tessera (pixel art) and Shaper Studio.
+  (video), Crepitus (game SFX), Tessera (pixel art) and Shaper.
   *Why: one implementation of a job tray or a transport beats four that
   drift apart.*
 - The kit MUST be framework-neutral: CSS plus plain JS (custom elements
@@ -89,6 +89,26 @@ changelog.d/studio-<name>.md         (changelog fragment)
 - Requested tokens MUST be listed in the component doc ("Tokens
   used/requested"). *Why: the controller should not have to read the
   CSS to find what the component is waiting on.*
+- Kit tokens are UNPREFIXED, like every existing token (`--knob-size`,
+  `--tray-w`, `--hit-min`); never `--cm-*`. *Why: the token namespace
+  is already unprefixed in both token files; a second prefix would
+  need its own rename at adoption.*
+- Padding and gaps MUST use the existing `--space-*` scale; a
+  per-component pad or gap token is NOT requested. *Why: spacing is
+  the one scale every style already shares; minting per-component
+  steps fragments it.*
+- New tokens are ONLY for sizes the scale cannot express. *Why: every
+  token is a value all three styles must carry; a token the scale
+  already says is a duplicate that can drift.*
+- No literal `var()` fallbacks such as `var(--x, 2rem)`: request the
+  token and build on the head where it is declared. The one AGENTS.md
+  exception does not apply to kit files. *Why: a fallback is a second
+  source of truth, and in a kit file it hides a missing token instead
+  of failing the build.*
+- A JS threshold (for example a width the script compares against)
+  MAY be a token, read with `getComputedStyle`. *Why: one threshold,
+  declared with the sizes it relates to, instead of a number in the
+  script that no token change can reach.*
 
 ## 5. Layout and targets
 
@@ -139,6 +159,15 @@ doc alone. All of it is MUST.
    - Test ids are stable API. Renaming one is a breaking change and
      needs a changelog entry. *Why: host tests are written against
      them; a silent rename breaks every consumer's suite at once.*
+   - A component composed inside a component: the parent MUST set the
+     child's root test id to `<parent-root>.<slot>.<id>` — for example
+     `inspector.param.cutoff` — so the child's parts become
+     `inspector.param.cutoff.field`. The slot word (`param`, `field`,
+     `item`) keeps a child id from colliding with the parent's own
+     parts (`inspector.filter`). Repeated simple parts of one
+     component stay `<root>.<part>` plus `data-id`. *Why: a child
+     mounted twice, or once beside a parent part of the same name,
+     must still be addressable without a DOM walk.*
 2. **Names.** Every interactive part MUST have a native element or an
    ARIA role, and an accessible name. Icon-only buttons need
    `aria-label`; the visible word is preferred. *Why: a control with no
@@ -173,11 +202,25 @@ doc alone. All of it is MUST.
    a JSON `data-` attribute. *Why: an API that returns nothing and can
    only be driven through the DOM makes the component untestable
    without a browser.*
-7. **Determinism.** No random ids, no time-dependent rendering in
-   tests. Animations MUST be off under `prefers-reduced-motion`,
-   except busy indicators (wait-glyph, progress), which keep moving
-   but slower. *Why: a screenshot or event log that differs run to run
-   cannot be asserted on; a frozen busy indicator reads as a hang.*
+7. **Determinism and motion.** No random ids, no time-dependent
+   rendering in tests. Under `prefers-reduced-motion` the repo
+   silences ALL animation: `base.css` (lines 391-398, adjusted as that
+   file grows) forces animation and transition durations to 0.01ms
+   with `!important`, and `components.css` keeps exactly one
+   reduced-motion block listing every animated class — a test asserts
+   that, so the block stays single. Kit CSS files MUST NOT add a
+   reduced-motion block; `base.css` already covers them. *Why: a
+   second block would race the single asserted one, and a per-file
+   guard beside one component silently leaves the next unguarded.*
+   Under reduced motion a busy indicator STOPS and shows a static
+   busy cue instead: `aria-busy="true"`, `data-state="running"`, and a
+   visible word or percent. Determinate progress keeps updating its
+   value; only the motion stops. Copy the `.cm-spinner` /
+   `.cm-glyph-spin` / `.cm-progress` pattern in `components.css` (the
+   spinner and progress section, around lines 2660-2760 adjusted as
+   that file grows). *Why: a frozen busy indicator reads as a hang;
+   the word or percent is the cue that survives, and a determinate
+   value is information the user still needs while the motion is off.*
 8. **Honest failure.** A failure MUST be shown as failed, with its
    reason — never as done, never silently gone. *Why: a job shown as
    done when it failed costs the user their work; a job that vanishes
@@ -192,6 +235,15 @@ doc alone. All of it is MUST.
     host names, IP addresses, local filesystem paths, credentials or
     tokens. *Why: a path or address in a fixture is published the
     moment the branch is pushed, and it cannot be unpublished.*
+11. **Strings.** Every built-in text — labels, aria-labels, status and
+    failure sentences — MUST come from a per-component `strings`
+    property or a `data-strings` JSON attribute: camelCase keys,
+    `{placeholder}` interpolation, English defaults, and a missing key
+    falls back to the English default with a `console.warn`. Each
+    component doc MUST list its keys. *Why: one source per component,
+    overridable by the host without forking the markup; a missing key
+    that renders blank is a control with no name (§7.2), so it falls
+    back loudly instead.*
 
 ## 8. Runtime rules
 
@@ -215,7 +267,8 @@ doc alone. All of it is MUST.
   - a forced-colors block exists;
   - the showcase test ids follow the scheme in §7.1;
   - every event named in the doc is dispatched in the JS;
-  - the doc has the Keyboard, Events, Test ids and Tokens sections.
+  - the doc has the Keyboard, Events, Test ids, Tokens and Strings
+    sections.
 - `tests/studio/verify-<name>.py` — Playwright, reads `OEM_UI_URL`. It
   MUST drive the showcase over:
   - the keyboard path and the click path for every action;
@@ -228,6 +281,25 @@ doc alone. All of it is MUST.
   or port. *Why: a harness with a baked-in address measures some other
   build, or fails on a machine where that port is taken, and reports
   green either way.*
+- The worker's brief supplies `OEM_UI_PY` and
+  `PLAYWRIGHT_BROWSERS_PATH` (the shared Playwright environment, with
+  WebKit and Chromium; the values live only in briefs, never in this
+  repo — §7.10). When `OEM_UI_PY` is set, the worker MUST run its own
+  harness and report the real output. The controller's verifier
+  re-runs every harness before integration either way. When
+  `OEM_UI_PY` is unset, the worker runs only the node test and says
+  so. *Why: a harness that was written but not run must never be
+  reported as run; the verifier's re-run is the gate that does not
+  depend on which environment the worker happened to have.*
+- Harnesses target WebKit by default, with Chromium optional. *Why:
+  WebKit is the stricter engine for this kit's target (iPhone-class
+  browsers); Chromium is a second opinion, not the gate.*
+- Harnesses MUST NOT depend on the real clipboard: simulate paste
+  with a dispatched `ClipboardEvent('paste')` carrying a
+  `DataTransfer`, and copy by asserting the text the component
+  offers. *Why: the real clipboard needs a permission grant and a
+  focused document; in a headless run it flakes or reads empty, and
+  a green from it proves nothing.*
 
 ### Verify in a clean checkout
 
@@ -307,7 +379,7 @@ OEM_UI_URL=http://127.0.0.1:<port>/ $OEM_UI_PY tests/studio/verify-<name>.py
 
 Every `docs/studio/components/<name>.md` MUST follow this skeleton.
 Copy it verbatim and fill it in; the contract test checks for the
-Keyboard, Events, Test ids and Tokens sections.
+Keyboard, Events, Test ids, Tokens and Strings sections.
 
 ````markdown
 # <name>
@@ -349,6 +421,11 @@ Root, parts, and the `data-id` carried by repeated items.
 ## Tokens used/requested
 
 Used: `--token` … Requested (not yet declared): `--token` …
+
+## Strings
+
+| Key | Default | Placeholders |
+| --- | ------- | ------------ |
 
 ## Forced colors
 
