@@ -112,31 +112,55 @@ check('planMove within a scene', () => {
 	assert.equal(earlier.index, 1);
 });
 
+check('planMove announced position matches a plain remove-then-insert host', () => {
+	function apply(scenes, plan) {
+		const copy = JSON.parse(JSON.stringify(scenes));
+		const from = copy.find((sn) => sn.panels.some((x) => x.id === plan.id));
+		const at = from.panels.findIndex((x) => x.id === plan.id);
+		const [moved] = from.panels.splice(at, 1);
+		copy.find((sn) => sn.id === plan.scene).panels.splice(plan.index, 0, moved);
+		return copy.flatMap((sn) => sn.panels.map((x) => x.id));
+	}
+	for (const [id, dir] of [['p4', 1], ['p5', -1], ['p1', 1], ['p3', -1]]) {
+		const plan = planMove(SCENES, id, dir);
+		assert.equal(plan.ok, true, id);
+		const after = apply(SCENES, plan);
+		assert.equal(after.indexOf(id) + 1, plan.position, id + ' lands where the announcement says');
+	}
+});
+
 check('planMove across a scene boundary (later into next, earlier into previous)', () => {
 	const later = planMove(SCENES, 'p3', 1);
 	assert.equal(later.ok, true);
 	assert.equal(later.scene, 'b');
-	assert.equal(later.index, 2, 'moving later past the boundary lands at the end of the receiving scene');
+	assert.equal(later.index, 1, 'moving later past the boundary lands after the neighbour (one flatten step)');
 	assert.equal(later.position, 4);
 	const earlier = planMove(SCENES, 'p4', -1);
 	assert.equal(earlier.ok, true);
 	assert.equal(earlier.scene, 'a');
-	assert.equal(earlier.index, 0, 'moving earlier out of a scene lands at its start');
+	assert.equal(earlier.index, 2, 'moving earlier out of a scene lands before p3, its flatten neighbour');
 	assert.equal(earlier.position, 3);
 });
 
-check('planMove at both ends refuses', () => {
-	assert.equal(planMove(SCENES, 'p1', -1).ok, false);
-	assert.match(planMove(SCENES, 'p1', -1).reason, /first/);
-	assert.equal(planMove(SCENES, 'p5', 1).ok, false);
-	assert.match(planMove(SCENES, 'p5', 1).reason, /last/);
+check('planMove at both ends refuses (reason is a strings key, never copy)', () => {
+	/* §7.11: the pure helpers return a key + values; the runtime
+	   resolves them through the host strings. Copy never lives
+	   in a helper, so no English sentence can leak into the
+	   announcement path. */
+	const first = planMove(SCENES, 'p1', -1);
+	assert.equal(first.ok, false);
+	assert.equal(first.reasonKey, 'alreadyFirst');
+	assert.equal(first.reason, undefined);
+	const last = planMove(SCENES, 'p5', 1);
+	assert.equal(last.reasonKey, 'alreadyLast');
 	assert.equal(planMove(SCENES, 'ghost', 1).ok, false);
+	assert.equal(planMove(SCENES, 'ghost', 1).reasonKey, 'panelNotOnBoard');
 });
 
 check('planMove refuses a locked panel', () => {
 	const plan = planMove(SCENES, 'p2', 1);
 	assert.equal(plan.ok, false);
-	assert.match(plan.reason, /locked/);
+	assert.equal(plan.reasonKey, 'lockedCannotMove');
 	assert.equal(planMove(SCENES, 'p2', -1).ok, false);
 });
 
@@ -151,9 +175,12 @@ check('planAdd: after a panel, after nothing, empty board', () => {
 check('planRemove: ok, empty refusal, locked refusal names the panel', () => {
 	assert.deepEqual(planRemove(SCENES, ['p1', 'p4']), { ok: true, ids: ['p1', 'p4'] });
 	assert.equal(planRemove(SCENES, []).ok, false);
+	assert.equal(planRemove(SCENES, []).reasonKey, 'nothingSelected');
 	const locked = planRemove(SCENES, ['p1', 'p2']);
 	assert.equal(locked.ok, false);
 	assert.deepEqual(locked.locked, ['p2']);
+	assert.equal(locked.reasonKey, 'lockedCannotRemove');
+	assert.equal(locked.reasonValues.ids, 'p2');
 });
 
 check('nextFocusIndex: arrows, rows, Home/End, clamped at both ends', () => {
@@ -168,12 +195,15 @@ check('nextFocusIndex: arrows, rows, Home/End, clamped at both ends', () => {
 	assert.equal(nextFocusIndex(0, 'ArrowRight', 4, 0), -1);
 });
 
-check('columnsForWidth: lattice arithmetic and the narrow two-column rule', () => {
+check('columnsForWidth: lattice arithmetic only; two columns at phone widths is the floor’s doing', () => {
+	/* §4: §7.1 kept the numbers, not the breakpoint. The sheet
+	   derives its floor from --tap and has no media literal, so
+	   the JS mirrors the lattice and nothing else. */
 	assert.equal(columnsForWidth(800, 12, 150), 5);
 	assert.equal(columnsForWidth(390, 12, 150), 2);
 	assert.equal(columnsForWidth(1280, 12, 150), 7);
-	assert.equal(columnsForWidth(100, 12, 150), 2, 'below the breakpoint the sheet forces two columns');
-	assert.equal(columnsForWidth(0, 12, 150), 2);
+	assert.equal(columnsForWidth(100, 12, 150), 1);
+	assert.equal(columnsForWidth(0, 12, 150), 1);
 });
 
 check('status vocabulary is the brief’s seven', () => {
@@ -187,27 +217,34 @@ check('css: no literal colour, length unit, timing or ch measure', () => {
 	const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
 	const hex = stripped.match(/#[0-9a-f]{3,8}\b/gi) || [];
 	assert.equal(hex.length, 0, `literal colour(s): ${hex.join(', ')}`);
-	const rem = (stripped.match(/\b\d+(?:\.\d+)?rem\b/g) || []).filter((v) => v !== '26rem');
-	// The one documented exception: the narrow-board breakpoint
-	// (`max-width: 26rem`) is a media query width, and no token
-	// carries a media width; every other rem in the sheet is a token.
+	const rem = stripped.match(/\b\d+(?:\.\d+)?rem\b/g) || [];
+	// §4: no literals at all — no media literal, no px floor
+	// fallback. The grid floor derives from --tap, so there is
+	// nothing left to exempt.
 	assert.deepEqual(rem, [], `raw rem value(s): ${rem.join(', ')}`);
 	const px = stripped.match(/\b\d+(?:\.\d+)?px\b/g) || [];
-	assert.deepEqual(px, ['150px', '150px'], `px value(s) beyond the two documented fallbacks: ${px.join(', ')}`);
+	assert.deepEqual(px, [], `px value(s): ${px.join(', ')}`);
+	assert.ok(!/var\(--[a-z0-9-]+,/.test(css.replace(/--tone, \[/g, '')) || /var\(--tone, var\(--[a-z0-9-]+\)\)/.test(css), 'a literal var() fallback hides a missing token (§4)');
+	assert.ok(!/var\(--[a-z0-9-]+, [0-9]/.test(css), 'a numeric var() fallback');
 	const timed = stripped.match(/\b\d+(?:\.\d+)?(?:ms|s)\b/g) || [];
 	assert.deepEqual(timed, [], `timing literal(s): ${timed.join(', ')}`);
 	const ch = stripped.match(/\b\d+(?:\.\d+)?ch\b/g) || [];
 	assert.deepEqual(ch, [], `ch measure(s): ${ch.join(', ')}`);
 });
 
-check('css: every var() names a token that exists on this branch, plus the two documented locals', () => {
-	const tokens = read('src/styles/tokens.css');
+check('css: every var() names a token that exists on this branch, plus the --tone hook', () => {
+	const tokens = read('src/styles/tokens.css') + read('src/styles/styles/iris.tokens.css');
 	const defined = new Set([...tokens.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gim)].map((m) => m[1]));
 	const used = new Set([...css.matchAll(/var\(\s*(--[a-z0-9-]+)/g)].map((m) => m[1]));
 	const declaredHere = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
-	const allowed = new Set([...defined, '--storyboard-grid-min', '--tone']);
+	/* --tone is set by the core sheet's status block, never
+	   declared here; a component only reads it. §4: a component
+	   that declares its own value token is a rebrand bug. */
+	const allowed = new Set([...defined, '--tone']);
 	const missing = [...used].filter((name) => !allowed.has(name) && !declaredHere.has(name));
 	assert.deepEqual(missing, [], `undefined token(s): ${missing.join(', ')}`);
+	const selfDeclared = [...declaredHere].filter((name) => name !== '--tone');
+	assert.deepEqual(selfDeclared, [], `the sheet declares its own token(s): ${selfDeclared.join(', ')}`);
 });
 
 check('css: status hue comes through --tone with a grey fallback, never a literal hue', () => {
@@ -228,10 +265,10 @@ check('css: forced-colors block exists, uses system colours only, and paints sel
 	assert.ok(/\[aria-selected='true'\]/.test(block), 'selected panel is not painted in forced colors');
 });
 
-check('css: density is tokens only, narrow rule is two columns, tap floor is var(--tap)', () => {
+check('css: density is tokens only, tap floor is var(--tap), no media literal', () => {
 	assert.ok(/\[data-cm-density='compact'\]/.test(css));
-	assert.ok(/@media \(max-width: 26rem\)/.test(css));
-	assert.ok(/grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/.test(css), 'the narrow rule must be exactly two columns');
+	assert.ok(/grid-template-columns: repeat\(auto-fill, minmax\(min\(calc\(var\(--tap\) \* 3\), 100%\), 1fr\)\)/.test(css), 'the track floor must derive from --tap, not a literal');
+	assert.ok(!/@media[^({]*\(max-width/.test(css), 'a narrow media literal is a second source of truth for the lattice (§4)');
 	assert.ok((css.match(/min-height: var\(--tap\)/g) || []).length >= 2, 'controls do not carry the tap floor');
 });
 

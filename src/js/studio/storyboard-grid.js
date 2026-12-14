@@ -57,14 +57,59 @@
 		locked: '▦',
 		unknown: '?',
 	};
-	var STATE_WORDS = {
+	var STRINGS_DEFAULTS = {
 		empty: 'No panels yet.',
 		loading: 'Loading board…',
 		error: 'The board could not be loaded.',
+		toolbarLabel: 'Storyboard actions',
+		addPanel: 'Add panel',
+		removeSelected: 'Remove selected',
+		openPanel: 'Open',
+		moveEarlier: 'Move earlier',
+		moveLater: 'Move later',
+		panelName: 'Panel {number}: {caption}, {length}, {status}',
+		panelLockedSuffix: 'locked',
+		untitledPanel: 'Untitled panel',
+		sceneLabel: 'Scene {number}',
+		panelCountOne: '{count} panel',
+		panelCountMany: '{count} panels',
+		movedTo: 'Panel {from} moved to position {position} in Scene {scene}.',
+		lockedCannotMove: 'Panel {number} is locked and cannot be moved.',
+		lockedCannotRemove: 'Locked panels cannot be removed: {ids}.',
+		nothingSelected: 'Nothing is selected.',
+		panelNotOnBoard: 'Panel {id} is not on the board.',
+		alreadyFirst: 'Panel {number} is already first.',
+		alreadyLast: 'Panel {number} is already last.',
+		noSceneToAdd: 'There is no scene to add a panel to.',
 	};
 
 	function isKnownStatus(status) {
 		return STATUSES.indexOf(status) !== -1;
+	}
+
+	function interp(template, values) {
+		var out = String(template);
+		Object.keys(values || {}).forEach(function (key) {
+			out = out.split('{' + key + '}').join(String(values[key]));
+		});
+		return out;
+	}
+
+	/* §7.11 resolution: host override, else the English default.
+	   A key the host named but no default carries is a typo in
+	   the host's strings, and it falls back loudly instead of
+	   rendering a blank control name. */
+	function warnMissingString(key) {
+		try { console.warn('[cm-storyboard-grid] strings key "' + key + '" has no default; using the English fallback'); } catch (e) { /* wedged console */ }
+	}
+
+	function resolveString(hostOverrides, key, values) {
+		var template = hostOverrides && typeof hostOverrides[key] === 'string' ? hostOverrides[key] : STRINGS_DEFAULTS[key];
+		if (typeof template !== 'string') {
+			warnMissingString(key);
+			template = '';
+		}
+		return interp(template, values);
 	}
 
 	function warnBadPanel(panel, what) {
@@ -138,28 +183,30 @@
 		for (var i = 0; i < flat.length; i++) {
 			if (flat[i].id === String(id)) { at = i; break; }
 		}
-		if (at === -1) return { ok: false, reason: 'Panel ' + String(id) + ' is not on the board.' };
+		if (at === -1) return { ok: false, reasonKey: 'panelNotOnBoard', reasonValues: { id: String(id) } };
 		var entry = flat[at];
 		var status = safeStatus(entry.panel);
 		if (status === 'locked') {
-			return { ok: false, reason: 'Panel ' + (at + 1) + ' is locked and cannot be moved.' };
+			return { ok: false, reasonKey: 'lockedCannotMove', reasonValues: { number: String(at + 1) } };
 		}
 		var step = Number(dir) < 0 ? -1 : 1;
 		var target = at + step;
-		if (target < 0) return { ok: false, reason: 'Panel ' + (at + 1) + ' is already first.' };
-		if (target >= flat.length) return { ok: false, reason: 'Panel ' + (at + 1) + ' is already last.' };
+		if (target < 0) return { ok: false, reasonKey: 'alreadyFirst', reasonValues: { number: String(at + 1) } };
+		if (target >= flat.length) return { ok: false, reasonKey: 'alreadyLast', reasonValues: { number: String(at + 1) } };
 		var dest = flat[target];
-		/* within one scene the target index is the neighbour's;
-		   across a boundary it is the end of the receiving scene
-		   (moving later into a scene) or its start (moving
-		   earlier out of one) */
-		var index;
-		if (dest.scene === entry.scene) {
+		/* One step in flattened order: the panel lands just past
+		   its neighbour — after it moving later, before it
+		   moving earlier — which is the neighbour's index +1
+		   or its index. Within one scene a plain remove-then-
+		   insert host applies the same numbers and gets one
+		   step; across a boundary the origin scene shrinks but
+		   the destination does not, so the numbers still mean
+		   one step, and `position` below stays true. */
+		var index = step > 0 ? dest.index + 1 : dest.index;
+		if (dest.scene === entry.scene && step > 0) {
+			/* the host removes first, so the neighbour sits one
+			   earlier by insert time; +1 here would jump two */
 			index = dest.index;
-		} else if (step > 0) {
-			index = (dest.scene.panels || []).length;
-		} else {
-			index = 0;
 		}
 		return {
 			ok: true,
@@ -187,14 +234,14 @@
 	   worse than refusing and saying which panel held it. */
 	function planRemove(scenes, ids) {
 		var list = (ids || []).map(function (id) { return String(id); });
-		if (!list.length) return { ok: false, ids: [], reason: 'Nothing is selected.' };
+		if (!list.length) return { ok: false, ids: [], reasonKey: 'nothingSelected', reasonValues: {} };
 		var locked = [];
 		list.forEach(function (id) {
 			var found = findPanel(scenes, id);
 			if (found && safeStatus(found.panel) === 'locked') locked.push(found.id);
 		});
 		if (locked.length) {
-			return { ok: false, ids: list.slice(), locked: locked, reason: 'Locked panels cannot be removed: ' + locked.join(', ') + '.' };
+			return { ok: false, ids: list.slice(), locked: locked, reasonKey: 'lockedCannotRemove', reasonValues: { ids: locked.join(', ') } };
 		}
 		return { ok: true, ids: list.slice() };
 	}
@@ -221,14 +268,26 @@
 
 	/* The CSS lattice's column count for a container width, so
 	   the keyboard step matches what is on screen. Mirrors the
-	   sheet: floor((width + gap) / (min + gap)), at least one;
-	   the narrow two-column rule wins below its breakpoint. */
+	   sheet exactly: floor((width + gap) / (min + gap)), at least
+	   one. Two columns at phone widths is the floor's own doing,
+	   not a second rule, so there is no breakpoint to keep in
+	   step here. */
 	function columnsForWidth(width, gap, min) {
 		var w = Number(width) || 0;
 		var g = Number(gap) || 0;
-		var m = Number(min) || 150;
-		if (w < 416) return 2;
+		var m = Number(min) || 0;
 		return Math.max(1, Math.floor((w + g) / (m + g)));
+	}
+
+	function parseStrings(raw) {
+		if (!raw) return null;
+		try {
+			var parsed = JSON.parse(raw);
+			return parsed && typeof parsed === 'object' ? parsed : null;
+		} catch (e) {
+			try { console.warn('[cm-storyboard-grid] data-strings is not valid JSON; using the English defaults'); } catch (ignored) { /* wedged console */ }
+			return null;
+		}
 	}
 
 	function el(tag, cls, text) {
@@ -258,6 +317,8 @@
 		this._focusKey = null;
 		this._onKeyDown = null;
 		this._onClick = null;
+		this._strings = null;
+		this._testidBase = null;
 	}
 
 	StoryboardGrid.prototype = {
@@ -265,10 +326,40 @@
 			if (!host || host.getAttribute('data-cm-storyboard-grid-bound') === 'true') return this;
 			host.setAttribute('data-cm-storyboard-grid-bound', 'true');
 			this._bound = true;
+			this._strings = parseStrings(host.getAttribute('data-strings'));
+			var base = host.getAttribute('data-testid');
+			/* §7.1: the host names the root; the component never
+			   rewrites it. A component composed inside another
+			   is handed the full <parent>.<slot>.<id> root, so
+			   its parts still derive from the same base. */
+			this._testidBase = base || 'storyboard-grid';
 			this._build(host);
 			this._paint(host);
 			return this;
 		},
+
+		/* §7.1: every part id derives from the overridable root. */
+		_rootTestid: function (host) {
+			var current = host.getAttribute('data-testid');
+			return current || this._testidBase || 'storyboard-grid';
+		},
+
+		_part: function (host, part) {
+			return this._rootTestid(host) + '.' + part;
+		},
+
+		/* §7.11: host strings win, English defaults behind them. */
+		t: function (key, values) {
+			return resolveString(this._strings, key, values);
+		},
+
+		setStrings: function (host, values) {
+			this._strings = values && typeof values === 'object' ? values : null;
+			this._paint(host);
+			return this;
+		},
+
+		getStrings: function () { return this._strings || {}; },
 
 		destroy: function (host) {
 			if (!host) return;
@@ -339,7 +430,11 @@
 		requestMove: function (host, id, dir) {
 			var plan = planMove(this._scenes, id, dir);
 			if (!plan.ok) {
-				this._announce(host, plan.reason);
+				/* no repaint follows a refusal, so the freshly
+				   painted live region survives; clearing first
+				   (in _announce) is what makes the repeat
+				   announcement readable, not a rebuild */
+				this._announce(host, this.t(plan.reasonKey, plan.reasonValues));
 				return false;
 			}
 			var flat = flattenScenes(this._scenes);
@@ -348,9 +443,13 @@
 			var allowed = fire(host, 'cm:storyboard-grid-reorder', { id: plan.id, scene: plan.scene, index: plan.index });
 			if (allowed) {
 				var sceneNo = sceneIds(this._scenes).indexOf(plan.scene) + 1;
-				this._announce(host, 'Panel ' + fromNumber + ' moved to position ' + plan.position + ' in Scene ' + sceneNo + '.');
 				this._focusKey = plan.id;
 				this._paint(host);
+				/* announce AFTER the repaint: _paint rebuilds the
+				   live region, so a text set before it landed on
+				   a node that no longer exists and the move
+				   confirmed itself into the void */
+				this._announce(host, this.t('movedTo', { from: String(fromNumber), position: String(plan.position), scene: String(sceneNo) }));
 				this._focusPanel(host, plan.id);
 			}
 			return allowed;
@@ -359,7 +458,7 @@
 		requestAdd: function (host, afterId) {
 			var plan = planAdd(this._scenes, afterId === undefined ? this._anchorId() : afterId);
 			if (!plan.ok) {
-				this._announce(host, 'There is no scene to add a panel to.');
+				this._announce(host, this.t('noSceneToAdd', {}));
 				return false;
 			}
 			return fire(host, 'cm:storyboard-grid-add', { scene: plan.scene, after: plan.after });
@@ -369,7 +468,11 @@
 			var list = (ids === undefined ? this._selected : ids).slice();
 			var plan = planRemove(this._scenes, list);
 			if (!plan.ok) {
-				this._announce(host, plan.reason);
+				/* no repaint follows a refusal, so the freshly
+				   painted live region survives; clearing first
+				   (in _announce) is what makes the repeat
+				   announcement readable, not a rebuild */
+				this._announce(host, this.t(plan.reasonKey, plan.reasonValues));
 				return false;
 			}
 			return fire(host, 'cm:storyboard-grid-remove', { ids: plan.ids });
@@ -410,7 +513,7 @@
 			this._live = el('p', '', '');
 			this._live.setAttribute('aria-live', 'polite');
 			this._live.setAttribute('role', 'status');
-			this._live.setAttribute('data-testid', 'storyboard-grid.live');
+			this._live.setAttribute('data-testid', this._part(host, 'live'));
 			this._live.style.position = 'absolute';
 			this._live.style.width = '1px';
 			this._live.style.height = '1px';
@@ -420,17 +523,17 @@
 			host.appendChild(this._live);
 
 			if (this._state === 'loading') {
-				host.appendChild(el('p', 'cm-storyboard-grid__message', STATE_WORDS.loading));
+				host.appendChild(el('p', 'cm-storyboard-grid__message', this.t('loading', {})));
 				return;
 			}
 			if (this._state === 'error') {
-				host.appendChild(el('p', 'cm-storyboard-grid__message', STATE_WORDS.error));
+				host.appendChild(el('p', 'cm-storyboard-grid__message', this.t('error', {})));
 				return;
 			}
 			var flat = flattenScenes(this._scenes);
 			if (!flat.length) {
 				host.setAttribute('data-state', 'empty');
-				host.appendChild(el('p', 'cm-storyboard-grid__message', STATE_WORDS.empty));
+				host.appendChild(el('p', 'cm-storyboard-grid__message', this.t('empty', {})));
 				return;
 			}
 			host.setAttribute('data-state', this._state === 'empty' ? 'idle' : this._state);
@@ -442,13 +545,14 @@
 				var sceneId = String(scene && scene.id);
 				section.setAttribute('data-id', sceneId);
 				var head = el('div', 'cm-storyboard-grid__scene-head');
-				var title = el('h3', 'cm-storyboard-grid__scene-title', String(scene && scene.label ? scene.label : 'Scene ' + (sceneIndex + 1)));
+				var title = el('h3', 'cm-storyboard-grid__scene-title', String(scene && scene.label ? scene.label : this.t('sceneLabel', { number: String(sceneIndex + 1) })));
 				title.id = 'cm-sbg-title-' + sceneIndex;
 				head.appendChild(title);
 				var total = 0;
 				panels.forEach(function (panel) { total += Math.max(0, Number(panel && panel.length_s) || 0); });
+				section.setAttribute('data-testid', this._part(host, 'scene'));
 				head.appendChild(el('p', 'cm-storyboard-grid__scene-meta',
-					panels.length + (panels.length === 1 ? ' panel' : ' panels') + ' · ' + formatLength(total)));
+					this.t(panels.length === 1 ? 'panelCountOne' : 'panelCountMany', { count: String(panels.length) }) + ' · ' + formatLength(total)));
 				section.appendChild(head);
 				var grid = el('ul', 'cm-storyboard-grid__grid');
 				grid.setAttribute('role', 'grid');
@@ -464,18 +568,20 @@
 		_toolbar: function (host) {
 			var bar = el('div', 'cm-storyboard-grid__toolbar');
 			bar.setAttribute('role', 'toolbar');
-			bar.setAttribute('aria-label', 'Storyboard actions');
+			bar.setAttribute('aria-label', this.t('toolbarLabel', {}));
+			bar.setAttribute('data-testid', this._part(host, 'toolbar'));
 			var self = this;
 			function button(label, action, disabled, tone) {
 				var btn = el('button', 'cm-btn cm-btn--sm' + (tone ? ' ' + tone : ''), label);
 				btn.type = 'button';
 				btn.setAttribute('data-action', action);
+				btn.setAttribute('data-testid', self._part(host, action === 'add' ? 'toolbar.add' : 'toolbar.remove'));
 				if (disabled) btn.disabled = true;
 				btn.addEventListener('click', function () { self._act(host, action); });
 				return btn;
 			}
-			bar.appendChild(button('Add panel', 'add', false));
-			bar.appendChild(button('Remove selected', 'remove', !this._selected.length, 'cm-btn--danger'));
+			bar.appendChild(button(this.t('addPanel', {}), 'add', false));
+			bar.appendChild(button(this.t('removeSelected', {}), 'remove', !this._selected.length, 'cm-btn--danger'));
 			return bar;
 		},
 
@@ -495,8 +601,11 @@
 			if (locked) article.setAttribute('aria-disabled', 'true');
 			var caption = panel && panel.caption ? String(panel.caption) : '';
 			var length = formatLength(panel && panel.length_s);
-			article.setAttribute('aria-label',
-				'Panel ' + number + ': ' + (caption || 'Untitled panel') + ', ' + length + ', ' + status + (locked ? ', locked' : '') + '.');
+			article.setAttribute('data-testid', this._part(host, 'panel'));
+			var spokenCaption = caption || this.t('untitledPanel', {});
+			var spoken = this.t('panelName', { number: String(number), caption: spokenCaption, length: length, status: status });
+			if (locked) spoken += ', ' + this.t('panelLockedSuffix', {}) + '.';
+			article.setAttribute('aria-label', spoken);
 
 			/* thumbnail, or the placeholder that carries the word */
 			var thumb = el('div', 'cm-storyboard-grid__thumb');
@@ -523,7 +632,7 @@
 			}
 			article.appendChild(thumb);
 
-			article.appendChild(el('p', 'cm-storyboard-grid__caption', caption || 'Untitled panel'));
+			article.appendChild(el('p', 'cm-storyboard-grid__caption', caption || this.t('untitledPanel', {})));
 			var meta = el('p', 'cm-storyboard-grid__meta');
 			meta.appendChild(el('span', 'cm-storyboard-grid__number', '#' + number));
 			meta.appendChild(el('span', 'cm-storyboard-grid__length', length));
@@ -544,24 +653,29 @@
 				article.appendChild(list);
 			}
 
-			if (!this._readonly) {
+			/* §7.3 + the brief: readonly keeps select and open;
+			   only the move controls (and the toolbar) vanish */
+			{
 				var controls = el('div', 'cm-storyboard-grid__controls');
 				var self = this;
 				function control(label, action, cls) {
 					var btn = el('button', 'cm-btn cm-btn--sm' + (cls ? ' ' + cls : ''), label);
 					btn.type = 'button';
 					btn.setAttribute('data-action', action);
+					btn.setAttribute('data-testid', self._part(host, 'panel.' + action));
 					btn.setAttribute('data-panel', id);
-					if (locked && action !== 'open') btn.disabled = true;
+					if (locked && action !== 'open') btn.setAttribute('aria-disabled', 'true');
 					btn.addEventListener('click', function (event) {
 						event.stopPropagation();
 						self._act(host, action, id);
 					});
 					return btn;
 				}
-				controls.appendChild(control('Open', 'open'));
-				controls.appendChild(control('Move earlier', 'earlier'));
-				controls.appendChild(control('Move later', 'later'));
+				controls.appendChild(control(this.t('openPanel', {}), 'open'));
+				if (!this._readonly) {
+					controls.appendChild(control(this.t('moveEarlier', {}), 'earlier'));
+					controls.appendChild(control(this.t('moveLater', {}), 'later'));
+				}
 				article.appendChild(controls);
 			}
 			li.appendChild(article);
@@ -694,12 +808,15 @@
 			if (tracks.length > 1) return tracks.length;
 			var width = grid.getBoundingClientRect().width || 0;
 			var gap = parseFloat(style.columnGap) || 0;
-			var min = 150;
+			/* §4: a JS threshold is a token read with getComputedStyle.
+			   The sheet derives its floor from --tap, so the probe
+			   reads the same token's computed size and multiplies
+			   it the same way the sheet does. */
+			var min = 0;
 			try {
-				var declared = getComputedStyle(host).getPropertyValue('--storyboard-grid-min');
-				var parsed = parseFloat(declared);
-				if (parsed > 0) min = parsed;
-			} catch (e) { /* the lattice fallback stands */ }
+				var tap = parseFloat(getComputedStyle(host).getPropertyValue('--tap'));
+				if (tap > 0) min = tap * 3;
+			} catch (e) { /* the track count above already answered */ }
 			return columnsForWidth(width, gap, min);
 		},
 	};
@@ -746,6 +863,11 @@
 				if (!this._grid) this._grid = ensure(this);
 				if (this._grid) this._grid.setReadonly(this, !!value);
 			}
+			get strings() { return this._grid ? this._grid.getStrings() : {}; }
+			set strings(value) {
+				if (!this._grid) this._grid = ensure(this);
+				if (this._grid) this._grid.setStrings(this, value);
+			}
 			get state() { return this._grid ? this._grid.getState() : 'idle'; }
 			set state(value) {
 				if (!this._grid) this._grid = ensure(this);
@@ -785,6 +907,7 @@
 		nextFocusIndex: nextFocusIndex,
 		columnsForWidth: columnsForWidth,
 		STATUSES: STATUSES,
+		STRINGS: STRINGS_DEFAULTS,
 		version: '1.0.0',
 	};
 
@@ -816,5 +939,6 @@ export {
 	nextFocusIndex,
 	columnsForWidth,
 	STATUSES,
+	STRINGS_DEFAULTS,
 };
 export default api;
