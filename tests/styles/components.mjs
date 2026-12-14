@@ -90,19 +90,30 @@ check('Head.astro sets nothing on <html>', () => {
 	);
 });
 
-check('the iris links are in the plan order: tokens, font, page sheet, delta', () => {
-	// The assertion is on the FILE names and their order, not on the
-	// prefix: the prefix is exactly what the stylesDir prop varies. Where
-	// the prefix lands is asserted on BUILT html below, which is the only
-	// place the resolved href exists.
-	const order = ['iris.tokens.css', 'iris.font.css', 'rel="stylesheet" href={stylesHref}', 'iris.css'];
+check('the per-style links are in the plan order: tokens, font, page sheet, delta', () => {
+	// The links are templated per style (`${s.name}.tokens.css`), built by a
+	// loop over every non-void style the page declares. The source half
+	// asserts the loop's shape and the template order; the rendered half
+	// (built HTML, below) asserts iris's order with real hrefs.
+	const clean = headMarkup.replace(/\/\*[\s\S]*?\*\//g, '');
+	const order = ['${s.name}.tokens.css', '${s.name}.font.css', 'rel="stylesheet" href={stylesHref}', '${s.name}.css'];
 	let at = -1;
 	for (const needle of order) {
-		const i = headMarkup.indexOf(needle, at + 1);
+		const i = clean.indexOf(needle, at + 1);
 		assert(i !== -1, `missing link for ${needle}`);
 		assert(i > at, `${needle} is out of order (at ${i}, previous at ${at})`);
 		at = i;
 	}
+	// Gated on the file being shipped and on stylesHref, so a missing
+	// optional file never becomes a 404 link.
+	for (const [flag, leaf] of [['tokens', 'tokens.css'], ['font', 'font.css'], ['css', 'css']]) {
+		const needle = 's.files.' + flag + ' && stylesHref && <link rel="stylesheet" href={' + '`' + '${styleBase}' + '${s.name}.' + leaf + '`' + '} />';
+		assert(clean.includes(needle),
+			`the ${leaf} link is not gated on s.files.${flag} and stylesHref`);
+	}
+	// The loop walks the declared list minus void, discovering files.
+	assert(/\.filter\(\(n\) => n !== 'void'\)/.test(clean), 'the loop does not skip void');
+	assert(/styleFilesFor\(name\)/.test(clean), 'the loop does not discover shipped files');
 });
 
 /* ---------------- source: Header.astro ---------------- */
@@ -126,9 +137,19 @@ check('Header.astro renders the toggle only with two or more styles', () => {
 		'the toggle must be gated on length > 1, so a one-style page renders nothing',
 	);
 	assert(
-		/showStyleToggle\s*&&\s*\(/.test(headerMarkup),
+		/showStyleToggle\s*&&/.test(headerMarkup),
 		'the toggle markup is not gated on showStyleToggle',
 	);
+	assert(
+		/showStyleToggle && !segmentedStyles && \(/.test(headerMarkup),
+		'the two-style cycling button is not gated on !segmentedStyles',
+	);
+	assert(
+		/showStyleToggle && segmentedStyles && \(/.test(headerMarkup),
+		'the segmented control is not gated on segmentedStyles',
+	);
+	assert(/const\s+segmentedStyles\s*=\s*styleList\.length\s*>=\s*3/.test(headerSrc),
+		'the segmented control must engage at three or more styles');
 });
 
 check('the style toggle carries the hook the runtime binds', () => {

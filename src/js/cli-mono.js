@@ -313,7 +313,7 @@
 				var on = id === getStyle();
 				opt.setAttribute('aria-checked', on ? 'true' : 'false');
 				opt.setAttribute('aria-pressed', on ? 'true' : 'false');
-				if (opt.classList) { if (on) opt.classList.add('is-active'); else opt.classList.remove('is-active'); }
+				if (opt.classList) { if (on) opt.classList.add('is-pressed'); else opt.classList.remove('is-pressed'); }
 			});
 		});
 		document.querySelectorAll(STYLE_TOGGLE_SEL).forEach(function (btn) {

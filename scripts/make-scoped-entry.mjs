@@ -264,6 +264,7 @@ function styleDeltas(relStyleDir, name) {
 }
 
 function build(relComponents, relStyleDir, style) {
+	const styleList = Array.isArray(style) ? style : (style ? [style] : []);
 	const css = stripComments(readFileSync(TOKENS, 'utf8'));
 	const all = rules(css);
 
@@ -310,8 +311,8 @@ function build(relComponents, relStyleDir, style) {
 	   theme-independent scale itself, below. */
 	lines.push('@import "' + relComponents + '";');
 	lines.push('');
-	for (const line of styleImports(relStyleDir, style)) lines.push(line);
-	if (style) lines.push('');
+	for (const st of styleList) for (const line of styleImports(relStyleDir, st)) lines.push(line);
+	if (styleList.length) lines.push('');
 	lines.push('/* ---- the theme-INDEPENDENT scale, scoped ----');
 	lines.push('   Verbatim from src/styles/tokens.css :root. These are the tokens');
 	lines.push('   `[data-cm-theme]` does NOT carry, which is why a scoped consumer');
@@ -375,8 +376,8 @@ function build(relComponents, relStyleDir, style) {
 	lines.push('   theme block above: the two tie on specificity and this one has to win. */');
 	lines.push(scopedResponsiveTokens());
 	lines.push('');
-	for (const line of styleScale(relStyleDir, style)) lines.push(line);
-	for (const line of styleDeltas(relStyleDir, style)) lines.push(line);
+	for (const st of styleList) for (const line of styleScale(relStyleDir, st)) lines.push(line);
+	for (const st of styleList) for (const line of styleDeltas(relStyleDir, st)) lines.push(line);
 	return lines.join('\n');
 }
 
@@ -441,9 +442,19 @@ const relComponents = args[compIdx + 1];
  * default is the components' own directory, which is where install.sh
  * --styles puts them. */
 const styleIdx = args.indexOf('--style');
-const style = styleIdx === -1 ? '' : args[styleIdx + 1];
-if (styleIdx !== -1 && !style) {
+const stylesIdx = args.indexOf('--styles');
+const _styleOne = styleIdx === -1 ? '' : args[styleIdx + 1];
+const _stylesList = stylesIdx === -1 ? '' : args[stylesIdx + 1];
+const style = [
+	...(_styleOne ? [_styleOne] : []),
+	...(_stylesList ? _stylesList.split(',').map((x) => x.trim()).filter(Boolean).filter((x) => x !== 'void') : []),
+];
+if (styleIdx !== -1 && !_styleOne) {
 	console.error('  --style <name> needs a name');
+	process.exit(2);
+}
+if (stylesIdx !== -1 && !_stylesList) {
+	console.error('  --styles <list> needs a comma-separated list');
 	process.exit(2);
 }
 const styleDirIdx = args.indexOf('--style-dir');

@@ -375,8 +375,8 @@ if [ -n "$STYLES" ]; then
     case "$name" in
       */*|..*) die "--styles takes a style NAME, not a path: $name" ;;
     esac
-    [ -f "$FROM/src/styles/styles/$name.css" ] \
-      || die "no such style: $name (expected $FROM/src/styles/styles/$name.css)"
+    [ -f "$FROM/src/styles/styles/$name.tokens.css" ] \
+      || die "no such style: $name (expected $FROM/src/styles/styles/$name.tokens.css)"
     # Each leaf is spelled out rather than looped over a variable: the
     # installer-layout suite asserts every install source starts $FROM/, and
     # a computed $FROM/src/styles/styles/$leaf is not a literal it can see.
@@ -385,8 +385,10 @@ if [ -n "$STYLES" ]; then
     for CSS_DIR in ${CSS_DIRS[@]+"${CSS_DIRS[@]}"}; do
       install -m 0644 "$FROM/src/styles/styles/$name.tokens.css" "$CSS_DIR/$name.tokens.css"
       say "$(printf '%-14s' "$name.tokens.css") -> $CSS_DIR/$name.tokens.css"
-      install -m 0644 "$FROM/src/styles/styles/$name.css" "$CSS_DIR/$name.css"
-      say "$(printf '%-14s' "$name.css") -> $CSS_DIR/$name.css"
+      if [ -f "$FROM/src/styles/styles/$name.css" ]; then
+        install -m 0644 "$FROM/src/styles/styles/$name.css" "$CSS_DIR/$name.css"
+        say "$(printf '%-14s' "$name.css") -> $CSS_DIR/$name.css"
+      fi
       if [ -f "$FROM/src/styles/styles/$name.font.css" ]; then
         install -m 0644 "$FROM/src/styles/styles/$name.font.css" "$CSS_DIR/$name.font.css"
         say "$(printf '%-14s' "$name.font.css") -> $CSS_DIR/$name.font.css"

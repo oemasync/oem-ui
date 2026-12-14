@@ -5369,8 +5369,16 @@ check('the spy and the current page are DIFFERENT attributes', () => {
 		.replace(/<!--[\s\S]*?-->/g, '')
 		.replace(/\/\*[\s\S]*?\*\//g, '')
 		.replace(/^\s*\/\/.*$/gm, '');
-	assert(!/is-active/.test(h),
-		"Header must not hardcode the spy's is-active class — the runtime owns it");
+	// Scoped to the nav links: the segmented style toggle (3+ styles) also
+	// carries a state class, and it is the toggle's own state, not the
+	// spy's. The ban is that no `cm-header__link` element ships `is-active`
+	// statically; the spy writes it at runtime.
+	for (const m of h.matchAll(/class="cm-header__link[^"]*"/g)) {
+		assert(!/is-active/.test(m[0]),
+			"Header must not hardcode the spy's is-active class on a nav link — the runtime owns it");
+	}
+	assert(!/class:list=\{[^}]*'is-active'/.test(h.replace(/cm-seg__opt[\s\S]*?'is-pressed'/, '')),
+		"Header must not hardcode the spy's is-active class outside the segmented toggle");
 	assert(/aria-current/.test(h), 'the page state must be aria-current, not a class');
 });
 
@@ -25861,22 +25869,44 @@ check('the Styles docs name only files that exist, in the order the code loads t
 	// leaf is what matters here: the DIRECTORY is `${irisBase}`, which the
 	// `stylesDir` prop varies (the flat install has no `styles/` segment),
 	// so matching on `styles/<leaf>` would pin the repo layout.
-	const irisLinks = [...head.matchAll(/href=\{`\$\{irisBase\}(`?)([^`]+)`?\}/g)].map((m) => m[2]);
-	assert(irisLinks.length === 3,
-		`Head.astro links ${irisLinks.length} iris files, expected 3 (tokens, font, deltas)`);
-	assert(irisLinks[0] === 'iris.tokens.css' && irisLinks[1] === 'iris.font.css' &&
-		irisLinks[2] === 'iris.css',
-		`Head.astro's iris link order is ${irisLinks.join(' -> ')}`);
-	// The page's own sheet is linked BETWEEN iris.font and iris.css: that
-	// single link is `tokens -> base -> components`, which is why the
-	// tokens file can be first and the deltas file last.
-	const fontAt = head.indexOf('href={`${irisBase}iris.font.css`}');
-	const sheetAt = head.indexOf('<link rel="stylesheet" href={stylesHref} />');
-	const deltasAt = head.indexOf('href={`${irisBase}iris.css`}');
-	assert(fontAt !== -1 && sheetAt !== -1 && deltasAt !== -1,
-		'Head.astro does not link iris.font, the page sheet and iris.css in that shape');
-	assert(fontAt < sheetAt && sheetAt < deltasAt,
-		'Head.astro links the page sheet outside the iris.font -> iris.css span');
+	// The links are built by a loop over every non-void style, so the
+	// leaves are `<style>.tokens.css` / `.font.css` / `.css` templates, not
+	// iris literals. What is asserted is the loop's SHAPE — tokens and font
+	// before the page sheet, delta after it, each gated on `stylesHref` —
+	// and the rendered order for iris itself is pinned on built HTML in
+	// tests/styles/components.mjs, where the hrefs are real.
+	const headClean = head.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+	const leafAt = (kind) => {
+		const needle = '${s.name}.' + kind;
+		const at = headClean.indexOf(needle);
+		assert(at !== -1, `Head.astro links no <style>.${kind} file`);
+		return at;
+	};
+	const tokAt = leafAt('tokens.css');
+	const fontAt = leafAt('font.css');
+	const deltasAt = leafAt('css');
+	const sheetAt = headClean.indexOf('<link rel="stylesheet" href={stylesHref} />');
+	assert(sheetAt !== -1, 'Head.astro does not link the page sheet');
+	assert(tokAt < fontAt && fontAt < sheetAt && sheetAt < deltasAt,
+		'Head.astro links the page sheet outside the <style>.font.css -> <style>.css span');
+	// Each template is gated on the file being shipped (`s.files.<kind>`)
+	// and on `stylesHref` being present, so a missing optional file never
+	// becomes a 404 link and nothing links without a page sheet.
+	const gate = (flag, leaf) => headClean.includes(
+		`s.files.${flag} && stylesHref && <link rel="stylesheet" href={` + '`' +
+		`${'${styleBase}'}` + '${s.name}.' + leaf + '`' + `} />`);
+	assert(gate('tokens', 'tokens.css'), 'Head.astro does not gate the <style>.tokens.css link');
+	assert(gate('font', 'font.css'), 'Head.astro does not gate the <style>.font.css link');
+	assert(gate('css', 'css'), 'Head.astro does not gate the <style>.css link');
+	// The loop iterates every non-void style, not a hard-coded one.
+	assert(/\.filter\(\(n\) => n !== 'void'\)/.test(headClean) &&
+		/\.map\(\(name\) => \(\{ name, files: styleFilesFor\(name\) \}\)\)/.test(headClean) &&
+		/\.filter\(\(s\) => s\.files\.tokens\)/.test(headClean),
+		'Head.astro does not loop over the non-void styles it was given');
+	// The base directory is the `styleBase` the stylesDir prop varies; a
+	// hard-coded `styles/<leaf>` would pin the repo layout.
+	assert(/const styleBase = stylesDir !== undefined/.test(headClean) && /\+ 'styles\/'/.test(headClean),
+		'Head.astro no longer derives styleBase from stylesDir / stylesHref');
 	// The order the docs state, in one line, must be the order the links
 	// appear in the file.
 	const docOrder = /tokens\.css → ([\w.]+) → ([\w.]+) → base\.css → components\.css → ([\w.]+)/
@@ -25885,8 +25915,7 @@ check('the Styles docs name only files that exist, in the order the code loads t
 	assert(docOrder[1] === 'iris.tokens.css' && docOrder[2] === 'iris.font.css' &&
 		docOrder[3] === 'iris.css',
 		`the Styles section states an order the code does not: ${docOrder[0]}`);
-	assert(head.indexOf('href={`${irisBase}iris.tokens.css`}') < fontAt,
-		'Head.astro links iris.tokens after iris.font; the docs say tokens first');
+	assert(tokAt < fontAt, 'Head.astro links <style>.tokens.css after .font.css; the docs say tokens first');
 
 	// (c) The <link> sample is the INSTALLED layout, and every installed
 	// path it names is a path install.sh actually writes. The list is read

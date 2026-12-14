@@ -143,7 +143,8 @@ const linkedStyles = styleList
 	.filter((n) => n !== 'void')
 	.map((name) => ({ name, files: styleFilesFor(name) }))
 	.filter((s) => s.files.tokens);
-/* The style hrefs are `${styleBase}<leaf>`, so `styleBase` carries the
+/* The style hrefs are `<base><style>.tokens.css` and
+   `<base><style>.font.css`, so `styleBase` carries the
    whole directory. It defaults to `<dir of stylesHref>/styles` — the repo
    layout, byte for byte what the page linked before this prop existed.
 
