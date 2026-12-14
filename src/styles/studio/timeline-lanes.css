@@ -1,0 +1,496 @@
+/* ============================================================
+   timeline-lanes — a generic multi-lane timeline (studio kit).
+
+   Geometry contract (documented here and pinned by the component's
+   contract test): position and length come from the host data, so
+   the script writes UNITLESS numbers as data custom properties and
+   this stylesheet multiplies them by tokens in calc():
+     --t-start  item or loop start, seconds
+     --t-end    item or loop end, seconds
+     --t-len    item length, seconds (end - start)
+     --t-t      marker position or ruler tick, seconds
+     --t-dur    total duration, seconds (on the root)
+     --t-zoom   zoom factor (on the root)
+   The script never writes a length, and the stylesheet never reads
+   a raw number from host data: AGENTS.md rule 1 holds because every
+   length the host controls flows through a declared token. The
+   --t-* properties are a DATA channel, not values — exactly like
+   data-start / data-end, they carry the host numbers; the tokens
+   that turn them into lengths are --lane-h and --lane-px-s.
+
+   --lane-h (lane height) and --lane-px-s (pixels per second at
+   zoom 1) are sizes the spacing scale cannot express, so they are
+   REQUESTED from the controller (see docs/studio/components/
+   timeline-lanes.md, "Tokens used/requested") with a value per
+   style. They are not declared by this component and are never
+   given a literal fallback here: a fallback would hide a missing
+   token instead of failing loudly (CONVENTIONS §4). Until the
+   controller declares them the geometry does not compute; the
+   token landing changes nothing else.
+
+   Padding and gaps come only from the --space-* scale, colours
+   only from the declared surface / ink / state tokens, and state
+   hue only through --tone on a word (AGENTS.md rule 9 and 11).
+   Selectors are the cm-timeline-lanes class plus its parts (§3);
+   the <cm-timeline-lanes> element itself is styled by the class,
+   so a scoped adoption that ships this file without the element
+   definition keeps working.
+
+   The literals that do appear are the ones components.css already
+   carries, each with its precedent: 1px hairlines, the -1px
+   sr-only technique (base.css), the 0.02em letter-spacing of the
+   button text, and media-query rem breakpoints (components.css
+   30rem). Hit targets use the fine-pointer floor from §5, and the
+   pointer-coarse block below steps them to --tap.
+   unitless keywords of the paint, not lengths.
+   ============================================================ */
+
+.cm-timeline-lanes {
+	--lane-px: calc(var(--lane-px-s) * var(--t-zoom));
+	--tlane-head: calc(var(--space-6) * 8);
+	display: block;
+	background: var(--panel);
+	color: var(--ink);
+	font-family: var(--font-ui);
+	font-size: var(--text);
+	line-height: var(--leading-snug);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	overflow: hidden;
+}
+
+.cm-timeline-lanes__sr-only {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(100%);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* ---------- controls bar ---------- */
+
+.cm-timeline-lanes__bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	align-items: center;
+	padding: var(--space-3);
+	border-bottom: 1px solid var(--line);
+	background: var(--surface-raised);
+}
+
+.cm-timeline-lanes__group {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: var(--space-1);
+	align-items: center;
+}
+
+.cm-timeline-lanes__group-label {
+	font-size: var(--text-sm);
+	color: var(--ink-dim);
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+	margin-inline-end: var(--space-1);
+}
+
+.cm-timeline-lanes__group {
+	border-inline-end: 1px solid var(--line);
+	padding-inline-end: var(--space-2);
+}
+
+.cm-timeline-lanes__group:last-child {
+	border-inline-end: 0;
+	padding-inline-end: 0;
+}
+
+.cm-timeline-lanes__btn,
+.cm-timeline-lanes__lane-btn {
+	font-family: inherit;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	line-height: var(--leading-snug);
+	color: var(--ink);
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	padding: var(--space-1) var(--space-2);
+	min-block-size: calc(var(--space-6) * 2);
+	cursor: pointer;
+}
+
+.cm-timeline-lanes__btn:hover,
+.cm-timeline-lanes__lane-btn:hover {
+	background: var(--surface-raised);
+}
+
+.cm-timeline-lanes__btn:focus-visible,
+.cm-timeline-lanes__lane-btn:focus-visible,
+.cm-timeline-lanes__playhead:focus-visible,
+.cm-timeline-lanes__item:focus-visible {
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset);
+}
+
+.cm-timeline-lanes__btn:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+/* ---------- viewport + ruler ---------- */
+
+.cm-timeline-lanes__viewport {
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+
+.cm-timeline-lanes__ruler-row,
+.cm-timeline-lanes__row {
+	display: flex;
+	align-items: stretch;
+}
+
+.cm-timeline-lanes__ruler-corner,
+.cm-timeline-lanes__lanehead {
+	flex: 0 0 var(--tlane-head);
+	inline-size: var(--tlane-head);
+	min-inline-size: 0;
+	box-sizing: border-box;
+}
+
+.cm-timeline-lanes__ruler-corner {
+	display: flex;
+	align-items: center;
+	padding-inline: var(--space-3);
+	font-size: var(--text-sm);
+	color: var(--ink-dim);
+	border-inline-end: 1px solid var(--line);
+	border-bottom: 1px solid var(--line);
+	background: var(--surface-raised);
+	min-block-size: calc(var(--lane-h) - (var(--space-1) * 2));
+}
+
+.cm-timeline-lanes__ruler {
+	position: relative;
+	flex: 1 1 auto;
+	min-inline-size: calc(var(--t-dur) * var(--lane-px));
+	block-size: var(--lane-h);
+	border-bottom: 1px solid var(--line);
+	background: var(--surface-raised);
+	cursor: pointer;
+}
+
+/* The playhead slider fills the ruler track. It is the slider of
+   record (role, min/max/now, keys); clicks on the ruler seek
+   through the same request the slider commits. */
+.cm-timeline-lanes__playhead {
+	position: absolute;
+	inset-inline-start: var(--space-2);
+	inset-inline-end: var(--space-2);
+	inset-block-start: var(--space-1);
+	inline-size: calc(100% - (var(--space-3) * 2));
+	margin: 0;
+	accent-color: var(--accent);
+	background: transparent;
+	cursor: pointer;
+}
+
+.cm-timeline-lanes__tick {
+	position: absolute;
+	inset-block-end: 0;
+	inset-inline-start: 0;
+	margin-inline-start: calc(var(--t-t) * var(--lane-px));
+	font-size: var(--text-sm);
+	color: var(--ink-dim);
+	line-height: 1;
+	padding-inline-start: var(--space-1);
+	border-inline-start: 1px solid var(--line);
+	pointer-events: none;
+}
+
+.cm-timeline-lanes__tick--major {
+	border-inline-start-width: calc(var(--focus-width) * 2);
+	color: var(--ink);
+}
+
+.cm-timeline-lanes__marker {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	margin-inline-start: calc(var(--t-t) * var(--lane-px));
+	font-size: var(--text-sm);
+	font-weight: 600;
+	color: var(--panel);
+	background: var(--ink);
+	border-radius: var(--radius-sm);
+	padding-inline: var(--space-1);
+	line-height: 1;
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+.cm-timeline-lanes__loop {
+	position: absolute;
+	inset-block-start: 0;
+	inset-block-end: 0;
+	inset-inline-start: 0;
+	margin-inline-start: calc(var(--t-start) * var(--lane-px));
+	inline-size: calc((var(--t-end) - var(--t-start)) * var(--lane-px));
+	border-inline: 1px solid var(--accent);
+	background: var(--surface-raised);
+	pointer-events: none;
+}
+
+/* ---------- lanes ---------- */
+
+.cm-timeline-lanes__lanehead {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	justify-content: center;
+	padding: var(--space-3);
+	border-inline-end: 1px solid var(--line);
+	border-bottom: 1px solid var(--line-soft);
+	background: var(--surface-raised);
+}
+
+.cm-timeline-lanes__lane-label {
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cm-timeline-lanes__lane-kind {
+	font-size: var(--text-sm);
+	color: var(--ink-dim);
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+}
+
+.cm-timeline-lanes__lane-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1);
+}
+
+.cm-timeline-lanes__lane-btn[aria-pressed='true'] {
+	background: var(--accent);
+	color: var(--panel);
+	border-color: var(--accent);
+}
+
+.cm-timeline-lanes__row[data-muted='true'] .cm-timeline-lanes__lane-label,
+.cm-timeline-lanes__row[data-muted='true'] .cm-timeline-lanes__lane-kind {
+	text-decoration: line-through;
+}
+
+.cm-timeline-lanes__row[aria-disabled='true'] .cm-timeline-lanes__lane-label {
+	color: var(--ink-dim);
+}
+
+.cm-timeline-lanes__track {
+	position: relative;
+	flex: 1 1 auto;
+	min-inline-size: calc(var(--t-dur) * var(--lane-px));
+	block-size: var(--lane-h);
+	border-bottom: 1px solid var(--line-soft);
+}
+
+.cm-timeline-lanes__empty-lane {
+	position: absolute;
+	inset-inline-start: var(--space-3);
+	inset-block-start: var(--space-3);
+	font-size: var(--text-sm);
+	color: var(--ink-faint);
+	font-style: italic;
+}
+
+/* ---------- items ---------- */
+
+.cm-timeline-lanes__item {
+	position: absolute;
+	inset-block-start: var(--space-2);
+	inset-inline-start: 0;
+	block-size: calc(var(--lane-h) - (var(--space-2) * 2));
+	margin-inline-start: calc(var(--t-start) * var(--lane-px));
+	inline-size: calc(var(--t-len) * var(--lane-px));
+	max-inline-size: 100%;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	padding-inline: var(--space-2);
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	color: var(--ink);
+	cursor: pointer;
+	overflow: hidden;
+	user-select: none;
+	touch-action: none;
+}
+
+.cm-timeline-lanes__item:hover {
+	background: var(--surface-raised);
+}
+
+.cm-timeline-lanes__item[aria-selected='true'] {
+	z-index: 2;
+	border-color: var(--accent);
+	background: var(--accent);
+	color: var(--panel);
+}
+
+.cm-timeline-lanes__item-text {
+	pointer-events: none;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cm-timeline-lanes__item-state {
+	font-size: var(--text-sm);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.cm-timeline-lanes__item-state::before {
+	content: '● ';
+	color: var(--tone, var(--ink-dim));
+}
+
+/* Selected + a host state word: the word carries the hue, so colour
+   is never the only cue (AGENTS.md rule 11). */
+.cm-timeline-lanes__item[data-state] .cm-timeline-lanes__item-state {
+	color: var(--tone, var(--ink));
+}
+
+/* Invalid items: hatched, worded, never time-positioned. */
+.cm-timeline-lanes__item--invalid {
+	border-style: dashed;
+	background: repeating-linear-gradient(
+		-45deg,
+		var(--surface-raised) 0,
+		var(--surface-raised) var(--space-2),
+		var(--panel) var(--space-2),
+		var(--panel) var(--space-3)
+	);
+	color: var(--tone, var(--ink-dim));
+}
+
+.cm-timeline-lanes__row[aria-disabled='true'] .cm-timeline-lanes__item {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+/* ---------- selection strip + messages ---------- */
+
+.cm-timeline-lanes__strip {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	align-items: center;
+	padding: var(--space-3);
+	border-top: 1px solid var(--line);
+	background: var(--surface-raised);
+}
+
+.cm-timeline-lanes__strip[hidden] {
+	display: none;
+}
+
+.cm-timeline-lanes__strip-label {
+	font-size: var(--text-sm);
+	color: var(--ink-dim);
+	margin-inline-end: var(--space-2);
+}
+
+.cm-timeline-lanes__msg {
+	margin: 0;
+	padding: var(--space-3);
+	font-size: var(--text-sm);
+	color: var(--ink-dim);
+	border-top: 1px solid var(--line);
+}
+
+.cm-timeline-lanes__msg--error {
+	color: var(--tone, var(--ink));
+}
+
+/* ---------- hit targets (§5) ---------- */
+
+@media (pointer: coarse) {
+	.cm-timeline-lanes__btn,
+	.cm-timeline-lanes__lane-btn {
+		min-block-size: var(--tap);
+		min-inline-size: var(--tap);
+	}
+}
+
+/* ---------- narrow screens (components.css 30rem precedent) ---------- */
+
+@media (max-width: 30rem) {
+	.cm-timeline-lanes__bar {
+		padding: var(--space-2);
+	}
+	.cm-timeline-lanes__lanehead,
+	.cm-timeline-lanes__ruler-corner {
+		flex-basis: calc(var(--tlane-head) / 2);
+		inline-size: calc(var(--tlane-head) / 2);
+	}
+}
+
+/* ---------- forced colors (must stay last; AGENTS.md rule 9) ---------- */
+
+/* Reduced motion: the playhead is the host's time, not the
+   component's own movement, so it must never be transitioned
+   (transitioning positions would misreport the time under reduced
+   motion). This file declares no transitions at all, so the instant
+   default is already correct and there is nothing to disable. */
+
+
+@media (forced-colors: active) {
+	.cm-timeline-lanes__item {
+		border: 1px solid ButtonText;
+		background: Canvas;
+		color: CanvasText;
+		forced-color-adjust: none;
+	}
+	.cm-timeline-lanes__item[aria-selected='true'] {
+		outline: 1px solid Highlight;
+		outline-offset: -1px;
+		background: Highlight;
+		color: HighlightText;
+	}
+	.cm-timeline-lanes__item--invalid {
+		outline: 1px dashed CanvasText;
+		outline-offset: -1px;
+	}
+	.cm-timeline-lanes__loop {
+		border-inline: 1px solid Highlight;
+	}
+	.cm-timeline-lanes__marker {
+		border: 1px solid CanvasText;
+		background: Canvas;
+		color: CanvasText;
+	}
+	.cm-timeline-lanes__playhead {
+		accent-color: Highlight;
+	}
+	.cm-timeline-lanes__btn:focus-visible,
+	.cm-timeline-lanes__lane-btn:focus-visible,
+	.cm-timeline-lanes__item:focus-visible,
+	.cm-timeline-lanes__playhead:focus-visible {
+		outline: 1px solid Highlight;
+		outline-offset: 1px;
+	}
+	.cm-timeline-lanes__lane-btn[aria-pressed='true'] {
+		outline: 1px solid Highlight;
+		outline-offset: -1px;
+	}
+}

@@ -1,0 +1,89 @@
+---
+// TimelineLanes.astro — declarative wrapper for <cm-timeline-lanes>.
+//
+// Props are the host data by value; they are serialised into the
+// JSON data-* attributes the runtime parses at connect (property
+// assignment after mount always wins over the attributes). The
+// runtime is loaded by the page, exactly as core does: a
+// <script src> tag, never a frontmatter import (Astro tree-shakes
+// side-effect-only imports and the script would silently not run).
+//
+// Data shape (all times in seconds as numbers):
+//   lanes     [{ id, label, kind: 'video'|'audio'|'frames'|'events'|'captions',
+//                locked?, muted?, items: [{ id, start, end, label, tone?, state? }] }]
+//   duration  number            zoom     unitless number, 1 = default scale
+//   snap      seconds (0=off)   playhead seconds
+//   markers   [{ id, t, label }]          loop      { start, end } | null
+//   selected  [itemId, ...]
+//
+// The component does not own the data: listen for the cancelable
+// cm:timeline-lanes-* request events and answer by setting new prop
+// values (or properties on the element). Preventing an event leaves
+// everything as it was. See docs/studio/components/timeline-lanes.md.
+
+interface TimelineItem {
+	id: string;
+	start: number;
+	end: number;
+	label: string;
+	tone?: 'ok' | 'warn' | 'err' | 'info';
+	state?: string;
+}
+interface TimelineLane {
+	id: string;
+	label: string;
+	kind: 'video' | 'audio' | 'frames' | 'events' | 'captions';
+	locked?: boolean;
+	muted?: boolean;
+	items: TimelineItem[];
+}
+interface TimelineMarker { id: string; t: number; label: string }
+interface TimelineLoop { start: number; end: number }
+
+interface Props {
+	lanes?: TimelineLane[];
+	duration?: number;
+	zoom?: number;
+	snap?: number;
+	playhead?: number;
+	markers?: TimelineMarker[];
+	loop?: TimelineLoop | null;
+	selected?: string[];
+	strings?: Record<string, string>;
+	testId?: string;
+	label?: string;
+	class?: string;
+}
+
+const {
+	lanes = [],
+	duration = 0,
+	zoom = 1,
+	snap = 0,
+	playhead = 0,
+	markers = [],
+	loop = null,
+	selected = [],
+	strings,
+	testId = 'timeline-lanes',
+	label = 'Timeline',
+	class: klass = '',
+} = Astro.props;
+
+const json = (v: unknown) => JSON.stringify(v);
+---
+<cm-timeline-lanes
+	data-testid={testId}
+	data-label={label}
+	data-duration={String(duration)}
+	data-zoom={String(zoom)}
+	data-snap={String(snap)}
+	data-playhead={String(playhead)}
+	data-lanes={json(lanes)}
+	data-markers={json(markers)}
+	data-loop={loop ? json(loop) : undefined}
+	data-selected={json(selected)}
+	data-strings={strings ? json(strings) : undefined}
+	class={klass || undefined}
+	><slot /></cm-timeline-lanes
+>

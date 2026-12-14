@@ -1,0 +1,182 @@
+---
+/**
+ * /studio/timeline-lanes — the studio-kit timeline-lanes showcase.
+ *
+ * One instance, driven by invented data in the server components below,
+ * plus the event log the harness reads. The host app in this page does
+ * the minimum a real host does: it listens for the cancelable
+ * cm:timeline-lanes-* request events, writes what each event carried
+ * into the log line, and lets the component's own mirror reflect the
+ * change. A prevented event (the "Block the next request" checkbox)
+ * leaves everything untouched.
+ */
+import '../../styles/tokens.css';
+import '../../styles/styles/iris.tokens.css';
+import '../../styles/styles/iris.font.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
+import '../../styles/styles/iris.css';
+import '../../styles/studio/timeline-lanes.css';
+import themeGuard from '../../js/cli-mono-theme-guard.js?raw';
+import styleGuard from '../../js/cli-mono-style-guard.js?raw';
+import PageHead from '../../astro/PageHead.astro';
+import Header from '../../astro/Header.astro';
+import Footer from '../../astro/Footer.astro';
+import StatusStrip from '../../astro/StatusStrip.astro';
+import SectionHead from '../../astro/SectionHead.astro';
+import TimelineLanes from '../../astro/studio/TimelineLanes.astro';
+
+import { SITE } from '../../astro/config';
+
+const pageTitle = 'timeline-lanes — studio kit in oem/ui';
+const pageDescription = 'A generic multi-lane timeline: ruler, lane headers, items, playhead, markers and loop region, driven by cancelable request events.';
+
+/* Invented example data: a picture lane, a dialogue lane and a caption
+   lane over a 60-second programme. Times are seconds as numbers. */
+const LANES = [
+	{
+		id: 'picture',
+		label: 'Picture',
+		kind: 'video' as const,
+		items: [
+			{ id: 'p1', start: 0, end: 12, label: 'Opening shot', state: 'done' },
+			{ id: 'p2', start: 12, end: 30, label: 'Interview', state: 'working' },
+			{ id: 'p3', start: 30, end: 48, label: 'B-roll montage' },
+			{ id: 'p4', start: 48, end: 60, label: 'Closing titles', state: 'ready' },
+		],
+	},
+	{
+		id: 'dialogue',
+		label: 'Dialogue',
+		kind: 'audio' as const,
+		items: [
+			{ id: 'd1', start: 2, end: 10, label: 'Welcome line', tone: 'ok' as const },
+			{ id: 'd2', start: 14, end: 28, label: 'Answer', tone: 'info' as const },
+			{ id: 'd3', start: 33, end: 45, label: 'Follow-up question', state: 'warn' },
+		],
+	},
+	{
+		id: 'captions',
+		label: 'Captions',
+		kind: 'captions' as const,
+		locked: true,
+		items: [
+			{ id: 'c1', start: 2, end: 10, label: 'Welcome line (caption)' },
+			{ id: 'c2', start: 14, end: 28, label: 'Answer (caption)', state: 'failed' },
+		],
+	},
+];
+
+const MARKERS = [
+	{ id: 'm-intro', t: 0, label: 'Intro' },
+	{ id: 'm-segment', t: 30, label: 'Segment change' },
+];
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark" data-cm-styles="void,iris">
+	<head>
+		<script is:inline set:html={themeGuard}></script>
+		<script is:inline set:html={styleGuard}></script>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href={SITE.favicon} />
+		<link rel="icon" type="image/png" sizes="32x32" href={SITE.faviconPng} />
+		<link rel="shortcut icon" href={SITE.faviconIco} />
+		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? SITE.url)} />
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDescription} />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={Astro.url} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={pageDescription} />
+		<meta property="og:image" content={new URL(SITE.ogImage, SITE.url)} />
+		<meta property="twitter:card" content="summary" />
+	</head>
+	<body>
+		<Header
+			brand={SITE.title}
+			homeHref="/"
+			links={[{ href: '/', label: 'showcase' }, { href: '/studio/timeline-lanes/', label: 'timeline-lanes', active: true }]}
+			extraLinks={[{ href: SITE.github, label: 'github' }]}
+			styles={['void', 'iris']}
+			trail
+		/>
+
+		<main class="cm-shell cm-stack cm-stack--section">
+			<PageHead
+				kicker="studio kit"
+				title="timeline-lanes"
+				sub="a generic multi-lane timeline. the host supplies the lanes; the component asks before it changes anything."
+			/>
+			<StatusStrip label="status" status="ok">
+				invented example data. every control below is the real control; the log line is the event a host app would answer.
+			</StatusStrip>
+
+			<section id="timeline" class="cm-section cm-section--pad">
+				<SectionHead title="timeline">
+					ruler, lane headers and a scrollable track area. click an item to select it, then nudge, trim or move lanes with the strip buttons or the keyboard. the captions lane starts locked, so moves into it are refused with the reason spoken.
+				</SectionHead>
+
+				<TimelineLanes
+					testId="timeline-lanes"
+					label="Timeline"
+					lanes={LANES}
+					duration={60}
+					zoom={1}
+					snap={1}
+					playhead={5}
+					markers={MARKERS}
+					selected={['p2']}
+				/>
+
+				<div class="cm-stack">
+					<label class="cm-check">
+						<input type="checkbox" data-testid="timeline-lanes.block-next" id="tl-block" />
+						<span>Block the next request event (preventDefault)</span>
+					</label>
+					<p data-testid="timeline-lanes.log" id="tl-log" role="status">no events yet</p>
+				</div>
+			</section>
+		</main>
+
+		<Footer
+			items={['studio kit', 'timeline-lanes']}
+			status="● invented example data"
+		/>
+	</body>
+</html>
+
+<script src="../../js/studio/timeline-lanes.js"></script>
+<script is:inline>
+	// Host glue for the showcase only: define + init the element, then
+	// record every request event. When the checkbox is set, prevent the
+	// next one so the harness can prove a prevented event leaves the
+	// component untouched. The init call waits for DOMContentLoaded:
+	// Astro bundles the script tag above into a deferred module, which
+	// has not run yet when this inline script executes.
+	function tlInit() {
+		if (window.cliMono && window.cliMono.studio && window.cliMono.studio.timelineLanes) {
+			window.cliMono.studio.timelineLanes.init(document);
+		}
+	}
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tlInit);
+	else tlInit();
+	(function () {
+		var el = document.querySelector('cm-timeline-lanes');
+		var log = document.getElementById('tl-log');
+		var block = document.getElementById('tl-block');
+		if (!el || !log) return;
+		var names = ['select', 'item-move', 'item-trim', 'seek', 'zoom', 'loop', 'marker-add', 'lane-toggle'];
+		names.forEach(function (name) {
+			el.addEventListener('cm:timeline-lanes-' + name, function (ev) {
+				log.textContent = name + ' ' + JSON.stringify(ev.detail);
+				if (block && block.checked) {
+					ev.preventDefault();
+					block.checked = false;
+					log.textContent = name + ' prevented ' + JSON.stringify(ev.detail);
+				}
+			});
+		});
+	})();
+</script>
