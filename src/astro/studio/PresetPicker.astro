@@ -17,6 +17,7 @@ interface Props {
 	current?: string | null;
 	dirty?: boolean;
 	compact?: boolean;
+	strings?: Record<string, string>;
 	label?: string;
 	testid?: string;
 	class?: string;
@@ -27,6 +28,7 @@ const {
 	current = null,
 	dirty = false,
 	compact = false,
+	strings,
 	label = 'Presets',
 	testid = 'preset-picker',
 	class: className = '',
@@ -34,6 +36,7 @@ const {
 
 const dataPresets = JSON.stringify(presets);
 const dataCurrent = current ?? '';
+const dataStrings = strings ? JSON.stringify(strings) : undefined;
 const dataDirty = dirty ? 'true' : 'false';
 const isCompact = compact === true;
 ---
@@ -44,6 +47,7 @@ const isCompact = compact === true;
 	data-presets={dataPresets}
 	data-current={dataCurrent}
 	data-dirty={dataDirty}
+	data-strings={dataStrings}
 	compact={isCompact ? true : undefined}
 	data-label={label}
 >

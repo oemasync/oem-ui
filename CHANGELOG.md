@@ -1,5 +1,22 @@
 ## Unreleased — terminal-refined redesign
 
+### Added
+- **studio preset-picker: `<cm-preset-picker>` kit component.** A light-DOM
+  picker for named presets grouped by kind (search, current/modified and
+  built-in badges, inline save/rename with validation, delete, update when
+  dirty, and a compact popover mode), with five cancelable request events
+  (`cm:preset-picker-apply|save|update|rename|delete`), a programmatic API
+  on `window.cliMono.studio.presetPicker`, Astro wrapper
+  `PresetPicker.astro`, the `/studio/preset-picker` showcase, and the
+  `preset-picker` doc (API, states, events, keyboard map, Strings contract,
+  tokens). The full verification split is `npm test` (contract) plus
+  `tests/studio/verify-preset-picker.py` (browser harness); the first pass
+  (77e4843) landed before the studio-kit conventions tightened, and the
+  follow-up adds the Strings contract (`strings` property / `data-strings`
+  JSON, English defaults with a console.warn), token-only CSS fallbacks
+  (`var(--tone, var(--ink-dim))` and friends), the `studio` style listed on
+  the showcase, and forced-colors system-colour rules.
+
 ### Fixed
 - **iris: the shared-CSS reasons it read as "void recoloured".** All of them
   are in the layers both styles load, and void's computed values are pinned:

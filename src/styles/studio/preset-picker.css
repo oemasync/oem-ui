@@ -203,8 +203,8 @@
 }
 
 .cm-preset-picker__item[aria-selected='true'] .cm-preset-picker__badge--modified {
-	color: var(--tone, var(--selected-fg));
-	border-color: var(--tone-line, var(--selected-fg));
+	color: var(--tone, var(--ink-dim));
+	border-color: var(--tone-line, var(--line));
 }
 
 .cm-preset-picker__item-actions {
@@ -411,14 +411,6 @@
 	}
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.cm-preset-picker *,
-	.cm-preset-picker *::before,
-	.cm-preset-picker *::after {
-		transition-duration: var(--cm-t);
-		animation-duration: var(--cm-t);
-	}
-}
 
 @media (forced-colors: active) {
 	.cm-preset-picker__item[aria-selected='true'] {

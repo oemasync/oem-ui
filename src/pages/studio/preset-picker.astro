@@ -13,6 +13,10 @@
   element properties. The component never changes its own list.
 */
 import '../../styles/tokens.css';
+/* data-cm-styles lists void,iris,studio: the guard only toggles styles
+   whose files the page loads. `studio` has no style files yet (the
+   controller adds them with S0); listing it keeps this page correct
+   the moment they land, and harmless until then. */
 import '../../styles/styles/iris.tokens.css';
 import '../../styles/styles/iris.font.css';
 import '../../styles/base.css';
@@ -33,7 +37,7 @@ const INITIAL = [
 ];
 ---
 
-<html lang="en" data-theme="dark" data-cm-styles="void,iris">
+<html lang="en" data-theme="dark" data-cm-styles="void,iris,studio">
 	<head>
 		<script is:inline set:html={themeGuard}></script>
 		<script is:inline set:html={styleGuard}></script>

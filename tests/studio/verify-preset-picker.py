@@ -339,6 +339,35 @@ def main():
         overflow(page, "390")
         check(root(page).locator('[data-testid="preset-picker.search"]').is_visible(), "390px: search still usable")
 
+        # Strings contract: property override + data-strings, then the
+        # English default returns when the override is cleared.
+        page.set_viewport_size({"width": 1280, "height": 900})
+        page.evaluate(
+            "() => { const el = document.querySelector('[data-testid=\"preset-picker\"]');"
+            " el.strings = { apply: 'Take it', searchPlaceholder: 'Find a preset' }; }"
+        )
+        page.wait_for_timeout(400)
+        txt = root(page).locator('[data-testid="preset-picker.item.apply"]').first.get_attribute("aria-label") or ""
+        txt_v = root(page).locator('[data-testid="preset-picker.item.apply"][data-pp-action="apply"]').first.inner_text()
+        check(txt_v.strip() == "Take it", "strings: property override applies (apply visible text -> Take it)", txt_v)
+        check("Apply preset" in txt, "strings: aria-label keeps the preset name (applyLabel)", txt)
+        ph = root(page).locator('[data-testid="preset-picker.search"]').get_attribute("placeholder")
+        check(ph == "Find a preset", "strings: search placeholder override applies")
+        page.evaluate(
+            "() => { const el = document.querySelector('[data-testid=\"preset-picker\"]');"
+            " el.setAttribute('data-strings', JSON.stringify({ rename: 'Call it' })); }"
+        )
+        page.wait_for_timeout(400)
+        rtxt = root(page).locator('[data-testid="preset-picker.item.rename"]').first.inner_text()
+        check("Call it" in rtxt, "strings: data-strings attribute override applies")
+        page.evaluate(
+            "() => { const el = document.querySelector('[data-testid=\"preset-picker\"]');"
+            " el.strings = {}; el.removeAttribute('data-strings'); }"
+        )
+        page.wait_for_timeout(400)
+        txt2 = root(page).locator('[data-testid="preset-picker.item.apply"]').first.get_attribute("aria-label") or ""
+        check("Apply preset" in txt2, "strings: clearing the override restores the English default")
+
         check(not errors, "no page errors during the run", "; ".join(errors[:3]))
         browser.close()
 

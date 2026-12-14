@@ -109,6 +109,58 @@ Parts (prefixed with the root id): `.search`, `.save`, `.update`,
 `.status`, `.hint`, `.empty`. Showcase log:
 `<output data-testid="preset-picker.events">`.
 
+## Strings
+
+| Key | Default | Placeholders |
+| --- | ------- | ------------ |
+| `searchPlaceholder` | `Search presets` | — |
+| `searchLabel` | `Search presets` | — |
+| `update` | `Update` | — |
+| `saveCurrent` | `Save current as preset` | — |
+| `hint` | `Enter applies · F2 renames · Delete deletes (built-ins are protected).` | — |
+| `currentBadge` | `current` | — |
+| `modifiedBadge` | `modified` | — |
+| `builtinBadge` | `built-in` | — |
+| `apply` | `Apply` | — |
+| `rename` | `Rename` | — |
+| `delete` | `Delete` | — |
+| `applyLabel` | `Apply preset {name}` | name |
+| `renameLabel` | `Rename preset {name}` | name |
+| `deleteLabel` | `Delete preset {name}` | name |
+| `savePreset` | `Save preset` | — |
+| `saveName` | `Save name` | — |
+| `cancel` | `Cancel` | — |
+| `newPresetName` | `New preset name` | — |
+| `renamePresetName` | `New name for preset {name}` | name |
+| `presetList` | `Preset list` | — |
+| `noPresetSelected` | `No preset selected` | — |
+| `modifiedSuffix` | ` (modified)` | — |
+| `triggerLabel` | `Current preset: {label}. Activate to choose a preset.` | label |
+| `busy` | `Working…` | — |
+| `statusError` | `Error: {error}` | error |
+| `noMatch` | `No presets match your search.` | — |
+| `noPresets` | `No presets yet.` | — |
+| `defaultLabel` | `Presets` | — |
+| `noMatchQuery` | `No presets match "{query}".` | query |
+| `getStarted` | `No presets yet. Save the current settings as a preset to get started.` | — |
+| `dataError` | `Preset data could not be read. {detail}` | detail |
+| `builtinNames` | `Built-in presets cannot be renamed or deleted.` | — |
+| `builtinRename` | `Built-in presets cannot be renamed.` | — |
+| `builtinDelete` | `Built-in presets cannot be deleted.` | — |
+| `builtinUpdate` | `Built-in presets cannot be updated.` | — |
+| `busyReason` | `Busy. Wait for the current request to finish.` | — |
+| `noCurrent` | `No current preset to update.` | — |
+| `notDirty` | `No changes to save. Update the current preset after you change settings.` | — |
+| `emptyNameSave` | `Enter a name for the new preset.` | — |
+| `emptyNameRename` | `Enter a name for this preset.` | — |
+| `duplicateName` | `A preset with that name already exists. Choose a different name.` | — |
+| `saveCancelled` | `Save was cancelled.` | — |
+| `renameCancelled` | `Rename was cancelled.` | — |
+
+Override any key via the `strings` property (`el.strings = { searchLabel: '…' }`)
+or the `data-strings` JSON attribute. A missing key falls back to the English
+default below and logs a `console.warn`.
+
 ## Tokens used/requested
 
 Used: `--measure`, `--space-0/1/2/3/5/8`, `--tap`, `--tap-sm`,
@@ -117,7 +169,7 @@ Used: `--measure`, `--space-0/1/2/3/5/8`, `--tap`, `--tap-sm`,
 `--label-track`, `--label-case`, `--ink`, `--ink-dim`, `--ink-faint`,
 `--bg-2`, `--panel`, `--line`, `--control-border`, `--control-hover-bg/fg`,
 `--selected-bg/fg`, `--focus`, `--focus-width`, `--focus-width-coarse`,
-`--focus-offset`, `--z-popover`, `--cm-t`, `--tone`, `--tone-line`
+`--focus-offset`, `--z-popover`, `--tone`, `--tone-line`
 (via existing `cm-tone--warn` / `cm-tone--info` setters), system
 colours in forced colors only.
 

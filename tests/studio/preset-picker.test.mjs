@@ -165,6 +165,29 @@ if (pure) {
 	}
 }
 
+/* ---- Strings contract (CONVENTIONS 7.11) ---- */
+{
+	const doc = readFileSync(path.join(root, 'docs/studio/components/preset-picker.md/src'.replace('/src', '')), 'utf8');
+	ok(doc.includes('## Strings'), 'strings: doc has a Strings section');
+	ok(/\| Key \| Default \| Placeholders \|/.test(doc), 'strings: section has Key/Default/Placeholders columns');
+	const listed = new Set([...doc.matchAll(/`([a-zA-Z][a-zA-Z0-9]*)`/g)].map((m) => m[1]));
+	const keys = Object.keys(pure.DEFAULT_STRINGS);
+	for (const k of keys) ok(listed.has(k), 'strings: key "' + k + '" listed in the doc');
+	const used = new Set([...jsSrc.matchAll(/\bS\.([a-zA-Z][a-zA-Z0-9]*)/g)].map((m) => m[1]));
+	for (const k of used) ok(keys.includes(k), 'strings: code key "' + k + '" has a default');
+	ok(pure.interpolate('Apply {name}', { name: 'X' }) === 'Apply X', 'strings: {placeholder} interpolation works');
+	ok(pure.interpolate('Hi {missing}', {}) === 'Hi {missing}', 'strings: unknown placeholder left untouched');
+	const fakeHost = {
+		strings: { apply: 'Take' },
+		getAttribute: () => null,
+	};
+	const resolved = pure.resolveStrings(fakeHost);
+	ok(resolved.apply === 'Take', 'strings: property override wins');
+	ok(resolved.rename === pure.DEFAULT_STRINGS.rename, 'strings: missing key falls back to the English default');
+	const attr = pure.resolveStrings({ getAttribute: (n) => (n === 'data-strings' ? '{"delete":"Remove"}' : null) });
+	ok(attr.delete === 'Remove', 'strings: data-strings JSON attribute is read');
+}
+
 /* ---- CSS contract ---- */
 {
 	// Strip comments, content strings and the label-tracking idiom
@@ -201,6 +224,10 @@ if (pure) {
 	ok(!cssSrc.includes('outline: var(') || /outline-color/.test(cssSrc), 'css: outline shorthand pitfall avoided (outline-color used for recolour)');
 	ok(cssSrc.includes('var(--tap)'), 'css: tap targets use --tap token');
 	ok(/\.cm-preset-picker__modified|\.cm-preset-picker__badge--modified/.test(cssSrc), 'css: modified badge styled');
+	const literalFallback = cssSrc.match(/var\(--[^)]*,[^)]*\)/g) || [];
+	ok(!literalFallback.some((v) => !/var\(--/.test(v.slice(v.indexOf(',') + 1))), 'css: var() fallbacks are token references only, never literals');
+	ok(!cssSrc.includes('prefers-reduced-motion'), 'css: no prefers-reduced-motion block (the kit declares it)');
+	ok(!/--cm-/.test(cssSrc), 'css: no --cm- tokens (kit tokens are unprefixed)');
 }
 
 /* ---- runtime source contract ---- */

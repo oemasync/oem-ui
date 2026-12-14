@@ -29,6 +29,102 @@
 		} catch (e) {}
 	}
 
+	/* Strings: every built-in text is overridable by the host
+	   (CONVENTIONS 7.11). Resolution order per key: the host's
+	   `strings` property, then the `data-strings` JSON attribute,
+	   then the English default below with a console.warn. */
+	var DEFAULT_STRINGS = {
+		searchPlaceholder: 'Search presets',
+		searchLabel: 'Search presets',
+		update: 'Update',
+		saveCurrent: 'Save current as preset',
+		hint: 'Enter applies \u00b7 F2 renames \u00b7 Delete deletes (built-ins are protected).',
+		currentBadge: 'current',
+		modifiedBadge: 'modified',
+		builtinBadge: 'built-in',
+		apply: 'Apply',
+		rename: 'Rename',
+		delete: 'Delete',
+		applyLabel: 'Apply preset {name}',
+		renameLabel: 'Rename preset {name}',
+		deleteLabel: 'Delete preset {name}',
+		savePreset: 'Save preset',
+		saveName: 'Save name',
+		cancel: 'Cancel',
+		newPresetName: 'New preset name',
+		renamePresetName: 'New name for preset {name}',
+		presetList: 'Preset list',
+		noPresetSelected: 'No preset selected',
+		modifiedSuffix: ' (modified)',
+		triggerLabel: 'Current preset: {label}. Activate to choose a preset.',
+		busy: 'Working\u2026',
+		statusError: 'Error: {error}',
+		noMatch: 'No presets match your search.',
+		noPresets: 'No presets yet.',
+		defaultLabel: 'Presets',
+		noMatchQuery: 'No presets match "{query}".',
+		getStarted: 'No presets yet. Save the current settings as a preset to get started.',
+		dataError: 'Preset data could not be read. {detail}',
+		builtinNames: 'Built-in presets cannot be renamed or deleted.',
+		builtinRename: 'Built-in presets cannot be renamed.',
+		builtinDelete: 'Built-in presets cannot be deleted.',
+		builtinUpdate: 'Built-in presets cannot be updated.',
+		busyReason: 'Busy. Wait for the current request to finish.',
+		noCurrent: 'No current preset to update.',
+		notDirty: 'No changes to save. Update the current preset after you change settings.',
+		emptyNameSave: 'Enter a name for the new preset.',
+		emptyNameRename: 'Enter a name for this preset.',
+		duplicateName: 'A preset with that name already exists. Choose a different name.',
+		saveCancelled: 'Save was cancelled.',
+		renameCancelled: 'Rename was cancelled.',
+	};
+
+	function interpolate(tpl, vars) {
+		return String(tpl).replace(/\{[a-zA-Z0-9_]+\}/g, function (m) {
+			var k = m.slice(1, -1);
+			return vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m;
+		});
+	}
+
+	function resolveStrings(host) {
+		var out = {};
+		var layers = [];
+		try {
+			if (host && isPlainObject(host.__ppStringsOverride)) layers.push(host.__ppStringsOverride);
+			else if (host && isPlainObject(host.strings)) layers.push(host.strings);
+		} catch (e) {}
+		try {
+			var raw = host && host.getAttribute ? host.getAttribute('data-strings') : null;
+			if (raw) {
+				var parsed = JSON.parse(raw);
+				if (isPlainObject(parsed)) layers.push(parsed);
+				else warn('data-strings is not a JSON object; ignoring it');
+			}
+		} catch (e) {
+			warn('data-strings is not valid JSON; ignoring it');
+		}
+		var warned = {};
+		for (var key in DEFAULT_STRINGS) {
+			if (!Object.prototype.hasOwnProperty.call(DEFAULT_STRINGS, key)) continue;
+			var value = DEFAULT_STRINGS[key];
+			var found = false;
+			for (var i = 0; i < layers.length; i++) {
+				var v = layers[i][key];
+				if (typeof v === 'string' && v !== '') {
+					value = v;
+					found = true;
+					break;
+				}
+			}
+			if (!found && !warned[key]) {
+				warned[key] = true;
+				warn('missing string "' + key + '"; using the English default');
+			}
+			out[key] = value;
+		}
+		return out;
+	}
+
 	function isPlainObject(v) {
 		return v !== null && typeof v === 'object' && !Array.isArray(v);
 	}
@@ -129,6 +225,9 @@
 		groupPresets: groupPresets,
 		nameConflict: nameConflict,
 		kindForNewPreset: kindForNewPreset,
+		DEFAULT_STRINGS: DEFAULT_STRINGS,
+		interpolate: interpolate,
+		resolveStrings: resolveStrings,
 	};
 
 	function ready() {
@@ -192,6 +291,7 @@
 		this.query = '';
 		this.focusIndex = 0;
 		this.editing = null; // {mode:'save'|'rename', id, value}
+		this.strings = {};
 		this.pending = 0;
 		this.subscribed = false;
 		this.mutationObserver = null;
@@ -294,11 +394,14 @@
 		if (compact) host.classList.add('cm-preset-picker--compact');
 		host.setAttribute('data-testid', this.testid());
 
+		this.strings = resolveStrings(host);
+		var S = this.strings;
+
 		var root = el('div', 'cm-preset-picker__root');
 		root.setAttribute('data-cm-preset-picker-root', '');
 
 		var labelId = this.uid('label');
-		var labelText = host.getAttribute('data-label') || 'Presets';
+		var labelText = host.getAttribute('data-label') || S.defaultLabel;
 		var label = el('span', 'cm-preset-picker__label', labelText);
 		label.id = labelId;
 		root.appendChild(label);
@@ -309,12 +412,12 @@
 		search.type = 'search';
 		search.id = searchId;
 		search.setAttribute('aria-labelledby', labelId);
-		search.setAttribute('placeholder', 'Search presets');
+		search.setAttribute('placeholder', S.searchPlaceholder);
 		search.setAttribute('data-testid', this.testid() + '.search');
-		var updateBtn = el('button', 'cm-preset-picker__action', 'Update');
+		var updateBtn = el('button', 'cm-preset-picker__action', S.update);
 		updateBtn.type = 'button';
 		updateBtn.setAttribute('data-testid', this.testid() + '.update');
-		var saveBtn = el('button', 'cm-preset-picker__action cm-preset-picker__action--primary', 'Save current as preset');
+		var saveBtn = el('button', 'cm-preset-picker__action cm-preset-picker__action--primary', S.saveCurrent);
 		saveBtn.type = 'button';
 		saveBtn.setAttribute('data-testid', this.testid() + '.save');
 		bar.appendChild(search);
@@ -325,7 +428,7 @@
 		var body = el('div', 'cm-preset-picker__body');
 		root.appendChild(body);
 
-		var hint = el('p', 'cm-preset-picker__hint', 'Enter applies · F2 renames · Delete deletes (built-ins are protected).');
+		var hint = el('p', 'cm-preset-picker__hint', S.hint);
 		hint.setAttribute('data-testid', this.testid() + '.hint');
 		root.appendChild(hint);
 
@@ -365,6 +468,7 @@
 	};
 
 	Picker.prototype.buildCompact = function (root) {
+		var S = this.strings || (this.strings = resolveStrings(this.host));
 		var bar = this.parts.bar;
 		var hint = this.parts.hintEl;
 		var label = this.parts.label;
@@ -384,7 +488,7 @@
 		panel.id = pid;
 		trigger.setAttribute('popovertarget', pid);
 		trigger.setAttribute('aria-controls', pid);
-		panel.setAttribute('aria-label', 'Preset list');
+		panel.setAttribute('aria-label', S.presetList);
 		panel.setAttribute('data-testid', this.testid() + '.panel');
 		panel.appendChild(this.parts.body);
 		this.parts.body = panel;
@@ -531,6 +635,9 @@
 		var host = this.host;
 		var p = this.parts;
 		if (!p.root) return;
+		var S = this.strings || (this.strings = {});
+		var fresh = resolveStrings(this.host);
+		for (var fk in fresh) { if (Object.prototype.hasOwnProperty.call(fresh, fk)) S[fk] = fresh[fk]; }
 		var state = this.stateValue();
 		host.setAttribute('data-state', state);
 		host.setAttribute('aria-busy', this.busy ? 'true' : 'false');
@@ -556,17 +663,22 @@
 		this.applyDisabled(p.update, !canUpdate, canUpdate ? '' : this.updateReason(cur));
 		p.update.setAttribute('data-testid', this.testid() + '.update');
 		p.save.setAttribute('data-testid', this.testid() + '.save');
-		this.applyDisabled(p.save, !!this.busy, this.busy ? 'Busy. Wait for the current request to finish.' : '');
+		this.applyDisabled(p.save, !!this.busy, this.busy ? S.busyReason : '');
 
 		var lt = host.getAttribute('data-label');
 		if (lt && p.label) p.label.textContent = lt;
 		p.search.value = this.query || '';
+		p.search.setAttribute('placeholder', S.searchPlaceholder);
+		p.update.textContent = S.update;
+		p.save.textContent = S.saveCurrent;
+		if (p.hint) p.hint.textContent = S.hint;
+		if (p.panel) p.panel.setAttribute('aria-label', S.presetList);
 
 		if (p.trigger) {
-			var labelText = cur ? cur.name : 'No preset selected';
-			if (cur && this.dirty) labelText += ' (modified)';
+			var labelText = cur ? cur.name : S.noPresetSelected;
+			if (cur && this.dirty) labelText += S.modifiedSuffix;
 			p.triggerText.textContent = labelText;
-			p.trigger.setAttribute('aria-label', 'Current preset: ' + labelText + '. Activate to choose a preset.');
+			p.trigger.setAttribute('aria-label', interpolate(S.triggerLabel, { label: labelText }));
 			p.trigger.setAttribute('aria-expanded', p.panel && typeof p.panel.matches === 'function' && p.panel.matches(':popover-open') ? 'true' : 'false');
 		}
 
@@ -584,17 +696,19 @@
 	Picker.prototype.renderStatus = function (state) {
 		var p = this.parts;
 		if (!p.status) return;
-		if (this.error) p.status.textContent = 'Error: ' + this.error;
-		else if (state === 'busy') p.status.textContent = 'Working…';
-		else if (state === 'empty') p.status.textContent = this.presets.length ? 'No presets match your search.' : 'No presets yet.';
+		var S = this.strings || (this.strings = resolveStrings(this.host));
+		if (this.error) p.status.textContent = interpolate(S.statusError, { error: this.error });
+		else if (state === 'busy') p.status.textContent = S.busy;
+		else if (state === 'empty') p.status.textContent = this.presets.length ? S.noMatch : S.noPresets;
 		else p.status.textContent = '';
 	};
 
 	Picker.prototype.updateReason = function (cur) {
-		if (this.busy) return 'Busy. Wait for the current request to finish.';
-		if (!cur) return 'No current preset to update.';
-		if (cur.builtin) return 'Built-in presets cannot be updated.';
-		if (!this.dirty) return 'No changes to save. Update the current preset after you change settings.';
+		var S = this.strings || (this.strings = resolveStrings(this.host));
+		if (this.busy) return S.busyReason;
+		if (!cur) return S.noCurrent;
+		if (cur.builtin) return S.builtinUpdate;
+		if (!this.dirty) return S.notDirty;
 		return '';
 	};
 
@@ -658,15 +772,17 @@
 		while (target.firstChild) target.removeChild(target.firstChild);
 
 		if (state === 'error' && !this.presets.length) {
-			var errBox = el('div', 'cm-preset-picker__empty', 'Preset data could not be read. ' + (this.error || ''));
+			var S2 = this.strings || (this.strings = resolveStrings(this.host));
+				var errBox = el('div', 'cm-preset-picker__empty', interpolate(S2.dataError, { detail: this.error || '' }));
 			errBox.setAttribute('data-testid', this.testid() + '.empty');
 			target.appendChild(errBox);
 			return;
 		}
 		if (state === 'empty') {
-			var msg = this.query
-				? 'No presets match "' + this.query + '".'
-				: 'No presets yet. Save the current settings as a preset to get started.';
+			var S3 = this.strings || (this.strings = resolveStrings(this.host));
+			var msg = (this.query && this.query.trim())
+				? interpolate(S3.noMatchQuery, { query: this.query })
+				: S3.getStarted;
 			var empty = el('p', 'cm-preset-picker__empty', msg);
 			empty.setAttribute('data-testid', this.testid() + '.empty');
 			target.appendChild(empty);
@@ -723,6 +839,7 @@
 		return this.testid() + '-builtin-' + safe;
 	};
 	Picker.prototype.buildItem = function (preset) {
+		var S = this.strings || (this.strings = resolveStrings(this.host));
 		var isCurrent = preset.id === this.current;
 		var item = el('li', 'cm-preset-picker__item');
 		item.setAttribute('role', 'option');
@@ -743,7 +860,7 @@
 		nameBtn.setAttribute('data-pp-name', '');
 		nameBtn.setAttribute('data-pp-id', preset.id);
 		nameBtn.setAttribute('data-testid', this.testid() + '.item.apply');
-		nameBtn.setAttribute('aria-label', 'Apply preset ' + preset.name);
+		nameBtn.setAttribute('aria-label', interpolate(S.applyLabel, { name: preset.name }));
 		var visIdx = this.visiblePresets().flat.findIndex(function (x) { return x.id === preset.id; });
 		var rovingIdx = this.focusIndex;
 		if (rovingIdx < 0) rovingIdx = 0;
@@ -759,25 +876,25 @@
 
 		var badges = el('span', 'cm-preset-picker__badges');
 		if (isCurrent) {
-			var cur = el('span', 'cm-preset-picker__badge cm-preset-picker__badge--current', 'current');
+			var cur = el('span', 'cm-preset-picker__badge cm-preset-picker__badge--current', S.currentBadge);
 			cur.setAttribute('data-testid', this.testid() + '.item.current');
 			cur.classList.add('cm-tone--info');
 			badges.appendChild(cur);
 		}
 		if (isCurrent && this.dirty) {
-			var mod = el('span', 'cm-preset-picker__badge cm-preset-picker__badge--modified', 'modified');
+			var mod = el('span', 'cm-preset-picker__badge cm-preset-picker__badge--modified', S.modifiedBadge);
 			mod.setAttribute('data-testid', this.testid() + '.item.modified');
 			mod.classList.add('cm-tone--warn');
 			badges.appendChild(mod);
 		}
 		if (preset.builtin) {
-			var bi = el('span', 'cm-preset-picker__badge', 'built-in');
+			var bi = el('span', 'cm-preset-picker__badge', S.builtinBadge);
 			bi.setAttribute('data-testid', this.testid() + '.item.builtin');
 			badges.appendChild(bi);
 		}
 		main.appendChild(badges);
 		if (preset.builtin) {
-			var bd = el('span', 'cm-preset-picker__hint', 'Built-in presets cannot be renamed or deleted.');
+			var bd = el('span', 'cm-preset-picker__hint', S.builtinNames);
 			bd.id = this.builtinDescId(preset.id);
 			bd.setAttribute('hidden', '');
 			main.appendChild(bd);
@@ -785,35 +902,35 @@
 		row.appendChild(main);
 
 		var actions = el('div', 'cm-preset-picker__item-actions');
-		var applyBtn = el('button', 'cm-preset-picker__item-action', 'Apply');
+		var applyBtn = el('button', 'cm-preset-picker__item-action', S.apply);
 		applyBtn.type = 'button';
 		applyBtn.setAttribute('data-pp-action', 'apply');
 		applyBtn.setAttribute('data-pp-id', preset.id);
 		applyBtn.setAttribute('data-testid', this.testid() + '.item.apply');
-		applyBtn.setAttribute('aria-label', 'Apply preset ' + preset.name);
+		applyBtn.setAttribute('aria-label', interpolate(S.applyLabel, { name: preset.name }));
 		actions.appendChild(applyBtn);
 
-		var renameBtn = el('button', 'cm-preset-picker__item-action', 'Rename');
+		var renameBtn = el('button', 'cm-preset-picker__item-action', S.rename);
 		renameBtn.type = 'button';
 		renameBtn.setAttribute('data-pp-action', 'rename');
 		renameBtn.setAttribute('data-pp-id', preset.id);
 		renameBtn.setAttribute('data-testid', this.testid() + '.item.rename');
-		renameBtn.setAttribute('aria-label', 'Rename preset ' + preset.name);
+		renameBtn.setAttribute('aria-label', interpolate(S.renameLabel, { name: preset.name }));
 		var renameReason = '';
-		if (preset.builtin) renameReason = 'Built-in presets cannot be renamed.';
-		else if (this.busy) renameReason = 'Busy. Wait for the current request to finish.';
+		if (preset.builtin) renameReason = S.builtinRename;
+		else if (this.busy) renameReason = S.busyReason;
 		this.applyDisabled(renameBtn, !!renameReason, renameReason, preset.builtin ? this.builtinDescId(preset.id) : null);
 		actions.appendChild(renameBtn);
 
-		var delBtn = el('button', 'cm-preset-picker__item-action', 'Delete');
+		var delBtn = el('button', 'cm-preset-picker__item-action', S.delete);
 		delBtn.type = 'button';
 		delBtn.setAttribute('data-pp-action', 'delete');
 		delBtn.setAttribute('data-pp-id', preset.id);
 		delBtn.setAttribute('data-testid', this.testid() + '.item.delete');
-		delBtn.setAttribute('aria-label', 'Delete preset ' + preset.name);
+		delBtn.setAttribute('aria-label', interpolate(S.deleteLabel, { name: preset.name }));
 		var delReason = '';
-		if (preset.builtin) delReason = 'Built-in presets cannot be deleted.';
-		else if (this.busy) delReason = 'Busy. Wait for the current request to finish.';
+		if (preset.builtin) delReason = S.builtinDelete;
+		else if (this.busy) delReason = S.busyReason;
 		var delClass = 'cm-preset-picker__item-action';
 		if (!preset.builtin) delClass += ' cm-btn--danger';
 		delBtn.className = delClass;
@@ -827,18 +944,19 @@
 
 	Picker.prototype.buildSaveForm = function () {
 		var self = this;
+		var S = this.strings || (this.strings = resolveStrings(this.host));
 		var form = el('div', 'cm-preset-picker__inline');
 		form.setAttribute('data-testid', this.testid() + '.save-form');
 		var input = el('input', 'cm-preset-picker__inline-input');
 		input.type = 'text';
-		input.setAttribute('placeholder', 'New preset name');
-		input.setAttribute('aria-label', 'New preset name');
+		input.setAttribute('placeholder', S.newPresetName);
+		input.setAttribute('aria-label', S.newPresetName);
 		input.setAttribute('data-testid', this.testid() + '.save-input');
 		input.value = this.editing && this.editing.value ? this.editing.value : '';
-		var ok = el('button', 'cm-preset-picker__action cm-preset-picker__action--primary', 'Save preset');
+		var ok = el('button', 'cm-preset-picker__action cm-preset-picker__action--primary', S.savePreset);
 		ok.type = 'button';
 		ok.setAttribute('data-testid', this.testid() + '.save-confirm');
-		var cancel = el('button', 'cm-preset-picker__action', 'Cancel');
+		var cancel = el('button', 'cm-preset-picker__action', S.cancel);
 		cancel.type = 'button';
 		cancel.setAttribute('data-testid', this.testid() + '.save-cancel');
 		var msg = el('span', 'cm-preset-picker__hint', '');
@@ -874,18 +992,19 @@
 
 	Picker.prototype.buildRenameForm = function (id) {
 		var self = this;
+		var S = this.strings || (this.strings = resolveStrings(this.host));
 		var preset = this.findPreset(id);
 		var form = el('div', 'cm-preset-picker__inline');
 		form.setAttribute('data-testid', this.testid() + '.rename-form');
 		var input = el('input', 'cm-preset-picker__inline-input');
 		input.type = 'text';
-		input.setAttribute('aria-label', 'New name for preset ' + (preset ? preset.name : id));
+		input.setAttribute('aria-label', interpolate(S.renamePresetName, { name: preset ? preset.name : id }));
 		input.setAttribute('data-testid', this.testid() + '.rename-input');
 		input.value = this.editing && this.editing.value ? this.editing.value : preset ? preset.name : '';
-		var ok = el('button', 'cm-preset-picker__action cm-preset-picker__action--primary', 'Save name');
+		var ok = el('button', 'cm-preset-picker__action cm-preset-picker__action--primary', S.saveName);
 		ok.type = 'button';
 		ok.setAttribute('data-testid', this.testid() + '.rename-confirm');
-		var cancel = el('button', 'cm-preset-picker__action', 'Cancel');
+		var cancel = el('button', 'cm-preset-picker__action', S.cancel);
 		cancel.type = 'button';
 		cancel.setAttribute('data-testid', this.testid() + '.rename-cancel');
 		var msg = el('span', 'cm-preset-picker__hint', '');
@@ -968,19 +1087,20 @@
 	};
 
 	Picker.prototype.confirmSave = function (input, msg) {
+		var S = this.strings || (this.strings = resolveStrings(this.host));
 		var name = (input.value || '').trim();
 		var conflict = nameConflict(this.presets, name, null);
 		if (conflict === 'empty') {
-			this.showInlineError(input, msg, 'Enter a name for the new preset.');
+			this.showInlineError(input, msg, S.emptyNameSave);
 			return false;
 		}
 		if (conflict === 'duplicate') {
-			this.showInlineError(input, msg, 'A preset with that name already exists. Choose a different name.');
+			this.showInlineError(input, msg, S.duplicateName);
 			return false;
 		}
 		var kind = kindForNewPreset(this.presets, this.current);
 		if (!dispatch(this.host, 'cm:preset-picker-save', { name: name, kind: kind })) {
-			this.showInlineError(input, msg, 'Save was cancelled.');
+			this.showInlineError(input, msg, S.saveCancelled);
 			return false;
 		}
 		this.editing = null;
@@ -1001,20 +1121,21 @@
 	};
 
 	Picker.prototype.confirmRename = function (id, input, msg) {
+		var S = this.strings || (this.strings = resolveStrings(this.host));
 		var preset = this.findPreset(id);
 		if (!preset || preset.builtin) return false;
 		var name = (input.value || '').trim();
 		var conflict = nameConflict(this.presets, name, id);
 		if (conflict === 'empty') {
-			this.showInlineError(input, msg, 'Enter a name for this preset.');
+			this.showInlineError(input, msg, S.emptyNameRename);
 			return false;
 		}
 		if (conflict === 'duplicate') {
-			this.showInlineError(input, msg, 'A preset with that name already exists. Choose a different name.');
+			this.showInlineError(input, msg, S.duplicateName);
 			return false;
 		}
 		if (!dispatch(this.host, 'cm:preset-picker-rename', { id: id, name: name })) {
-			this.showInlineError(input, msg, 'Rename was cancelled.');
+			this.showInlineError(input, msg, S.renameCancelled);
 			return false;
 		}
 		this.editing = null;
@@ -1234,6 +1355,16 @@
 			if (this.__pp) this.__pp.destroy();
 		};
 		// Properties (host-facing). Setting one re-renders; never throws.
+		Object.defineProperty(Ctor.prototype, 'strings', {
+			configurable: true,
+			enumerable: true,
+			get: function () { return this.__pp ? this.__pp.strings : {}; },
+			set: function (v) {
+				if (!this.__pp) this.__pp = new Picker(this);
+				this.__ppStringsOverride = isPlainObject(v) ? v : {};
+				if (this.__pp.parts.root) this.__pp.render();
+			},
+		});
 		Object.defineProperty(Ctor.prototype, 'presets', {
 			configurable: true,
 			enumerable: true,
@@ -1319,7 +1450,7 @@
 			});
 			this.mutationObserver.observe(this.host, {
 				attributes: true,
-				attributeFilter: ['data-presets', 'data-current', 'data-dirty', 'compact', 'data-testid'],
+				attributeFilter: ['data-presets', 'data-current', 'data-dirty', 'data-strings', 'compact', 'data-testid'],
 				childList: false,
 			});
 		} catch (e) {
