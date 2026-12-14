@@ -44,6 +44,12 @@ import SectionHead from '../astro/SectionHead.astro';
 
 import { SITE } from '../astro/config';
 
+/* The three styles this page offers. `studio` is Lane A's files: the page
+   declares all three so the segmented toggle appears, and Head's
+   styleFiles mechanism links a style only when its tokens file exists on
+   disk — until Lane A lands, the option is inert rather than a 404. */
+const STUDIO_STYLES = ['void', 'iris', 'studio'];
+
 const pageTitle = 'testing — decomp-sh in oem/ui';
 const pageDescription = 'decomp-sh rebuilt with the oem-ui design system. a review surface, not a live app.';
 
@@ -125,7 +131,7 @@ const STATE_LABEL: Record<string, string> = {
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark" data-cm-styles="void,iris">
+<html lang="en" data-theme="dark" data-cm-styles="void,iris,studio">
 	<head>
 		<script is:inline set:html={themeGuard}></script>
 		<script is:inline set:html={styleGuard}></script>
@@ -150,7 +156,7 @@ const STATE_LABEL: Record<string, string> = {
 			homeHref="/"
 			links={[{ href: '/', label: 'showcase' }, { href: '/testing/', label: 'testing', active: true }]}
 			extraLinks={[{ href: SITE.github, label: 'github' }]}
-			styles={['void', 'iris']}
+			styles={STUDIO_STYLES}
 			trail
 		/>
 

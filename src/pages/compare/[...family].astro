@@ -52,10 +52,11 @@ import PageHead from '../../astro/PageHead.astro';
 // silently not get a compare page.
 import { FAMILIES } from '../../astro/families';
 
-/* The two styles the compare view exists to show. Both ship today: `void`
-   is the default, `iris` is the opt-in second look, and the page declares
-   `data-cm-styles="void,iris"` so `?cm-style=` styles the chrome too. */
-const STYLES = ['void', 'iris'] as const;
+/* The styles the compare view shows. `void` ships on every page; `iris`
+   is the opt-in look; `studio` is Lane A's and is offered through the
+   page declaration even before its files exist, so the chrome and frame
+   list already follow the N-style list. */
+const STYLES = ['void', 'iris', 'studio'] as const;
 
 export function getStaticPaths() {
 	return FAMILIES.map((label) => ({
@@ -75,7 +76,7 @@ const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
 ---
 
 <!doctype html>
-<html lang="en" data-cm-styles="void,iris">
+<html lang="en" data-cm-styles="void,iris,studio">
 	<head>
 		<!-- The FOUC guard is the FIRST node in <head>, before the charset
 		     declaration and before any stylesheet: a light-theme visitor must
@@ -107,10 +108,10 @@ const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
 			<PageHead
 				kicker="compare"
 				title={pageTitle}
-				sub="the same family, both styles, one viewport. each frame is the real route with the style as a URL parameter, so the two cannot share a stored choice."
+				sub="the same family, every style, one viewport. each frame is the real route with the style as a URL parameter, so the frames cannot share a stored choice."
 			/>
 
-			<div class="cm-cols cm-cols--2">
+			<div class="cm-cols cm-compare__frames">
 				{STYLES.map((style) => (
 					<div class="cm-stack cm-stack--tight">
 						<h2 class="cm-kicker">{style}</h2>
@@ -134,8 +135,8 @@ const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
 
 			<div class="cm-cols">
 				<p class="cm-head__sub">
-					Both frames read the same theme. The switch below writes the
-					theme to storage and reloads both, which is the only mechanism
+					All frames read the same theme. The switch below writes the
+					theme to storage and reloads every frame, which is the only mechanism
 					the theme guard reads: it takes <code>data-theme</code> and the
 					stored value, and there is no <code>?cm-theme=</code> parameter
 					to use instead.
@@ -156,7 +157,7 @@ const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
 				<code>?cm-style=iris</code> on the compare URL styles the
 				heading and the switch as well as the page around the frames.
 				Each frame still carries its own style as a URL parameter the
-				guard reads first, so the two cannot overwrite each other's
+				guard reads first, so the frames cannot overwrite each other's
 				stored choice.
 			</p>
 		</main>
@@ -194,8 +195,15 @@ const frameSrc = (style: string) => `/f/${family}/?cm-style=${style}`;
 		     page-scoped block keeps the diff to this route. Every value is a
 		     var() token - the no-literals rule is not suspended for being in
 		     a page. -->
-		<style>
-			.cm-compare__frame {
+		<style define:vars={{ compareTracks: STYLES.length }}>
+			/* All declared frames up once the viewport can hold them; below
+			   the breakpoint the base .cm-cols single column stacks them, so
+			   a phone never gets unreadable slivers. The track count is
+			   the STYLES list's length, rendered into the rule below. */
+			@media (min-width: 760px) {
+				.cm-compare__frames { grid-template-columns: repeat(var(--compareTracks), 1fr); }
+			}
+		.cm-compare__frame {
 				display: block;
 				inline-size: 100%;
 				block-size: var(--compare-frame-h);

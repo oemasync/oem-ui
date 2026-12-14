@@ -66,6 +66,12 @@ import TraceStep from '../astro/TraceStep.astro';
 // way the compare route and this one can share one list instead of two.
 import { NAV_GROUP_SIZES, FAMILIES } from '../astro/families';
 
+/* The three styles this page offers. `studio` is Lane A's files: the page
+   declares all three so the segmented toggle appears, and Head's
+   styleFiles mechanism links a style only when its tokens file exists on
+   disk — until Lane A lands, the option is inert rather than a 404. */
+const STUDIO_STYLES = ['void', 'iris', 'studio'];
+
 /* One route renders both the whole page and each family of it.
  *
  * The page is 52 specimens in a single document, which is why visiting it
@@ -615,7 +621,7 @@ const CHART_SNIPPET = `<div class="cm-chart" data-cm-chart data-cm-chart-type="a
 ---
 
 <!doctype html>
-<html lang="en" data-cm-styles="void,iris">
+<html lang="en" data-cm-styles="void,iris,studio">
 	<head>
 		<!-- The FOUC guard is the FIRST node in <head>, before the charset
 		     declaration and before any stylesheet: a light-theme visitor must
@@ -657,7 +663,7 @@ const CHART_SNIPPET = `<div class="cm-chart" data-cm-chart data-cm-chart-type="a
 			homeHref="/"
 			groups={NAV_GROUPS}
 			extraLinks={[{ href: SITE.github, label: 'github' }]}
-			styles={['void', 'iris']}
+			styles={STUDIO_STYLES}
 			rail
 		/>
 		<main class={`cm-shell cm-shell--rail cm-stack cm-stack--section${TOC_IDS.length > 0 ? ' cm-shell--toc' : ''}`}>
