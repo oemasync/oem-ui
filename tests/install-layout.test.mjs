@@ -351,5 +351,98 @@ const libJs = () => readFileSync(join(REPO, 'src/js/cli-mono.js'), 'utf8')
   } finally { rmSync(t, { recursive: true, force: true }) }
 }
 
+// ---- 8. BEHAVIOUR: --styles -------------------------------------------
+//
+// Three properties the source assertions above cannot see:
+//
+//   a. a style this repo does not ship still installs, byte-identical —
+//      the installer must copy whatever <name>.tokens.css exists under
+//      --from, not restate a name. (A synthetic `solstice` fixture: the
+//      real third style is lane A's files and may not exist here, so
+//      these pass without it, exactly as the runtime harness's do.)
+//   b. an unknown style, or a style given as a path, FAILS (non-zero, and
+//      names the style) rather than quietly shipping two of three files.
+//   c. `--styles ""` is the default install, byte for byte — the flag
+//      only ever ADDS files.
+{
+  const SYNTH = 'solstice'
+  const synthDir = mkdtempSync(join(tmpdir(), 'cm-synth-from-'))
+  const tA = freshTarget('cm-synth-install-')
+  const tB = freshTarget('cm-synth-missing-')
+  const tC = freshTarget('cm-synth-empty-')
+  try {
+    // A minimal --from tree: the default layers the installer copies,
+    // plus the synthetic style's three leaves (font leaf absent on
+    // purpose — it is the optional one).
+    mkdirSync(join(synthDir, 'src/styles/styles'), { recursive: true })
+    mkdirSync(join(synthDir, 'src/js'), { recursive: true })
+    for (const f of ['tokens.css', 'base.css', 'components.css']) {
+      writeFileSync(join(synthDir, `src/styles/${f}`),
+                    readFileSync(join(REPO, `src/styles/${f}`), 'utf8'))
+    }
+    for (const f of ['cli-mono.js', 'cli-mono-theme-guard.js', 'cli-mono-style-guard.js']) {
+      writeFileSync(join(synthDir, `src/js/${f}`),
+                    readFileSync(join(REPO, `src/js/${f}`), 'utf8'))
+    }
+    const synthTokens = '/* synthetic style fixture */\n:root { --synth: 1; }\n'
+    const synthCss = '/* synthetic deltas fixture */\n'
+    writeFileSync(join(synthDir, `src/styles/styles/${SYNTH}.tokens.css`), synthTokens)
+    writeFileSync(join(synthDir, `src/styles/styles/${SYNTH}.css`), synthCss)
+    writeFileSync(join(synthDir, `src/styles/styles/${SYNTH}.font.css.absent`), '')
+
+    // 8a. the synthetic style installs beside the layers, byte-identical,
+    //     and the style guard rides along exactly once.
+    execFileSync('bash', [INSTALL, tA, '--from', synthDir, '--styles', SYNTH], { stdio: 'pipe' })
+    const cliDir = join(tA, 'src/styles/cli-mono')
+    if (readFileSync(join(cliDir, `${SYNTH}.tokens.css`), 'utf8') === synthTokens &&
+        readFileSync(join(cliDir, `${SYNTH}.css`), 'utf8') === synthCss &&
+        existsSync(join(tA, 'src/js/cli-mono-style-guard.js')) &&
+        !existsSync(join(cliDir, `${SYNTH}.font.css`))) {
+      ok('--styles installs a synthetic style beside the layers, byte-identical')
+    } else {
+      no('--styles installs a synthetic style beside the layers, byte-identical',
+         `installed tree: ${JSON.stringify(readdirSync(cliDir))}`)
+    }
+
+    // 8b. an unknown style fails and names it; a path-shaped name fails too.
+    let unknown = null
+    try {
+      execFileSync('bash', [INSTALL, tB, '--from', synthDir, '--styles', 'nosuchstyle'], { stdio: 'pipe' })
+    } catch (e) { unknown = e }
+    if (unknown && unknown.status !== 0 && String(unknown.stderr || '').includes('nosuchstyle')) {
+      ok('--styles refuses an unknown style by name')
+    } else {
+      no('--styles refuses an unknown style by name',
+         unknown ? `stderr was ${JSON.stringify(String(unknown.stderr || '').slice(0, 200))}` : 'exited 0')
+    }
+    let pathed = null
+    try {
+      execFileSync('bash', [INSTALL, tB, '--from', synthDir, '--styles', '../solstice'], { stdio: 'pipe' })
+    } catch (e) { pathed = e }
+    if (pathed && pathed.status !== 0) {
+      ok('--styles refuses a style given as a path')
+    } else {
+      no('--styles refuses a style given as a path', pathed ? `status ${pathed.status}` : 'exited 0')
+    }
+
+    // 8c. --styles "" writes exactly the default tree (no guard, no leaves).
+    execFileSync('bash', [INSTALL, tC, '--from', synthDir, '--styles', ''], { stdio: 'pipe' })
+    const cliC = join(tC, 'src/styles/cli-mono')
+    const defaultTree = ['base.css', 'components.css', 'tokens.css']
+    if (JSON.stringify(readdirSync(cliC).sort()) === JSON.stringify(defaultTree) &&
+        !existsSync(join(tC, 'src/js/cli-mono-style-guard.js'))) {
+      ok('--styles "" is the default install, byte for byte')
+    } else {
+      no('--styles "" is the default install, byte for byte',
+         `got ${JSON.stringify(readdirSync(cliC).sort())}, guard=${existsSync(join(tC, 'src/js/cli-mono-style-guard.js'))}`)
+    }
+  } finally {
+    rmSync(synthDir, { recursive: true, force: true })
+    rmSync(tA, { recursive: true, force: true })
+    rmSync(tB, { recursive: true, force: true })
+    rmSync(tC, { recursive: true, force: true })
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail === 0 ? 0 : 1)
