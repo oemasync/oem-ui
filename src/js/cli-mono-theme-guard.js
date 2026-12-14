@@ -71,23 +71,25 @@
 
 (function () {
 	try {
-		var d = document.documentElement;
-		var g = function (a) {
+		const d = document.documentElement;
+		const g = function (a) {
 			try {
 				return d.getAttribute(a);
 			} catch (e) {
 				return null;
 			}
 		};
-		var k = (g('data-cm-theme-key') || 'cm-theme')
+		const k = (g('data-cm-theme-key') || 'cm-theme')
 			.split(',')
 			.concat((g('data-cm-theme-legacy') || '').split(','));
-		for (var i = 0; i < k.length; i++) {
-			var s = localStorage.getItem(k[i].trim());
+		for (const key of k) {
+			const s = localStorage.getItem(key.trim());
 			if (s === 'light' || s === 'dark') {
 				if (s === 'light') d.setAttribute('data-theme', 'light');
 				return;
 			}
 		}
-	} catch (e) {}
+	} catch (e) {
+		/* A guard that throws stops the page painting: swallow. */
+	}
 })();

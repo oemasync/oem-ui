@@ -62,35 +62,41 @@
 
 (function () {
 	try {
-		var d = document.documentElement;
-		var g = function (a) {
+		const d = document.documentElement;
+		const g = function (a) {
 			try {
 				return d.getAttribute(a);
 			} catch (e) {
 				return null;
 			}
 		};
-		var raw = g('data-cm-styles');
+		const raw = g('data-cm-styles');
 		if (!raw) return;
-		var list = raw.split(',');
-		var has = function (v) {
-			for (var i = 0; i < list.length; i++) {
-				if (list[i].trim() === v) return true;
+		const list = raw.split(',');
+		const has = function (v) {
+			for (const item of list) {
+				if (item.trim() === v) return true;
 			}
 			return false;
 		};
-		var pick = function (v) {
+		const pick = function (v) {
 			return v && has(v) ? v : null;
 		};
-		var q = null;
+		let q = null;
 		try {
 			q = new URLSearchParams(location.search).get('cm-style');
-		} catch (e) {}
-		var s = null;
+		} catch (e) {
+			/* No URL to read: not fatal, the stored choice still applies. */
+		}
+		let s = null;
 		try {
 			s = localStorage.getItem(g('data-cm-style-key') || 'cm-style');
-		} catch (e) {}
-		var one = pick(q) || pick(s) || pick(g('data-cm-style'));
+		} catch (e) {
+			/* Storage unavailable (locked-down context): fall through. */
+		}
+		const one = pick(q) || pick(s) || pick(g('data-cm-style'));
 		if (one) d.setAttribute('data-cm-style', one);
-	} catch (e) {}
+	} catch (e) {
+		/* A guard that throws stops the page painting: swallow. */
+	}
 })();
