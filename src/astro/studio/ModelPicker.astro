@@ -1,0 +1,62 @@
+---
+// ModelPicker — a studio-kit wrapper for <cm-model-picker>.
+//
+// Framework-neutral by design: this file only renders the custom
+// element and passes host data through as JSON data attributes.
+// The behaviour lives in src/js/studio/model-picker.js; this
+// wrapper never reimplements it, and the host app answers the
+// cm:model-picker-* request events by setting new data.
+export interface ModelPickerModel {
+	id: string;
+	name: string;
+	family: string;
+	operations: string[];
+	status: 'ready' | 'missing' | 'downloading' | 'error';
+	progress?: number;
+	size_bytes?: number;
+	vram_mb?: number;
+	ram_mb?: number;
+	speed_note?: string;
+	quality_note?: string;
+	fit: 'yes' | 'tight' | 'no';
+	reason?: string;
+	badge?: { label: string; tone?: string };
+}
+
+export interface ModelPickerAvailable {
+	vram_mb?: number;
+	ram_mb?: number;
+}
+
+interface Props {
+	models?: ModelPickerModel[];
+	current?: string | null;
+	operation?: string | null;
+	available?: ModelPickerAvailable | null;
+	compact?: boolean;
+	testid?: string;
+}
+
+const {
+	models,
+	current = null,
+	operation = null,
+	available = null,
+	compact = false,
+	testid = 'model-picker'
+} = Astro.props as Props;
+
+const modelsJson = models ? JSON.stringify(models) : undefined;
+const availableJson = available ? JSON.stringify(available) : undefined;
+---
+
+<cm-model-picker
+	data-testid={testid}
+	data-models={modelsJson}
+	data-available={availableJson}
+	current={current ?? undefined}
+	operation={operation ?? undefined}
+	compact={compact || undefined}
+>
+	<slot />
+</cm-model-picker>

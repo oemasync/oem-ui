@@ -1,0 +1,522 @@
+---
+// Showcase for the model-picker studio kit component.
+//
+// The host script below is a stand-in host app: it owns the
+// invented example data, answers the cm:model-picker-* request
+// events, and simulates a download that advances only when the
+// "Advance download" button is pressed — never by timer. The
+// component itself never downloads and never performs network
+// requests.
+import Head from '../../astro/Head.astro';
+import Header from '../../astro/Header.astro';
+import '../../styles/tokens.css';
+import '../../styles/styles/iris.tokens.css';
+import '../../styles/styles/iris.font.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
+import '../../styles/styles/iris.css';
+import '../../styles/studio/model-picker.css';
+
+const themeGuard = (await import('../../js/cli-mono-theme-guard.js?raw')).default as string;
+const styleGuard = (await import('../../js/cli-mono-style-guard.js?raw')).default as string;
+
+const available = { vram_mb: 12288, ram_mb: 32768 };
+
+const defaultModels = [
+	{
+		id: 'example-video-a',
+		name: 'Example Video A',
+		family: 'Example Video',
+		operations: ['text-to-video', 'image-to-video'],
+		status: 'ready',
+		size_bytes: 8589934592,
+		vram_mb: 8192,
+		ram_mb: 16384,
+		speed_note: 'about 40 s per clip',
+		quality_note: 'high detail',
+		fit: 'yes',
+		badge: { label: 'experimental', tone: 'warn' }
+	},
+	{
+		id: 'example-video-b',
+		name: 'Example Video B',
+		family: 'Example Video',
+		operations: ['text-to-video'],
+		status: 'ready',
+		size_bytes: 6442450944,
+		vram_mb: 6144,
+		ram_mb: 12288,
+		speed_note: 'about 25 s per clip',
+		quality_note: 'balanced',
+		fit: 'tight',
+		reason: '6144 MB VRAM needed, 12288 MB available'
+	},
+	{
+		id: 'example-video-c',
+		name: 'Example Video C',
+		family: 'Example Video',
+		operations: ['text-to-video', 'image-to-video'],
+		status: 'missing',
+		size_bytes: 10737418240,
+		vram_mb: 16384,
+		ram_mb: 32768,
+		fit: 'no',
+		reason: '16384 MB VRAM needed, 12288 MB available. Selecting it is still possible.'
+	},
+	{
+		id: 'example-video-d',
+		name: 'Example Video D',
+		family: 'Example Video',
+		operations: ['image-to-video'],
+		status: 'downloading',
+		progress: 0.42,
+		size_bytes: 5368709120,
+		vram_mb: 4096,
+		ram_mb: 8192,
+		fit: 'yes'
+	},
+	{
+		id: 'example-video-e',
+		name: 'Example Video E',
+		family: 'Example Video',
+		operations: ['text-to-video'],
+		status: 'error',
+		size_bytes: 7516192768,
+		vram_mb: 8192,
+		ram_mb: 16384,
+		fit: 'yes',
+		reason: 'Download stopped: the server closed the connection.'
+	},
+	{
+		id: 'example-audio-a',
+		name: 'Example Audio A',
+		family: 'Example Audio',
+		operations: ['text-to-speech'],
+		status: 'missing',
+		size_bytes: 2147483648,
+		vram_mb: 2048,
+		ram_mb: 4096,
+		fit: 'yes',
+		badge: { label: 'community', tone: 'info' }
+	},
+	{
+		id: 'example-audio-b',
+		name: 'Example Audio B',
+		family: 'Example Audio',
+		operations: ['text-to-speech'],
+		status: 'ready',
+		size_bytes: 1073741824,
+		vram_mb: 1024,
+		ram_mb: 2048,
+		fit: 'yes'
+	}
+];
+
+const statesModels = [
+	{
+		id: 'state-ready-fits',
+		name: 'State Ready Fits',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'ready',
+		size_bytes: 2147483648,
+		vram_mb: 4096,
+		ram_mb: 8192,
+		fit: 'yes'
+	},
+	{
+		id: 'state-ready-tight',
+		name: 'State Ready Tight',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'ready',
+		size_bytes: 3221225472,
+		vram_mb: 10240,
+		ram_mb: 16384,
+		fit: 'tight',
+		reason: '10240 MB VRAM needed, 12288 MB available'
+	},
+	{
+		id: 'state-ready-nofit',
+		name: 'State Ready No Fit',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'ready',
+		size_bytes: 4294967296,
+		vram_mb: 20480,
+		ram_mb: 32768,
+		fit: 'no',
+		reason: '20480 MB VRAM needed, 12288 MB available. Selecting it is still possible.'
+	},
+	{
+		id: 'state-missing-fits',
+		name: 'State Missing Fits',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'missing',
+		size_bytes: 1073741824,
+		vram_mb: 2048,
+		ram_mb: 4096,
+		fit: 'yes'
+	},
+	{
+		id: 'state-missing-tight',
+		name: 'State Missing Tight',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'missing',
+		size_bytes: 1610612736,
+		vram_mb: 11264,
+		ram_mb: 16384,
+		fit: 'tight',
+		reason: '11264 MB VRAM needed, 12288 MB available'
+	},
+	{
+		id: 'state-missing-nofit',
+		name: 'State Missing No Fit',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'missing',
+		size_bytes: 2147483648,
+		vram_mb: 24576,
+		ram_mb: 32768,
+		fit: 'no',
+		reason: '24576 MB VRAM needed, 12288 MB available. Downloading is still possible.'
+	},
+	{
+		id: 'state-downloading',
+		name: 'State Downloading',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'downloading',
+		progress: 0.67,
+		size_bytes: 5368709120,
+		vram_mb: 4096,
+		ram_mb: 8192,
+		fit: 'yes'
+	},
+	{
+		id: 'state-downloading-unknown',
+		name: 'State Downloading Unknown',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'downloading',
+		size_bytes: 5368709120,
+		vram_mb: 4096,
+		ram_mb: 8192,
+		fit: 'tight',
+		reason: '4096 MB VRAM needed, 12288 MB available'
+	},
+	{
+		id: 'state-error',
+		name: 'State Error',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'error',
+		size_bytes: 3221225472,
+		vram_mb: 6144,
+		ram_mb: 12288,
+		fit: 'yes',
+		reason: 'Download stopped: disk full.'
+	},
+	{
+		id: 'state-unknown',
+		name: 'State Unknown Status',
+		family: 'States',
+		operations: ['text-to-video'],
+		status: 'paused',
+		size_bytes: 1073741824,
+		vram_mb: 2048,
+		ram_mb: 4096,
+		fit: 'yes'
+	}
+];
+
+const compactModels = [
+	{
+		id: 'compact-a',
+		name: 'Compact Example A',
+		family: 'Compact',
+		operations: ['text-to-video'],
+		status: 'ready',
+		size_bytes: 2147483648,
+		vram_mb: 4096,
+		ram_mb: 8192,
+		fit: 'yes'
+	},
+	{
+		id: 'compact-b',
+		name: 'Compact Example B',
+		family: 'Compact',
+		operations: ['text-to-video'],
+		status: 'missing',
+		size_bytes: 3221225472,
+		vram_mb: 16384,
+		ram_mb: 32768,
+		fit: 'no',
+		reason: '16384 MB VRAM needed, 12288 MB available. Selecting it is still possible.'
+	},
+	{
+		id: 'compact-c',
+		name: 'Compact Example C',
+		family: 'Compact',
+		operations: ['text-to-video'],
+		status: 'downloading',
+		progress: 0.25,
+		size_bytes: 4294967296,
+		vram_mb: 6144,
+		ram_mb: 12288,
+		fit: 'tight',
+		reason: '6144 MB VRAM needed, 12288 MB available'
+	}
+];
+---
+
+<!doctype html>
+<html lang="en">
+	<Head title="model-picker — studio kit">
+		<script is:inline set:html={themeGuard}></script>
+		<script is:inline set:html={styleGuard}></script>
+	</Head>
+	<body>
+		<Header />
+		<main class="cm-main">
+			<h1>model-picker</h1>
+			<p>
+				Choose which generative model serves an operation, while seeing whether it is installed and
+				whether it fits on this machine. Every action is a cancelable request event; the host answers
+				by setting new data. The component never downloads anything.
+			</p>
+
+			<h2>Default</h2>
+			<p>
+				Grouped by family, with search. Operate it with the mouse or the keyboard map below. The host
+				script answers select, fetch, retry and details, and logs every event.
+			</p>
+			<cm-model-picker
+				data-testid="model-picker"
+				data-models={JSON.stringify(defaultModels)}
+				data-available={JSON.stringify(available)}
+				current="example-video-a"
+			></cm-model-picker>
+			<p>
+				<button type="button" id="advance-download">Advance download</button>
+				<button type="button" id="finish-download">Finish download</button>
+				<button type="button" id="reset-host">Reset host data</button>
+			</p>
+			<p>
+				<label>
+					<input type="checkbox" id="prevent-select" /> Prevent the next select event (host refusal)
+				</label>
+			</p>
+			<output data-testid="model-picker.events" aria-label="model-picker events"></output>
+
+			<h2>States</h2>
+			<p>Every status and every fit value on one picker, including an unknown status.</p>
+			<cm-model-picker
+				data-testid="model-picker-states"
+				data-models={JSON.stringify(statesModels)}
+				data-available={JSON.stringify(available)}
+				current="state-ready-fits"
+			></cm-model-picker>
+
+			<h2>Compact</h2>
+			<p>
+				A single-row control showing the current model, its status word and fit word. Activating it
+				opens the same list in a popover panel.
+			</p>
+			<cm-model-picker
+				data-testid="model-picker-compact"
+				data-models={JSON.stringify(compactModels)}
+				data-available={JSON.stringify(available)}
+				current="compact-a"
+				compact
+			></cm-model-picker>
+
+			<h2>Operation filter</h2>
+			<p>Only models serving the <code>text-to-speech</code> operation are listed here.</p>
+			<cm-model-picker
+				data-testid="model-picker-operation"
+				data-models={JSON.stringify(defaultModels)}
+				data-available={JSON.stringify(available)}
+				operation="text-to-speech"
+				current="example-audio-b"
+			></cm-model-picker>
+
+			<h2>Empty and error</h2>
+			<p>An empty host list, and a malformed one.</p>
+			<cm-model-picker data-testid="model-picker-empty" data-models="[]"></cm-model-picker>
+			<cm-model-picker data-testid="model-picker-error" data-models="not json"></cm-model-picker>
+
+			<h2>Keyboard map</h2>
+			<table>
+				<thead><tr><th>Key</th><th>Effect</th></tr></thead>
+				<tbody>
+					<tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Move between rows (roving tabindex). Wrap is off: the ends stop.</td></tr>
+					<tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>First / last row.</td></tr>
+					<tr><td><kbd>Enter</kbd> or <kbd>Space</kbd> on a row</td><td>The row's main action: select a ready model, download a missing one, retry an errored one. A downloading row does nothing.</td></tr>
+					<tr><td><kbd>d</kbd> on a row</td><td>Request details for that model. The visible <em>Details</em> button does the same.</td></tr>
+					<tr><td><kbd>r</kbd> on an error row</td><td>Retry the download. The visible <em>Retry</em> button does the same.</td></tr>
+					<tr><td><kbd>↓</kbd> in the search field</td><td>Move focus to the first row.</td></tr>
+					<tr><td>Typing in the search field</td><td>Filters rows by name, family and id.</td></tr>
+					<tr><td><kbd>Tab</kbd></td><td>Moves through the search field, the focused row, and the visible row buttons in DOM order.</td></tr>
+				</tbody>
+			</table>
+
+			<h2>State attributes</h2>
+			<p>
+				<code>data-state</code> on the root is one of <code>idle</code>, <code>empty</code> or
+				<code>error</code>. Each row carries <code>data-status</code> and <code>data-fit</code>;
+				the current row carries <code>aria-selected="true"</code> and a downloading row carries
+				<code>aria-busy="true"</code>.
+			</p>
+
+			<h2>Events</h2>
+			<p>
+				<code>cm:model-picker-select</code>, <code>cm:model-picker-fetch</code>,
+				<code>cm:model-picker-retry</code> and <code>cm:model-picker-details</code> are bubbling,
+				composed and cancelable, with <code>detail</code> of <code>{'{'}id{'}'}</code>. Activating
+				a missing model emits fetch, never select. A prevented event leaves the component's state
+				unchanged: use the checkbox above to refuse the next select.
+			</p>
+
+			<h2>Forced colors</h2>
+			<p>
+				State is never a fill alone. In Windows High Contrast the selected row takes
+				<code>Highlight</code>, the progress fill takes <code>CanvasText</code> on an outlined track,
+				every status and fit still carries its word and glyph, and the primary action keeps a
+				ButtonFace fill with a ButtonText label.
+			</p>
+
+			<h2>Programmatic API</h2>
+			<p>
+				<code>window.cliMono.studio.modelPicker</code> exposes <code>init(scope)</code>,
+				<code>create(props)</code>, <code>setData(target, data)</code> and
+				<code>getData(target)</code>. The element exposes the same by property and method:
+				<code>models</code>, <code>current</code>, <code>operation</code>, <code>available</code>,
+				<code>compact</code>, <code>query</code>, <code>testid</code>, <code>setData</code>,
+				<code>getData</code>, <code>refresh()</code> and <code>select(id)</code>. Bad host data
+				never throws: an unknown status renders as unknown with a console warning.
+			</p>
+		</main>
+		<script src="../../js/studio/model-picker.js"></script>
+		<script is:inline>
+			(function () {
+				var DEFAULTS = {
+					models: [
+						{ id: 'example-video-a', name: 'Example Video A', family: 'Example Video', operations: ['text-to-video', 'image-to-video'], status: 'ready', size_bytes: 8589934592, vram_mb: 8192, ram_mb: 16384, speed_note: 'about 40 s per clip', quality_note: 'high detail', fit: 'yes', badge: { label: 'experimental', tone: 'warn' } },
+						{ id: 'example-video-b', name: 'Example Video B', family: 'Example Video', operations: ['text-to-video'], status: 'ready', size_bytes: 6442450944, vram_mb: 6144, ram_mb: 12288, speed_note: 'about 25 s per clip', quality_note: 'balanced', fit: 'tight', reason: '6144 MB VRAM needed, 12288 MB available' },
+						{ id: 'example-video-c', name: 'Example Video C', family: 'Example Video', operations: ['text-to-video', 'image-to-video'], status: 'missing', size_bytes: 10737418240, vram_mb: 16384, ram_mb: 32768, fit: 'no', reason: '16384 MB VRAM needed, 12288 MB available. Selecting it is still possible.' },
+						{ id: 'example-video-d', name: 'Example Video D', family: 'Example Video', operations: ['image-to-video'], status: 'downloading', progress: 0.42, size_bytes: 5368709120, vram_mb: 4096, ram_mb: 8192, fit: 'yes' },
+						{ id: 'example-video-e', name: 'Example Video E', family: 'Example Video', operations: ['text-to-video'], status: 'error', size_bytes: 7516192768, vram_mb: 8192, ram_mb: 16384, fit: 'yes', reason: 'Download stopped: the server closed the connection.' },
+						{ id: 'example-audio-a', name: 'Example Audio A', family: 'Example Audio', operations: ['text-to-speech'], status: 'missing', size_bytes: 2147483648, vram_mb: 2048, ram_mb: 4096, fit: 'yes', badge: { label: 'community', tone: 'info' } },
+						{ id: 'example-audio-b', name: 'Example Audio B', family: 'Example Audio', operations: ['text-to-speech'], status: 'ready', size_bytes: 1073741824, vram_mb: 1024, ram_mb: 2048, fit: 'yes' }
+					],
+					current: 'example-video-a',
+					available: { vram_mb: 12288, ram_mb: 32768 }
+				};
+
+				function clone(value) {
+					return JSON.parse(JSON.stringify(value));
+				}
+
+				var picker = document.querySelector('[data-testid="model-picker"]');
+				var compactPicker = document.querySelector('[data-testid="model-picker-compact"]');
+				var out = document.querySelector('[data-testid="model-picker.events"]');
+				var preventBox = document.getElementById('prevent-select');
+				var host = { models: clone(DEFAULTS.models), current: DEFAULTS.current };
+
+				function logLine(text) {
+					if (!out) return;
+					out.textContent = text + '\n' + out.textContent;
+				}
+
+				function findModel(id) {
+					for (var i = 0; i < host.models.length; i++) {
+						if (host.models[i].id === id) return host.models[i];
+					}
+					return null;
+				}
+
+				function pushData() {
+					picker.models = clone(host.models);
+					picker.current = host.current;
+				}
+
+				var NAMES = [
+					'cm:model-picker-select',
+					'cm:model-picker-fetch',
+					'cm:model-picker-retry',
+					'cm:model-picker-details'
+				];
+
+				NAMES.forEach(function (name) {
+					document.addEventListener(name, function (e) {
+						var detail = e.detail || {};
+						logLine(name + ' ' + JSON.stringify(detail));
+						var model = findModel(detail.id);
+						if (name === 'cm:model-picker-select') {
+							if (preventBox && preventBox.checked) {
+								preventBox.checked = false;
+								e.preventDefault();
+								logLine('prevented ' + name);
+								return;
+							}
+							host.current = detail.id;
+							if (model) model.status = 'ready';
+							pushData();
+						} else if (name === 'cm:model-picker-fetch') {
+							if (model) {
+								model.status = 'downloading';
+								model.progress = 0;
+							}
+							pushData();
+						} else if (name === 'cm:model-picker-retry') {
+							if (model) {
+								model.status = 'downloading';
+								model.progress = 0;
+							}
+							pushData();
+						} else if (name === 'cm:model-picker-details') {
+							logLine('details requested for ' + detail.id + (model ? ': ' + model.name : ''));
+							if (model && compactPicker && compactPicker.current !== detail.id) {
+								/* compact picker is a separate demo instance */
+							}
+						}
+					});
+				});
+
+				var advance = document.getElementById('advance-download');
+				var finish = document.getElementById('finish-download');
+				var reset = document.getElementById('reset-host');
+
+				function stepDownload(amount) {
+					var model = findModel('example-video-d');
+					if (!model || model.status !== 'downloading') {
+						logLine('no download in progress to advance');
+						return;
+					}
+					var p = (model.progress || 0) + amount;
+					if (p >= 1) {
+						model.progress = 1;
+						model.status = 'ready';
+						logLine('download finished: example-video-d');
+					} else {
+						model.progress = Math.round(p * 100) / 100;
+						logLine('download advanced to ' + Math.round(model.progress * 100) + '%');
+					}
+					pushData();
+				}
+
+				if (advance) advance.addEventListener('click', function () { stepDownload(0.25); });
+				if (finish) finish.addEventListener('click', function () { stepDownload(1); });
+				if (reset) reset.addEventListener('click', function () {
+					host.models = clone(DEFAULTS.models);
+					host.current = DEFAULTS.current;
+					pushData();
+					logLine('host data reset');
+				});
+			})();
+		</script>
+	</body>
+</html>

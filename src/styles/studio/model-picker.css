@@ -1,0 +1,340 @@
+/* ============================================================
+   model-picker — choose the generative model for an operation,
+   with install state and memory fit on the row.
+
+   Values come from tokens only (CONVENTIONS section 4): a literal
+   here would hold in one style and vanish in another. State hue
+   comes from --tone on the status/fit words and badges, never a
+   fill alone, and never --chroma-* directly - the data-cm-chroma
+   switch only reaches --tone. The tone classes the JS applies
+   (cm-toned roots, cm-chip modifiers) are components.css's own
+   vocabulary; this file only reads the variable.
+   ============================================================ */
+
+.cm-model-picker {
+	display: block;
+	border: var(--hairline) solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--panel);
+	color: var(--ink);
+	font-family: var(--font-ui);
+	overflow: hidden;
+}
+
+.cm-model-picker__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-3);
+	border-block-end: var(--hairline) solid var(--line);
+}
+
+.cm-model-picker__search {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.cm-model-picker__search-input {
+	width: 100%;
+	min-width: 0;
+	min-height: var(--tap);
+	padding-inline: var(--space-3);
+	font-family: var(--font-ui);
+	font-size: max(var(--min-font), var(--text));
+	color: var(--ink);
+	background: var(--bg-2);
+	border: var(--hairline) solid var(--control-border);
+	border-radius: var(--radius-sm);
+}
+
+.cm-model-picker__search-input:focus-visible {
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset-inset);
+}
+
+.cm-model-picker__toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	min-height: var(--tap);
+	padding-inline: var(--space-3);
+	font-family: var(--font-ui);
+	font-size: var(--text-xs);
+	white-space: nowrap;
+	color: var(--ink);
+	background: transparent;
+	border: var(--hairline) solid var(--line);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+}
+
+.cm-model-picker__toggle:hover { border-color: var(--ink); }
+.cm-model-picker__toggle:focus-visible {
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset-inset);
+}
+
+.cm-model-picker__summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-2);
+	padding: var(--space-2) var(--space-3);
+	border-block-end: var(--hairline) solid var(--line);
+	font-size: var(--text-sm);
+}
+
+.cm-model-picker__summary-name { font-weight: var(--head-weight); }
+.cm-model-picker__summary-none { color: var(--ink-faint); }
+
+.cm-model-picker__list {
+	margin: 0;
+	padding: var(--space-2);
+	list-style: none;
+	max-height: var(--compare-frame-min-h);
+	overflow-y: auto;
+}
+
+.cm-model-picker__group {
+	margin: var(--space-2) var(--space-1) 0;
+	font-size: var(--text-micro);
+	font-weight: var(--head-weight);
+	letter-spacing: calc(var(--tracking-wide) * var(--label-track));
+	text-transform: var(--label-case);
+	color: var(--ink-dim);
+}
+
+.cm-model-picker__group:first-child { margin-block-start: 0; }
+
+.cm-model-picker__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	margin-block-start: var(--space-1);
+	padding: var(--space-2);
+	border: var(--hairline) solid transparent;
+	border-radius: var(--radius-sm);
+	min-height: var(--tap);
+}
+
+.cm-model-picker__row:hover { background: var(--bg-2); }
+.cm-model-picker__row:focus-visible {
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset-inset);
+}
+
+.cm-model-picker.cm-model-picker__row[aria-selected='true'] {
+	background: var(--selected-bg);
+	color: var(--selected-fg);
+	border-color: var(--selected-bg);
+}
+
+.cm-model-picker.cm-model-picker__row[aria-selected='true'] .cm-model-picker__meta,
+.cm-model-picker.cm-model-picker__row[aria-selected='true'] .cm-model-picker__reason,
+.cm-model-picker.cm-model-picker__row[aria-selected='true'] .cm-model-picker__fit-reason,
+.cm-model-picker.cm-model-picker__row[aria-selected='true'] .cm-model-picker__error {
+	color: var(--selected-fg);
+}
+
+.cm-model-picker__main {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-0);
+}
+
+.cm-model-picker__name {
+	font-size: var(--text-sm);
+	font-weight: var(--head-weight);
+	overflow-wrap: anywhere;
+}
+
+.cm-model-picker__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-3);
+	font-size: var(--text-xs);
+	color: var(--ink-dim);
+}
+
+.cm-model-picker__status,
+.cm-model-picker__fit,
+.cm-model-picker__badge {
+	display: inline-flex;
+	align-items: baseline;
+	gap: var(--space-1);
+}
+
+.cm-model-picker__glyph { color: var(--tone, var(--ink-faint)); }
+.cm-model-picker__word { color: var(--tone, var(--ink-dim)); }
+
+.cm-model-picker__fit-reason,
+.cm-model-picker__reason {
+	font-size: var(--text-xs);
+	color: var(--ink-faint);
+	overflow-wrap: anywhere;
+}
+
+.cm-model-picker__error {
+	font-size: var(--text-xs);
+	color: var(--tone, var(--ink));
+	overflow-wrap: anywhere;
+}
+
+.cm-model-picker__progress {
+	inline-size: 100%;
+	height: var(--space-1);
+	background: var(--bg-3);
+	border: var(--hairline) solid var(--line);
+	border-radius: var(--radius-pill);
+	overflow: hidden;
+}
+
+.cm-model-picker__progress-fill {
+	display: block;
+	height: 100%;
+	background: var(--meter-fill);
+}
+
+.cm-model-picker__progress[data-value='indeterminate'] .cm-model-picker__progress-fill {
+	width: 100%;
+}
+
+.cm-model-picker__actions {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.cm-model-picker__action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--tap);
+	padding-inline: var(--space-3);
+	font-family: var(--font-ui);
+	font-size: var(--text-xs);
+	color: var(--ink);
+	background: transparent;
+	border: var(--hairline) solid var(--line);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+}
+
+.cm-model-picker__action:hover { border-color: var(--ink); }
+.cm-model-picker__action:focus-visible {
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset-inset);
+}
+
+.cm-model-picker__action--primary {
+	border-color: var(--primary);
+	background: var(--primary);
+	color: var(--primary-fg);
+}
+
+.cm-model-picker__state {
+	margin: var(--space-4);
+	padding: var(--space-4);
+	border: var(--hairline) dashed var(--line);
+	border-radius: var(--radius-sm);
+	text-align: center;
+	color: var(--ink-dim);
+}
+
+.cm-model-picker__state-title {
+	margin: 0 0 var(--space-2);
+	font-size: var(--text-micro);
+	letter-spacing: calc(var(--tracking-wide) * var(--label-track));
+	text-transform: var(--label-case);
+	color: var(--ink-dim);
+}
+
+.cm-model-picker__state-body {
+	margin: 0 auto;
+	max-width: var(--measure-narrow);
+	font-size: var(--text-sm);
+}
+
+.cm-model-picker__empty { margin: var(--space-3); }
+
+/* Compact mode is a single-row control: the current model, its status
+   word and fit word on the toggle, and the list in a popover panel.
+   The panel is a popover surface: --surface-raised plus the popover
+   layer, so it sits above the trigger as transient chrome. */
+.cm-model-picker[compact] .cm-model-picker__panel {
+	position: absolute;
+	inset-inline-start: 0;
+	min-inline-size: min(100%, var(--measure));
+	max-inline-size: 100%;
+	margin: var(--space-1) 0 0;
+	padding: 0;
+	border: var(--hairline) solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--surface-raised);
+	box-shadow: var(--shadow-card);
+	z-index: var(--z-popover);
+}
+
+.cm-model-picker__panel:popover-open { display: block; }
+
+.cm-model-picker--compact { position: relative; }
+
+.cm-model-picker__trigger-summary {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-2);
+}
+
+@media (pointer: coarse) {
+	.cm-model-picker__search-input,
+	.cm-model-picker__toggle,
+	.cm-model-picker__action { min-height: var(--tap); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cm-model-picker__progress-fill { transition: none; }
+}
+
+/* Forced colors keeps the last word (CONVENTIONS section 6): the kit
+   loads after components.css, so these system colours outrank the
+   shared block. Selection is Highlight, progress is a CanvasText
+   fill on an outlined track, and every state still carries its word. */
+@media (forced-colors: active) {
+	.cm-model-picker.cm-model-picker__row[aria-selected='true'] {
+		background-color: Highlight !important;
+		color: HighlightText !important;
+		border-color: Highlight !important;
+		forced-color-adjust: none;
+	}
+
+	.cm-model-picker__row[aria-selected='true'] * {
+		background-color: transparent !important;
+		color: HighlightText !important;
+	}
+
+	.cm-model-picker__progress-fill { background-color: CanvasText !important; }
+	.cm-model-picker__progress { border-color: CanvasText !important; }
+
+	.cm-model-picker__glyph,
+	.cm-model-picker__word { color: CanvasText !important; }
+
+	.cm-model-picker__action--primary {
+		background-color: ButtonFace !important;
+		color: ButtonText !important;
+		border-color: ButtonText !important;
+	}
+
+	.cm-model-picker[compact] .cm-model-picker__panel {
+		background-color: Canvas !important;
+		color: CanvasText !important;
+		border-color: CanvasText !important;
+		box-shadow: none;
+	}
+}
