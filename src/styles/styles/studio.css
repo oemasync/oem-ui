@@ -1,0 +1,86 @@
+/* studio.css — the studio component deltas, and nothing else.
+ *
+ * WHAT THIS FILE IS. A style is a second axis on top of the theme, so the
+ * palette, the type scale and the radii reach studio through tokens
+ * (styles/studio.tokens.css) and never through a declaration here. What is
+ * left over is what a token cannot express: a heading that takes the
+ * display face, and a structural rule that has to be re-stated because
+ * the hook token it would use does not exist yet.
+ *
+ * THREE RULES, EACH LOAD-BEARING:
+ *
+ * 1. Every selector starts with `:where([data-cm-style='studio'])`.
+ *    `:where()` is zero-specificity, so a rule here adds nothing to the
+ *    cascade and only source order decides. That is what lets a consumer
+ *    drop this file in after components.css without a specificity war.
+ *
+ * 2. NO COLOUR PROPERTIES. Not `color`, not `background*`, not
+ *    `border-color`, not `outline-color`, not `fill`, not `stroke`, not a
+ *    coloured `box-shadow`, not `text-decoration-color`. components.css
+ *    ends with an `@media (forced-colors: active)` block that repaints
+ *    state in system colours; a same-specificity colour rule loaded after
+ *    it would beat that block and erase a state in Windows High Contrast.
+ *    Colour is a token's job, so the forced-colors block keeps the last
+ *    word. tests/styles/studio.mjs enforces this.
+ *
+ * 3. Values are keywords, `0` or `var()` of a declared token. No hex, no
+ *    `rgb()`, no `px`/`rem`/`em`/`ms`/`s`/`ch` literal (a bare `0` is not
+ *    a literal, it is the identity). Logical properties only — `inline-*`
+ *    and `block-*`, never `left`/`right`/`margin-left`, so the built-CSS
+ *    Direction baseline stays true. tests/styles/studio.mjs enforces
+ *    all three.
+ *
+ * NOTHING LOADS THIS FILE YET. The showcase gains `data-cm-styles` in a
+ * later slice; until then a page that declares no style is byte-identical
+ * to today.
+ */
+
+/* ---------- the display voice ---------- */
+/* The page head's title and the terminal title take the display face:
+ * studio's voice is grotesk, and these are the two places the library
+ * already sets a heading apart from the body the way a console sets
+ * a transport label apart from its readouts. The weight rides the
+ * token too, so a display face without a semibold cut does not
+ * synthesise one. */
+:where([data-cm-style='studio']) .cm-pagehead__title,
+:where([data-cm-style='studio']) .cm-term__title {
+	font-family: var(--font-display);
+	font-weight: var(--display-weight);
+}
+
+/* ---------- structural deltas ---------- */
+/* `.cm-btn` is pinned square in components.css, and run.mjs holds that
+   pin: the void button is a zero-length radius and no radius token may
+   appear in the rule. That is void's shape, not the library's, so the
+   style that wants rounded buttons says so here - colourless,
+   logical, and scoped with `:where()` so it only ever ties and source
+   order breaks the tie. Inputs and icon buttons already read
+   `var(--radius)`; this is what keeps the button from being the one
+   control left square. */
+:where([data-cm-style='studio']) .cm-btn { border-radius: var(--radius); }
+
+/* The slider thumb is a round dot: the width comes from the token
+   block; only the radius is a delta, because void's thumb is a square
+   and a pill radius would round it. */
+:where([data-cm-style='studio']) input.cm-slider::-webkit-slider-thumb { border-radius: var(--radius-pill); }
+:where([data-cm-style='studio']) input.cm-slider::-moz-range-thumb { border-radius: var(--radius-pill); }
+
+/* ---------- The display face has no terminal furniture to drop ------ */
+/* Studio keeps the kicker's path, the spec bracket, the prose h2
+   marker, the search `$`, the message header's lead-in, the hero
+   caret and the header brand prompt: a production console is a
+   machine room, and those marks are its dials. What studio drops is
+   only what its palette already re-voices - there is no decoration
+   sweep here, which is itself the decision. The status glyphs are
+   likewise kept: they are the non-hue cue AGENTS.md rule 11 requires,
+   and studio keeps them for the same reason void does. This comment
+   is the record of that decision, because a later reader who greps
+   for a decoration sweep will find iris.css's list above and wonder
+   where studio's went. */
+
+/* M1's radii are NOT here. They were, and that routed around the
+   corner checks in run.mjs - which read components.css - instead of
+   updating them, so the suite still claimed "the house shape is sharp"
+   while a style rounded. The radii now live in components.css behind
+   `var(--radius*)`, which is 0 in void, and the corner checks accept
+   a radius token. */

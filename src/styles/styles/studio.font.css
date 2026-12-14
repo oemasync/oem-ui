@@ -1,0 +1,27 @@
+/* studio — Space Grotesk, self-hosted.
+ *
+ * One display face, latin, variable weight. The studio chrome keeps
+ * Inter: `--font-body` / `--font-ui` stay Inter in studio.tokens.css,
+ * and only `--font-display` names this file. That split is the style:
+ * a grotesk wordmark voice over a neutral reading face, so a consumer
+ * who swaps this file can restyle the display voice without touching
+ * a token.
+ *
+ * The file is an ASSET COPY from the Space Grotesk release, not a
+ * dependency: nothing is installed, nothing is imported from a
+ * package, and the licence travels with the font
+ * (`SpaceGrotesk-OFL.txt`, beside it).
+ */
+
+@font-face {
+	font-family: 'Space Grotesk';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 300 700;
+	src: url('../fonts/space-grotesk-latin-wght-normal.woff2') format('woff2-variations');
+	/* The latin subset's range, verbatim from the font's own css2
+	 * response, so a glyph this file claims is a glyph the woff2 has. */
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+		U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191,
+		U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
