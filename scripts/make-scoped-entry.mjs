@@ -143,7 +143,11 @@ function stripComments(css) {
 function rules(css) {
 	const out = [];
 	let buf = '';
-	for (let i = 0; i < css.length; i++) {
+	/* The cursor jumps past a scanned block (i = j - 1), so a plain
+	   for-loop header cannot express the step: the index is owned here
+	   and advanced by hand. */
+	let i = 0;
+	while (i < css.length) {
 		const ch = css[i];
 		if (ch === '{') {
 			const selector = buf.replace(/\s+/g, ' ').trim();
@@ -156,12 +160,15 @@ function rules(css) {
 				j++;
 			}
 			out.push({ selector, body: css.slice(i + 1, j - 1) });
+			/* The matching-close scan consumes up to the close brace, so
+			   resume after it instead of re-reading the block body. */
 			i = j - 1;
 		} else if (ch === '}') {
 			buf = '';
 		} else {
 			buf += ch;
 		}
+		i++;
 	}
 	return out;
 }
