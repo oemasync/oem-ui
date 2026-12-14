@@ -77,9 +77,14 @@ function mutate(label, file, pattern, replacement, { needsBuild = true } = {}) {
 	// is what we want for scoping. A regex needs the `g` flag or it is a
 	// no-op by construction - the harness that let two such mutations
 	// "survive" was measuring its own pattern, not the code.
-	const hit = pattern instanceof RegExp
-		? (pattern.flags.includes('g') ? pattern.test(before) : new RegExp(pattern.source, pattern.flags + 'g').test(before))
-		: before.includes(pattern);
+	let hit;
+	if (pattern instanceof RegExp) {
+		hit = pattern.flags.includes('g')
+			? pattern.test(before)
+			: new RegExp(pattern.source, pattern.flags + 'g').test(before);
+	} else {
+		hit = before.includes(pattern);
+	}
 	if (!hit) {
 		console.error(`  ERROR  ${label}: pattern matched nothing - fix the pattern, this is not a test`);
 		errored++;
@@ -87,7 +92,7 @@ function mutate(label, file, pattern, replacement, { needsBuild = true } = {}) {
 		return;
 	}
 
-	const after = pattern instanceof RegExp ? before.replace(pattern, replacement) : before.replace(pattern, replacement);
+	const after = before.replace(pattern, replacement);
 	if (after === before) {
 		console.error(`  ERROR  ${label}: the mutation changed nothing`);
 		errored++;
