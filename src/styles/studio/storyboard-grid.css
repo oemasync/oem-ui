@@ -1,0 +1,381 @@
+/* ============================================================
+   storyboard-grid — panels grouped into scenes
+   First-class in components.css / kit.css? NO: this file is the
+   component's own sheet and the integrator picks it up into
+   kit.css (the components layer). Load order stays the core one:
+   tokens -> [style.tokens, style.font] -> base -> components ->
+   storyboard-grid.css -> [style.css]. It needs only the layers
+   above it, and it uses no token the core does not already carry.
+
+   The component does not own its data: it renders what the host
+   set on the element and asks for changes with cancelable
+   `cm:storyboard-grid-*` events. So the sheet only paints state -
+   a panel's status hue arrives through the library's own setters
+   (`cm-tone--ok/warn/err`, which `data-cm-chroma="off"` reaches)
+   and every reader here takes `var(--tone, <the grey it had>)`,
+   the same fallback pattern the status-colour block uses.
+   ============================================================ */
+
+/* ---------- board ---------- */
+.cm-storyboard-grid {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+	color: var(--ink);
+}
+
+/* the empty and loading boards keep the board's footprint, so the
+   page does not jump when the host's data arrives */
+.cm-storyboard-grid__message {
+	margin: 0;
+	padding: var(--space-4);
+	border: 1px dashed var(--line);
+	border-radius: var(--radius-sm);
+	color: var(--ink-dim);
+	font-size: max(var(--min-font), var(--text-sm));
+	line-height: var(--leading-body);
+}
+
+/* ---------- scene ---------- */
+.cm-storyboard-grid__scene {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	min-width: 0;
+}
+.cm-storyboard-grid__scene-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-2) var(--space-4);
+}
+.cm-storyboard-grid__scene-title {
+	margin: 0;
+	font-size: max(var(--min-font), var(--text-md));
+	line-height: 1.3;
+	color: var(--ink);
+}
+.cm-storyboard-grid__scene-meta {
+	margin: 0;
+	font-size: max(var(--min-font), var(--text-sm));
+	line-height: 1.4;
+	color: var(--ink-dim);
+}
+/* the grid is the panel pattern's grid: one row of panels. The track
+   floor is a local custom property with the media lattice's 150px as
+   its fallback (the same documented exception as --cm-box: a scoped
+   adoption installs this sheet without tokens.css, and a bare
+   var(--storyboard-grid-min) would then collapse the lattice to
+   one column). --storyboard-grid-min is "Requested" in the
+   component doc: a future token replaces the fallback, not this rule. */
+.cm-storyboard-grid__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(var(--storyboard-grid-min, 150px), 100%), 1fr));
+	gap: var(--space-3);
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	min-width: 0;
+}
+.cm-storyboard-grid__grid > li {
+	min-width: 0;
+}
+
+/* ---------- panel ---------- */
+.cm-storyboard-grid__panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	min-width: 0;
+	height: 100%;
+	padding: var(--space-3);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--panel);
+	color: var(--ink);
+}
+.cm-storyboard-grid__panel[aria-selected='true'] {
+	border-color: var(--tone, var(--selected-bg));
+	background: var(--selected-bg);
+	color: var(--selected-fg);
+	box-shadow: inset 0 0 0 1px var(--tone, var(--selected-bg));
+}
+.cm-storyboard-grid__panel[aria-disabled='true'] {
+	cursor: not-allowed;
+}
+.cm-storyboard-grid__panel[aria-disabled='true'] .cm-storyboard-grid__thumb,
+.cm-storyboard-grid__panel[aria-disabled='true'] .cm-storyboard-grid__caption {
+	opacity: 0.65;
+}
+.cm-storyboard-grid__panel:focus-visible {
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset);
+}
+.cm-storyboard-grid__panel:focus-visible .cm-storyboard-grid__thumb {
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: var(--focus-offset-inset);
+}
+
+/* ---------- thumbnail ---------- */
+.cm-storyboard-grid__thumb {
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	background: var(--bg-3);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	color: var(--ink-dim);
+}
+.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__thumb {
+	background: var(--bg-3);
+	border-color: var(--line);
+	color: var(--ink-dim);
+}
+.cm-storyboard-grid__thumb img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	border-radius: 0;
+}
+/* a panel with no thumbnail, or one the browser could not load, shows
+   this instead of a broken-image glyph: the status word is its content */
+.cm-storyboard-grid__placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	padding: var(--space-2);
+	text-align: center;
+	font-size: max(var(--min-font), var(--text-xs));
+	line-height: 1.4;
+	color: var(--ink-dim);
+}
+.cm-storyboard-grid__placeholder::before {
+	content: attr(data-status-word);
+}
+
+/* ---------- caption, length, status ---------- */
+.cm-storyboard-grid__caption {
+	margin: 0;
+	font-size: max(var(--min-font), var(--text-sm));
+	line-height: 1.4;
+	color: var(--ink);
+	overflow: hidden;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+}
+.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__caption {
+	color: var(--selected-fg);
+}
+.cm-storyboard-grid__meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-0) var(--space-3);
+	margin: 0;
+}
+.cm-storyboard-grid__number {
+	font-size: max(var(--min-font), var(--text-xs));
+	line-height: 1.4;
+	color: var(--ink-faint);
+}
+.cm-storyboard-grid__length {
+	font-size: max(var(--min-font), var(--text-xs));
+	line-height: 1.4;
+	color: var(--ink-dim);
+}
+.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__number,
+.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__length {
+	color: var(--selected-fg);
+}
+/* status is a word with a glyph, never a hue alone: the glyph rides
+   on the word's own colour slot (var(--tone, <grey>)), so chroma-off
+   keeps the word and drops only the hue */
+.cm-storyboard-grid__status {
+	font-size: max(var(--min-font), var(--text-xs));
+	line-height: 1.4;
+	color: var(--ink-dim);
+}
+.cm-storyboard-grid__status[data-status='picked'] {
+	color: var(--tone, var(--ink-dim));
+}
+.cm-storyboard-grid__status[data-status='picked']::before {
+	content: '\25cf\00a0';
+	color: var(--tone, var(--ink-dim));
+}
+.cm-storyboard-grid__status[data-status='keyframed'] {
+	color: var(--tone, var(--ink-dim));
+}
+.cm-storyboard-grid__status[data-status='keyframed']::before {
+	content: '\25b2\00a0';
+	color: var(--tone, var(--ink-dim));
+}
+.cm-storyboard-grid__status[data-status='drafted'] {
+	color: var(--tone, var(--ink-dim));
+}
+.cm-storyboard-grid__status[data-status='drafted']::before {
+	content: '\25a0\00a0';
+	color: var(--tone, var(--ink-dim));
+}
+.cm-storyboard-grid__status[data-status='final'] {
+	color: var(--tone, var(--ink));
+}
+.cm-storyboard-grid__status[data-status='final']::before {
+	content: '\2713\00a0';
+	color: var(--tone, var(--ink));
+}
+.cm-storyboard-grid__status[data-status='failed'] {
+	color: var(--tone, var(--ink));
+}
+.cm-storyboard-grid__status[data-status='failed']::before {
+	content: '\2715\00a0';
+	color: var(--tone, var(--ink));
+}
+.cm-storyboard-grid__status[data-status='locked'] {
+	color: var(--tone, var(--ink));
+}
+.cm-storyboard-grid__status[data-status='locked']::before {
+	content: '\25a6\00a0';
+	color: var(--tone, var(--ink));
+}
+.cm-storyboard-grid__status[data-status='planned']::before {
+	content: '\25cb\00a0';
+	color: var(--tone, var(--ink-dim));
+}
+.cm-storyboard-grid__status[data-status='unknown']::before {
+	content: '?\00a0';
+	color: var(--tone, var(--ink-dim));
+}
+.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__status {
+	color: var(--selected-fg);
+}
+.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__status::before {
+	color: var(--selected-fg);
+}
+.cm-storyboard-grid__reason {
+	margin: 0;
+	font-size: max(var(--min-font), var(--text-xs));
+	line-height: 1.4;
+	color: var(--tone, var(--ink-dim));
+}
+.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__reason {
+	color: var(--selected-fg);
+}
+.cm-storyboard-grid__badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.cm-storyboard-grid__badge {
+	padding: var(--space-0) var(--space-2);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-pill);
+	background: var(--surface-raised);
+	color: var(--ink-dim);
+	font-size: max(var(--min-font), var(--text-micro));
+	line-height: 1.4;
+}
+.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__badge {
+	border-color: var(--line);
+	background: var(--bg-3);
+	color: var(--ink-dim);
+}
+
+/* ---------- panel controls ---------- */
+.cm-storyboard-grid__controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	margin-block-start: auto;
+	padding-block-start: var(--space-2);
+}
+.cm-storyboard-grid__controls .cm-btn {
+	min-width: var(--tap);
+	min-height: var(--tap);
+}
+@media (pointer: coarse) {
+	.cm-storyboard-grid__controls .cm-btn {
+		min-height: var(--tap);
+	}
+}
+
+/* ---------- toolbar ---------- */
+.cm-storyboard-grid__toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	align-items: center;
+}
+.cm-storyboard-grid__toolbar .cm-btn {
+	min-width: var(--tap);
+	min-height: var(--tap);
+}
+.cm-storyboard-grid__toolbar .cm-btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+/* ---------- density: tokens only, never a new size ----------
+   [data-cm-density] is the page's axis (compact | cozy | roomy).
+   Nothing here invents a third size: the compact step only pulls
+   the panel's own padding and the grid gap in, from the same
+   --space scale the default step uses. */
+[data-cm-density='compact'] .cm-storyboard-grid {
+	gap: var(--space-4);
+}
+[data-cm-density='compact'] .cm-storyboard-grid__panel {
+	padding: var(--space-2);
+}
+[data-cm-density='compact'] .cm-storyboard-grid__grid {
+	gap: var(--space-2);
+}
+
+/* ---------- narrow: two columns, never one cramped column ----------
+   Below the brief's 390px the lattice is exactly two columns; the
+   controls keep the coarse-pointer tap floor above. */
+@media (max-width: 26rem) {
+	.cm-storyboard-grid__grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* ---------- forced colors ----------
+   The mode repaints every background and drops every box-shadow, so
+   a selected panel must still read. It does, three ways that need
+   no colour of ours: the system Highlight fill (aria-selected),
+   the double border the inset shadow becomes, and the status word
+   plus its glyph, which were never colour alone. */
+@media (forced-colors: active) {
+	.cm-storyboard-grid__panel[aria-selected='true'] {
+		background: Highlight;
+		color: HighlightText;
+		border-color: Highlight;
+		box-shadow: inset 0 0 0 2px Highlight;
+	}
+	.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__caption,
+	.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__number,
+	.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__length,
+	.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__status,
+	.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__reason {
+		color: HighlightText;
+	}
+	.cm-storyboard-grid__panel[aria-selected='true'] .cm-storyboard-grid__status::before {
+		color: HighlightText;
+	}
+	.cm-storyboard-grid__badge {
+		border-color: ButtonText;
+		color: ButtonText;
+		background: ButtonFace;
+	}
+	.cm-storyboard-grid__panel:focus-visible {
+		outline-color: Highlight;
+	}
+	.cm-storyboard-grid__panel:focus-visible .cm-storyboard-grid__thumb {
+		outline-color: Highlight;
+	}
+}
