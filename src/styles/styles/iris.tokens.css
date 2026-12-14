@@ -782,9 +782,9 @@
 		--on-scrim-warn-line: rgba(250, 204, 21, 0.4);
 		--on-scrim-err-line: rgba(255, 123, 114, 0.4);
 		--on-scrim-info-line: rgba(121, 184, 255, 0.4);
-		--wave-ink: rgba(250, 250, 250, 0.65);
-		--wave-played: #818cf8;
-		--wave-cursor: #818cf8;
+		--wave-ink: rgba(9, 9, 11, 0.65);
+		--wave-played: #4f46e5;
+		--wave-cursor: #4f46e5;
 	}
 
 }

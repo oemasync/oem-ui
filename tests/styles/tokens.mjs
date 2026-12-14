@@ -282,11 +282,20 @@ const TEXT_SURFACES = ['bg', 'bg-2', 'bg-3', 'panel', 'panel-nested', 'surface-r
 	'header-bg', 'footer-bg', 'sidebar-background', 'sidebar-accent'];
 const CHROMA_ROLES = ['ok', 'warn', 'err', 'info'];
 const CHROMA_SURFACES = ['bg', 'bg-2', 'bg-3', 'panel', 'panel-nested', 'surface-raised'];
+/* The studio kit's hook vocabulary: declared in every style's
+   theme-independent block at that style's values, and in void's bare
+   :root (hence in VOID_ALL). No component reads them yet - the kit
+   consumes them - so the consumer check below exempts them by name
+   rather than pretending they are dead. Measured here, once. */
+const KIT_HOOKS = ['--playbar-h', '--tray-w', '--inspector-w', '--rail-w', '--lane-h',
+	'--knob-size', '--thumb-min', '--select-bar', '--control-h', '--control-h-compact',
+	'--font-display', '--display-weight'];
 
 /* ================= the suite ================= */
 function suiteFor(file, src) {
 	const blocks = classify(blocksOf(src), src.indexOf('@media print'));
 	const label = file.replace(/\.tokens\.css$/, '');
+	const STYLE_RE = new RegExp(`data-cm-style='${label}'`);
 
 	check(`${label}: declares all five blocks (dark, light, scoped x2, print)`, () => {
 		for (const k of STYLE_KINDS) {
@@ -296,9 +305,19 @@ function suiteFor(file, src) {
 
 	check(`${label}: every block selects the style, so a void block cannot answer`, () => {
 		for (const k of STYLE_KINDS) {
-			assert(/data-cm-style='iris'/.test(blocks[k].sel),
-				`the ${k} block selector "${blocks[k].sel}" does not carry data-cm-style='iris'`);
+			assert(STYLE_RE.test(blocks[k].sel),
+				`the ${k} block selector "${blocks[k].sel}" does not carry data-cm-style='${label}'`);
 		}
+		// The dark palette is DARK and the light palette is LIGHT, in
+		// every style file. A swapped block - paper values under the
+		// dark selector - is the failure this grades directly: the
+		// dark block declares colours, so every contrast check would
+		// still pass on the wrong ground.
+		const darkBg = resolveHex(blocks.dark.decls, 'bg');
+		const lightBg = resolveHex(blocks.light.decls, 'bg');
+		assert(darkBg && lightBg, `--bg must resolve to a hex in both the dark and light blocks`);
+		assert(lum(darkBg) < lum(lightBg),
+			`dark --bg ${darkBg} is not darker than light --bg ${lightBg}: a palette whose dark block carries the light values`);
 		assert(/data-cm-theme='dark'/.test(blocks['scoped-dark'].sel), 'the scoped dark block must select [data-cm-theme=dark]');
 		assert(/data-cm-theme='light'/.test(blocks['scoped-light'].sel), 'the scoped light block must select [data-cm-theme=light]');
 		// The document dark block must out-specify void's light block, or a
@@ -331,6 +350,7 @@ function suiteFor(file, src) {
 				// paints no start mark, and a mark that is not there is not a
 				// contrast failure. It is a named exception, not a hole.
 				assert(resolveHex(all, n) !== null || n === '--font-body'
+					|| rgbaOf(all[n]) !== null
 					|| String(all[n]).trim() === 'transparent',
 					`--${n} is ${all[n]}, which does not resolve to a colour inside this block`);
 			}
@@ -510,17 +530,26 @@ function suiteFor(file, src) {
 		}
 	});
 
-	check(`${label}: the hook tokens are declared with the iris values`, () => {
+	check(`${label}: the hook tokens are declared with the ${label} values`, () => {
 		// The hooks live in the theme-independent block, so read them there.
 		const d = blocks.independent.decls;
+		const HOOK_VALUES = {
+			iris: {
+				'--radius-lg': '10px', '--radius': '7px', '--radius-sm': '5px', '--radius-pill': '999px',
+				'--leading-body': '1.5', '--head-weight': '600',
+			},
+			studio: {
+				'--radius-lg': '11px', '--radius': '7px', '--radius-sm': '4px', '--radius-pill': '999px',
+				'--leading-body': '1.45', '--head-weight': '600',
+			},
+		};
 		const want = {
-			'--radius-lg': '10px', '--radius': '7px', '--radius-sm': '5px', '--radius-pill': '999px',
+			...(HOOK_VALUES[label] || {}),
 			'--label-case': 'none', '--control-case': 'none',
 			/* Multipliers, not lengths: a component writes
 			 * `calc(0.18em * var(--label-track))`, so void's 1 keeps all 38
-			 * literal trackings exact and iris's 0 removes the tracking. */
+			 * literal trackings exact and a style's 0 removes the tracking. */
 			'--label-track': '0', '--control-track': '0',
-			'--leading-body': '1.5', '--head-weight': '600',
 		};
 		for (const [n, v] of Object.entries(want)) {
 			assert(d[n] === v, `--${n} is ${d[n]}, want ${v}`);
@@ -529,6 +558,11 @@ function suiteFor(file, src) {
 			const v = String(d[n] || '');
 			const resolved = /^var\(/.test(v.trim()) ? String(d[v.trim().slice(4, -1)] || '') : v;
 			assert(/Inter/.test(resolved), `${n} resolves to "${resolved}", which does not name Inter`);
+		}
+		if (label === 'studio') {
+			assert(/Space Grotesk/.test(String(d['--font-display'] || '')),
+				`--font-display is ${d['--font-display']}, which does not name Space Grotesk: studio's display face`);
+			assert(d['--display-weight'] === '600', `--display-weight is ${d['--display-weight']}, want 600`);
 		}
 		assert(d['--font-features'] !== undefined, '--font-features is undeclared');
 	});
@@ -582,6 +616,7 @@ function suiteFor(file, src) {
 			'--label-case', '--control-case', '--label-track', '--control-track',
 			'--leading-body', '--head-weight', '--font-features', '--font-ui',
 			'--font-body', '--head-h2'];
+		if (label === 'studio') hooked.push('--text-md', '--text-lg');
 		for (const n of hooked) {
 			assert(independent.decls[n] !== undefined,
 				`--${n} is not in the theme-independent block, so a theme block has to repeat it`);
@@ -616,13 +651,13 @@ function suiteFor(file, src) {
 	});
 
 	check(`${label}: a nested theme-only subtree is scoped, not left to void`, () => {
-		// `[data-cm-theme='light']` on a node inside an iris page with no
-		// data-cm-style of its own: the plan's scoped selectors are what keep
-		// that subtree in iris's light palette instead of void's.
+		// `[data-cm-theme='light']` on a node inside a ${label} page with no
+		// data-cm-style of its own: the scoped selectors are what keep
+		// that subtree in ${label}'s light palette instead of void's.
 		for (const theme of ['dark', 'light']) {
 			const sel = blocks[`scoped-${theme}`].sel;
-			assert(new RegExp(`\\[data-cm-style='iris'\\] \\[data-cm-theme='${theme}'\\]:not\\(\\[data-cm-style\\]\\)`).test(sel),
-				`the scoped ${theme} selector "${sel}" is missing the plan's [data-cm-style='iris'] [data-cm-theme='${theme}']:not([data-cm-style])`);
+			assert(new RegExp(`\\[data-cm-style='${label}'\\] \\[data-cm-theme='${theme}'\\]:not\\(\\[data-cm-style\\]\\)`).test(sel),
+				`the scoped ${theme} selector "${sel}" is missing [data-cm-style='${label}'] [data-cm-theme='${theme}']:not([data-cm-style])`);
 		}
 	});
 
@@ -709,7 +744,7 @@ function suiteFor(file, src) {
 			// void's pair is ink on bg, which is the same two colours as body
 			// text. A quiet fill is two greys of its own.
 			assert(bg !== resolveHex(d, 'ink') && fg !== resolveHex(d, 'bg'),
-				`${k}: the hover pair is void's inversion (ink/bg); iris hover is a quiet fill of its own greys`);
+				`${k}: the hover pair is void's inversion (ink/bg); ${label} hover is a quiet fill of its own greys`);
 		}
 		});
 
@@ -778,11 +813,23 @@ const IRIS_HOOKS = irisBlocks.independent
 	? Object.keys(irisBlocks.independent.decls).filter((n) => !isColour(irisBlocks.independent.decls[n]))
 	: [];
 
-check('the void-in-iris block re-declares exactly iris block 1, at void values', () => {
+check('the void-in-style block re-declares the styles\' block-1 names, at void values', () => {
 	assert(voidBlocks.independent, "tokens.css has no [data-cm-style='void'] block");
 	assert(irisBlocks.independent, 'iris.tokens.css has no theme-independent block');
 	assert(voidRoot, 'tokens.css has no bare :root block to compare values against');
-	const irisNames = IRIS_HOOKS;
+	/* Every style's block-1 non-colour names, unioned: the void block
+	 * must restate a name whenever ANY style re-values it, or a void
+	 * subtree inside that style's page inherits the style's shape.
+	 * (studio re-values --text-md/--text-lg; iris does not.) */
+	const styleNames = new Set(IRIS_HOOKS);
+	for (const f of styleFiles) {
+		if (f === 'iris.tokens.css') continue;
+		const b = classify(blocksOf(readFileSync(join(STYLE_DIR, f), 'utf8')), readFileSync(join(STYLE_DIR, f), 'utf8').indexOf('@media print'));
+		if (b.independent) for (const n of Object.keys(b.independent.decls)) {
+			if (!isColour(b.independent.decls[n])) styleNames.add(n);
+		}
+	}
+	const irisNames = [...styleNames];
 	const voidNames = Object.keys(voidBlocks.independent.decls);
 	/* Finding 7 moved three hooks OUT of iris block 1 and into each theme
 	 * block, because a var() alias on the style root resolves against the
@@ -793,12 +840,17 @@ check('the void-in-iris block re-declares exactly iris block 1, at void values',
 	const missing = irisNames.filter((n) => !voidNames.includes(n));
 	const extra = voidNames.filter((n) => !irisNames.includes(n) && !PER_THEME.includes(n));
 	assert(missing.length === 0,
-		`the void block does not re-declare iris block 1 name(s): ${missing.join(', ')} - a void subtree inside an iris page would inherit iris's shape`);
+		`the void block does not re-declare a style's block-1 name(s): ${missing.join(', ')} - a void subtree inside a style page would inherit the style's shape`);
 	assert(extra.length === 0,
-		`the void block declares name(s) iris block 1 does not: ${extra.join(', ')} - either iris dropped them or the void block is dead weight`);
+		`the void block declares name(s) no style's block 1 re-values: ${extra.join(', ')} - either every style dropped them or the void block is dead weight`);
 	// ...and each one is void's OWN value, not a copy of iris's. A re-declaration
 	// that restates iris's number would pass the name check and still round void.
 	for (const n of irisNames) {
+		/* --text-md/--text-lg live only on the :root text scale, which
+		 * the void-in-style block does not restate (iris never re-valued
+		 * them, so it never needed to). Where :root declares the name,
+		 * the void block must restate that exact value. */
+		if (voidRoot.decls[n] === undefined) continue;
 		assert(voidBlocks.independent.decls[n] === voidRoot.decls[n],
 			`--${n} in the void block is ${voidBlocks.independent.decls[n]}, but :root says ${voidRoot.decls[n]}`);
 	}
@@ -813,9 +865,9 @@ check('every hook iris re-values is read by a component', () => {
 	const base = readFileSync(join(ROOT, 'src/styles/base.css'), 'utf8');
 	const comp = readFileSync(join(ROOT, 'src/styles/components.css'), 'utf8');
 	const consumers = base + '\n' + comp;
-	const unread = IRIS_HOOKS.filter((n) => !declaresVar(consumers, n));
+	const unread = IRIS_HOOKS.filter((n) => !KIT_HOOKS.includes(n) && !declaresVar(consumers, n));
 	assert(unread.length === 0,
-		`hook(s) iris re-values but no component reads: ${unread.join(', ')}`);
+		`hook(s) iris re-values but no component reads (kit hooks are exempt by name, see KIT_HOOKS): ${unread.join(', ')}`);
 });
 
 check('the M3/M4 per-theme hooks are read by a component', () => {

@@ -605,6 +605,22 @@
 	   navigation nudges the layout sideways. */
 	scrollbar-width: thin;
 	scrollbar-color: #3a3a3a #0a0a0a;
+	/* ---- kit hooks -------------------------------------------
+	   The studio kit's vocabulary, declared at void values so every
+	   style carries the same names and a void subtree restates them
+	   from here. Nothing in base/components reads them yet: they are
+	   the kit hooks the style files re-value in their block 1. */
+	--playbar-h: 3rem;
+	--tray-w: 16rem;
+	--inspector-w: 18rem;
+	--lane-h: 2.5rem;
+	--knob-size: 0.75rem;
+	--thumb-min: 1.5rem;
+	--select-bar: 0;
+	--control-h: 2.25rem;
+	--control-h-compact: 1.75rem;
+	--font-display: var(--font-mono);
+	--display-weight: 700;
 }
 
 /* ---- density -----------------------------------------------
@@ -703,7 +719,7 @@
 	--playbar-h: 3rem;
 	--tray-w: 16rem;
 	--inspector-w: 18rem;
-	--rail-w: 3rem;
+	--rail-w: 232px;
 	--lane-h: 2.5rem;
 	--knob-size: 0.75rem;
 	--thumb-min: 1.5rem;
@@ -724,6 +740,12 @@
 	--measure-narrow: 34ch;
 	--measure-title: 42ch;
 	--cm-ease: ease;
+	/* Studio re-values the text scale in its block 1 (
+	   --text-md/--text-lg), so the void block pins void's own
+	   numbers here too; a void subtree in a studio page keeps
+	   void's type sizes. */
+	--text-md: 1.25rem;
+	--text-lg: 1.35rem;
 }
 
 /* ================= dark — DEFAULT ================= */
