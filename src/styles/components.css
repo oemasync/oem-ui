@@ -3344,7 +3344,6 @@ button.cm-row--on:hover {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--space-1);
-	padding: 0.15em 0.6em;
 	border: 1px solid var(--line);
 	border-radius: var(--radius-sm);
 	/* --panel-nested, NOT --bg-3. MEASURED on rpm at 390px: a chip
@@ -3424,7 +3423,6 @@ button.cm-row--on:hover {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	padding: 0.1em 0.5em;
 	border: 1px solid var(--line);
 	background: transparent;
 	border-radius: var(--radius);
@@ -3556,7 +3554,6 @@ button.cm-row--on:hover {
 }
 .cm-param__in {
 	display: inline-block;
-	padding: 0.1em 0.45em;
 	border: 1px solid var(--line);
 	font-family: var(--font-mono);
 	font-size: max(var(--min-font), 0.72em);
@@ -4772,8 +4769,14 @@ dialog.cm-dialog--spec:not([open]) {
 	overscroll-behavior: contain;
 }
 /* The UA sheet hides a closed popover, but this rule declares no display
-   and a consumer's does not have to be polite. */
-.cm-dropdown__menu:not(:popover-open) { display: none; }
+   and a consumer's does not have to be polite. Guarded behind
+   `@supports selector()` because `:popover-open` is unknown to older
+   CSS parsers, which would drop the whole rule as an invalid selector;
+   where the pseudo-class is unsupported the popover API is absent too,
+   so the UA hiding this rule reinforces is not needed. */
+@supports selector(.x:not(:popover-open)) {
+	.cm-dropdown__menu:not(:popover-open) { display: none; }
+}
 /* The trigger's two faces: the placeholder until the first pick, the
    value after it. [hidden] is set by setRadio, and the pair is the
    structural opt-in - a wrap with neither mirrors nothing. */
@@ -9549,7 +9552,6 @@ input.cm-slider:disabled {
 	animation: none;
 	-webkit-mask-image: none;
 	mask-image: none;
-	animation: none;
 }
 
 /* ---------- shimmer: a currentColor sweep clipped to the glyphs ----------
