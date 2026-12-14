@@ -71,10 +71,14 @@ check('CSS carries a forced-colors block with system colours', () => {
 	assert.ok(css.includes('CanvasText'), 'no CanvasText in forced colors');
 });
 
-check('CSS forced-colors block is the last block in the file', () => {
-	const fc = css.indexOf('@media (forced-colors: active)');
-	const rm = css.indexOf('@media (prefers-reduced-motion: reduce)');
-	assert.ok(fc > rm, 'forced-colors must come after reduced-motion');
+check('CSS adds no reduced-motion block (base.css covers the kit)', () => {
+	assert.ok(!css.includes('@media (prefers-reduced-motion'), 'kit CSS adds a reduced-motion block');
+});
+
+check('CSS uses no literal var() fallbacks and font-family inherits', () => {
+	assert.ok(!/var\(--[\w-]+\s*,\s*[^)]*\)/.test(css), 'literal var() fallback found');
+	assert.ok(!css.includes('font-family: var(--font-ui)'), 'font-family must inherit, not read --font-ui');
+	assert.ok(css.includes('font-family: inherit;'), 'no inheriting font-family');
 });
 
 check('CSS selection is a highlight treatment, not a bare fill', () => {
@@ -114,7 +118,7 @@ check('CSS compact panel uses the popover layer token', () => {
 
 /* ---------- token audit against the real token files ---------- */
 
-check('every var(--token) read exists on this branch or has a fallback', () => {
+check('every var(--token) read is declared on this branch', () => {
 	const tokenFiles = [
 		read('src/styles/tokens.css'),
 		read('src/styles/base.css'),
@@ -128,7 +132,6 @@ check('every var(--token) read exists on this branch or has a fallback', () => {
 	const reads = new Map();
 	for (const m of css.matchAll(/var\((--[\w-]+)(?:\s*,\s*([^)]*))?\)/g)) {
 		reads.set(m[1], (reads.get(m[1]) || 0) + 1);
-		if (m[2] !== undefined && m[2].trim() !== '') defined.add(m[1]);
 	}
 	const missing = [...reads.keys()].filter((name) => !defined.has(name));
 	assert.deepEqual(missing, [], 'undefined tokens read: ' + missing.join(', '));
@@ -224,6 +227,39 @@ check('JS carries the documented state attributes', () => {
 	assert.ok(js.includes("setAttribute('aria-valuenow'"), 'aria-valuenow missing');
 });
 
+const STRING_KEYS = ['searchLabel', 'listLabel', 'noModelSelected', 'statusReady', 'statusMissing', 'statusDownloading', 'statusError', 'statusUnknown', 'statusNone', 'fitYes', 'fitTight', 'fitNo', 'fitUnknown', 'rowLabel', 'sizeOnDisk', 'vramMeta', 'ramMeta', 'vramNeededAvailable', 'ramNeededAvailable', 'doesNotFitReason', 'progressLabel', 'progressUnknown', 'progressDownloaded', 'downloadFailed', 'selectLabel', 'selectedLabel', 'selectLabelFor', 'downloadLabel', 'downloadLabelFor', 'retryLabel', 'retryLabelFor', 'downloadingLabel', 'downloadingLabelFor', 'detailsLabel', 'detailsLabelFor', 'errorTitle', 'errorBody', 'noMatchesTitle', 'noMatchesBody', 'noModelsTitle', 'noModelsForOperation', 'noModelsBody'];
+
+check('JS routes built-in text through the strings contract', () => {
+	assert.ok(js.includes('DEFAULT_STRINGS'), 'English defaults table missing');
+	assert.ok(js.includes('data-strings'), 'data-strings attribute not read');
+	assert.ok(js.includes("Object.defineProperty(ModelPickerElement.prototype, 'strings'"), 'strings property missing');
+	assert.ok(js.includes('_str('), 'no string lookup in rendering');
+	assert.ok(!js.includes('STATUS_WORD') && !js.includes('FIT_WORD'), 'hardcoded word tables survived');
+});
+
+check('doc has a Strings section listing every key the code uses', () => {
+	const doc = read(docPath);
+	assert.ok(doc.includes('## Strings'), '## Strings section missing');
+	const used = new Set();
+	for (const m of js.matchAll(/_str\('([a-zA-Z]+)'\)|_str\(keys\[|'(statusReady|statusMissing|statusDownloading|statusError|statusUnknown|fitYes|fitTight|fitNo|fitUnknown)'/g)) {
+		if (m[1]) used.add(m[1]);
+		if (m[2]) used.add(m[2]);
+	}
+	const defaultsBlock = js.slice(js.indexOf('var DEFAULT_STRINGS')); 	for (const def of defaultsBlock.matchAll(/\n\t\t([a-zA-Z]+): '/g)) used.add(def[1]);
+	for (const key of STRING_KEYS) {
+		assert.ok(doc.includes('`' + key + '`'), key + ' not listed in the Strings table');
+	}
+	for (const key of used) {
+		assert.ok(STRING_KEYS.includes(key), 'code key ' + key + ' missing from STRING_KEYS');
+		assert.ok(doc.includes('`' + key + '`'), key + ' not listed in the Strings table');
+	}
+});
+
+check('JS interpolation replaces {placeholders}', () => {
+	assert.ok(js.includes('interpolateString'), 'interpolation helper missing');
+	assert.ok(js.includes('\\{(\\w+)\\}'), 'placeholder pattern missing');
+});
+
 check('JS is idempotent via a bound marker', () => {
 	assert.ok(js.includes('cmModelPickerBound'), 'bound marker missing');
 	assert.ok(js.includes('customElements.get'), 'redefine guard missing');
@@ -241,6 +277,8 @@ check('Astro wrapper renders the element and passes data through', () => {
 	assert.ok(astro.includes('<cm-model-picker'), 'element not rendered');
 	assert.ok(astro.includes('data-models'), 'data-models not passed');
 	assert.ok(astro.includes('data-available'), 'data-available not passed');
+	assert.ok(astro.includes('data-strings'), 'data-strings not passed');
+	assert.ok(astro.includes('strings?'), 'strings prop missing');
 	assert.ok(astro.includes('compact'), 'compact not passed');
 	assert.ok(!astro.includes('attachShadow'), 'wrapper reimplements behaviour');
 });
@@ -296,15 +334,15 @@ check('doc fills every template section', () => {
 	const doc = read(docPath);
 	[
 		'# model-picker',
-		'## Why',
+		'## Purpose',
 		'## Markup',
-		'## Attributes / props',
+		'## Attributes/props',
 		'## State attributes',
 		'## Events',
 		'## Keyboard',
 		'## Test ids',
-		'## Tokens used',
-		'## Tokens requested',
+		'## Tokens used/requested',
+		'## Strings',
 		'## Forced colors',
 		'## Agent recipe'
 	].forEach((h) => assert.ok(doc.includes(h), h + ' missing from doc'));

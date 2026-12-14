@@ -1,6 +1,6 @@
 # model-picker
 
-## Why
+## Purpose
 
 A local studio app offers several generative models for an operation, and
 the user must choose which one serves it. The choice is not a bare name:
@@ -26,6 +26,7 @@ The JS builds its internals; the host supplies data and listens.
 	data-models='[{"id":"example-video-a","name":"Example Video A","family":"Example Video","operations":["text-to-video"],"status":"ready","size_bytes":8589934592,"vram_mb":8192,"ram_mb":16384,"fit":"yes"}]'
 	data-available='{"vram_mb":12288,"ram_mb":32768}'
 	current="example-video-a"
+	data-strings='{"searchLabel":"Find a model"}'  <!-- optional overrides -->
 ></cm-model-picker>
 ```
 
@@ -95,7 +96,7 @@ A downloading row adds a progress element (`role="progressbar"`,
 `aria-busy="true"`. An error row shows the model-supplied reason and a
 Retry button. A missing row's primary button reads Download.
 
-## Attributes / props
+## Attributes/props
 
 Host-supplied. Attributes are the declarative surface; the property
 surface is the same fields by JS.
@@ -103,6 +104,7 @@ surface is the same fields by JS.
 | Attribute / property | Type | Meaning |
 | --- | --- | --- |
 | `models` (`data-models` JSON) | array | Model objects: `{id, name, family, operations: string[], status, progress?, size_bytes?, vram_mb?, ram_mb?, speed_note?, quality_note?, fit, reason?, badge?: {label, tone}}`. |
+| `strings` (`data-strings` JSON) | object | Built-in text overrides, keyed by the camelCase keys in the Strings section; `{placeholder}` interpolation applies. A missing key falls back to the English default and logs a `console.warn`. |
 | `current` | string \| null | Id of the selected model, or null. |
 | `operation` | string \| null | Optional filter: only models whose `operations` include it are listed. |
 | `available` (`data-available` JSON) | `{vram_mb, ram_mb} \| null` | Machine memory, used only to compose fit reasons when a model omits its own `reason`. |
@@ -118,15 +120,15 @@ the error state. None of this throws.
 
 | Method | Meaning |
 | --- | --- |
-| `setData(data)` | Set any of `models`, `current`, `operation`, `available` at once. Returns the element. |
+| `setData(data)` | Set any of `models`, `current`, `operation`, `available`, `strings` at once. Returns the element. |
 | `getData()` | Snapshot of the normalised data plus `query` and `state`. |
 | `refresh()` | Re-render from current data. Idempotent. |
 | `select(id)` | Run the row's main action (select, fetch, or retry) for that model. |
 
 Programmatic API: `window.cliMono.studio.modelPicker` exposes
 `init(scope)`, `create(props)`, `setData(target, data)`, `getData(target)`,
-and `formatBytes` / `formatMemory` helpers. `create` returns a detached
-element; pass `parent` to append it.
+and `formatBytes` / `formatMemory` helpers. `setData` accepts a `strings`
+object too. `create` returns a detached element; pass `parent` to append it.
 
 ## State attributes
 
@@ -208,7 +210,7 @@ scope by row `data-id` when several rows share it.
 | `<root>.row.details` | Details button |
 | `<root>.row.progress` | progressbar (downloading rows) |
 
-## Tokens used
+## Tokens used/requested
 
 Read through `var()` only; values live in the token files.
 
@@ -240,11 +242,12 @@ Read through `var()` only; values live in the token files.
 | `--shadow-card` | compact panel shadow |
 | `--tone`, `--tone-soft`, `--tone-line` | status/fit words, badges, errors (via the `cm-tone--*` / `cm-chip--*` tone classes) |
 
-## Tokens requested
+Requested (not yet declared):
 
 None. Type, spacing, z-index, tap, radius, measure, shadow and tone all
-exist on the base branch, so the component ships without new tokens.
-Two notes for the integrator, not requests:
+exist on the token files, so the component ships without new tokens and
+without any literal `var()` fallback. Two notes for the integrator, not
+requests:
 
 - `--tap-sm` was removed from the scale as a no-op in an earlier round;
   the compact toggle and row actions therefore use `--tap` (44px), which
@@ -252,6 +255,59 @@ Two notes for the integrator, not requests:
 - Density (`data-cm-density`) has no spacing tokens to revalue on this
   branch, so it does not change this component's metrics. It remains a
   documented shell-level attribute, not a component promise.
+
+## Strings
+
+Built-in text lives in the `strings` property or the `data-strings` JSON
+attribute. Keys are camelCase; `{placeholder}` values interpolate.
+Missing keys fall back to the English default and log a `console.warn`
+naming the component. Status and fit words are the visible cue beside
+hue (CONVENTIONS section 6), so they are strings too.
+
+| Key | Default | Placeholders |
+| --- | ------- | ------------ |
+| `searchLabel` | Search models | — |
+| `listLabel` | Models | — |
+| `noModelSelected` | No model selected | — |
+| `statusReady` | ready | — |
+| `statusMissing` | not installed | — |
+| `statusDownloading` | downloading | — |
+| `statusError` | error | — |
+| `statusUnknown` | unknown | — |
+| `statusNone` | none | — |
+| `fitYes` | fits | — |
+| `fitTight` | tight | — |
+| `fitNo` | does not fit | — |
+| `fitUnknown` | fit unknown | — |
+| `rowLabel` | {name}, {status}, {fit} | name, status, fit |
+| `sizeOnDisk` | {value} on disk | value |
+| `vramMeta` | {value} VRAM | value |
+| `ramMeta` | {value} RAM | value |
+| `vramNeededAvailable` | {needed} VRAM needed, {available} available | needed, available |
+| `ramNeededAvailable` | {needed} RAM needed, {available} available | needed, available |
+| `doesNotFitReason` | Does not fit on this machine. It can still be selected. | — |
+| `progressLabel` | Downloading {name} | name |
+| `progressUnknown` | unknown | — |
+| `progressDownloaded` | {percent}% downloaded | percent |
+| `downloadFailed` | Download failed. | — |
+| `selectLabel` | Select | — |
+| `selectedLabel` | Selected | — |
+| `selectLabelFor` | Select {name} | name |
+| `downloadLabel` | Download | — |
+| `downloadLabelFor` | Download {name} | name |
+| `retryLabel` | Retry | — |
+| `retryLabelFor` | Retry download of {name} | name |
+| `downloadingLabel` | Downloading | — |
+| `downloadingLabelFor` | Downloading {name} | name |
+| `detailsLabel` | Details | — |
+| `detailsLabelFor` | Details for {name} | name |
+| `errorTitle` | Models unavailable | — |
+| `errorBody` | The host supplied model data that could not be read. | — |
+| `noMatchesTitle` | No matches | — |
+| `noMatchesBody` | No model matches "{query}". | query |
+| `noModelsTitle` | No models | — |
+| `noModelsForOperation` | No model serves the "{operation}" operation. | operation |
+| `noModelsBody` | The host has not supplied any models. | — |
 
 ## Forced colors
 
