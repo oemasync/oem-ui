@@ -816,7 +816,7 @@ console.log('\nastro components');
 // scripts/install.sh now installs whatever is IN the directory, so the
 // list has to be derived the other way round or the two drift apart again:
 // this check fails when a component exists on disk but is not claimed here.
-const astroFiles = ['Head.astro', 'Header.astro', 'HeaderLink.astro', 'Footer.astro', 'PageHead.astro', 'PostHead.astro', 'PostRow.astro', 'StatusStrip.astro', 'Card.astro', 'CodeBlock.astro', 'Meter.astro', 'Sparkline.astro', 'Stat.astro', 'SectionHead.astro', 'TimelineItem.astro', 'DataTable.astro', 'Alert.astro', 'Avatar.astro', 'Chip.astro', 'Kbd.astro', 'Crumbs.astro', 'Progress.astro', 'Pager.astro', 'Dialog.astro', 'Tabs.astro', 'Back.astro', 'Search.astro', 'Field.astro', 'Kv.astro', 'State.astro', 'Project.astro', 'Endpoint.astro', 'Param.astro', 'Tree.astro', 'Callout.astro', 'Diff.astro', 'Trace.astro', 'TraceStep.astro', 'config.ts', 'current.ts', 'families.ts'];
+const astroFiles = ['Head.astro', 'Header.astro', 'HeaderLink.astro', 'Footer.astro', 'PageHead.astro', 'PostHead.astro', 'PostRow.astro', 'StatusStrip.astro', 'Card.astro', 'CodeBlock.astro', 'Meter.astro', 'Gauge.astro', 'LogStream.astro', 'Sparkline.astro', 'Stat.astro', 'SectionHead.astro', 'TimelineItem.astro', 'DataTable.astro', 'Alert.astro', 'Avatar.astro', 'Chip.astro', 'Kbd.astro', 'Crumbs.astro', 'Progress.astro', 'Pager.astro', 'Dialog.astro', 'Tabs.astro', 'Back.astro', 'Search.astro', 'Field.astro', 'Kv.astro', 'State.astro', 'Project.astro', 'Endpoint.astro', 'Param.astro', 'Tree.astro', 'Callout.astro', 'Diff.astro', 'Trace.astro', 'TraceStep.astro', 'config.ts', 'current.ts', 'families.ts'];
 for (const f of astroFiles) {
 	check(`ships src/astro/${f}`, () => {
 		// Assert the file is ON DISK, not merely named in this list. A list
@@ -22191,6 +22191,12 @@ const STATE_HUES = [
 	['.cm-chip--warn', 'warn', ':where(.cm-artwork__overlay .cm-chip)', 'color', 'var(--on-scrim)'],
 	['.cm-chip--err', 'err', ':where(.cm-artwork__overlay .cm-chip)', 'color', 'var(--on-scrim)'],
 	['.cm-chip--info', 'info', ':where(.cm-artwork__overlay .cm-chip)', 'color', 'var(--on-scrim)'],
+	// The gauge arc: the reader asks for the tone class on the gauge
+	// itself, and falls back to the grey of an untoned meter fill.
+	['.cm-tone--ok', 'ok', ':where(.cm-gauge.cm-tone--ok, .cm-gauge.cm-tone--warn, .cm-gauge.cm-tone--err, .cm-gauge.cm-tone--info) .cm-gauge__arc', 'stroke', 'var(--ink-dim)'],
+	['.cm-tone--warn', 'warn', ':where(.cm-gauge.cm-tone--ok, .cm-gauge.cm-tone--warn, .cm-gauge.cm-tone--err, .cm-gauge.cm-tone--info) .cm-gauge__arc', 'stroke', 'var(--ink-dim)'],
+	['.cm-tone--err', 'err', ':where(.cm-gauge.cm-tone--ok, .cm-gauge.cm-tone--warn, .cm-gauge.cm-tone--err, .cm-gauge.cm-tone--info) .cm-gauge__arc', 'stroke', 'var(--ink-dim)'],
+	['.cm-tone--info', 'info', ':where(.cm-gauge.cm-tone--ok, .cm-gauge.cm-tone--warn, .cm-gauge.cm-tone--err, .cm-gauge.cm-tone--info) .cm-gauge__arc', 'stroke', 'var(--ink-dim)'],
 ];
 
 check('chroma: every named state takes its hue, and keeps its grey with colour off', () => {
@@ -26205,4 +26211,118 @@ check('fix/dead-anchors-qa: every built page fragment link resolves on its targe
 	});
 	const out = (r.stdout || '') + (r.stderr || '');
 	assert(r.status === 0, `dead anchors in the built showcase:\n${out.trim()}`);
+});
+
+/* ================= sec-bench scan UI: gauge, verdict chips, log stream
+   A benchmark scan surface needs three shapes the library did not
+   have: one score as a ring, the two verdicts no severity names
+   (SKIP and MANUAL), and the live-log panel as a wrapper over the
+   follow runtime that already existed. Each check below pins the
+   contract a consumer would silently break by hand-writing it. */
+
+check('secbench: every gauge class is defined in the library', () => {
+	const css = read('src/styles/components.css');
+	for (const cls of ['cm-gauge', 'cm-gauge__ring', 'cm-gauge__svg', 'cm-gauge__track', 'cm-gauge__arc', 'cm-gauge__val', 'cm-gauge__label']) {
+		assert(new RegExp('\\.' + cls.replace(/[-]/g, '\\-') + '(?![a-z0-9_-])').test(css),
+			`the ${cls} rule is not defined in the library`);
+	}
+	assert(/--gauge-size:/.test(read('src/styles/tokens.css')),
+		'--gauge-size is not declared in tokens.css, so the ring has no size');
+	assert(/width:\s*var\(--gauge-size\)/.test(css),
+		'.cm-gauge__ring does not take its size from --gauge-size');
+});
+
+check('secbench: the gauge wrapper ships and renders the library classes', () => {
+	const g = read('src/astro/Gauge.astro');
+	assert(/class:list=\{cls\.filter\(Boolean\)\}/.test(g) || /cm-gauge/.test(g),
+		'Gauge.astro does not use the cm-gauge class');
+	assert(/<meter/.test(g), 'Gauge.astro does not render a <meter>, so the value has no accessible element');
+	assert(/aria-label=\{label\}/.test(g), 'the meter carries no label; it would announce a number with nothing it measures');
+	assert(/stroke-dasharray/.test(g), 'the wrapper computes no dasharray, so the arc cannot be drawn from the value');
+	assert(/cm-gauge__val/.test(g) && /cm-gauge__label/.test(g),
+		'the printed value or the label is missing, so the figure would be a ring with no number');
+	assert(/pct must be 0-100/.test(g),
+		'the wrapper does not refuse a pct outside 0-100; a silently clamped ring would lie');
+	const show = read('src/pages/[...family].astro');
+	assert(show.includes('<Gauge'), 'the showcase never renders <Gauge>, so the wrapper is unproven');
+	for (const tone of ['ok', 'warn', 'err', 'info']) {
+		assert(new RegExp(`<Gauge[^>]*tone="${tone}"`).test(show),
+			`the showcase never demonstrates a ${tone}-toned gauge`);
+	}
+});
+
+check('secbench: the gauge arc length is the value it prints', () => {
+	// Read the BUILT page, not the source sketch: the dasharray is the
+	// claim, and it lives in the rendered circumference.
+	const page = exists('dist/f/surfaces/index.html') ? read('dist/f/surfaces/index.html') : read('dist/index.html');
+	const gauges = [...page.matchAll(/<meter class="cm-gauge[^"]*"[^>]*value="([\d.]+)"[^>]*>([\s\S]*?)<\/meter>/g)];
+	assert(gauges.length >= 4, `only ${gauges.length} gauge(s) rendered on the built page, four expected`);
+	for (const m of gauges) {
+		const pct = Number(m[1]);
+		const body = m[2];
+		const dash = /stroke-dasharray="([\d.]+) [\d.]+"/.exec(body);
+		assert(dash, `a gauge at ${pct}% has no stroke-dasharray`);
+		const circ = 2 * Math.PI * 44;
+		const want = pct / 100 * circ;
+		assert(Math.abs(Number(dash[1]) - want) < 0.05,
+			`a ${pct}% gauge draws ${dash[1]} units of arc, ${want.toFixed(2)} expected: the ring disagrees with its number`);
+		assert(/cm-gauge__track/.test(body), 'the gauge has no track circle, so the empty part of the ring is invisible');
+		assert(/aria-hidden="true"/.test(body), 'the gauge svg is not aria-hidden; the shape would be announced beside the value');
+	}
+});
+
+check('secbench: the verdict chips carry their own glyphs and no hue', () => {
+	const css = read('src/styles/components.css');
+	const glyphOf = (sel) => {
+		const m = css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{[^}]*content:\\s*\'([^\']+)\''));
+		return m ? m[1] : null;
+	};
+	const skip = glyphOf('\.cm-chip--skip::before');
+	const manual = glyphOf('\.cm-chip--manual::before');
+	assert(skip, '.cm-chip--skip has no ::before glyph, so a skipped verdict reads as a plain chip');
+	assert(manual, '.cm-chip--manual has no ::before glyph, so a manual verdict reads as a plain chip');
+	assert(skip !== manual, `skip and manual share one glyph (${skip}): the two verdicts are indistinguishable in greyscale`);
+	const known = ['\\25cf\\00a0', '\\25b2\\00a0', '\\2715\\00a0', '\\2139\\00a0'];
+	assert(!known.includes(skip) && !known.includes(manual),
+		'a verdict glyph reuses a severity glyph, so SKIP would read as one of the four');
+	// Neither verdict is in a tone setter: a hue on a check that never
+	// ran would claim a reading nobody measured.
+	for (const setter of ['.cm-chip--skip', '.cm-chip--manual']) {
+		for (const role of ['ok', 'warn', 'err', 'info']) {
+			const rule = allCompRules.find((r) => new RegExp(`--tone:\\s*var\\(--chroma-${role}\\)`).test(r.body));
+			assert(rule, `no ${role} setter found while checking the verdict chips`);
+			assert(!rule.sel.includes(setter), `${setter} sits in the ${role} tone setter; a verdict with no reading must take no hue`);
+		}
+	}
+	const chipAstro = read('src/astro/Chip.astro');
+	assert(/'skip'/.test(chipAstro) && /'manual'/.test(chipAstro),
+		'<Chip> does not accept variant="skip" / "manual", so the verdicts cannot be reached through the component');
+	const show = read('src/pages/[...family].astro');
+	assert(/<Chip variant="skip"/.test(show), 'the showcase never renders a skip chip');
+	assert(/<Chip variant="manual"/.test(show), 'the showcase never renders a manual chip');
+});
+
+check('secbench: the log stream wrapper ships the follow hooks the runtime binds', () => {
+	const l = read('src/astro/LogStream.astro');
+	for (const hook of ['data-cm-term-body', 'data-cm-follow-toggle', 'data-cm-jump-tail', 'cm-term__controls', 'cm-term__status']) {
+		assert(l.includes(hook), `LogStream.astro never emits ${hook}; initTermFollow cannot bind it`);
+	}
+	assert(/aria-pressed="true"/.test(l), 'the follow toggle has no aria-pressed; its state is not exposed');
+	assert(/aria-live="polite"/.test(l), 'the follow status does not announce politely; state changes are silent');
+	assert(/cm-term__line--/.test(l) || /cm-term__line--\$\{l\.level\}/.test(l),
+		'the level classes are never emitted, so a line\'s severity paints nothing');
+	assert(/unknown level/.test(l), 'the wrapper does not refuse an unknown level; a severity with no rule would read as plain output');
+	const js = read('src/js/cli-mono.js');
+	assert(/termAppend/.test(js), 'the runtime has no termAppend hook for a consumer to stream lines through');
+	const show = read('src/pages/[...family].astro');
+	assert(show.includes('<LogStream'), 'the showcase never renders <LogStream>, so the wrapper is unproven');
+});
+
+check('secbench: the gauge arc survives forced colors', () => {
+	const css = read('src/styles/components.css');
+	const fc = css.slice(css.indexOf('@media (forced-colors: active)'));
+	assert(/\.cm-gauge__arc\s*\{\s*stroke:\s*CanvasText/.test(fc),
+		'.cm-gauge__arc has no forced-colors rule; in High Contrast the ring would vanish');
+	assert(/\.cm-gauge__track\s*\{\s*stroke:\s*Canvas/.test(fc),
+		'.cm-gauge__track has no forced-colors rule; the empty part of the ring would paint over the arc');
 });

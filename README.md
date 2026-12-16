@@ -1186,6 +1186,42 @@ The bar is a picture of a number, so the number has to exist as text and
 the picture has to come from it. A `--cm-meter-fill` set independently of
 the printed value is a chart that disagrees with its own caption.
 
+**`.cm-gauge`** is one proportion as a circular arc — the meter's sibling
+for a summary panel that leads with its score. The Astro `<Gauge>` takes
+`label`, `value` (printed verbatim, e.g. `"82%"`), `pct` (0-100; it
+throws outside that range, like `<Meter>`) and an optional `tone`. It
+renders a real `<meter>` element: assistive tech reads the value and its
+label from the element, the svg is `aria-hidden`, and the arc length is
+computed from the same `pct`, so the ring and the number cannot
+disagree.
+
+| Class | Role |
+|---|---|
+| `.cm-gauge` | the figure. A `<meter>` element; `cm-tone--*` on it paints the arc |
+| `.cm-gauge__ring` | the ring box. Sized by `--gauge-size` |
+| `.cm-gauge__svg` | the two circles. `aria-hidden` — the value is already text |
+| `.cm-gauge__track` | the empty part of the ring, in `--line` |
+| `.cm-gauge__arc` | the filled part. Stroke is `var(--tone, --ink-dim)`, so with chroma off it is the grey of an untoned meter fill |
+| `.cm-gauge__val` | the number, centred in the ring, `tabular-nums` |
+| `.cm-gauge__label` | what the proportion measures |
+
+**`<LogStream>`** renders the live-log panel — a `.cm-term` with the
+follow controls — as a wrapper over the runtime that already binds it
+(`initTermFollow`): the bar, the `aria-pressed` toggle, the polite
+status line and the jump-to-tail button are emitted together, so the
+hooks cannot drift away from the binder. Pass `lines` as
+`[{ text, level? }]` (levels `debug | info | warn | error` paint
+`.cm-term__line--<level>`) and stream more at runtime with
+`cliMono.termAppend(body, text, level)` on the `[data-cm-term-body]`
+element.
+
+**`.cm-chip--skip` and `.cm-chip--manual`** are the two verdicts no
+severity names: a check that never ran (hollow circle, no hue) and a
+verdict a human entered by hand (dashed edge, hand glyph). Neither
+takes a hue — a colour on a check that was never measured would
+claim a reading nobody made. `<Chip variant="skip">` and
+`<Chip variant="manual">` reach both.
+
 ### Code blocks and copy
 
 A `<pre>` is an element default, so it is on-brand before you add a class.
@@ -5843,6 +5879,8 @@ Copy from `src/astro/` and set your identity in `config.ts`:
 | `Head.astro` | meta, canonical, OG, FOUC guard |
 | `Header.astro` | sticky nav, brand, theme toggle |
 | `HeaderLink.astro` | one nav link, `aria-current` when it is this page |
+| `Gauge.astro` | radial score ring (`<meter>`, `pct` must be 0-100) |
+| `LogStream.astro` | live log panel (`.cm-term` + follow hooks) |
 | `Footer.astro` | meta row + status line |
 | `PageHead.astro` | kicker / title / sub block |
 | `SectionHead.astro` | the heading that opens a section, at the second scale step. `sub` and `action` are slots |

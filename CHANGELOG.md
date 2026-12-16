@@ -1,6 +1,31 @@
 ## Unreleased — terminal-refined redesign
 
 ### Added
+- sec-bench scan UI shapes: `<Gauge>` / `.cm-gauge` — one proportion as a
+  circular arc for a summary panel that leads with its score. The wrapper
+  computes the arc from the same `pct` it prints (and throws outside
+  0-100, like `<Meter>`), renders a real `<meter>` element with the svg
+  `aria-hidden`, and takes `tone` through the status-colour block, so the
+  arc reads `var(--tone, var(--ink-dim))` and falls back to the grey of
+  an untoned meter fill with chroma off. Ring size is the new
+  `--gauge-size` token. The arc and its track carry forced-colors rules
+  (CanvasText / Canvas), and the four tones are pinned in `STATE_HUES`.
+- `<Chip variant="skip">` / `<Chip variant="manual">` — the two verdicts
+  no severity names (`.cm-chip--skip`, `.cm-chip--manual`): a check that
+  never ran takes the hollow circle and no hue, a hand-entered verdict
+  takes the dashed edge and the hand glyph. Neither sits in a tone
+  setter, so neither claims a reading nobody measured.
+- `<LogStream>` — the live-log panel as a wrapper over the existing
+  `initTermFollow` runtime: bar, follow toggle (`aria-pressed`), polite
+  status line and jump-to-tail button emitted together, lines as
+  `[{ text, level? }]` with `debug | info | warn | error` mapping to the
+  term line levels, and runtime appends through the existing
+  `cliMono.termAppend(body, text, level)`. No new JavaScript.
+- Tests: `secbench:` checks in `tests/run.mjs` pin the gauge classes,
+  the wrapper contracts, the built-page arc arithmetic (dasharray ==
+  value), the verdict glyphs and their hue exclusion, the LogStream
+  follow hooks, and the gauge's forced-colors rules. `Gauge.astro`
+  and `LogStream.astro` are claimed in the shipped-component inventory.
 - `<Head stylesDir="/cli-mono">` — the URL prefix the three iris stylesheets
   are linked from. Omit it and `irisBase` is the `styles/` subdirectory of
   `stylesHref`'s own directory: the repo layout, byte-identical to before the

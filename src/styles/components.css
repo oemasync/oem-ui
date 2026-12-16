@@ -3382,6 +3382,15 @@ button.cm-row--on:hover {
 /* The dashed edge is the only mark of "set", so it clears 3:1 (`--line`
    MEASURED 1.25:1 on the toolbar). */
 .cm-chip--set { border-style: dashed; border-color: var(--ink-faint); color: var(--ink-dim); }
+/* Two verdicts the four severities cannot carry. A skipped check was
+   never run, so it takes no hue and the hollow circle that says
+   "nothing here": inking it warn would claim a warning nobody measured.
+   A manual verdict has no machine reading, so it takes the dashed edge
+   of "set" - a human chose this - and the hand glyph. Both keep the
+   word beside the glyph, so neither rests on its mark alone. */
+.cm-chip--skip::before { content: '\25cb\00a0'; }
+.cm-chip--manual { border-style: dashed; border-color: var(--ink-faint); color: var(--ink-dim); }
+.cm-chip--manual::before { content: '\270d\00a0'; }
 
 /* The chip does NOT reach --tap, and that is a measured decision rather than
    an oversight. The suite listed `cm-chip` as interactive before this block
@@ -6276,6 +6285,66 @@ dialog.cm-dialog--spec:not([open]) {
 	padding: 0;
 }
 .cm-project-tags li { margin: 0; }
+
+/* ---------- gauge ----------
+   One proportion as a circular arc, for a summary panel that leads
+   with its score. The ring is the meter's sibling, not its rival: a
+   meter compares shares along one axis, a gauge answers one question
+   ("how much of this, in total") at a glance, with the number set in
+   the middle of the arc that draws it.
+
+   The arc length is computed by the wrapper from the same value it
+   prints, so the ring and the number cannot disagree - the meter's
+   rule, carried to a circle. The track is the empty part of the ring
+   and takes the line colour; the value arc reads `var(--tone, <grey>)`
+   through the status-colour block below, so with colour off it falls
+   back to exactly the grey of an untoned meter fill. The svg is
+   aria-hidden and the figure is a `meter` element's shape only: the
+   value and its text content carry the meaning to assistive tech. */
+.cm-gauge {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 0;
+	text-align: center;
+}
+.cm-gauge__ring {
+	position: relative;
+	width: var(--gauge-size);
+	height: var(--gauge-size);
+	flex: 0 0 auto;
+}
+.cm-gauge__svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.cm-gauge__track {
+	fill: none;
+	stroke: var(--line);
+}
+.cm-gauge__arc {
+	fill: none;
+	stroke: var(--ink-dim);
+	stroke-linecap: butt;
+}
+.cm-gauge__val {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: var(--text-lg);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	color: var(--ink);
+}
+.cm-gauge__label {
+	font-size: max(var(--min-font), var(--text-xs));
+	color: var(--ink-dim);
+	overflow-wrap: break-word;
+}
 
 /* ---------- meter ----------
    A labelled proportion bar. The system had no honest way to show
@@ -13499,6 +13568,14 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 /* A meter's fill, when the bar itself is the state. */
 :where(.cm-meter.cm-tone--ok, .cm-meter.cm-tone--warn, .cm-meter.cm-tone--err, .cm-meter.cm-tone--info) .cm-meter__fill { background: var(--tone, var(--ink-dim)); }
 
+/* A gauge's arc, when the score itself is the state. The reader asks
+   for the tone class on the gauge itself - the same guard the stacked
+   segment uses, because `--tone` inherits and an arc inside a toned
+   panel would otherwise take a hue nobody asked for. With colour off
+   it falls back to the grey of an untoned meter fill, and the number
+   and label beside it still carry the state. */
+:where(.cm-gauge.cm-tone--ok, .cm-gauge.cm-tone--warn, .cm-gauge.cm-tone--err, .cm-gauge.cm-tone--info) .cm-gauge__arc { stroke: var(--tone, var(--ink-dim)); }
+
 /* A stacked meter: several shares of one whole on one track. Each
    segment takes its width from the number its caller printed, the way
    the single fill does. Neighbours are parted by a 1px gap in the track
@@ -14268,6 +14345,14 @@ dialog.cm-lightbox--spec:not([open]) .cm-lightbox__close {
 	.cm-spark__line { stroke: CanvasText !important; }
 	.cm-spark__dot { stroke: CanvasText !important; }
 	.cm-spark__area { fill: Canvas !important; }
+	/* A gauge's arc is a stroke whose length IS the value, and the
+	   mode drops the stroke colour with everything else: without this
+	   the ring would vanish and only the printed number would remain
+	   to say how much of the ring is filled. The track behind it is
+	   the empty part of the ring, so it takes the canvas, exactly as
+	   a chart's radial track does. */
+	.cm-gauge__arc { stroke: CanvasText !important; }
+	.cm-gauge__track { stroke: Canvas !important; }
 	/* A chart's marks are FILLS, and a fill is the whole of what a bar
 	   or a slice says, so the mode has to repaint them: CanvasText for
 	   the mark, `forced-color-adjust: none` so the UA does not force

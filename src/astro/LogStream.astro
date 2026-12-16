@@ -1,0 +1,84 @@
+---
+/**
+ * oem-ui <LogStream> — the live-log panel: a `.cm-term` whose body
+ * follows its tail, for a scan that streams its verdicts as it runs.
+ *
+ * The runtime half already existed (`initTermFollow` in cli-mono.js:
+ * follow is a state, scrolling up disengages it, the DOM is windowed
+ * at 1000 lines, and `cliMono.termAppend(body, text, level)` appends
+ * one line at a time). What did not exist was the markup: every
+ * consumer hand-wrote the bar, the controls row, the toggle, the
+ * status line and the jump-to-tail button, and a hand-rolled copy
+ * that drops `data-cm-term-body` or the `aria-pressed` toggle breaks
+ * follow silently while looking identical on first render. This
+ * wrapper owns that skeleton so the hooks cannot drift.
+ *
+ * `lines`: [{ text, level? }] — level is 'debug' | 'info' | 'warn' |
+ * 'error', mapping to `.cm-term__line--<level>` (the log-level rule,
+ * which carries its meaning in a left border and weight, not hue
+ * alone). An unknown level throws: a line painted with no level rule
+ * behind it would read as plain output and hide the very severity
+ * the caller meant to show.
+ *
+ * `followLabel`: the toggle's visible word and the accessible name of
+ * the controls toolbar. `title`: the bar's label, shown in the
+ * term's own brackets. NO dots are rendered unless `dots` is set -
+ * the traffic lights are a window-chrome metaphor a log panel does
+ * not owe anyone, and the showcase's static specimen is the only
+ * place they appear.
+ *
+ * Append at runtime through `cliMono.termAppend(body, text, level)`
+ * on the `[data-cm-term-body]` element; the wrapper renders no JS of
+ * its own, and `init()` binds follow exactly as it does for
+ * hand-written markup.
+ */
+interface Line {
+	/** The log text. Rendered as text, never as HTML. */
+	text: string;
+	/** Severity. Paints the line's left border and weight. */
+	level?: 'debug' | 'info' | 'warn' | 'error';
+}
+
+interface Props {
+	/** The lines already written, oldest first. */
+	lines: Line[];
+	/** The bar's label, e.g. a run id or a log filename. */
+	title: string;
+	/** Accessible name for the scroll region. Defaults to the title. */
+	ariaLabel?: string;
+	/** The follow toggle's word. Defaults to 'Follow'. */
+	followLabel?: string;
+	/** Render the three window dots in the bar. Defaults to false. */
+	dots?: boolean;
+}
+
+const { lines, title, ariaLabel, followLabel = 'Follow', dots = false } = Astro.props;
+
+const LEVELS = new Set(['debug', 'info', 'warn', 'error']);
+for (const l of lines) {
+	if (l.level !== undefined && !LEVELS.has(l.level)) {
+		throw new Error(`<LogStream> unknown level "${l.level}"; expected debug | info | warn | error`);
+	}
+}
+---
+
+<div class="cm-term">
+	<div class="cm-term__bar">
+		{dots && (<><span class="cm-term__dot"></span><span class="cm-term__dot"></span><span class="cm-term__dot"></span></>)}
+		<span class="cm-term__title">{title}</span>
+	</div>
+	<div class="cm-term__controls" role="toolbar" aria-label={`${title} controls`}>
+		<button type="button" class="cm-term__follow-toggle" data-cm-follow-toggle aria-pressed="true">
+			<span class="cm-term__follow-indicator" aria-hidden="true"></span>
+			<span>{followLabel}</span>
+		</button>
+		<span class="cm-term__status" aria-live="polite">Following tail</span>
+	</div>
+	<div class="cm-term__body cm-term__body--following" data-cm-term-body tabindex="0" role="region" aria-label={ariaLabel ?? title}>
+		<pre>{lines.map((l) => <span class:list={['cm-term__line', l.level && `cm-term__line--${l.level}`]}>{l.text}</span>)}</pre>
+	</div>
+	<button type="button" class="cm-term__jump-tail" aria-hidden="true" data-cm-jump-tail>
+		<span aria-hidden="true">⬇</span>
+		<span>Jump to tail</span>
+	</button>
+</div>

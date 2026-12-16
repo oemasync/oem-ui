@@ -243,6 +243,12 @@
 	   and non-scaling-stroke keeps it this wide. */
 	--spark-dot: 3.2px;
 
+	/* The size of a score gauge ring: one proportion, drawn as a
+	   circular arc ahead of a summary panel. A token because it is a
+	   design decision, not a per-instance value - a consumer that
+	   wants a smaller ring in a table cell overrides it in a scope. */
+	--gauge-size: 7rem;
+
 	/* ---- typeset controls -----------------------------------------
 	   The three knobs the typeset system is built on, and the reason
 	   it is a system rather than a prose block: every other value in

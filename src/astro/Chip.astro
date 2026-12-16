@@ -5,7 +5,10 @@
  * glyph is generated content, never an aria-hidden span, so the markup
  * and the visual never drift.
  *
- * variant: 'ok' | 'warn' | 'err' | 'info' | 'set' (default none)
+ * variant: 'ok' | 'warn' | 'err' | 'info' | 'set' | 'skip' | 'manual'
+ * (default none). 'skip' and 'manual' are the two verdicts a scan
+ * produces that no severity names: a check that never ran, and a
+ * verdict a human entered by hand. Neither takes a hue.
  * action: when true, the chip is an interactive control with the tap floor.
  *
  * There is no `label` prop. It used to be declared and never rendered, so
@@ -17,7 +20,7 @@
  */
 interface Props {
 	/** Severity. Defaults to none (plain label). */
-	variant?: 'ok' | 'warn' | 'err' | 'info' | 'set';
+	variant?: 'ok' | 'warn' | 'err' | 'info' | 'set' | 'skip' | 'manual';
 	/** When true, the chip is an interactive control with the tap floor. */
 	action?: boolean;
 }

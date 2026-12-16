@@ -43,6 +43,8 @@ import Stat from '../astro/Stat.astro';
 import TimelineItem from '../astro/TimelineItem.astro';
 import Card from '../astro/Card.astro';
 import Meter from '../astro/Meter.astro';
+import Gauge from '../astro/Gauge.astro';
+import LogStream from '../astro/LogStream.astro';
 import Sparkline from '../astro/Sparkline.astro';
 import CodeBlock from '../astro/CodeBlock.astro';
 import HeaderLink from '../astro/HeaderLink.astro';
@@ -1702,6 +1704,13 @@ Green is good, yellow is a warning, red is bad, blue is a notice. The hue sits o
 								<li><span class="cm-dot" aria-hidden="true"></span>not started <span class="cm-meter__count">15</span></li>
 							</ul>
 						</div>
+						<div style="display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:flex-end">
+							<Gauge label="checks passing" value="82%" pct={82} tone="ok" />
+							<Gauge label="checks passing" value="47%" pct={47} tone="warn" />
+							<Gauge label="checks passing" value="12%" pct={12} tone="err" />
+							<Gauge label="checks passing" value="100%" pct={100} />
+							<Gauge label="coverage" value="3%" pct={3} tone="info" />
+						</div>
 					</div>
 					))}
 				</div>
@@ -1783,6 +1792,16 @@ Each row is one modifier against its own base, so the difference is the thing be
 						<span class="cm-spec__label"><code>--set</code></span>
 						<span class="cm-spec__sample"><span class="cm-chip cm-chip--set">set</span></span>
 						<span class="cm-spec__val"><code>dashed</code></span>
+					</div>
+					<div class="cm-spec__row">
+						<span class="cm-spec__label"><code>--skip</code></span>
+						<span class="cm-spec__sample"><Chip variant="skip">SKIP</Chip></span>
+						<span class="cm-spec__val"><code>&#9711;</code></span>
+					</div>
+					<div class="cm-spec__row">
+						<span class="cm-spec__label"><code>--manual</code></span>
+						<span class="cm-spec__sample"><Chip variant="manual">MANUAL</Chip></span>
+						<span class="cm-spec__val"><code>&#9997;</code></span>
 					</div>
 					<div class="cm-spec__row">
 						<span class="cm-spec__label"><code>--action</code></span>
@@ -4448,6 +4467,20 @@ A record of what a run did, one step per line: an icon, a title, an optional sta
 									<span>Jump to tail</span>
 								</button>
 							</div>
+
+							<p>The same panel through <code>&lt;LogStream&gt;</code>: the wrapper owns the bar, the follow controls and the jump-to-tail button, so the hooks <code>initTermFollow</code> binds cannot drift. Append with <code>cliMono.termAppend(body, text, level)</code>.</p>
+							<LogStream
+								title="scan-4821.log"
+								dots={true}
+								lines={[
+									{ text: '[INFO] benchmark catalog loaded (412 checks)', level: 'info' },
+									{ text: '[DEBUG] filter platform=linux-x64', level: 'debug' },
+									{ text: '[INFO] running checks in scan-4821', level: 'info' },
+									{ text: '[WARN] three checks need a network namespace', level: 'warn' },
+									{ text: '[ERROR] check tls-handshake timed out after 30s', level: 'error' },
+									{ text: '[INFO] 400 of 412 checks complete', level: 'info' },
+									]}
+								/>
 						</section>
 						)}
 
