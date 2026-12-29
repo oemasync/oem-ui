@@ -291,6 +291,32 @@ const KIT_HOOKS = ['--playbar-h', '--tray-w', '--inspector-w', '--rail-w', '--la
 	'--knob-size', '--thumb-min', '--select-bar', '--control-h', '--control-h-compact',
 	'--font-display', '--display-weight'];
 
+/* The three waveform hooks are colours: like every other colour they live in
+   the theme blocks, not in block 1, so they are not part of KIT_HOOKS and
+   must not be. A style that put them in its scale block would be declaring
+   a colour in the shape block, which is the class of bug the style rules
+   forbid. They are required everywhere, in any block. */
+const ALL_KIT_HOOKS = [...KIT_HOOKS, '--wave-ink', '--wave-played', '--wave-cursor'];
+
+/* Every hook in the vocabulary must be declared by tokens.css at its void
+   value, and the twelve theme-independent ones by its bare :root block.
+   Measured once, outside the per-style suite, so a hook missing from the
+   document palette fails before any style is loaded into it. */
+check('tokens.css declares every kit hook, with the independent ones in its bare :root', () => {
+	const voidBlocks = blocksOf(voidSrc);
+	const root = voidBlocks.find((b) => b.sel.trim() === ':root');
+	assert(root, 'tokens.css has no bare :root block');
+	const missingRoot = KIT_HOOKS.filter((n) => root.decls[n] === undefined);
+	assert(missingRoot.length === 0,
+		`tokens.css :root does not declare hook(s) it must at void value: ${missingRoot.join(', ')}`);
+	const anywhere = new Set();
+	for (const b of voidBlocks) for (const n of Object.keys(b.decls)) anywhere.add(n);
+	const missing = ALL_KIT_HOOKS.filter((n) => !anywhere.has(n));
+	assert(missing.length === 0,
+		`tokens.css does not declare kit hook(s): ${missing.join(', ')}`);
+	return true;
+});
+
 /* ================= the suite ================= */
 function suiteFor(file, src) {
 	const blocks = classify(blocksOf(src), src.indexOf('@media print'));
@@ -301,6 +327,23 @@ function suiteFor(file, src) {
 		for (const k of STYLE_KINDS) {
 			assert(blocks[k], `no ${k} block found (selector set is ${Object.keys(blocks).join(', ')})`);
 		}
+	});
+
+	check(`${label}: declares every kit hook, in the block that owns it`, () => {
+		const missing = [];
+		/* The twelve independent hooks live in the scale block; the three
+		   waveform hooks are colours and may sit in any block. */
+		if (!blocks.independent) missing.push('--no scale block (independent hooks unverifiable)');
+		else for (const n of KIT_HOOKS) if (blocks.independent.decls[n] === undefined) missing.push(`${n} (scale block)`);
+		const anywhere = new Set();
+		/* every classified block, including the scale block: the wave hooks
+		   are colours and belong in a theme block, but a style that put
+		   them there is exactly what this catches */
+		for (const k of Object.keys(blocks)) for (const n of Object.keys(blocks[k].decls)) anywhere.add(n);
+		for (const n of ALL_KIT_HOOKS) if (!anywhere.has(n)) missing.push(`${n} (any block)`);
+		assert(missing.length === 0,
+			`${label} does not declare kit hook(s): ${missing.join(', ')}`);
+		return true;
 	});
 
 	check(`${label}: every block selects the style, so a void block cannot answer`, () => {
