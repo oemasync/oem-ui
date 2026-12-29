@@ -22,14 +22,14 @@
   void values, and `tests/styles/tokens.mjs` checks every style's
   block-1 names against it.
 - **The density switch** (`[data-cm-density='compact'|'cozy']`):
-  re-values `--control-h` and the spacing steps it must out-rank,
-  at `:root` scope so it works in every style. No attribute = the
-  declared values, byte-for-byte.
-- **Waveform hooks** per theme block: `--wave-ink`, `--wave-played`,
-  `--wave-cursor` at each style's own palette.
-
-### Fixed
-
-- iris's print block carried the dark waveform values under the light
-  print selectors; the stylesheet-level check now mirrors them to
-  light in print (scoped and print blocks must tell one story).
+  re-values `--control-h` at `:root` scope so it works in every style;
+  `--control-h-default` is the style's own rung and `--control-h-compact`
+  the compact one. No attribute = the declared values, byte-for-byte.
+  The switch deliberately does not re-value the `--space-*` ladder:
+  `tests/run.mjs` asserts each step is declared once, in the plain
+  `:root`, and any density block that redeclared `--space-2..5` would
+  fail that invariant — so the spacing rung stays a decision for the
+  check that owns the invariant, not for this fragment.
+- **Waveform hooks per theme block**: `--wave-ink`, `--wave-played`,
+  `--wave-cursor` at each style's own palette, including iris's print
+  blocks (dark ink and light ink in their respective print themes).
