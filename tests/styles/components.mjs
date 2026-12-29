@@ -22,7 +22,7 @@
  * Run on its own (`node tests/styles/components.mjs`) or through
  * tests/styles.mjs.
  */
-import { readFileSync, existsSync, mkdtempSync, mkdirSync, rmSync, cpSync, writeFileSync, symlinkSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, rmSync, cpSync, writeFileSync, symlinkSync, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -224,9 +224,9 @@ function writeFixture(dir, { head, header }) {
 		"import { defineConfig } from 'astro/config';\n" +
 			"export default defineConfig({ site: 'https://example.com', outDir: './dist', build: { format: 'directory' } });\n",
 	);
-	const page = (title, props) =>
+	const page = (title, props, htmlStyles = 'void,iris') =>
 		'---\nimport Head from \'../astro/Head.astro\';\nimport Header from \'../astro/Header.astro\';\n---\n' +
-		'<!doctype html>\n<html lang="en" data-cm-styles="void,iris">\n	<head>\n' +
+		'<!doctype html>\n<html lang="en" data-cm-styles="' + htmlStyles + '">\n	<head>\n' +
 		`		<Head title="${title}" description="${title}" stylesHref="/global.css"${props.head} />\n` +
 		'	</head>\n	<body>\n' +
 		`		<Header brand="fixture" links={[{ href: '#a', label: 'A' }]}${props.header} />\n` +
@@ -239,6 +239,32 @@ function writeFixture(dir, { head, header }) {
 	// The flat-install shape: `install.sh --styles` puts iris.css BESIDE
 	// tokens.css, so the page passes stylesDir and the links must hang
 	// off it instead of the styles/ subdirectory.
+	// A synthetic style with the full trio, built from iris's files, so the
+	// three-style cases do not depend on lane A's studio files landing. The
+	// fixture copies src/styles, so Head.astro's build-time discovery sees
+	// demo.* exactly like a real style.
+	const stylesDir = join(dir, 'src/styles/styles');
+	// The synthetic style is a copy of iris's trio, under a different name:
+	// tokens/font/css, so the three-style cases never depend on lane A.
+	// Read the trio from the repo, not the fixture copy: the fixture copies
+	// src/styles, and relying on that subdir surviving the copy made the css
+	// copy silently skip.
+	for (const [leaf, irisFile] of [
+		['tokens', 'iris.tokens.css'],
+		['font', 'iris.font.css'],
+		['css', 'iris.css'],
+	]) {
+		const src = join(root, 'src/styles/styles', irisFile);
+		if (!existsSync(src)) throw new Error(`missing ${src} for the demo style`);
+		// The delta is `demo.css`, not `demo.css.css`: the leaf is the
+		// middle segment, and css is the whole extension.
+		const target = leaf === 'css' ? 'demo.css' : `demo.${leaf}.css`;
+		copyFileSync(src, join(stylesDir, target));
+	}
+	// Three real styles, and a fourth that ships nothing at all: the toggle
+	// must still offer it, but it must not get a link.
+	writeFileSync(join(pages, 'tri.astro'), page('tri', { head: " styles={['void', 'iris', 'demo']}", header: " styles={['void', 'iris', 'demo']}" }, 'void,iris,demo'));
+	writeFileSync(join(pages, 'ghost.astro'), page('ghost', { head: " styles={['void', 'iris', 'demo', 'ghost']}", header: " styles={['void', 'iris', 'demo', 'ghost']}" }, 'void,iris,demo,ghost'));
 	writeFileSync(
 		join(pages, 'flat.astro'),
 		page('flat', {
@@ -405,6 +431,51 @@ check('the built toggle carries the node the runtime keeps current', () => {
 	assert(/data-cm-style-next/.test(chunk), 'no [data-cm-style-next] for the runtime to write');
 	assert(/>iris</.test(chunk), 'the visible text must ship naming the next style');
 	assert(!/cm-sr-only/.test(chunk), 'a hidden prefix is dead: aria-label names the button');
+});
+
+/* ---------------- built: three or more styles ---------------- */
+check('three styles render a segmented group of options, not a cycling button', () => {
+	const p = now('tri');
+	const at = p.indexOf('data-testid="style-toggle"');
+	assert(at !== -1, 'no style-toggle group on the three-style page');
+	// The group element starts before its testid: take the opening tag, not
+	// the attribute, so a role written before data-testid is in the chunk.
+	const groupOpen = p.lastIndexOf('<div', at);
+	const close = p.indexOf('</div>', at);
+	const chunk = p.slice(groupOpen, close);
+	assert(/role="group"/.test(chunk), 'the group is not role="group"');
+	assert(!/role="radiogroup"|role="radio"/.test(chunk), 'the group must not be a radiogroup: the options are aria-pressed buttons');
+	const opts = [...chunk.matchAll(/data-testid="style-toggle\.option"[^>]*>/g)];
+	assert(opts.length === 3, `expected 3 options, found ${opts.length}`);
+	const ids = opts.map((m) => (m[0].match(/data-id="([^"]*)"/) || [])[1]);
+	assert(JSON.stringify(ids) === JSON.stringify(['void', 'iris', 'demo']), `option ids were ${ids}`);
+	assert(!/aria-checked/.test(chunk), 'an option must not carry aria-checked: the runtime writes aria-pressed');
+	assert((chunk.match(/aria-pressed="true"/g) || []).length === 1, 'exactly one option must be pressed');
+	assert(/data-id="void"[^>]*aria-pressed="true"/.test(chunk), 'the current style (void) must be the pressed one');
+});
+
+check('three styles link every shipped layer of every style, in the plan order', () => {
+	const p = now('tri');
+	assert(!p.includes('/styles/void.tokens.css'), 'void must not get a style link');
+	// Head emits per layer, styles in order inside each layer: every
+	// tokens link, every font link, the page sheet, then every delta link.
+	// The one-style case is byte-identical to the old per-style order.
+	const plan = ['/styles/iris.tokens.css', '/styles/demo.tokens.css', '/styles/iris.font.css', '/styles/demo.font.css', '/global.css', '/styles/iris.css', '/styles/demo.css'];
+	let at = -1;
+	for (const needle of plan) {
+		const i = p.indexOf(needle, at + 1);
+		assert(i !== -1, `no link for ${needle}`);
+		assert(i > at, `${needle} is out of order (at ${i}, previous at ${at})`);
+		at = i;
+	}
+});
+
+check('a style with no shipped tokens gets no link but stays an option', () => {
+	const p = now('ghost');
+	assert(/data-testid="style-toggle.option"[^>]*data-id="ghost"/.test(p), 'the ghost option is missing');
+	assert(!/\/styles\/ghost\.(tokens|font|css)\.css/.test(p), 'a style with no shipped files got a link');
+	assert(p.includes('/styles/iris.tokens.css') && p.includes('/styles/demo.tokens.css'), 'a shipped style lost its link');
+	assert((p.match(/data-testid="style-toggle\.option"[^>]*data-id="ghost"/g) || []).length === 1, 'the ghost option is not offered once');
 });
 
 /* ---------------- result ---------------- */

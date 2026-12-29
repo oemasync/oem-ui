@@ -95,6 +95,15 @@ interface Props {
 	 * theme toggle; with fewer it renders nothing, so a page with one
 	 * style is byte-identical to one written before the axis existed.
 	 *
+	 * Two styles get the cycling button. Three or more get a segmented
+	 * group: one button per style, each carrying aria-pressed for its own
+	 * state, one tab stop, and arrow keys to move within the group (the
+	 * runtime owns that; Enter/Space activates the focused option). The
+	 * group is role="group", not role="radiogroup", because the options
+	 * are buttons with aria-pressed - a role=radio option with
+	 * aria-pressed is invalid, and components.css has no ARIA-attribute
+	 * rules to key a selected state off.
+	 *
 	 * The BUTTON ships no label of its own beyond the next style's name:
 	 * the runtime sets `aria-label` ("Switch to iris style") and
 	 * `aria-pressed` on every `[data-cm-style-toggle]` at init and after
@@ -311,7 +320,7 @@ const currentPath = Astro.url.pathname;
 			)}{showStyleToggle && segmentedStyles && (
 				<div
 					class="cm-seg"
-					role="radiogroup"
+					role="group"
 					aria-label="Style"
 					data-testid="style-toggle"
 				>
@@ -319,10 +328,9 @@ const currentPath = Astro.url.pathname;
 						<button
 							class="cm-seg__opt"
 							type="button"
-							role="radio"
 							data-testid="style-toggle.option"
 							data-id={name}
-							aria-checked={name === currentStyle ? 'true' : 'false'}
+							aria-pressed={name === currentStyle ? 'true' : 'false'}
 							tabindex={name === currentStyle ? 0 : -1}
 						>
 							{name}

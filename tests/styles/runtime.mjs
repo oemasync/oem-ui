@@ -301,14 +301,17 @@ function runtimeCtx(opts = {}) {
 	return { api: ctx.module.exports, attrs, store, els, segGroups, styleEvents, doc };
 }
 
-/* A segmented option as Header.astro renders it (>= 3 styles): role=radio,
-   aria-checked + roving tabindex from the SSR current style, data-id the
-   name. `closest` answers the group's own selector the way a real option
+/* A segmented option as Header.astro renders it (>= 3 styles): a button
+   with aria-pressed + roving tabindex from the SSR current style, data-id
+   the name. The group is role="group" and the options are buttons: a
+   role=radio option carrying aria-pressed would be invalid, and
+   components.css has no ARIA-attribute rules to key a state off.
+   `closest` answers the option's own selector the way a real option
    (a descendant of the group) would. */
 function segOption(id, on) {
 	const opt = {
 		dataset: {},
-		attrs: { 'data-id': id, role: 'radio', 'aria-checked': on ? 'true' : 'false', tabindex: on ? '0' : '-1' },
+		attrs: { 'data-id': id, 'aria-pressed': on ? 'true' : 'false', tabindex: on ? '0' : '-1' },
 		listeners: {},
 		focused: false,
 		getAttribute(n) {
@@ -613,16 +616,18 @@ check('the segmented group syncs aria-checked to the current style', () => {
 	h.api.init();
 	for (const o of opts) {
 		const id = o.getAttribute('data-id');
-		assert(o.attrs['aria-checked'] === (id === 'void' ? 'true' : 'false'),
-			`${id} aria-checked was ${o.attrs['aria-checked']} at init`);
+		assert(o.attrs['aria-pressed'] === (id === 'void' ? 'true' : 'false'),
+			`${id} aria-pressed was ${o.attrs['aria-pressed']} at init`);
+		assert(!('aria-checked' in o.attrs) && o.attrs.role !== 'radio',
+			`${id} must not carry aria-checked or role=radio: a radio option with aria-pressed is invalid`);
 		assert(!('class' in o.attrs) && !/\bis-(active|pressed)\b/.test(JSON.stringify(o.attrs)),
 			`${id} carries a state class; state must live in attributes only`);
 	}
 	h.api.applyStyle(SYNTH);
 	for (const o of opts) {
 		const id = o.getAttribute('data-id');
-		assert(o.attrs['aria-checked'] === (id === SYNTH ? 'true' : 'false'),
-			`${id} aria-checked was ${o.attrs['aria-checked']} after applyStyle`);
+		assert(o.attrs['aria-pressed'] === (id === SYNTH ? 'true' : 'false'),
+			`${id} aria-pressed was ${o.attrs['aria-pressed']} after applyStyle`);
 	}
 });
 
@@ -638,8 +643,9 @@ check('clicking a segmented option applies that style and emits cm:style', () =>
 	const evs = h.styleEvents.filter((e) => e.type === 'cm:style');
 	assert(evs.length >= 1 && evs[evs.length - 1].detail.style === SYNTH,
 		'applyStyle must emit cm:style carrying the new style');
-	assert(opts[2].attrs['aria-checked'] === 'true' && opts[0].attrs['aria-checked'] === 'false',
-		'the checked option must follow the click');
+	assert(opts[2].attrs['aria-pressed'] === 'true' && opts[0].attrs['aria-pressed'] === 'false',
+		'the pressed option must follow the click');
+	assert(!('aria-checked' in opts[2].attrs), 'the runtime must not re-add aria-checked');
 });
 
 check('arrow keys move within the segmented group and apply', () => {

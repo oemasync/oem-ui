@@ -24,3 +24,6 @@ __pycache__/
 tests/.mutinstall.*
 tests/.mutverdict.*
 tests/.pristine-scoped.css
+
+# scratch: test fixtures and build output
+.iris/

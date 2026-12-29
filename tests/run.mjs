@@ -26269,16 +26269,26 @@ check('style/iris-markup M7: foundation specimens are token-driven + live', () =
 		'the swapper does not read the live computed specimen size');
 });
 
-check('style/iris-markup L6: compare page declares iris + drops stale copy', () => {
-	assert(/data-cm-styles="void,iris"/.test(cmpSrc),
-		'the compare <html> does not declare data-cm-styles="void,iris"');
+check('style/iris-markup L6: compare page declares every style + drops stale copy', () => {
+	// The list is the page's own STYLES constant, read rather than guessed:
+	// the compare route must offer the same styles the showcase does, and a
+	// fourth style added here must not be able to slip past this check.
+	const declared = /const STYLES = \[([^\]]*)\]/.exec(cmpSrc);
+	assert(declared, 'the compare page does not declare a STYLES list');
+	const list = [...declared[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+	assert(JSON.stringify(list) === JSON.stringify(['void', 'iris', 'studio']),
+		`the compare page declares ${JSON.stringify(list)}, expected void, iris, studio`);
+	assert(/data-cm-styles="void,iris,studio"/.test(cmpSrc),
+		'the compare <html> does not declare data-cm-styles="void,iris,studio"');
 	assert(/iris\.css'/.test(cmpSrc), 'the compare page does not load iris.css');
 	assert(/styleGuard/.test(cmpSrc), 'the compare page does not load the style guard');
 	assert(!/both frames render/.test(cmpSrc),
 		'the compare page still says "both frames render void"');
 	const built = read('dist/compare/foundation/index.html');
-	assert(/data-cm-styles="void,iris"/.test(built),
-		'the BUILT compare page does not carry data-cm-styles="void,iris"');
+	assert(/data-cm-styles="void,iris,studio"/.test(built),
+		'the BUILT compare page does not carry data-cm-styles="void,iris,studio"');
+	assert((built.match(/<iframe/g) || []).length === 3,
+		'the BUILT compare page must carry one iframe per declared style');
 	assert(!/both frames render/.test(built),
 		'the BUILT compare page still says "both frames render void"');
 });

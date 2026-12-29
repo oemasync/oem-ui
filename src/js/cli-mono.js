@@ -306,13 +306,22 @@
 		var at = list.indexOf(getStyle());
 		var next = list.length ? list[(at + 1) % list.length] : '';
 		/* Three or more styles: the binary cycling button is wrong.
-		   The segmented group carries one checked option per style. */
+		   The segmented group carries one option per style, and each
+		   option reports its own state with aria-pressed. The markup
+		   is role="group" of buttons, not role="radiogroup": a
+		   role=radio option must not also carry aria-pressed, and
+		   components.css has no ARIA-attribute rule to key a
+		   selected state off. The selected option is the only tab
+		   stop; the runtime's keydown handler moves the focus with
+		   the arrows and lets Enter/Space activate the focused
+		   option through the button's own click. */
 		document.querySelectorAll('[data-testid="style-toggle"]').forEach(function (group) {
 			group.querySelectorAll('[data-testid="style-toggle.option"]').forEach(function (opt) {
 				var id = opt.getAttribute('data-id');
 				var on = id === getStyle();
-				opt.setAttribute('aria-checked', on ? 'true' : 'false');
 				opt.setAttribute('aria-pressed', on ? 'true' : 'false');
+				/* Roving tabindex: one tab stop for the whole group. */
+				opt.setAttribute('tabindex', on ? '0' : '-1');
 			});
 		});
 		document.querySelectorAll(STYLE_TOGGLE_SEL).forEach(function (btn) {

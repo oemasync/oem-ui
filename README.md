@@ -5684,7 +5684,9 @@ OEM_UI_URL=http://127.0.0.1:4321/ python3 tests/mutate-init-idempotent.py
 A *style* is a second LOOK — typeface, radii, palette — and it is
 **independent of the theme**. `data-cm-style` never writes `data-theme`,
 so a site can offer iris in dark and in light, and a subtree can be void
-inside an iris page. Two styles ship today:
+inside an iris page. The plumbing is style-agnostic: any list of styles
+works, and the pages here already offer `void`, `iris` and `studio`.
+Two styles ship today:
 
 - **`void`** — the terminal look, and the default. A page that declares
   no `data-cm-styles` has exactly this one style and the whole axis is
@@ -5753,7 +5755,7 @@ whose `<html>` declares no `data-cm-styles`.
 ### Install a style
 
 ```bash
-./scripts/install.sh /path/to/project --styles iris
+./scripts/install.sh /path/to/project --styles iris studio
 ```
 
 Beside the five default files, that lands in
@@ -5767,19 +5769,37 @@ fonts/OFL.txt
 fonts/inter-latin-wght-normal.woff2
 ```
 
-plus `src/js/cli-mono-style-guard.js` beside the runtime. Without
-`--styles` the install is byte-identical to a run from before styles
-existed.
+plus `src/js/cli-mono-style-guard.js` beside the runtime. `--styles`
+takes any number of names, each copied the same way; an unknown name
+fails the install with the list of styles it knows instead of copying
+nothing. Without `--styles` the install is byte-identical to a run from
+before styles existed.
 
 ### Astro: the `styles` prop
 
-`<Head styles={['void', 'iris']} stylesHref="/styles/global.css">`
-inlines the style guard right after the theme guard and links
-`iris.tokens.css`, `iris.font.css` and `iris.css` in the order above.
-`<Header styles={['void', 'iris']}>` renders a style toggle beside the
-theme toggle. The page still owns `<html data-cm-styles="void,iris">`:
-the prop drives the stylesheets, the attribute drives the guards and the
-runtime, and the two must agree.
+`<Head styles={['void', 'iris', 'studio']}
+stylesHref="/styles/global.css">` inlines the style guard right after
+the theme guard and links **every non-void style in the list** —
+`<name>.tokens.css` and `<name>.font.css` before the page sheet, then
+`<name>.css` after it — in the order above, repeated per style. A style
+that ships only some of the three files gets only those links: the
+component discovers them at build time with an `import.meta.glob` over
+the repo layout (`src/styles/styles/*.css`), and the optional `styleFiles`
+prop overrides the answer per style for a flat install where the files
+are served but not on disk next to the component. A missing file is never
+linked, so it cannot become a 404. With a two-style list the output is
+byte-identical to the hard-coded iris links this replaced.
+
+`<Header styles={['void', 'iris', 'studio']}>` renders a segmented
+control beside the theme toggle: a `role="group"` of one button per
+style, each with `aria-pressed` for its own state, a roving `tabindex`,
+and `data-testid="style-toggle"` / `data-testid="style-toggle.option"` /
+`data-id="<style>"` hooks. Two styles keep the old cycling button
+byte-for-byte. The runtime moves the selection with the arrow keys,
+Home/End and Enter/Space and writes the attributes after every change.
+The page still owns `<html data-cm-styles="void,iris,studio">`: the prop
+drives the stylesheets, the attribute drives the guards and the runtime,
+and the two must agree.
 
 The three iris files hang off one directory, `irisBase`, and the
 optional `stylesDir` prop is how a page says which:
