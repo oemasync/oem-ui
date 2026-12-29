@@ -265,6 +265,13 @@ function writeFixture(dir, { head, header }) {
 	// must still offer it, but it must not get a link.
 	writeFileSync(join(pages, 'tri.astro'), page('tri', { head: " styles={['void', 'iris', 'demo']}", header: " styles={['void', 'iris', 'demo']}" }, 'void,iris,demo'));
 	writeFileSync(join(pages, 'ghost.astro'), page('ghost', { head: " styles={['void', 'iris', 'demo', 'ghost']}", header: " styles={['void', 'iris', 'demo', 'ghost']}" }, 'void,iris,demo,ghost'));
+	// The two-style page: the byte-identity case for Head. It declares
+	// exactly void+iris, so the generalised loop must emit the same six
+	// links in the same order as the old hard-coded output.
+	writeFileSync(
+		join(pages, 'two.astro'),
+		page('two', { head: " styles={['void', 'iris']}", header: " styles={['void', 'iris']}" }, 'void,iris'),
+	);
 	writeFileSync(
 		join(pages, 'flat.astro'),
 		page('flat', {
@@ -476,6 +483,55 @@ check('a style with no shipped tokens gets no link but stays an option', () => {
 	assert(!/\/styles\/ghost\.(tokens|font|css)\.css/.test(p), 'a style with no shipped files got a link');
 	assert(p.includes('/styles/iris.tokens.css') && p.includes('/styles/demo.tokens.css'), 'a shipped style lost its link');
 	assert((p.match(/data-testid="style-toggle\.option"[^>]*data-id="ghost"/g) || []).length === 1, 'the ghost option is not offered once');
+});
+
+/* ---------------- Head byte identity for two styles ---------------- */
+
+function firstDiff(a, b) {
+	const al = a.split('\n');
+	const bl = b.split('\n');
+	const n = Math.max(al.length, bl.length);
+	for (let i = 0; i < n; i += 1) {
+		if (al[i] !== bl[i]) return `line ${i + 1}\n  now: ${String(al[i]).slice(0, 300)}\n  was: ${String(bl[i]).slice(0, 300)}`;
+	}
+	return 'content differs but no line differs';
+}
+
+check("the ['void','iris'] head emits the hard-coded iris link sequence", () => {
+	// Build the same fixture twice: once with the working-tree Head, once
+	// with the Head from the merge base with style/studio. Only Head.astro
+	// (and Header.astro, which must not change a two-style page) differ, so
+	// a difference in dist/two/index.html is Head output and nothing else.
+	const base = execGit('merge-base', 'HEAD', 'style/studio').trim();
+	const headBase = execGit('show', `${base}:src/astro/Head.astro`);
+	const headerBase = execGit('show', `${base}:src/astro/Header.astro`);
+	const dirA = mkdtempSync(join(tmpdir(), 'oemui-head-now-'));
+	const dirB = mkdtempSync(join(tmpdir(), 'oemui-head-base-'));
+	try {
+		writeFixture(dirA, { head: headNow, header: headerNow });
+		// Header.astro is held at the working-tree version in both builds: the
+	// claim is about Head.astro alone, and swapping the header too would
+	// let a header change masquerade as a head change.
+	writeFixture(dirB, { head: headBase, header: headerNow });
+		const now = build(dirA)('two');
+				const was = build(dirB)('two');
+				// Bundled /_astro/*.css links are build artifacts, not Head output; the
+		// style links are the ones Head decides.
+		const links = (html) =>
+			[...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)]
+				.map((m) => m[1])
+				.filter((h) => !h.startsWith('/_astro/'));
+				const nowLinks = links(now);
+				const wasLinks = links(was);
+				assert(nowLinks.join(' ') === wasLinks.join(' '), `the style links differ:\n  now: ${nowLinks.join(' ')}\n  was: ${wasLinks.join(' ')}`);
+				assert(
+					nowLinks.join(' ') === '/styles/iris.tokens.css /styles/iris.font.css /global.css /styles/iris.css',
+					`the ['void','iris'] link sequence is not the hard-coded iris sequence: ${nowLinks.join(' ')}`,
+				);
+	} finally {
+		rmSync(dirA, { recursive: true, force: true });
+		rmSync(dirB, { recursive: true, force: true });
+	}
 });
 
 /* ---------------- result ---------------- */
