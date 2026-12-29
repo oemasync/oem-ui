@@ -207,32 +207,36 @@ check('the header renders the toggle only with two or more styles', () => {
 		'the segmented group must engage at three or more styles');
 });
 
-check('the built showcase renders the segmented radiogroup for three styles', () => {
+check('the built showcase renders the segmented toggle for three styles', () => {
 	// Behavioural half, because the source shape above stayed green while
 	// the rendered markup was a binary button on a three-style page: read
-	// the built page the reader actually gets.
+	// the built page the reader actually gets. The mechanism is the one
+	// AGENTS.md and Header.astro pin: role=group of buttons, each with
+	// aria-pressed - not role=radiogroup/aria-checked, which is invalid
+	// for a button that also carries aria-pressed.
 	assert(existsSync(join(root, 'dist/index.html')),
 		'dist/index.html is missing - run `npm run build` first');
 	const html = readFileSync(join(root, 'dist/index.html'), 'utf8');
 	const declared = (html.match(/<html[^>]*data-cm-styles="([^"]+)"/) || [])[1];
 	assert(declared, 'the built page carries no data-cm-styles');
 	const list = declared.split(',').map((s) => s.trim()).filter(Boolean);
-	const group = html.match(/<div[^>]*role="radiogroup"[^>]*data-testid="style-toggle"[^>]*>([\s\S]*?)<\/div>/);
+	const group = html.match(/<div[^>]*role="group"[^>]*data-testid="style-toggle"[^>]*>([\s\S]*?)<\/div>/);
 	if (list.length >= 3) {
-		assert(group, 'a three+-style page must render the segmented radiogroup');
+		assert(group, 'a three+-style page must render the segmented toggle');
+		assert(!/role="radiogroup"/.test(group[0]), 'the segmented group must not claim radiogroup when its options are buttons');
 		assert(!/data-cm-style-toggle/.test(html), 'the binary cycle button must not render alongside the group');
 		const opts = [...group[1].matchAll(/<button[^>]*>/g)].map((m) => m[0]);
 		assert(opts.length === list.length, `${opts.length} option(s) for ${list.length} declared styles`);
 		const ids = opts.map((o) => (o.match(/data-id="([^"]+)"/) || [])[1]);
 		assert(ids.join(',') === list.join(','), `options ${ids.join(',')} vs declared ${list.join(',')}`);
 		for (const o of opts) {
-			assert(/role="radio"/.test(o), 'a segmented option must be a radio');
-			assert(/aria-checked="(?:true|false)"/.test(o), 'a segmented option must carry aria-checked');
+			assert(/aria-pressed="(?:true|false)"/.test(o), 'a segmented option must carry aria-pressed');
+			assert(!/aria-checked/.test(o), 'aria-checked belongs to a radio; a button option carries aria-pressed');
 			assert(/tabindex="(?:0|-1)"/.test(o), 'a segmented option must carry a roving tabindex');
 			assert(!/\bis-(active|pressed)\b/.test(o), 'state must be in attributes only, never a class');
 		}
-		const checked = opts.filter((o) => /aria-checked="true"/.test(o));
-		assert(checked.length === 1, `${checked.length} options checked; exactly one may be`);
+		const pressed = opts.filter((o) => /aria-pressed="true"/.test(o));
+		assert(pressed.length === 1, `${pressed.length} options pressed; exactly one may be`);
 		const tab0 = opts.filter((o) => /tabindex="0"/.test(o));
 		assert(tab0.length === 1, `${tab0.length} options at tabindex 0; exactly one may be`);
 	} else {
