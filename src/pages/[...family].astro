@@ -70,7 +70,12 @@ import { NAV_GROUP_SIZES, FAMILIES } from '../astro/families';
    declares all three so the segmented toggle appears, and Head's
    styleFiles mechanism links a style only when its tokens file exists on
    disk — until Lane A lands, the option is inert rather than a 404. */
-const STUDIO_STYLES = ['void', 'iris', 'studio'];
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+// studio is offered only when lane A's tokens file is present: the runtime
+// picks the last declared style as the default, so offering a style with no
+// tokens would leave the page without a theme.
+const STUDIO_STYLES = ['void', 'iris', ...(existsSync(fileURLToPath(new URL('../../styles/styles/studio.tokens.css', import.meta.url))) ? ['studio'] : [])];
 
 /* One route renders both the whole page and each family of it.
  *

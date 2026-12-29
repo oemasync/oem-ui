@@ -56,7 +56,9 @@ import { FAMILIES } from '../../astro/families';
    is the opt-in look; `studio` is Lane A's and is offered through the
    page declaration even before its files exist, so the chrome and frame
    list already follow the N-style list. */
-const STYLES = ['void', 'iris', 'studio'] as const;
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const STYLES = ['void', 'iris', ...(existsSync(fileURLToPath(new URL('../../../styles/styles/studio.tokens.css', import.meta.url))) ? ['studio'] : [])] as const;
 
 export function getStaticPaths() {
 	return FAMILIES.map((label) => ({

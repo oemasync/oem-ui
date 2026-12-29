@@ -48,7 +48,9 @@ import { SITE } from '../astro/config';
    declares all three so the segmented toggle appears, and Head's
    styleFiles mechanism links a style only when its tokens file exists on
    disk — until Lane A lands, the option is inert rather than a 404. */
-const STUDIO_STYLES = ['void', 'iris', 'studio'];
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const STUDIO_STYLES = ['void', 'iris', ...(existsSync(fileURLToPath(new URL('../styles/styles/studio.tokens.css', import.meta.url))) ? ['studio'] : [])];
 
 const pageTitle = 'testing — decomp-sh in oem/ui';
 const pageDescription = 'decomp-sh rebuilt with the oem-ui design system. a review surface, not a live app.';

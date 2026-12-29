@@ -207,7 +207,7 @@ check('the header renders the toggle only with two or more styles', () => {
 		'the segmented group must engage at three or more styles');
 });
 
-check('the built showcase renders the segmented toggle for three styles', () => {
+check('the built showcase renders the toggle its declared style list calls for', () => {
 	// Behavioural half, because the source shape above stayed green while
 	// the rendered markup was a binary button on a three-style page: read
 	// the built page the reader actually gets. The mechanism is the one
