@@ -289,7 +289,14 @@ const CHROMA_SURFACES = ['bg', 'bg-2', 'bg-3', 'panel', 'panel-nested', 'surface
    rather than pretending they are dead. Measured here, once. */
 const KIT_HOOKS = ['--playbar-h', '--tray-w', '--inspector-w', '--rail-w', '--lane-h',
 	'--knob-size', '--thumb-min', '--select-bar', '--control-h', '--control-h-compact',
-	'--font-display', '--display-weight'];
+	'--control-h-default', '--font-display', '--display-weight'];
+
+/* The control-height default is a support token rather than one of the
+   kit's vocabulary hooks: the density blocks need a name for the style's
+   default rung that is not the resolved --control-h (which the switch
+   re-points), and a style must carry it or the cozy block would fall
+   back to void's 2.25rem. It sits in the same scale block, name for
+   name, so the thirteen-name list below is exact. */
 
 /* The three waveform hooks are colours: like every other colour they live in
    the theme blocks, not in block 1, so they are not part of KIT_HOOKS and
@@ -317,6 +324,37 @@ check('tokens.css declares every kit hook, with the independent ones in its bare
 	return true;
 });
 
+/* The density switch maps cozy to the style's default rung and compact
+   to the compact rung, and it sits after the void restatement so a void
+   subtree that opts in still gets the compact rung. Read from the
+   source: the cascade order and the var() targets are the whole fix,
+   and a browser would only re-test the same two facts. */
+check('tokens.css density: cozy keeps the default rung, compact takes the compact rung, and it out-ranks the void restatement', () => {
+	const t = readFileSync(VOID, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+	const blocks = [...t.matchAll(/([^{}]*data-cm-density='(compact|cozy)'[^{}]*)\{([^{}]*)\}/g)]
+		.map((m) => ({ kind: m[2], start: m.index, body: m[3] }));
+	const compact = blocks.find((b) => b.kind === 'compact');
+	const cozy = blocks.find((b) => b.kind === 'cozy');
+	assert(compact, 'tokens.css has no compact density block');
+	assert(cozy, 'tokens.css has no cozy density block');
+	assert(compact.body.includes('--control-h: var(--control-h-compact)'),
+		`compact must map --control-h to --control-h-compact, got ${compact.body.match(/--control-h:[^;]+/)?.[0]}`);
+	assert(!compact.body.includes('--control-h: var(--control-h-default)'),
+		'compact must not fall back to the default rung');
+	assert(cozy.body.includes('--control-h: var(--control-h-default)'),
+		`cozy must map --control-h to --control-h-default, got ${cozy.body.match(/--control-h:[^;]+/)?.[0]}`);
+	assert(!cozy.body.includes('--control-h: var(--control-h-compact)'),
+		'cozy must not take the compact rung');
+	// The named void block pins void's type scale last; the density block
+	// must follow it, or the restatement's --control-h would win for a
+	// void subtree with the attribute.
+	const restatement = t.lastIndexOf('--text-lg: 1.35rem');
+	assert(restatement !== -1, 'the void restatement marker was not found');
+	assert(compact.start > restatement && cozy.start > restatement,
+		'the density block must follow the void restatement so it wins the cascade');
+	return true;
+});
+
 /* ================= the suite ================= */
 function suiteFor(file, src) {
 	const blocks = classify(blocksOf(src), src.indexOf('@media print'));
@@ -331,7 +369,8 @@ function suiteFor(file, src) {
 
 	check(`${label}: declares every kit hook, in the block that owns it`, () => {
 		const missing = [];
-		/* The twelve independent hooks live in the scale block; the three
+		/* The thirteen independent hooks (the twelfth vocabulary hook plus the
+		   density support token) live in the scale block; the three
 		   waveform hooks are colours and may sit in any block. */
 		if (!blocks.independent) missing.push('--no scale block (independent hooks unverifiable)');
 		else for (const n of KIT_HOOKS) if (blocks.independent.decls[n] === undefined) missing.push(`${n} (scale block)`);

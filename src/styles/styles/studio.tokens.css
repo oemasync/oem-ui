@@ -103,7 +103,8 @@
 	--knob-size: 36px;
 	--thumb-min: 112px;
 	--select-bar: inset 2px 0 0 var(--accent);
-	--control-h: 2rem;
+	--control-h-default: 2rem;
+	--control-h: var(--control-h-default);
 	--control-h-compact: 1.75rem;
 	--font-display: "Space Grotesk", "Inter Variable", Inter, sans-serif;
 	--display-weight: 600;

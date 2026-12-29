@@ -617,42 +617,19 @@
 	--knob-size: 0.75rem;
 	--thumb-min: 1.5rem;
 	--select-bar: 0;
-	--control-h: 2.25rem;
+	--control-h-default: 2.25rem;
+	--control-h: var(--control-h-default);
 	--control-h-compact: 1.75rem;
 	--font-display: var(--font-mono);
 	--display-weight: 700;
 }
 
-/* ---- density -----------------------------------------------
-   `[data-cm-density]` is a page- or subtree-level switch, like the
-   style: it re-values the control height and the spacing steps.
-   `--control-h` is the kit's nominal control height and
-   `--control-h-compact` the compact rung; in cozy, `--control-h`
-   takes the compact value because the kit's cozy controls ARE the
-   compact height (measured on the studio kit). Without the
-   attribute every token keeps its declared value, so a page that
-   never opts in is byte-identical.
-
-   Selector weight matters here: a density block that must win over a
-   style's --space-N at (0,2,0) has to be at least that. On the
-   style-bearing element the rule below IS (0,2,0); on a plain element
-   it is (0,1,0) and wins by source order inside this sheet, which is
-   all a no-style page needs. */
-:root[data-cm-density='compact'],
-[data-cm-density='compact'] {
-	--control-h: var(--control-h-compact);
-	--space-2: 0.375rem;
-	--space-3: 0.625rem;
-	--space-4: 0.875rem;
-}
-:root[data-cm-density='cozy'],
-[data-cm-density='cozy'] {
-	--control-h: var(--control-h-compact);
-	--space-2: 0.5rem;
-	--space-3: 0.75rem;
-	--space-4: 1rem;
-	--space-5: 1.25rem;
-}
+/* ---- density ----------------------------------------
+   The density block lives after the void restatement, at the end of
+   the hook layer: it is the last thing that sets --control-h or the
+   density steps, so a void subtree that opts into density still gets
+   the compact rung rather than the restatement's default. See it below
+   the `void, named` block. */
 
 /* ================= void, named — the same look under an attribute ======
    A style is chosen by `data-cm-style`, and it is INDEPENDENT of the
@@ -724,7 +701,8 @@
 	--knob-size: 0.75rem;
 	--thumb-min: 1.5rem;
 	--select-bar: 0;
-	--control-h: 2.25rem;
+	--control-h-default: 2.25rem;
+	--control-h: var(--control-h-default);
 	--control-h-compact: 1.75rem;
 	--font-display: var(--font-mono);
 	--display-weight: 700;
@@ -746,6 +724,43 @@
 	   void's type sizes. */
 	--text-md: 1.25rem;
 	--text-lg: 1.35rem;
+}
+
+/* ---- density ----------------------------------------
+   `[data-cm-density]` is a page- or subtree-level switch, like the
+   style: it re-values the control height and the spacing steps.
+   `--control-h-default` is the style's default rung (the style file
+   re-values it in block 1) and `--control-h-compact` the compact one;
+   `--control-h` is whichever rung the switch selects. Cozy is the
+   default rung, compact the short one. Without the attribute every
+   token keeps its declared value, so a page that never opts in is
+   byte-identical.
+
+   It sits after the void restatement on purpose: the restatement would
+   otherwise answer --control-h with void's default for a subtree that
+   opts into density, and the density block is the last word here. The
+   density selectors carry the same weight as the restatement's, so
+   source order is what decides between them.
+
+   Selector weight matters for the other side: a density block that must
+   win over a style's --space-N at (0,2,0) has to be at least that. On
+   the style-bearing element the rule above IS (0,2,0); on a plain
+   element it is (0,1,0) and wins by source order inside this sheet,
+   which is all a no-style page needs. */
+:root[data-cm-density='compact'],
+[data-cm-density='compact'] {
+	--control-h: var(--control-h-compact);
+	--space-2: 0.375rem;
+	--space-3: 0.625rem;
+	--space-4: 0.875rem;
+}
+:root[data-cm-density='cozy'],
+[data-cm-density='cozy'] {
+	--control-h: var(--control-h-default);
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
 }
 
 /* ================= dark — DEFAULT ================= */

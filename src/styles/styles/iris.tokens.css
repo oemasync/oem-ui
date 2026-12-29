@@ -112,7 +112,8 @@
 	--knob-size: 0.875rem;
 	--thumb-min: 2rem;
 	--select-bar: 0;
-	--control-h: 2.5rem;
+	--control-h-default: 2.5rem;
+	--control-h: var(--control-h-default);
 	--control-h-compact: 2rem;
 	--font-display: var(--font-body);
 	--display-weight: 600;
