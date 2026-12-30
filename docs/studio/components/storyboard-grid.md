@@ -174,13 +174,14 @@ the core sheet's status block and only read, with the grey it would
 have had as its fallback (`var(--tone, var(--ink-dim))` etc.), so a
 hue is never the only cue and `data-cm-chroma="off"` reaches it.
 
-No token is requested. The panel track floor is
-`calc(var(--tap) * 3)` — a derivative of an existing token, not a
-new one (§4: new tokens only for sizes the scale cannot express) —
-and at phone widths that floor alone yields two columns, so there
-is no media-query literal to keep in step. If the controller later
-declares a real panel step, it replaces the derivative; nothing
-here hides behind a literal `var()` fallback.
+No token is used that is not declared. One is proposed, not used:
+
+- **Requested (not declared):** `--panel-width`, proposed `15rem`. The
+  grid tracks are the derivative `calc(var(--tap) * 3)` today, which at
+  phone widths is what yields the two-column floor. The component works
+  without it; if a controller later declares it, the track
+  `minmax(0, var(--panel-width))` is a one-line change and nothing else
+  moves.
 
 ## Strings
 
