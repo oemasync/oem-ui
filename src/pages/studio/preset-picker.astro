@@ -72,12 +72,6 @@ const INITIAL = [
 				<PresetPicker presets={INITIAL} current="studio-default" dirty={true} testid="preset-picker-dirty" label="Dirty example" />
 			</section>
 
-			<section aria-labelledby="pp-compact">
-				<h2 id="pp-compact">Compact</h2>
-				<p>With the <code>compact</code> attribute the picker renders as a single-row select-like control and opens the same list in a platform popover.</p>
-				<PresetPicker presets={INITIAL} current="review-compact" dirty={false} compact={true} testid="preset-picker-compact" label="Compact preset" />
-			</section>
-
 			<section aria-labelledby="pp-keyboard">
 				<h2 id="pp-keyboard">Keyboard map</h2>
 				<table class="cm-table">
@@ -112,6 +106,13 @@ const INITIAL = [
 				<p>Windows High Contrast repaints every background and drops every box-shadow, so the selected row is marked with <code>Highlight</code>/<code>HighlightText</code> plus a visible “current” word, the modified badge keeps its bullet and word, and focus rings use system colors. Nothing in this component relies on a fill alone.</p>
 				<p>Verify with forced-colors emulation enabled: the current row inverts, disabled actions read as grey text, and the error glyph stays visible without color.</p>
 			</section>
+
+			<section aria-labelledby="pp-compact">
+				<h2 id="pp-compact">Compact</h2>
+				<p>With the <code>compact</code> attribute the picker renders as a single-row select-like control and opens the same list in a platform popover.</p>
+				<PresetPicker presets={INITIAL} current="review-compact" dirty={false} compact={true} testid="preset-picker-compact" label="Compact preset" />
+			</section>
+
 		</main>
 
 		<script is:inline>
