@@ -163,7 +163,7 @@ default below and logs a `console.warn`.
 
 ## Tokens used/requested
 
-Used: `--measure`, `--space-0/1/2/3/5/8`, `--tap`, `--tap-sm`,
+Used: `--measure`, `--space-0/1/2/3/8`, `--tap`,
 `--radius-sm`, `--radius`, `--radius-pill`, `--hairline`, `--text-micro/xs/sm`,
 `--min-font`, `--field-font`, `--font-ui`, `--leading-tight/snug/body`,
 `--label-track`, `--label-case`, `--ink`, `--ink-dim`, `--ink-faint`,
