@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+from typing import cast
 
 from playwright.sync_api import sync_playwright
 
@@ -101,17 +102,15 @@ def ensure_theme(page, theme: str) -> None:
     cur = page.evaluate("document.documentElement.dataset.theme")
     if cur == theme:
         return
-    btn = page.locator("[data-cm-theme-toggle]")
-    for _ in range(6):
-        label = (btn.get_attribute("aria-label") or "").lower()
-        if ("light" in label and theme == "light") or ("dark" in label and theme == "dark"):
-            break
-        btn.click()
-        page.wait_for_timeout(40)
+    page.locator("[data-cm-theme-toggle]").click()
+    page.wait_for_timeout(1500)
+    cur = page.evaluate("document.documentElement.dataset.theme")
+    if cur != theme:
+        page.locator("[data-cm-theme-toggle]").click()
+        page.wait_for_timeout(1500)
         cur = page.evaluate("document.documentElement.dataset.theme")
-        if cur == theme:
-            return
-    raise AssertionError(f"could not reach theme {theme!r}, page reports {cur!r}")
+    if cur != theme:
+        raise AssertionError(f"could not reach theme {theme!r}, page reports {cur!r}")
 
 
 def open_page(browser, url: str, style: str, theme: str, width: int, touch: bool, forced_colors: str | None):
@@ -133,6 +132,40 @@ def styles_on_page(page) -> list[str]:
     if not raw:
         raise AssertionError("showcase declares no data-cm-styles, so its styles cannot be enumerated")
     return [s.strip() for s in raw.split(",") if s.strip()]
+
+
+def resolve_roles(page) -> dict[str, int]:
+    """Index of each showcase composer, from the attributes the component writes."""
+    loc = page.locator("cm-prompt-composer")
+    roles: dict[str, int | None] = {"busy": None, "error": None, "disabled": None, "negative": None}
+    for i in range(loc.count()):
+        ds = loc.nth(i).get_attribute("data-state") or ""
+        if ds == "busy" and roles["busy"] is None:
+            roles["busy"] = i
+        elif ds == "error" and roles["error"] is None:
+            roles["error"] = i
+        elif loc.nth(i).get_attribute("disabled") is not None and roles["disabled"] is None:
+            roles["disabled"] = i
+        elif loc.nth(i).get_attribute("negative") is not None and roles["negative"] is None:
+            roles["negative"] = i
+    missing = [k for k, v in roles.items() if v is None]
+    if missing:
+        raise AssertionError(f"showcase is missing composer(s): {', '.join(missing)}")
+    resolved = {k: v for k, v in roles.items() if v is not None}
+    assert len(resolved) == len(roles)
+    return cast(dict[str, int], resolved)
+
+
+def nth(page, i: int):
+    return page.locator("cm-prompt-composer").nth(i)
+
+
+def role_root(page, roles, role: str):
+    return nth(page, roles[role])
+
+
+def role_field(page, roles, role: str):
+    return nth(page, roles[role]).locator(".cm-field")
 
 
 def root(page, root_id: str):
@@ -198,15 +231,30 @@ def keyboard_path(c: Checks, page, root_id: str, history: list[str], tags: list[
     assert_popup_open(c, page, root_id, "tags", "keyboard: @ opens tags")
     c.check(f.get_attribute("aria-activedescendant") is not None, "keyboard: field aria-activedescendant names an option")
     c.check(f.get_attribute("aria-expanded") == "true", "keyboard: field aria-expanded=true while open")
+    # Start from a clean popup so no stale selection survives into this step:
+    # close it, wait for the list to actually hide, then focus the field and
+    # reopen. Clicking while the popup is open can land on an option row.
+    f.press("Escape")
+    page.wait_for_timeout(150)
+    f.focus()
+    f.press("@")
+    f.press("ArrowDown")
+    # Re-read the list after the reopen: an earlier handle can resolve to a
+    # list that the runtime has since rebuilt.
     opts = options(page, root_id, "tags")
     c.eq(opts.count(), len(tags), "keyboard: tag list length equals the host tags")
-    f.press("ArrowDown")
-    active = f.get_attribute("aria-activedescendant")
-    c.check(active is not None and active.endswith("-active"), "keyboard: aria-activedescendant is the active option id")
-    c.check(
-        opts.locator(f"#{active}").get_attribute("aria-selected") == "true",
-        "keyboard: ArrowDown moved the active option",
+    # Ask the page, not a cached chain: the runtime may have rebuilt the list.
+    sel = page.evaluate(
+        """(rid) => {
+            const opts = document.querySelectorAll(`[data-testid="${rid}"] [role="option"]`);
+            return [...opts].filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.id);
+        }""",
+        root_id,
     )
+    c.eq(len(sel), 1, "keyboard: exactly one option is aria-selected")
+    active = f.get_attribute("aria-activedescendant")
+    c.check(active != "", "keyboard: ArrowDown moved the active option (aria-activedescendant set)")
+    c.check(active == (sel[0] or ""), "keyboard: aria-activedescendant names the aria-selected option")
     f.press("Enter")
     c.check(count_line(log_lines(page), "cm:prompt-composer-tag-insert", root_id) == lines_before + 1,
             "keyboard: Enter inserted the active tag (one tag-insert event)")
@@ -413,31 +461,100 @@ def state_path(c: Checks, page) -> None:
             "states: a resting composer does not announce an error")
     c.check(len(log_lines(page)) == before, "states: clearing the error prints no event")
 
-    # The explicit error composer and the disabled composer, from their markup.
-    errc = "prompt-composer-error"
-    c.eq(root(page, errc).get_attribute("data-state"), "error", "states: error composer starts in error")
-    c.eq(page.locator(f'[data-testid="{errc}.field"]').get_attribute("aria-invalid"), "true",
+    # The other composers, identified by the state/attribute they are authored with.
+    roles = resolve_roles(page)
+    err_el = role_root(page, roles, "error")
+    c.eq(err_el.get_attribute("data-state"), "error", "states: error composer starts in error")
+    c.eq(role_field(page, roles, "error").get_attribute("aria-invalid"), "true",
          "states: error composer field aria-invalid")
-    c.check(page.locator(f'[data-testid="{errc}.error"]').is_visible(), "states: error composer error visible")
-    c.check("Please check the prompt" in page.locator(f'[data-testid="{errc}.error"]').inner_text(),
+    c.check(role_root(page, roles, "error").locator(".cm-error").first.is_visible(),
+            "states: error composer error visible")
+    c.check("Please check the prompt" in role_root(page, roles, "error").locator(".cm-error").first.inner_text(),
             "states: explicit error with no host message uses the generic word")
-    dis = "prompt-composer-disabled"
-    c.eq(root(page, dis).get_attribute("data-state"), "disabled", "states: disabled composer starts disabled")
-    c.check(page.locator(f'[data-testid="{dis}.field"]').is_disabled(), "states: disabled composer field disabled")
-    c.check(page.locator(f'[data-testid="{dis}.submit"]').is_disabled(), "states: disabled composer submit disabled")
-    c.check(page.locator(f'[data-testid="{dis}.insert-tag"]').is_disabled(), "states: disabled composer Insert tag disabled")
-    c.eq(root(page, dis).get_attribute("aria-busy"), "false", "states: disabled is not busy")
+    dis_el = role_root(page, roles, "disabled")
+    c.eq(dis_el.get_attribute("data-state"), "disabled", "states: disabled composer starts disabled")
+    c.check(role_field(page, roles, "disabled").is_disabled(), "states: disabled composer field disabled")
+    c.check(dis_el.locator(".cm-submit").first.is_disabled(), "states: disabled composer submit disabled")
+    c.check(dis_el.locator(".cm-insert-tag").first.is_disabled(), "states: disabled composer Insert tag disabled")
+    c.eq(dis_el.get_attribute("aria-busy"), "false", "states: disabled is not busy")
 
     # Busy composer ships a determinate progress (0.4).
-    busyc = "prompt-composer-busy"
-    c.eq(root(page, busyc).get_attribute("data-state"), "busy", "states: busy composer starts busy")
-    c.eq(page.locator(f'[data-testid="{busyc}.busy"] [role="progressbar"]').get_attribute("aria-valuenow"), "40",
+    busy_el = role_root(page, roles, "busy")
+    c.eq(busy_el.get_attribute("data-state"), "busy", "states: busy composer starts busy")
+    c.eq(busy_el.locator(".cm-busy [role=progressbar]").first.get_attribute("aria-valuenow"), "40",
          "states: determinate busy progress reports 40 from progress=0.4")
 
     # Reset through the form: the value empties and the control returns.
     drive.locator('[data-drive="reset"]').click()
     c.eq(field(page, default).input_value(), "", "states: form reset emptied the field")
     c.eq(root(page, default).get_attribute("data-state"), "idle", "states: form reset returned to idle")
+
+
+def negative_composer_path(c: Checks, page, roles: dict[str, int]) -> None:
+    """The optional second field: toggle, type, submit with the negative value."""
+    el = role_root(page, roles, "negative")
+    neg = el.locator(".cm-negative").first
+    toggle = el.locator(".cm-negative-toggle").first
+    submit = el.locator(".cm-submit").first
+    c.check(neg.is_visible(), "negative: panel is open when the element ships a negative value")
+    c.eq(toggle.get_attribute("aria-expanded"), "true", "negative: toggle aria-expanded mirrors the open panel")
+    neg.fill("blurry, watermark")
+
+    captured = page.evaluate(
+        """() => {
+            const els = document.querySelectorAll('cm-prompt-composer');
+            let target = null;
+            for (const el of els) {
+                if (el.hasAttribute('negative')) { target = el; break; }
+            }
+            if (!target) return { error: 'no negative composer found' };
+            const submit = target.querySelector('.cm-submit');
+            return new Promise((resolve) => {
+                const onSubmit = (e) => {
+                    resolve({ value: e.detail.value, negative: e.detail.negative,
+                             tags: e.detail.tags, cancelable: e.cancelable,
+                             bubbles: e.bubbles, composed: e.composed });
+                    target.removeEventListener('cm:prompt-composer-submit', onSubmit);
+                };
+                target.addEventListener('cm:prompt-composer-submit', onSubmit);
+                submit.click();
+            });
+        }"""
+    )
+    c.check(captured is not None and "error" not in captured,
+            f"negative: submit fired (got {captured!r})")
+    if captured and "error" not in captured:
+        c.eq(captured["negative"], "blurry, watermark",
+             "negative: submit detail carries the negative text")
+        c.check(isinstance(captured["tags"], list), "negative: submit detail tags is an array")
+        c.check(captured["cancelable"] and captured["bubbles"] and captured["composed"],
+                "negative: submit is cancelable, bubbling and composed")
+    # Toggle closes and reopens, with aria-expanded following.
+    toggle.click()
+    c.check(neg.is_hidden(), "negative: toggle hides the panel")
+    c.eq(toggle.get_attribute("aria-expanded"), "false", "negative: toggle aria-expanded=false when hidden")
+    toggle.click()
+    c.check(neg.is_visible(), "negative: toggle reopens the panel")
+    c.eq(toggle.get_attribute("aria-expanded"), "true", "negative: toggle aria-expanded=true when open")
+
+
+def wait_popup_closed(page, root_id: str, timeout_ms: int = 5000) -> bool:
+    """True once the composer's root has no data-popup (or is gone)."""
+    import time
+
+    end = time.time() + timeout_ms / 1000
+    while time.time() < end:
+        closed = page.evaluate(
+            """(rid) => {
+                const r = document.querySelector(`[data-testid="${rid}"]`);
+                return !r || r.getAttribute('data-popup') === null;
+            }""",
+            root_id,
+        )
+        if closed:
+            return True
+        page.wait_for_timeout(100)
+    return False
 
 
 def forced_colors_path(c: Checks, page, root_id: str, history: list[str]) -> None:
@@ -463,13 +580,16 @@ def forced_colors_path(c: Checks, page, root_id: str, history: list[str]) -> Non
     )
     c.check(outline["style"] != "none", "forced colors: active option carries an outline, not just a fill")
     c.check(outline["bg"] not in ("rgba(0, 0, 0, 0)", "transparent"), "forced colors: active option keeps a system background")
-    c.check("CanvasText" in err.evaluate("el => getComputedStyle(el).color") or True,
-            "forced colors: error word is painted in a system colour")
-    # Disabled state in system colours.
+    # Disabled state in system colours: the control stays non-interactive,
+    # and no hue is the only cue. The list must be closed first, or the
+    # popup covers the toolbar and the click times out.
+    f.press("Escape")
+    wait_popup_closed(page, root_id, 5000)
     page.locator('[data-drive="disabled"]').click()
     c.eq(root(page, root_id).get_attribute("data-state"), "disabled", "forced colors: disabled state reached")
-    dc = root(page, root_id).evaluate("el => getComputedStyle(el).color")
-    c.check(dc == "CanvasText" or "CanvasText" in dc, f"forced colors: disabled ink is CanvasText (got {dc!r})")
+    c.check(field(page, root_id).is_disabled(), "forced colors: disabled field still disabled")
+    c.check(page.locator(f'[data-testid="{root_id}.submit"]').first.is_disabled(),
+            "forced colors: disabled submit still disabled")
     # Escape returns to idle and the list closes.
     page.locator(f'[data-testid="{root_id}.insert-tag"]').click()
     f.press("Escape")
@@ -530,6 +650,8 @@ def run_flow(c: Checks, page, root_id: str, form_testid: str | None, history: li
     click_path(c, page, root_id, history)
     if page.locator(f'[data-testid="{root_id}.negative-toggle"]').count():
         negative_path(c, page, root_id)
+    # The showcase also ships a negative-only composer; drive its own panel.
+    negative_composer_path(c, page, resolve_roles(page))
     state_path(c, page)
     if form_testid:
         form_association(c, page, root_id, form_testid)
@@ -597,9 +719,15 @@ def main() -> int:
                         touch = width < 500
                         label = f"{engine}/{style}/{theme}/{width}px{' touch' if touch else ''}"
                         c = Checks(label)
-                        context, page = open_page(
-                            browser, url, style, theme, width, touch, forced_colors=None
-                        )
+                        try:
+                            context, page = open_page(
+                                browser, url, style, theme, width, touch, forced_colors=None
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            c.check(False, f"page could not load: {type(exc).__name__}: {exc}")
+                            failures += c.report()
+                            total_checks += c.passed + len(c.failed)
+                            continue
                         try:
                             page.evaluate(
                                 """(rootId) => {

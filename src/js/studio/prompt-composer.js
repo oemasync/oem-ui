@@ -230,7 +230,10 @@ function parseJSON(raw, fallback) {
 			li.setAttribute('aria-selected', i === active ? 'true' : 'false');
 			li.setAttribute('data-id', item.id || String(i));
 			li.setAttribute('data-active', i === active ? 'true' : 'false');
-			if (i === active) li.id = container.id + '-active';
+			/* Every option needs its own stable id: the field points
+			   aria-activedescendant at the active one, so a shared or empty
+			   id would leave the popup nameless for assistive tech. */
+			li.id = container.id + '-opt-' + i;
 			/* A span, not a <button>: in light DOM a nested button would be
 			   a second tab stop inside a field the keyboard already owns,
 			   and a real <button> would need its own click guard for every
