@@ -11,6 +11,10 @@
  * Props map to properties/attributes the runtime reads at bind time:
  *  - tags/history: arrays of {id,label,kind} / strings. Emitted as JSON
  *    data-* attributes so server-rendered markup is complete before JS.
+ *  - strings: the §7.11 per-component string table overrides. Emitted
+ *    as a `data-strings` JSON attribute; the runtime also accepts the
+ *    `strings` property afterwards.
+ *  - progress: 0..1 for the busy progressbar (determinate only when set).
  *  - state: idle | busy | error | disabled -> data-state.
  *  - value/negative: initial text (the `negative` prop is the VALUE;
  *    the boolean `negativeField` prop shows the second field).
@@ -37,6 +41,10 @@ interface Props {
 	tags?: Tag[];
 	/** Previous prompts, oldest first. */
 	history?: string[];
+	/** §7.11 string overrides (camelCase keys; `{placeholder}` params). */
+	strings?: Record<string, string>;
+	/** Busy progress, 0..1. Unset = indeterminate. */
+	progress?: number;
 	/** data-state: idle | busy | error | disabled. */
 	state?: 'idle' | 'busy' | 'error' | 'disabled';
 	/** Disable the whole composer. */
@@ -52,6 +60,8 @@ const {
 	trigger,
 	tags = [],
 	history = [],
+	strings,
+	progress,
 	state = 'idle',
 	disabled = false,
 } = Astro.props as Props;
@@ -65,6 +75,8 @@ const attrs: Record<string, string | boolean> = {
 if (name) attrs.name = name;
 if (maxlen != null) attrs.maxlen = String(maxlen);
 if (trigger) attrs.trigger = trigger;
+if (strings) attrs['data-strings'] = JSON.stringify(strings);
+if (progress != null) attrs.progress = String(progress);
 attrs.value = value;
 attrs['negative-value'] = negative;
 if (negativeField) attrs.negative = true;

@@ -51,15 +51,18 @@ frontmatter import, which Astro tree-shakes).
 | `trigger` | string | `@` | One character that opens the tag list when typed. |
 | `data-tags` | JSON array | `[]` | `[{id, label, kind}]` offered for insertion. Bad JSON falls back to `[]` with a warning, never a throw. |
 | `data-history` | JSON array | `[]` | Previous prompts, oldest first. |
+| `data-strings` | JSON object | `{}` | §7.11 string overrides (camelCase keys). Bad JSON falls back to `{}` with a warning. |
+| `progress` | number 0..1 | — | Busy progressbar value. Unset = indeterminate (no `aria-valuenow`). |
 | `data-state` | `idle\|busy\|error\|disabled` | `idle` | Initial state. `error` sets the explicit error (see below). |
 | `disabled` | boolean | absent | Same as `data-state='disabled'`. |
 | `slot="toolbar"` | slot | — | Host controls rendered before the field, relocated into the toolbar part at bind. |
 | `slot="footer"` | slot | — | Host meters rendered in the footer, relocated at bind. |
 
 Properties (on the element, and via `set`/`get` below): `value`,
-`negative`, `tags`, `history`, `state`. Setters return the element (or
-a Promise a host may await). Bad host data never throws: malformed
-tags/history are dropped with a `console.warn` naming the component.
+`negative`, `tags`, `history`, `state`, `strings`, `progress`. Setters
+return the element (or a Promise a host may await). Bad host data never
+throws: malformed tags/history are dropped with a `console.warn` naming
+the component.
 
 ## State attributes
 
@@ -87,6 +90,38 @@ tags/history are dropped with a `console.warn` naming the component.
   markup.
 - `data-cm-prompt-composer-bound="true"` — the per-element bind guard
   (CONVENTIONS §8). Re-binding is a no-op.
+- `data-value` — the current prompt text, mirrored on the root so an
+  agent reads it without reaching into the field.
+
+## Strings
+
+Every built-in text comes from the `strings` property or the
+`data-strings` JSON attribute (CONVENTIONS §7.11). Keys are camelCase;
+`{placeholder}` values interpolate from the call site. A host that
+supplies some strings but not others gets one `console.warn` per
+missing key (never per render) and the English default; a host that
+supplies none is the ordinary case and stays silent. Host-supplied
+text (tag labels, history entries, the host's own error message) is
+never routed through here.
+
+| Key | Default | Used for |
+| --- | ------- | -------- |
+| `label` | `Prompt` | The field's visible label. |
+| `negativeLabel` | `Negative prompt` | The negative field's label and `aria-label`. |
+| `insertTag` | `Insert tag` | The tag-list button. |
+| `history` | `History` | The history-list button. |
+| `tagsAriaLabel` | `Tags` | The tag listbox `aria-label`. |
+| `historyAriaLabel` | `History` | The history listbox `aria-label`. |
+| `submit` | `Submit` | The submit button. |
+| `cancel` | `Cancel` | The cancel button (busy). |
+| `negativeToggle` | `Negative prompt` | The negative-panel toggle button. |
+| `noMatches` | `No matches` | The empty popup row. |
+| `errorTooLong` | `Too long — {count} of {maxlen} characters` | Over-limit error word. |
+| `errorGeneric` | `Please check the prompt.` | Explicit error without a host message. |
+| `overLimit` | `over limit` | Counter suffix while over. |
+| `countLimited` | `{count} / {maxlen}` | Counter with a limit. |
+| `countUnlimited` | `{count} characters` | Counter without a limit. |
+| `busy` | `Working…` | Busy word and progressbar `aria-label`. |
 
 ## Events
 
@@ -129,6 +164,8 @@ Parts are `<root>.<part>`:
 - `.history-button` — the history-list button.
 - `.tags` / `.history` — the two listboxes.
 - `.submit`, `.cancel` — the action buttons (only one visible).
+- `.busy` — the busy cue: spinner, busy word, determinate
+  `progressbar` (no `aria-valuenow` while indeterminate).
 - `.count` — the character counter.
 - `.error` — the error word (also `.cm-field__error`, so its ✕ glyph
   comes from the shared block).

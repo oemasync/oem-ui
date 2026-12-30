@@ -39,7 +39,65 @@
 			.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 			.replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 	}
-	function parseJSON(raw, fallback) {
+	/* English defaults for every built-in text (CONVENTIONS §7.11). A host
+   override (property or `data-strings` JSON) replaces a key; a missing
+   key falls back to the default here and warns, so a control never
+   renders with no name. `{placeholder}` values interpolate from the
+   call site's params. Host-supplied text (tag labels, history entries,
+   the host's own error message) is never routed through here. */
+var STRINGS = {
+	label: 'Prompt',
+	negativeLabel: 'Negative prompt',
+	insertTag: 'Insert tag',
+	history: 'History',
+	tagsAriaLabel: 'Tags',
+	historyAriaLabel: 'History',
+	submit: 'Submit',
+	cancel: 'Cancel',
+	negativeToggle: 'Negative prompt',
+	noMatches: 'No matches',
+	errorTooLong: 'Too long — {count} of {maxlen} characters',
+	errorGeneric: 'Please check the prompt.',
+	overLimit: 'over limit',
+	countLimited: '{count} / {maxlen}',
+	countUnlimited: '{count} characters',
+	busy: 'Working…',
+};
+function stringOf(el, S, key, params) {
+	var overrides = (S && S.strings) || {};
+	var raw = key in overrides ? overrides[key] : undefined;
+	if (typeof raw !== 'string') {
+		if (raw != null) warn('strings.' + key + ' must be a string; using the English default.');
+		var missing = S ? S.stringsWarned : null;
+		var providedAny = overrides ? Object.keys(overrides).length > 0 : false;
+		if (missing && key in overrides) { /* present but unusable: warned above */ }
+		else if (S && providedAny && !(key in overrides)) {
+			/* A host that supplies SOME strings but not this key gets
+			   one warning per missing key, not one per render. A host
+			   that supplies none is the ordinary English-default case. */
+			if (!S.stringsWarned) S.stringsWarned = {};
+			if (!S.stringsWarned[key]) {
+				S.stringsWarned[key] = true;
+				warn('strings.' + key + ' is not provided; using the English default.');
+			}
+		}
+		raw = STRINGS[key];
+	}
+	var out = raw;
+	if (params) {
+		Object.keys(params).forEach(function (k) {
+			out = out.split('{' + k + '}').join(String(params[k]));
+		});
+	}
+	return out;
+}
+function cleanStrings(v) {
+	if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+	var out = {};
+	Object.keys(v).forEach(function (k) { if (isStr(v[k])) out[k] = v[k]; });
+	return out;
+}
+function parseJSON(raw, fallback) {
 		if (raw == null || raw === '') return fallback;
 		if (typeof raw !== 'string') return raw;
 		try { return JSON.parse(raw); } catch (e) { return fallback; }
@@ -86,23 +144,34 @@
 	function buildParts(el, S) {
 		var root = S.rootId;
 		var negAttr = el.hasAttribute('negative');
+		var st = function (k, p) { return stringOf(el, S, k, p); };
 		var html =
 			(negAttr ? '<div class="cm-prompt-composer__toolbar" data-part="toolbar" data-testid="' + esc(root) + '.toolbar"><slot name="toolbar"></slot></div>' : '<div class="cm-prompt-composer__toolbar" data-part="toolbar" data-testid="' + esc(root) + '.toolbar" hidden><slot name="toolbar"></slot></div>') +
 			'<div class="cm-field">' +
-			'<label class="cm-field__label" for="' + S.fieldId + '">Prompt</label>' +
+			'<label class="cm-field__label" for="' + S.fieldId + '">' + esc(st('label')) + '</label>' +
 			'<div class="cm-prompt-composer__fieldwrap">' +
 			'<textarea class="cm-prompt-composer__field" id="' + S.fieldId + '" rows="2" data-testid="' + esc(root) + '.field" aria-describedby="' + S.errId + '"></textarea>' +
-			'<ul class="cm-prompt-composer__popup" data-part="tag-popup" data-testid="' + esc(root) + '.tags" role="listbox" aria-label="Tags" hidden></ul>' +
+			'<ul class="cm-prompt-composer__popup" data-part="tag-popup" data-testid="' + esc(root) + '.tags" role="listbox" aria-label="' + esc(st('tagsAriaLabel')) + '" hidden></ul>' +
 			'</div></div>' +
 			'<div class="cm-prompt-composer__actions">' +
-			'<button type="button" class="cm-btn cm-prompt-composer__tagbtn" data-part="tagbtn" data-testid="' + esc(root) + '.insert-tag" aria-expanded="false" aria-haspopup="listbox">Insert tag</button>' +
-			'<button type="button" class="cm-btn" data-part="historybtn" data-testid="' + esc(root) + '.history-button" aria-expanded="false" aria-haspopup="listbox">History</button>' +
-			'<button type="button" class="cm-btn cm-btn--primary cm-prompt-composer__submit" data-part="submit" data-testid="' + esc(root) + '.submit">Submit</button>' +
-			'<button type="button" class="cm-btn cm-prompt-composer__cancel" data-part="cancel" data-testid="' + esc(root) + '.cancel" hidden>Cancel</button>' +
+			'<button type="button" class="cm-btn cm-prompt-composer__tagbtn" data-part="tagbtn" data-testid="' + esc(root) + '.insert-tag" aria-expanded="false" aria-haspopup="listbox">' + esc(st('insertTag')) + '</button>' +
+			'<button type="button" class="cm-btn" data-part="historybtn" data-testid="' + esc(root) + '.history-button" aria-expanded="false" aria-haspopup="listbox">' + esc(st('history')) + '</button>' +
+			'<button type="button" class="cm-btn cm-btn--primary cm-prompt-composer__submit" data-part="submit" data-testid="' + esc(root) + '.submit">' + esc(st('submit')) + '</button>' +
+			'<button type="button" class="cm-btn cm-prompt-composer__cancel" data-part="cancel" data-testid="' + esc(root) + '.cancel" hidden>' + esc(st('cancel')) + '</button>' +
+			/* Busy cue (§7.7): a determinate progressbar the host drives
+			   with `progress` (0..1), beside the visible busy word.
+			   Under reduced motion the motion stops and these two —
+			   aria-busy + data-state, the word and the percent — are
+			   the cue that remains. */
+			'<span class="cm-prompt-composer__busy" data-part="busy" data-testid="' + esc(root) + '.busy" hidden>' +
+			'<span class="cm-spinner" aria-hidden="true"></span>' +
+			'<span class="cm-prompt-composer__busy-word">' + esc(st('busy')) + '</span>' +
+			'<span class="cm-progress" role="progressbar" aria-label="' + esc(st('busy')) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="cm-progress__fill"></span></span>' +
+			'</span>' +
 			'</div>' +
 			'<div class="cm-prompt-composer__negative" data-part="negativewrap" data-testid="' + esc(root) + '.negative-wrap" hidden>' +
-			'<div class="cm-field"><label class="cm-field__label" for="' + S.negId + '">Negative prompt</label>' +
-			'<textarea class="cm-prompt-composer__field cm-prompt-composer__negative-field" id="' + S.negId + '" rows="2" data-testid="' + esc(root) + '.negative" aria-label="Negative prompt"></textarea></div></div>' +
+			'<div class="cm-field"><label class="cm-field__label" for="' + S.negId + '">' + esc(st('negativeLabel')) + '</label>' +
+			'<textarea class="cm-prompt-composer__field cm-prompt-composer__negative-field" id="' + S.negId + '" rows="2" data-testid="' + esc(root) + '.negative" aria-label="' + esc(st('negativeLabel')) + '"></textarea></div></div>' +
 			'<div class="cm-prompt-composer__footer">' +
 			'<span class="cm-prompt-composer__footer-side"><span class="cm-prompt-composer__error cm-field__error" data-part="error" data-testid="' + esc(root) + '.error" hidden></span>' +
 			'<span class="cm-prompt-composer__count" data-part="count" data-testid="' + esc(root) + '.count" aria-live="polite"></span></span>' +
@@ -123,6 +192,10 @@
 		S.histBtn = el.querySelector('[data-part="historybtn"]');
 		S.submitBtn = el.querySelector('[data-part="submit"]');
 		S.cancelBtn = el.querySelector('[data-part="cancel"]');
+		S.busyEl = el.querySelector('[data-part="busy"]');
+		S.busyWord = el.querySelector('.cm-prompt-composer__busy-word');
+		S.progressEl = el.querySelector('[role="progressbar"]');
+		S.progressFill = el.querySelector('.cm-progress__fill');
 		S.tagPopup = el.querySelector('[data-part="tag-popup"]');
 		S.toolbar = el.querySelector('[data-part="toolbar"]');
 		S.footerSide = el.querySelector('[data-part="footerside"]');
@@ -134,7 +207,7 @@
 			ul.setAttribute('data-part', 'history-popup');
 			ul.setAttribute('data-testid', S.rootId + '.history');
 			ul.setAttribute('role', 'listbox');
-			ul.setAttribute('aria-label', 'History');
+			ul.setAttribute('aria-label', stringOf(el, S, 'historyAriaLabel'));
 			ul.hidden = true;
 			wrap.appendChild(ul);
 			S.histPopup = ul;
@@ -142,12 +215,12 @@
 			S.histPopup = el.querySelector('[data-part="history-popup"]');
 		}
 	}
-	function optionList(container, items, active, onPick) {
+	function optionList(container, items, active, onPick, emptyText) {
 		container.textContent = '';
 		if (!items.length) {
 			var li = document.createElement('li');
 			li.className = 'cm-prompt-composer__popup-empty';
-			li.textContent = 'No matches';
+			li.textContent = emptyText || 'No matches';
 			container.appendChild(li);
 			return;
 		}
@@ -247,6 +320,8 @@
 		S.effective = eff;
 		el.setAttribute('data-state', eff);
 		el.setAttribute('aria-busy', eff === 'busy' ? 'true' : 'false');
+		/* §7.4: the value is readable off the root without the field. */
+		el.setAttribute('data-value', S.value);
 		if (S.field) {
 			/* Only write the DOM value when it differs: assigning .value on
 			   every render would collapse the caret to the end while the
@@ -271,14 +346,15 @@
 		if (S.errorEl) {
 			if (eff === 'error') {
 				S.errorEl.textContent = S.errorMessage ||
-					(over ? ('Too long — ' + S.value.length + ' of ' + S.maxlen + ' characters') : 'Please check the prompt.');
+					(over ? stringOf(el, S, 'errorTooLong', { count: S.value.length, maxlen: S.maxlen })
+						: stringOf(el, S, 'errorGeneric'));
 				S.errorEl.hidden = false;
 			} else { S.errorEl.hidden = true; S.errorEl.textContent = ''; }
 		}
 		if (S.countEl) {
 			S.countEl.textContent = S.maxlen != null
-				? S.value.length + ' / ' + S.maxlen + (over ? ' — over limit' : '')
-				: String(S.value.length) + ' characters';
+				? stringOf(el, S, 'countLimited', { count: S.value.length, maxlen: S.maxlen }) + (over ? ' — ' + stringOf(el, S, 'overLimit') : '')
+				: stringOf(el, S, 'countUnlimited', { count: S.value.length });
 			S.countEl.setAttribute('data-over', over ? 'true' : 'false');
 		}
 		if (S.submitBtn) {
@@ -288,6 +364,31 @@
 		if (S.cancelBtn) {
 			S.cancelBtn.hidden = eff !== 'busy';
 			S.cancelBtn.disabled = eff === 'disabled';
+		}
+		/* §7.7 busy cue: visible word + indeterminate-by-default
+		   progressbar. The host may drive `progress` (0..1) for a
+		   determinate value; without it the bar is omitted from the
+		   aria-valuenow contract (indeterminate) and the word carries
+		   the state. Under reduced motion both keep updating — only
+		   the spinner's motion stops (base.css). */
+		if (S.busyEl) {
+			var busyOn = eff === 'busy';
+			S.busyEl.hidden = !busyOn;
+			if (busyOn) {
+				if (S.busyWord) S.busyWord.textContent = stringOf(el, S, 'busy');
+				if (S.progressEl) {
+					var p = (typeof S.progress === 'number' && isFinite(S.progress)) ? S.progress : null;
+					if (p == null) {
+						S.progressEl.removeAttribute('aria-valuenow');
+						if (S.progressFill && S.progressFill.style) S.progressFill.style.setProperty('--cm-progress', '50%');
+					} else {
+						var pct = Math.round(Math.max(0, Math.min(1, p)) * 100);
+						S.progressEl.setAttribute('aria-valuenow', String(pct));
+						if (S.progressFill && S.progressFill.style) S.progressFill.style.setProperty('--cm-progress', pct + '%');
+					}
+					S.progressEl.setAttribute('aria-label', stringOf(el, S, 'busy'));
+				}
+			}
 		}
 		if (S.tagBtn) S.tagBtn.disabled = eff === 'disabled' || eff === 'busy';
 		if (S.histBtn) S.histBtn.disabled = eff === 'disabled' || eff === 'busy';
@@ -380,7 +481,7 @@
 		}), S.tagActive, function (item) {
 			var orig = S.tags.filter(function (t) { return t.id === item.id; })[0];
 			if (orig) insertTag(el, S, orig, tagRangeAtCaret(S));
-		});
+		}, stringOf(el, S, 'noMatches'));
 		openPopup(el, S, 'tags');
 		if (S.tagMatches.length) markActive(S, 'tags', 0);
 	}
@@ -390,7 +491,7 @@
 		var items = S.histMatches.map(function (v, i) { return { id: String(i), label: v, kind: '' }; });
 		optionList(S.histPopup, items, S.histActive, function (item, i) {
 			pickHistory(el, S, i, S.histMatches[i]);
-		});
+		}, stringOf(el, S, 'noMatches'));
 		openPopup(el, S, 'history');
 		if (S.histMatches.length) markActive(S, 'history', 0);
 	}
@@ -488,6 +589,29 @@
 			S.explicitError = !!props.error;
 			S.errorMessage = isStr(props.error) ? props.error : '';
 		}
+		if ('strings' in props) {
+			S.strings = cleanStrings(props.strings);
+			S.stringsWarned = {};
+			/* A new strings table re-labels the built parts in place. */
+			if (S.field) {
+				var lbl = el.querySelector('label[for="' + S.fieldId + '"]');
+				if (lbl) lbl.textContent = stringOf(el, S, 'label');
+			}
+			var nl = el.querySelector('label[for="' + S.negId + '"]');
+			if (nl) nl.textContent = stringOf(el, S, 'negativeLabel');
+			if (S.tagBtn) S.tagBtn.textContent = stringOf(el, S, 'insertTag');
+			if (S.histBtn) S.histBtn.textContent = stringOf(el, S, 'history');
+			if (S.submitBtn) S.submitBtn.textContent = stringOf(el, S, 'submit');
+			if (S.cancelBtn) S.cancelBtn.textContent = stringOf(el, S, 'cancel');
+			if (S.negToggle) S.negToggle.textContent = stringOf(el, S, 'negativeToggle');
+			if (S.tagPopup) S.tagPopup.setAttribute('aria-label', stringOf(el, S, 'tagsAriaLabel'));
+			if (S.histPopup) S.histPopup.setAttribute('aria-label', stringOf(el, S, 'historyAriaLabel'));
+			if (S.negativeField) S.negativeField.setAttribute('aria-label', stringOf(el, S, 'negativeLabel'));
+		}
+		if ('progress' in props) {
+			var pv = props.progress;
+			S.progress = (typeof pv === 'number' && isFinite(pv)) ? pv : null;
+		}
 		render(el, S);
 		return el;
 	}
@@ -514,6 +638,15 @@
 		def('state', function () { return S.effective; }, function (v) {
 			applyProps(el, S, { state: v });
 		});
+		def('strings', function () {
+			var out = {};
+			Object.keys(S.strings).forEach(function (k) { out[k] = S.strings[k]; });
+			return out;
+		}, function (v) { applyProps(el, S, { strings: v }); });
+		def('progress', function () { return S.progress; }, function (v) {
+			S.progress = (typeof v === 'number' && isFinite(v)) ? v : null;
+			render(el, S);
+		});
 		if (!el.getAttribute('data-testid')) el.setAttribute('data-testid', S.rootId);
 	}
 	function bindOne(el) {
@@ -536,10 +669,18 @@
 			tagQuery: '', tagMatches: [], tagActive: -1,
 			histMatches: [], histActive: -1, histIndex: -1,
 			opener: 'tag-btn', internals: null,
+			/* §7.11 overrides + host-driven busy progress (null = indeterminate). */
+			strings: {}, stringsWarned: {}, progress: null,
 		};
 		/* data-* JSON / attributes seed initial state, never throw. */
 		S.tags = cleanTags(parseJSON(el.getAttribute('data-tags'), []));
 		S.history = cleanHistory(parseJSON(el.getAttribute('data-history'), []));
+		S.strings = cleanStrings(parseJSON(el.getAttribute('data-strings'), {}));
+		var progRaw = el.getAttribute('progress');
+		if (progRaw != null && progRaw !== '') {
+			var progN = parseFloat(progRaw);
+			if (isFinite(progN)) S.progress = progN;
+		}
 		S.maxlen = intAttr(el, 'maxlen', null);
 		if (el.hasAttribute('value')) S.value = el.getAttribute('value') || '';
 		if (el.hasAttribute('negative-value')) S.valueNegative = el.getAttribute('negative-value') || '';
@@ -566,7 +707,7 @@
 		if (S.errorEl) S.errorEl.id = S.errId;
 		if (S.negWrap) S.negWrap.id = baseId + '-negativewrap';
 		if (S.negativeField) {
-			S.negativeField.setAttribute('aria-label', 'Negative prompt');
+			S.negativeField.setAttribute('aria-label', stringOf(el, S, 'negativeLabel'));
 		}
 		/* aria wiring for popups */
 		if (S.field) {
@@ -606,7 +747,7 @@
 			tb.setAttribute('data-testid', S.rootId + '.negative-toggle');
 			tb.setAttribute('aria-expanded', S.negativeOpen ? 'true' : 'false');
 			tb.setAttribute('aria-controls', S.negWrap ? S.negWrap.id : '');
-			tb.textContent = 'Negative prompt';
+			tb.textContent = stringOf(el, S, 'negativeToggle');
 			tb.addEventListener('click', function () {
 				S.negativeOpen = !S.negativeOpen;
 				tb.setAttribute('aria-expanded', S.negativeOpen ? 'true' : 'false');
@@ -682,7 +823,7 @@
 	try {
 		CmPromptComposer = class CmPromptComposer extends HTMLElement {
 			static get observedAttributes() {
-				return ['data-state', 'disabled', 'negative', 'maxlen', 'trigger', 'name'];
+				return ['data-state', 'disabled', 'negative', 'maxlen', 'trigger', 'name', 'progress', 'data-strings'];
 			}
 			connectedCallback() { bindOne(this); }
 			disconnectedCallback() {
@@ -706,6 +847,12 @@
 					S.trigger = newVal; render(this, S);
 				} else if (name === 'name') {
 					syncForm(this, S);
+				} else if (name === 'progress') {
+					var pn = newVal == null || newVal === '' ? NaN : parseFloat(newVal);
+					S.progress = isFinite(pn) ? pn : null;
+					render(this, S);
+				} else if (name === 'data-strings') {
+					applyProps(this, S, { strings: cleanStrings(parseJSON(newVal, {})) });
 				}
 			}
 			formResetCallback() {
@@ -744,7 +891,12 @@
 			return {
 				value: S.value, negative: S.valueNegative,
 				tags: S.tags.slice(), history: S.history.slice(),
-				state: S.effective,
+				state: S.effective, progress: S.progress,
+				strings: (function () {
+					var out = {};
+					Object.keys(S.strings).forEach(function (k) { out[k] = S.strings[k]; });
+					return out;
+				}()),
 			};
 		},
 	};

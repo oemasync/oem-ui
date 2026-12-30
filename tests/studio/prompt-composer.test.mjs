@@ -97,7 +97,8 @@ class El {
 		this.children = []; this.parentNode = null; this.attrs = {}; this.listeners = {};
 		this.className = ''; this.textContent = ''; this.innerHTML = ''; this.value = '';
 		this.hidden = false; this.disabled = false; this.readOnly = false; this.id = '';
-		this.selectionStart = 0; this.scrollHeight = 10; this.style = {};
+		this.selectionStart = 0; this.scrollHeight = 10;
+		this.style = { setProperty: (k, v) => { this._styleProps = this._styleProps || {}; this._styleProps[k] = v; } };
 		this.classList = {
 			add: (c) => { this.className = (this.className + ' ' + c).trim(); },
 			contains: (c) => this.className.split(/\s+/).includes(c),
@@ -146,7 +147,7 @@ class El {
 		/* the stub does not parse HTML; buildParts' parts are created
 		   through the same code path the browser uses, so the stub
 		   materialises them by tag/class scan of the string. */
-		const tags = [...html.matchAll(/<(\w+)((?:\s+[\w-]+(?:="[^"]*")?)*)>/g)];
+		const tags = [...html.matchAll(/<(\w+)((?:\s+[\w-]+(?:="[^"]*")?)*)>([^<]*)/g)];
 		for (const m of tags) {
 			const el = new El(m[1], this.ownerDocument);
 			for (const a of m[2].matchAll(/([\w-]+)(?:="([^"]*)")?/g)) {
@@ -155,12 +156,18 @@ class El {
 				if (a[1] === 'hidden') el.hidden = true;
 				if (a[1] === 'id') el.id = a[2] || '';
 			}
+			if (m[3] && el.tagName !== 'TEXTAREA') el._text = m[3];
+			else if (m[3]) el.value = m[3];
 			this.appendChild(el);
 			/* flat stub: nesting is irrelevant to the contract checks */
 		}
 	}
 	set textContent(v) { this._text = String(v); this.children = []; }
-	get textContent() { return this._text != null ? this._text : (this.innerHTML || ''); }
+	get textContent() {
+		if (this._text != null) return this._text;
+		if (this.children.length) return this.children.map(c => c.textContent).join('');
+		return this.innerHTML || '';
+	}
 }
 function matches(el, sel) {
 	if (sel === '*') return true;
@@ -328,6 +335,77 @@ const HIST = ['a lighthouse keeper at dawn', 'storm over a rocky coast'];
 	const el2 = makeComposer(doc, { 'data-testid': 'pc-noneg', value: 'hi' });
 	api.bind(el2);
 	ok('runtime: negative field hidden without the attribute', el2.querySelector('[data-part="negativewrap"]').hidden === true);
+}
+{
+	/* §7.11 Strings: property + data-strings override built-in text;
+	   placeholders interpolate; partial tables fall back + warn. */
+	const { doc, api } = loadRuntime();
+	const warns = [];
+	const origWarn = console.warn;
+	console.warn = (...a) => { warns.push(a.join(' ')); };
+	try {
+		const el = makeComposer(doc, { 'data-testid': 'pc-str', maxlen: '10' });
+		api.bind(el);
+		el.strings = { submit: 'Send it', countLimited: '{count} chars max {maxlen}' };
+		const sub = el.querySelector('[data-part="submit"]');
+		ok('strings: property overrides submit label', sub && sub.textContent === 'Send it');
+		el.value = 'hi';
+		const cnt = el.querySelector('[data-part="count"]');
+		ok('strings: {placeholder} interpolation in counter', cnt && cnt.textContent === '2 chars max 10');
+		const el2 = makeComposer(doc, { 'data-testid': 'pc-str2', 'data-strings': JSON.stringify({ label: 'Describe it' }) });
+		api.bind(el2);
+		const lbl = el2.querySelector('label');
+		ok('strings: data-strings seeds the label', lbl && lbl.textContent === 'Describe it');
+		/* bind already used label/cancel/etc. once: warns fired there. */
+		ok('strings: partial table warns once per missing key', warns.filter(w => w.includes('strings.')).length >= 1);
+	} finally { console.warn = origWarn; }
+	ok('strings: get() reports the overrides', (() => {
+		const { doc: d, api: a } = loadRuntime();
+		const e = makeComposer(d, { 'data-testid': 'pc-str3' });
+		a.bind(e);
+		e.strings = { cancel: 'Stop' };
+		return a.get(e).strings && a.get(e).strings.cancel === 'Stop';
+	})());
+	/* §7.11 static contract: doc has ## Strings; every key in code listed. */
+	ok('doc: has a ## Strings section', /## Strings/.test(read('docs/studio/components/prompt-composer.md')));
+	ok('doc: every STRINGS key is listed', (() => {
+		const js = read('src/js/studio/prompt-composer.js');
+		const m = js.match(/var STRINGS = \{([\s\S]*?)\};/);
+		if (!m) return false;
+		const keys = [...m[1].matchAll(/(\w+):/g)].map(x => x[1]);
+		const docText = read('docs/studio/components/prompt-composer.md');
+		return keys.length > 0 && keys.every(k => docText.includes('`' + k + '`'));
+	})());
+	/* §7.4 + §7.7: data-value on root; busy progressbar determinate/indeterminate. */
+	ok('runtime: data-value mirrors the value on the root', (() => {
+		const { doc: d, api: a } = loadRuntime();
+		const e = makeComposer(d, { 'data-testid': 'pc-val', value: 'one' });
+		a.bind(e);
+		e.value = 'two';
+		return e.getAttribute('data-value') === 'two';
+	})());
+	ok('runtime: busy progress determinate when progress set', (() => {
+		const { doc: d, api: a } = loadRuntime();
+		const e = makeComposer(d, { 'data-testid': 'pc-prog', progress: '0.4', 'data-state': 'busy' });
+		a.bind(e);
+		const bar = e.querySelector('[role="progressbar"]');
+		return bar && bar.getAttribute('aria-valuenow') === '40' && bar.getAttribute('aria-valuemin') === '0' && bar.getAttribute('aria-valuemax') === '100';
+	})());
+	ok('runtime: busy progress indeterminate without progress', (() => {
+		const { doc: d, api: a } = loadRuntime();
+		const e = makeComposer(d, { 'data-testid': 'pc-prog2', 'data-state': 'busy' });
+		a.bind(e);
+		const bar = e.querySelector('[role="progressbar"]');
+		return bar && !bar.hasAttribute('aria-valuenow');
+	})());
+	ok('runtime: busy cue visible with word while busy', (() => {
+		const { doc: d, api: a } = loadRuntime();
+		const e = makeComposer(d, { 'data-testid': 'pc-busy', 'data-state': 'busy' });
+		a.bind(e);
+		const el2 = e.querySelector('[data-part="busy"]');
+		const word = e.querySelector('.cm-prompt-composer__busy-word');
+		return el2 && el2.hidden === false && word && /Working/.test(word.textContent || '');
+	})());
 }
 
 console.log(passed + ' passed, ' + failed + ' failed');

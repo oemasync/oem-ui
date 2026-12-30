@@ -161,6 +161,20 @@
 	font-size: max(var(--min-font), var(--text-xs));
 }
 
+/* Busy cue (§7.7): the spinner spins until base.css silences it under
+   reduced motion; the word and the percent are the cue that remains. */
+.cm-prompt-composer__busy {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	color: var(--ink-faint);
+	font-size: max(var(--min-font), var(--text-xs));
+}
+.cm-prompt-composer__busy[hidden] { display: none; }
+.cm-prompt-composer__busy-word { white-space: nowrap; }
+.cm-prompt-composer__busy .cm-progress { inline-size: calc(var(--tap) * 4); }
+
 /* Density is token re-valuation only (CONVENTIONS §5): the space and
    tap tokens already change under a density scope, so nothing here
    declares a second mechanism. This file adds no reduced-motion
