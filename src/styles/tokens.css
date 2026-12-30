@@ -728,37 +728,42 @@
 
 /* ---- density ----------------------------------------
    `[data-cm-density]` is a page- or subtree-level switch, like the
-   style: it re-values the control height. `--control-h-default` is the
-   style's default rung (the style file re-values it in block 1) and
-   `--control-h-compact` the compact one; `--control-h` is whichever rung
-   the switch selects. Cozy is the default rung, compact the short one.
-   Without the attribute every token keeps its declared value, so a page
-   that never opts in is byte-identical.
+   style: it re-values the control height and the four spacing rungs
+   below it. `--control-h-default` is the style's default rung (the
+   style file re-values it in block 1) and `--control-h-compact` the
+   compact one; `--control-h` is whichever rung the switch selects.
+   Cozy is the default rung, compact the short one. Without the
+   attribute every token keeps its declared value, so a page that never
+   opts in is byte-identical.
 
    It sits after the void restatement on purpose: the restatement would
-   otherwise answer --control-h with void's default for a subtree that
+   otherwise answer `--control-h` with void's default for a subtree that
    opts into density, and the density block is the last word here. The
    density selectors carry the same weight as the restatement's, so
-   source order is what decides between them.
-
-   The switch re-values --control-h only. The spacing ladder is not
-   re-valued here on purpose: `tests/run.mjs` asserts that --space-0..10
-   is declared exactly once, in the plain :root, and that no other block
-   redeclares a step (theme-independent rhythm). A density block that
-   re-declared --space-2..5 would fail that invariant, and lowering the
-   check or editing it from this lane is not allowed. If the density
-   switch is meant to move the ladder too, that belongs with the check
-   that owns the invariant, not with a token file that would have to
-   bend it. The rung values are recorded here so the hook is ready for
-   that decision: compact 6/10/14/20px, cozy 8/12/16/20px.
- */
+   source order is what decides between them. The switch re-values
+   `--space-2..5` (the base scale is 8/12/16/20px, so cozy restates it
+   and compact tightens it to 6/10/14/20px); the rest of the ladder
+   stays theme-independent. This is the one documented exception to the
+   "spacing is declared once in :root" invariant: `tests/run.mjs`
+   scopes that rule to the plain `:root` and to every block except these
+   two density blocks, which must redeclare exactly the four rungs and
+   nothing else.
+   */
 :root[data-cm-density='compact'],
 [data-cm-density='compact'] {
 	--control-h: var(--control-h-compact);
+	--space-2: 6px;
+	--space-3: 10px;
+	--space-4: 14px;
+	--space-5: 20px;
 }
 :root[data-cm-density='cozy'],
 [data-cm-density='cozy'] {
 	--control-h: var(--control-h-default);
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
 }
 
 /* ================= dark — DEFAULT ================= */

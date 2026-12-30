@@ -2363,22 +2363,32 @@ check('components consume the scale rather than redefining steps', () => {
 	}
 });
 
-check('the scale is theme-independent, declared once in :root', () => {
-	// Spacing does not vary by theme, so the scale belongs in the shared
-	// :root block only. A step redeclared in a theme block would let the two
-	// themes drift apart on rhythm, which is the bug the scale exists to stop.
-	const t = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
-	assert([...t.matchAll(/--space-[\d]+:/g)].length === 11,
-		'expected exactly 11 --space-* declarations across the file');
-	// Find the :root block and every theme block, then assert the space
-	// tokens live only in :root.
+check('the scale is declared once in :root; the density switch re-values the four rungs only', () => {
+	// Spacing is theme-independent, so the scale belongs in the shared
+	// :root block only. The one documented exception is the density
+	// switch: it may redeclare --space-2..5 (the rungs it changes) and
+	// nothing else. Every other non-:root block — every theme block, the
+	// print block, any future one — still must not redeclare a step.
+	const t = read('src/styles/tokens.css').replace(/\/\*[\s\S]*?\*\//g, ' ');
 	const blocks = [...t.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
 		.map(m => ({ sel: m[1].trim(), body: m[2] }))
 		.filter(b => b.sel);
+
 	const rootBlocks = blocks.filter(b => b.sel === ':root');
 	assert(rootBlocks.length === 1, `expected one plain :root block, found ${rootBlocks.length}`);
-	const themeBlocks = blocks.filter(b => b.sel !== ':root');
-	for (const b of themeBlocks) {
+	assert([...rootBlocks[0].body.matchAll(/--space-[\d]+:/g)].length === 11,
+		'expected exactly 11 --space-* declarations in the plain :root block');
+
+	const densityBlocks = blocks.filter(b => b.sel.includes('[data-cm-density'));
+	assert(densityBlocks.length === 2, `expected the two density blocks, found ${densityBlocks.length}`);
+	const rungs = ['2', '3', '4', '5'].map(n => `--space-${n}`);
+	for (const b of densityBlocks) {
+		const got = [...b.body.matchAll(/(--space-\d+):/g)].map(m => m[1]);
+		assert(got.length === rungs.length && rungs.every(r => got.includes(r)),
+			`density block ${b.sel} must declare ${rungs.join(', ')}, found ${got.join(', ')}`);
+	}
+	for (const b of blocks) {
+		if (b.sel === ':root' || b.sel.includes('[data-cm-density')) continue;
 		assert(!/--space-\d/.test(b.body),
 			`theme block ${b.sel} redefines --space-*; spacing must be theme-independent`);
 	}
@@ -3380,8 +3390,17 @@ check('relative time: the showcase demonstrates a range of ages', () => {
 console.log('\ndesign language');
 
 check('the spacing scale is a run: 0,1,2…10 with no gaps or strays', () => {
-	const names = [...tokenSrc.matchAll(/--space-(\S+?):/g)].map(m => m[1]);
-	assert(names.length === 11, `expected 11 steps, found ${names.length}: ${names}`);
+	// Read the plain :root block only: the density switch re-declares
+	// --space-2..5 by design, and those are not part of the base scale
+	// the run has to be contiguous. A step redeclared anywhere else was
+	// already caught by the invariant above.
+	const t = tokenSrc.replace(/\/\*[\s\S]*?\*\//g, ' ');
+	const root = [...t.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+		.map(m => ({ sel: m[1].trim(), body: m[2] }))
+		.find(b => b.sel === ':root');
+	assert(root, 'the plain :root block must exist');
+	const names = [...root.body.matchAll(/--space-(\S+?):/g)].map(m => m[1]);
+	assert(names.length === 11, `expected 11 steps in :root, found ${names.length}: ${names}`);
 	const expect = [...Array(11).keys()].map(String);
 	assert(JSON.stringify(names) === JSON.stringify(expect),
 		`steps must read 0,1,2…10 in order, found ${names.join(',')}`);

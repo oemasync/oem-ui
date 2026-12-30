@@ -22,14 +22,15 @@
   void values, and `tests/styles/tokens.mjs` checks every style's
   block-1 names against it.
 - **The density switch** (`[data-cm-density='compact'|'cozy']`):
-  re-values `--control-h` at `:root` scope so it works in every style;
-  `--control-h-default` is the style's own rung and `--control-h-compact`
-  the compact one. No attribute = the declared values, byte-for-byte.
-  The switch deliberately does not re-value the `--space-*` ladder:
-  `tests/run.mjs` asserts each step is declared once, in the plain
-  `:root`, and any density block that redeclared `--space-2..5` would
-  fail that invariant — so the spacing rung stays a decision for the
-  check that owns the invariant, not for this fragment.
+  re-values `--control-h` and the four spacing rungs it changes,
+  `--space-2..5`, at `:root` scope so it works in every style;
+  `--control-h-default` is the style's own rung and
+  `--control-h-compact` the compact one. Compact tightens the ladder to
+  6/10/14/20px; cozy restates the base 8/12/16/20px. No attribute =
+  the declared values, byte-for-byte. `tests/run.mjs` scopes its
+  single-declaration invariant to the plain `:root` and to every block
+  except the two density blocks, which must redeclare exactly those
+  four rungs.
 - **Waveform hooks per theme block**: `--wave-ink`, `--wave-played`,
   `--wave-cursor` at each style's own palette, including iris's print
   blocks (dark ink and light ink in their respective print themes).
