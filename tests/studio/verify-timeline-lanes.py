@@ -21,39 +21,71 @@ import sys
 import time
 
 import subprocess, uuid
+
 BASE = os.environ.get("OEM_UI_URL", "").rstrip("/") + "/"
-if not BASE.startswith("http"):
+proc = None
+
+
+def ensure_server():
+    """Return a base URL that answers, or exit non-zero.
+
+    A failed readiness check is a failure of this harness, not a reason to
+    keep trying silently: the loop below has no continue-on-error path and
+    never falls through to a later request that could pass for the wrong
+    reason. Exit 2 means "could not run"; a page that fails its checks exits
+    1 through the FAILS list at the bottom of the file.
+    """
+    global proc
+    if BASE.startswith("http"):
+        return BASE
     # No served dist was given: serve this checkout's dist on a free
     # loopback port ourselves (the harness must never silently measure
     # somebody else's build). The port is drawn at random; no value is
     # written anywhere persistent.
     port = 20000 + (uuid.uuid4().int % 20000)
-    BASE = "http://127.0.0.1:%d/" % port
+    base = "http://127.0.0.1:%d/" % port
     proc = subprocess.Popen(
         [sys.executable, "-m", "http.server", "--bind", "127.0.0.1",
          str(port), "--directory", os.path.join(os.path.dirname(__file__), "..", "..", "dist")],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    last = None
     for _ in range(60):
-        time.sleep(0.5)
         try:
             import urllib.request
-            urllib.request.urlopen(BASE, timeout=2)
-            break
-        except Exception:
-            continue
+            urllib.request.urlopen(base, timeout=2).read()
+            return base
+        except Exception as exc:      # not up yet: keep waiting, remember why
+            last = exc
+        time.sleep(0.5)
+    proc.terminate()
+    proc = None
+    print("FAIL: no server answered at %s (%s)" % (base, last))
+    sys.exit(2)
+
+
+BASE = ensure_server()
 
 PAGE = BASE + "studio/timeline-lanes/"
-OUT = os.environ.get("HARNESS_OUT", "/tmp/timeline-lanes-harness")
+# Screenshots are harness scratch: keep them out of the repo tree and out
+# of /tmp, in the worktree's git-ignored scratch directory.
+OUT = os.environ.get(
+    "HARNESS_OUT",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+                 ".iris", "tmp", "verify-out"))
 os.makedirs(OUT, exist_ok=True)
 
 FAILS = []
+CHECKS = 0
 
 
 def check(cond, label, extra=""):
+    """Record one check. `extra` is stringified, so callers may pass a list."""
+    global CHECKS
+    CHECKS += 1
     if cond:
         print("  ok:", label)
     else:
-        msg = label + ((" — " + str(extra)) if extra else "")
+        msg = label + (" — " + str(extra) if extra else "")
         print("  FAIL:", msg)
         FAILS.append(msg)
 
@@ -335,8 +367,91 @@ def run_flow(page, tag):
     check(theme1 == theme2 and theme1 in ("dark", "light"), tag + ": theme toggle persists across reload", (theme1, theme2))
 
 
-def main():
+def goto_page(page, tag, url):
+    """Open one page and mount the component. False means the page did not
+    come up: recorded as a FAIL, never raised past the sweep and never
+    treated as a pass."""
+    try:
+        page.goto(url, wait_until="networkidle")
+        install_probe(page)
+        page.wait_for_selector("cm-timeline-lanes", timeout=15000, state="attached")
+        page.wait_for_timeout(300)
+        return True
+    except Exception as exc:
+        check(False, tag + ": page loaded and mounted", str(exc).splitlines()[0][:160])
+        return False
+
+
+def _run():
     from playwright.sync_api import sync_playwright
+
+    def case(tag, url, full_flow, width, scheme="dark"):
+        """One page context; failures are recorded, not raised, so one
+        bad combination cannot hide the rest of the sweep."""
+        ctx = browser.new_context(viewport={"width": width, "height": 900},
+                                  color_scheme=scheme)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        if not goto_page(page, tag, url):
+            ctx.close()
+            return
+        if full_flow:
+            run_flow(page, tag)
+        else:
+            check(root_attr(page, "data-state") == "idle", tag + ": idle at load", root_attr(page, "data-state"))
+            check(item(page, "p2").count() == 1, tag + ": items render")
+            check(page.locator(".cm-timeline-lanes__tick").count() >= 3, tag + ": ticks render")
+            # Geometry: item offset is the unitless prop times the
+            # token; assert the item sits inside the track.
+            track_box = page.locator('.cm-timeline-lanes__row[data-id="picture"] .cm-timeline-lanes__track').bounding_box()
+            item_box = item(page, "p2").bounding_box()
+            if track_box and item_box:
+                check(item_box["x"] >= track_box["x"] - 1 and item_box["x"] < track_box["x"] + track_box["width"],
+                      tag + ": item positioned inside its track")
+        check(not errors, tag + ": no page errors", errors[:3])
+        page.screenshot(path=os.path.join(OUT, "shot-%s.png" % tag.replace("/", "-")), full_page=True)
+        ctx.close()
+
+    def forced_colors_case(browser):
+        """Selected/invalid/loop states must survive forced colors."""
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, color_scheme="dark",
+                                  forced_colors="active")
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        try:
+            if not goto_page(page, "forced-colors", PAGE):
+                return
+            check(page.evaluate("matchMedia('(forced-colors: active)').matches") is True,
+                  "forced-colors: media query active")
+            page.click("[data-cm-theme-toggle]")  # a state must survive a theme switch too
+            page.wait_for_timeout(200)
+            # Invalidate one item via the property API; it must render in the
+            # error state with a worded name, and the root must say error.
+            page.evaluate("""() => {
+              const el = document.querySelector('cm-timeline-lanes');
+              el.setData({ lanes: [
+                { id: 'bad', label: 'Bad lane', kind: 'events', items: [
+                  { id: 'b1', start: 5, end: 5, label: 'Broken item' },
+                  { id: 'b2', start: 0, end: 10, label: 'Fine item' } ] } ] });
+            }""")
+            page.wait_for_timeout(300)
+            check(root_attr(page, "data-state") == "error", "forced-colors: invalid data -> error state", root_attr(page, "data-state"))
+            check("invalid times" in (item(page, "b1").get_attribute("aria-label") or ""),
+                  "forced-colors: invalid item named in words, not colour alone")
+            check(item(page, "b1").get_attribute("class").find("cm-timeline-lanes__item--invalid") != -1,
+                  "forced-colors: invalid item carries the invalid class")
+            item(page, "b2").click()
+            page.wait_for_timeout(150)
+            check(item(page, "b2").get_attribute("aria-selected") == "true",
+                  "forced-colors: selection applies")
+            check(not errors, "forced-colors: no page errors", errors[:3])
+            page.screenshot(path=os.path.join(OUT, "shot-forced-colors.png"), full_page=True)
+        except Exception as exc:
+            check(False, "forced-colors: page completed its checks", str(exc).splitlines()[0][:160])
+        finally:
+            ctx.close()
 
     with sync_playwright() as pw:
         browser = pw.webkit.launch()
@@ -345,81 +460,41 @@ def main():
                 for style in (None, "iris"):
                     tag = "w%d/%s/%s" % (width, scheme, style or "void")
                     print(tag + ":")
-                    ctx = browser.new_context(viewport={"width": width, "height": 900},
-                                              color_scheme=scheme)
-                    page = ctx.new_page()
-                    errors = []
-                    page.on("pageerror", lambda e: errors.append(str(e)))
-                    url = PAGE + (("?cm-style=" + style) if style else "")
-                    page.goto(url, wait_until="networkidle")
-                    install_probe(page)
-                    page.wait_for_selector("cm-timeline-lanes", timeout=15000, state="attached")
-                    page.wait_for_timeout(300)
-                    check(page.locator("cm-timeline-lanes").count() == 1, tag + ": mounted")
-                    # Full flow only once (dark/void/1280); the sweep checks
-                    # mount + state attributes at every combination.
-                    if width == 1280 and scheme == "dark" and style is None:
-                        run_flow(page, tag)
-                    else:
-                        check(root_attr(page, "data-state") == "idle", tag + ": idle at load", root_attr(page, "data-state"))
-                        check(item(page, "p2").count() == 1, tag + ": items render")
-                        check(page.locator(".cm-timeline-lanes__tick").count() >= 3, tag + ": ticks render")
-                        # Geometry: item offset is the unitless prop times the
-                        # token; assert the item sits inside the track.
-                        track_box = page.locator('.cm-timeline-lanes__row[data-id="picture"] .cm-timeline-lanes__track').bounding_box()
-                        item_box = item(page, "p2").bounding_box()
-                        if track_box and item_box:
-                            check(item_box["x"] >= track_box["x"] - 1 and item_box["x"] < track_box["x"] + track_box["width"],
-                                  tag + ": item positioned inside its track")
-                    check(not errors, tag + ": no page errors", errors[:3])
-                    shot = os.path.join(OUT, "shot-%s.png" % tag.replace("/", "-"))
-                    page.screenshot(path=shot, full_page=True)
-                    ctx.close()
+                    case(tag, PAGE + (("?cm-style=" + style) if style else ""),
+                         width == 1280 and scheme == "dark" and style is None, width, scheme)
 
         # Forced colors: selected/invalid/loop states must survive.
         print("forced-colors:")
-        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, color_scheme="dark",
-                                  forced_colors="active")
-        page = ctx.new_page()
-        page.goto(PAGE, wait_until="networkidle")
-        install_probe(page)
-        page.wait_for_selector("cm-timeline-lanes", timeout=15000, state="attached")
-        page.wait_for_timeout(300)
-        check(page.evaluate("matchMedia('(forced-colors: active)').matches") is True,
-              "forced-colors: media query active")
-        page.click("[data-cm-theme-toggle]")  # a state must survive a theme switch too
-        page.wait_for_timeout(200)
-        # Invalidate one item via the property API; it must render in the
-        # error state with a worded name, and the root must say error.
-        page.evaluate("""() => {
-          const el = document.querySelector('cm-timeline-lanes');
-          el.setData({ lanes: [
-            { id: 'bad', label: 'Bad lane', kind: 'events', items: [
-              { id: 'b1', start: 5, end: 5, label: 'Broken item' },
-              { id: 'b2', start: 0, end: 10, label: 'Fine item' } ] } ] });
-        }""")
-        page.wait_for_timeout(300)
-        check(root_attr(page, "data-state") == "error", "forced-colors: invalid data -> error state", root_attr(page, "data-state"))
-        check("invalid times" in (item(page, "b1").get_attribute("aria-label") or ""),
-              "forced-colors: invalid item named in words, not colour alone")
-        check(item(page, "b1").get_attribute("class").find("cm-timeline-lanes__item--invalid") != -1,
-              "forced-colors: invalid item carries the invalid class")
-        item(page, "b2").click()
-        page.wait_for_timeout(150)
-        check(item(page, "b2").get_attribute("aria-selected") == "true",
-              "forced-colors: selection applies")
-        page.screenshot(path=os.path.join(OUT, "shot-forced-colors.png"), full_page=True)
-        ctx.close()
+        forced_colors_case(browser)
         browser.close()
 
     print()
+    if CHECKS == 0:
+        print("FAIL: no check ran — the harness did not execute its sweep")
+        sys.exit(1)
     if FAILS:
-        print("%d FAILURES:" % len(FAILS))
+        print("%d FAILURES out of %d checks:" % (len(FAILS), CHECKS))
         for f in FAILS:
             print(" -", f)
         print("screenshots in", OUT)
         sys.exit(1)
-    print("ALL GREEN — screenshots in", OUT)
+    print("ALL GREEN — %d checks, %d passed, 0 failed. Screenshots in %s"
+          % (CHECKS, CHECKS, OUT))
+
+
+def main():
+    try:
+        _run()
+    except SystemExit:
+        raise
+    except Exception as exc:  # any unexpected error is a failure, never a pass
+        import traceback
+        print("FAIL: harness crashed:", exc)
+        traceback.print_exc()
+        sys.exit(1)
+    finally:
+        if proc is not None:
+            proc.terminate()
 
 
 if __name__ == "__main__":
