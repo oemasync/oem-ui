@@ -285,11 +285,50 @@ async def main():
             }""")
             check(f'theme {theme}: caption ink is not the panel fill', contrast['bg'] != contrast['cap'], str(contrast))
             await ctx4.close()
+        # ---------- default style (no data-cm-style) ----------
+        ctx0, pg0 = await open_page()
+        st0 = await board_state(pg0)
+        check('default style (no data-cm-style): board paints', st0['panelCount'] == 9, str(st0['panelCount']))
+        await ctx0.close()
         for style_name in ['iris', 'void']:
             ctx5, pg5 = await open_page(style=style_name)
             st5 = await board_state(pg5)
             check(f'style {style_name}: board paints', st5['panelCount'] == 9, str(st5['panelCount']))
             await ctx5.close()
+
+        # ---------- performance: 12 scenes x 40 panels ----------
+        ctx6, pg6 = await open_page()
+        perf = await pg6.evaluate("""() => new Promise((resolve) => {
+            const h = document.querySelector('[data-testid="storyboard-grid.main"]');
+            const scenes = [];
+            for (let s = 0; s < 12; s++) {
+                const panels = [];
+                for (let i = 0; i < 40; i++) {
+                    panels.push({
+                        id: 'big-' + s + '-' + i,
+                        caption: 'Scene ' + (s + 1) + ' panel ' + (i + 1),
+                        length_s: 60 + (i % 90),
+                        status: i % 7 === 0 ? 'keyframed' : 'planned',
+                    });
+                }
+                scenes.push({ id: 'big-s' + s, label: 'Scene ' + (s + 1), panels });
+            }
+            const t0 = performance.now();
+            h.scenes = scenes;
+            const tick = () => {
+                if (h.querySelectorAll('.cm-storyboard-grid__panel').length === 480) {
+                    resolve(Math.round(performance.now() - t0));
+                } else if (performance.now() - t0 > 15000) {
+                    resolve(-1);
+                } else {
+                    requestAnimationFrame(tick);
+                }
+            };
+            requestAnimationFrame(tick);
+        })""")
+        print('     measured render time for 480 panels (12 scenes x 40, WebKit):', perf, 'ms')
+        check('12 scenes x 40 panels render without visible delay', perf >= 0 and perf < 2000, str(perf))
+        await ctx6.close()
 
         await ctx.close()
         await browser.close()
