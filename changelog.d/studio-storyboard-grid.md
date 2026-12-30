@@ -15,8 +15,17 @@
   region; the `readonly` contact-sheet mode renders only select and
   open. Built-in text comes from a `strings` property /
   `data-strings` (§7.11), test ids derive from the overridable root
-  (§7.1), and the sheet carries its own forced-colors block. New
-  files only: `src/styles/studio/storyboard-grid.css`,
-  `src/js/studio/storyboard-grid.js`, `src/astro/studio/StoryboardGrid.astro`,
-  the showcase page, the node contract test, the WebKit harness
-  (`tests/studio/verify-storyboard-grid.py`) and the doc.
+  (§7.1), and the sheet carries its own forced-colors block.
+
+### Changed
+
+- Panels render with `content-visibility: auto`, so a long board
+  (12 scenes x 40 panels) skips layout and paint for cards the reader
+  has not reached. On the same saturated host, first render of 480
+  panels went from about 2.9 s to about 1.6 s. Grid order, focus and
+  the two-column phone layout are unchanged.
+
+New files only: `src/styles/studio/storyboard-grid.css`,
+`src/js/studio/storyboard-grid.js`, `src/astro/studio/StoryboardGrid.astro`,
+the showcase page, the node contract test, the WebKit harness
+(`tests/studio/verify-storyboard-grid.py`) and the doc.

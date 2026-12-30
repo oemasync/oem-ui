@@ -562,9 +562,13 @@
 				var grid = el('ul', 'cm-storyboard-grid__grid');
 				grid.setAttribute('role', 'grid');
 				grid.setAttribute('aria-labelledby', title.id);
+				/* one insertion per scene: the grid is built in a fragment, so 480
+				 * panels cost 12 child-list writes instead of 480 */
+				var frag = document.createDocumentFragment();
 				panels.forEach(function (panel, panelIndex) {
-					grid.appendChild(this._panel(host, panel, scene, panelIndex, ++number));
+					frag.appendChild(this._panel(host, panel, scene, panelIndex, ++number));
 				}, this);
+				grid.appendChild(frag);
 				section.appendChild(grid);
 				host.appendChild(section);
 			}, this);

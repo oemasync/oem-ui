@@ -92,6 +92,9 @@
 	border-radius: var(--radius-sm);
 	background: var(--panel);
 	color: var(--ink);
+	/* a 12x40 board must not pay for cards the reader has not reached:
+	 * offscreen panels skip their layout and paint until scrolled to */
+	content-visibility: auto;
 }
 .cm-storyboard-grid__panel[aria-selected='true'] {
 	border-color: var(--control-checked);
