@@ -146,7 +146,7 @@ def resolve_roles(page) -> dict[str, int]:
             roles["error"] = i
         elif loc.nth(i).get_attribute("disabled") is not None and roles["disabled"] is None:
             roles["disabled"] = i
-        elif loc.nth(i).get_attribute("negative") is not None and roles["negative"] is None:
+        elif loc.nth(i).locator(".cm-prompt-composer__negative").first.is_visible() and roles["negative"] is None:
             roles["negative"] = i
     missing = [k for k, v in roles.items() if v is None]
     if missing:
@@ -223,21 +223,23 @@ def expected_tags(page, root_id: str, value: str, trigger: str = "@") -> list[st
 def keyboard_path(c: Checks, page, root_id: str, history: list[str], tags: list[dict]) -> None:
     """Every keyboard action, on one composer."""
     f = field(page, root_id)
-    f.click()
+    # Start clean: an earlier flow may have left text or an open list behind,
+    # and both would skew the event count and the active index.
+    f.fill("")
+    wait_popup_closed(page, root_id, 5000)
+    f.focus()
     lines_before = len(log_lines(page))
 
+    print("FLOW", root_id, "state=", root(page, root_id).get_attribute("data-state"),
+          "tags=", len(tags), flush=True)
     # '@' opens the list; ArrowDown moves the active option; Enter inserts.
     f.press("@")
     assert_popup_open(c, page, root_id, "tags", "keyboard: @ opens tags")
     c.check(f.get_attribute("aria-activedescendant") is not None, "keyboard: field aria-activedescendant names an option")
     c.check(f.get_attribute("aria-expanded") == "true", "keyboard: field aria-expanded=true while open")
-    # Start from a clean popup so no stale selection survives into this step:
-    # close it, wait for the list to actually hide, then focus the field and
-    # reopen. Clicking while the popup is open can land on an option row.
-    f.press("Escape")
-    page.wait_for_timeout(150)
-    f.focus()
-    f.press("@")
+    # Move down once on the popup that is already open. Reopening by typing
+    # '@' again would leave a second trigger in the value and inflate the
+    # event count this flow asserts on.
     f.press("ArrowDown")
     # Re-read the list after the reopen: an earlier handle can resolve to a
     # list that the runtime has since rebuilt.
@@ -314,6 +316,9 @@ def keyboard_path(c: Checks, page, root_id: str, history: list[str], tags: list[
 
 def click_path(c: Checks, page, root_id: str, history: list[str]) -> None:
     """Every action reachable by a plain click, no keyboard."""
+    # Same clean start as the keyboard flow: no leftover text or open list.
+    field(page, root_id).fill("")
+    wait_popup_closed(page, root_id, 5000)
     # Insert tag through the visible button, then click an option.
     before = len(log_lines(page))
     page.locator(f'[data-testid="{root_id}.insert-tag"]').click()
