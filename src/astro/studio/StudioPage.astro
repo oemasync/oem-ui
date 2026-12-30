@@ -16,17 +16,26 @@
 // regions laid over or after the shell.
 //
 // Imports, in the plan's load order: tokens, iris.tokens, iris.font, base,
-// components, iris.css — then the studio kit's own sheet LAST, because it
-// can win specificity ties only by coming after everything it builds on
-// (the same reason a style's delta loads last). The kit sheet is Lane C's;
-// while it is a header comment it paints nothing, which is the point: the
-// link mechanism is proven before the look exists.
+// components, iris.css — then the optional studio layers, in the same
+// order, then the studio kit's own sheet LAST, because it can win
+// specificity ties only by coming after everything it builds on (the same
+// reason a style's delta loads last). The studio layers are a glob, not a
+// static import: when Lane A's files are not on this checkout the glob
+// resolves to {} and the build passes with no layer and no request, so an
+// absent style is inert rather than a 404. The kit sheet is the
+// integrator's; while it is a header comment it paints nothing, which is
+// the point: the link mechanism is proven before the look exists.
 import '../../styles/tokens.css';
 import '../../styles/styles/iris.tokens.css';
 import '../../styles/styles/iris.font.css';
 import '../../styles/base.css';
 import '../../styles/components.css';
 import '../../styles/styles/iris.css';
+const studioTokens = import.meta.glob('../../styles/styles/studio.tokens.css', { eager: true });
+const studioFont = import.meta.glob('../../styles/styles/studio.font.css', { eager: true });
+const studioDelta = import.meta.glob('../../styles/styles/studio.css', { eager: true });
+const studioLayers = Object.keys(studioTokens).concat(Object.keys(studioFont), Object.keys(studioDelta));
+void studioLayers;
 import '../../styles/studio/kit.css';
 import Head from '../Head.astro';
 import Header from '../Header.astro';

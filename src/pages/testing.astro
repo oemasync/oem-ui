@@ -44,13 +44,23 @@ import SectionHead from '../astro/SectionHead.astro';
 
 import { SITE } from '../astro/config';
 
-/* The three styles this page offers. `studio` is Lane A's files: the page
-   declares all three so the segmented toggle appears, and Head's
-   styleFiles mechanism links a style only when its tokens file exists on
-   disk — until Lane A lands, the option is inert rather than a 404. */
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-const STUDIO_STYLES = ['void', 'iris', ...(existsSync(fileURLToPath(new URL('../styles/styles/studio.tokens.css', import.meta.url))) ? ['studio'] : [])];
+/* The three styles this page offers. The axis is the declaration; the
+   layers are bundled only when the globs below find their files, so a
+   style with no files contributes nothing and the option is inert rather
+   than a 404 in <head>. `void` is the default: the guard writes no
+   data-cm-style until a visitor picks one. */
+// The third style's layers are optional, exactly as on the showcase:
+// Astro's glob resolves to {} when the files are not on this checkout,
+// so the build passes without them and no layer or request is emitted for
+// a style that has none. The page still offers the axis (three styles,
+// one segmented toggle), and the option is inert until Lane A's files
+// land rather than a 404 in <head>.
+const studioTokens = import.meta.glob('../styles/styles/studio.tokens.css', { eager: true });
+const studioFont = import.meta.glob('../styles/styles/studio.font.css', { eager: true });
+const studioDelta = import.meta.glob('../styles/styles/studio.css', { eager: true });
+const studioLayers = Object.keys(studioTokens).concat(Object.keys(studioFont), Object.keys(studioDelta));
+void studioLayers;
+const STUDIO_STYLES = ['void', 'iris', 'studio'];
 
 const pageTitle = 'testing — decomp-sh in oem/ui';
 const pageDescription = 'decomp-sh rebuilt with the oem-ui design system. a review surface, not a live app.';

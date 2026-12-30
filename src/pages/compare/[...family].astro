@@ -52,13 +52,13 @@ import PageHead from '../../astro/PageHead.astro';
 // silently not get a compare page.
 import { FAMILIES } from '../../astro/families';
 
-/* The styles the compare view shows. `void` ships on every page; `iris`
-   is the opt-in look; `studio` is Lane A's and is offered through the
-   page declaration even before its files exist, so the chrome and frame
-   list already follow the N-style list. */
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-const STYLES = ['void', 'iris', ...(existsSync(fileURLToPath(new URL('../../../styles/styles/studio.tokens.css', import.meta.url))) ? ['studio'] : [])] as const;
+/* The styles the compare view shows, in the order it shows them. `void`
+   ships on every page; `iris` is the opt-in look; `studio` is the third
+   style the axis offers. The compare page carries no stylesheets of its
+   own - each frame is the showcase route with the style in the URL - so
+   declaring all three here is not a promise that this page links a file:
+   each frame's own page decides which of its styles are on disk. */
+const STYLES = ['void', 'iris', 'studio'] as const;
 
 export function getStaticPaths() {
 	return FAMILIES.map((label) => ({
