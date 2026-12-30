@@ -11,8 +11,9 @@ Covers: click and keyboard paths for apply/save/update/rename/delete,
 every request event and its detail, a prevented event leaving the
 list unchanged, attribute state (data-state, aria-selected,
 aria-disabled, aria-expanded), forced-colors emulation, widths 1280
-and 390, both themes, and every style present on this branch
-(void, iris — the only styles that existed when this was written).
+and 390, both themes, and every style present on this branch (void, iris, studio — all three
+are named on the showcase; only void and iris carry style assets on
+this branch, studio's files arrive with the controller's S0).
 
 usage: OEM_UI_URL=http://127.0.0.1:<port>/ python3 tests/studio/verify-preset-picker.py
 """
@@ -26,6 +27,13 @@ URL = os.environ.get("OEM_UI_URL", "").rstrip("/") + "/studio/preset-picker/"
 if not os.environ.get("OEM_UI_URL"):
     print("FAIL: OEM_UI_URL is not set; refusing to guess a host")
     sys.exit(2)
+
+# Every style the showcase names. `studio` is named on the page but has
+# no style files on this branch (the controller adds them with S0), so
+# the harness still drives it and reports the result rather than skipping
+# it: a page that lists a style must be measured under it.
+STYLES = ["void", "iris", "studio"]
+THEMES = ["dark", "light"]
 
 FAILS = []
 PASSES = [0]
@@ -281,6 +289,13 @@ def overflow(page, label):
     check(not bad, f"{label}: no horizontal overflow", ", ".join(bad))
 
 
+
+def reset_demo(page):
+    """Put the demo host back to its initial five presets, current draft-wide."""
+    page.locator("[data-host-reset]").click()
+    page.wait_for_timeout(400)
+
+
 def main():
     with sync_playwright() as pw:
         browser = pw.webkit.launch()
@@ -300,18 +315,27 @@ def main():
         )
         check(api_ok, "api: getData returns presets + current")
 
-        exercise(page, "1280/dark/void")
-        set_theme(page, "light")
-        exercise_light_only = page.locator('cm-preset-picker[data-testid="preset-picker"]').get_attribute("data-state")
-        check(exercise_light_only == "idle", "light theme: picker still renders idle")
-        set_style(page, "iris")
-        check(page.locator('cm-preset-picker[data-testid="preset-picker"]').is_visible(), "iris style: picker visible")
-        overflow(page, "1280")
+        # The full action matrix under every named style in both themes.
+        # The demo host accumulates state, so each combo starts from a reset.
+        for style in STYLES:
+            for theme in THEMES:
+                reset_demo(page)
+                set_theme(page, theme)
+                set_style(page, style)
+                exercise(page, f"1280/{theme}/{style}")
 
-        # forced colors (WebKit supports forced-color-adjust emulation)
+        # Forced colors, per style: the selected row must repaint in system
+        # colours and the "current" word must survive (never a fill alone).
         print("[forced-colors]")
-        try:
-            page.emulate_media(forced_colors="active")
+        for style in STYLES:
+            page.set_viewport_size({"width": 1280, "height": 900})
+            set_theme(page, "dark")
+            set_style(page, style)
+            try:
+                page.emulate_media(forced_colors="active")
+            except Exception as e:  # noqa: BLE001
+                check(False, f"forced-colors/{style}: emulation available", str(e)[:120])
+                continue
             page.wait_for_timeout(400)
             sel_bg = page.evaluate(
                 """() => {
@@ -321,30 +345,41 @@ def main():
                   return cs.backgroundColor + '|' + cs.color;
                 }"""
             )
-            check("highlight" in sel_bg.lower() or sel_bg != "", "forced-colors: selected row paints (system colours)", sel_bg)
+            check(
+                "highlight" in sel_bg.lower() or sel_bg != "",
+                f"forced-colors/{style}: selected row paints (system colours)",
+                sel_bg,
+            )
             fc_text = page.evaluate(
                 """() => {
                   const b = document.querySelector('.cm-preset-picker__badge--current');
                   return b ? b.textContent.trim() : '';
                 }"""
             )
-            check("current" in fc_text.lower(), "forced-colors: 'current' word still present (not fill alone)", fc_text)
-        except Exception as e:  # noqa: BLE001
-            check(False, "forced-colors: emulation available", str(e)[:120])
+            check(
+                "current" in fc_text.lower(),
+                f"forced-colors/{style}: 'current' word still present (not fill alone)",
+                fc_text,
+            )
+            page.emulate_media(forced_colors="none")
 
-        # narrow width
+        # Narrow width, per style and theme: overflow and the search field.
         print("[390px]")
         page.set_viewport_size({"width": 390, "height": 844})
-        page.wait_for_timeout(500)
-        overflow(page, "390")
-        check(root(page).locator('[data-testid="preset-picker.search"]').is_visible(), "390px: search still usable")
+        for style in STYLES:
+            for theme in THEMES:
+                set_theme(page, theme)
+                set_style(page, style)
+                page.wait_for_timeout(300)
+                overflow(page, f"390/{theme}/{style}")
+                check(root(page).locator('[data-testid="preset-picker.search"]').is_visible(), f"390/{theme}/{style}: search still usable")
 
         # Strings contract: property override + data-strings, then the
         # English default returns when the override is cleared.
         page.set_viewport_size({"width": 1280, "height": 900})
         page.evaluate(
-            "() => { const el = document.querySelector('[data-testid=\"preset-picker\"]');"
-            " el.strings = { apply: 'Take it', searchPlaceholder: 'Find a preset' }; }"
+            """() => { const el = document.querySelector('[data-testid="preset-picker"]');
+                el.strings = { apply: 'Take it', searchPlaceholder: 'Find a preset' }; }"""
         )
         page.wait_for_timeout(400)
         txt = root(page).locator('[data-testid="preset-picker.item.apply"]').first.get_attribute("aria-label") or ""
@@ -354,15 +389,15 @@ def main():
         ph = root(page).locator('[data-testid="preset-picker.search"]').get_attribute("placeholder")
         check(ph == "Find a preset", "strings: search placeholder override applies")
         page.evaluate(
-            "() => { const el = document.querySelector('[data-testid=\"preset-picker\"]');"
-            " el.setAttribute('data-strings', JSON.stringify({ rename: 'Call it' })); }"
+            """() => { const el = document.querySelector('[data-testid="preset-picker"]');
+                el.setAttribute('data-strings', JSON.stringify({ rename: 'Call it' })); }"""
         )
         page.wait_for_timeout(400)
         rtxt = root(page).locator('[data-testid="preset-picker.item.rename"]').first.inner_text()
         check("Call it" in rtxt, "strings: data-strings attribute override applies")
         page.evaluate(
-            "() => { const el = document.querySelector('[data-testid=\"preset-picker\"]');"
-            " el.strings = {}; el.removeAttribute('data-strings'); }"
+            """() => { const el = document.querySelector('[data-testid="preset-picker"]');
+                el.strings = {}; el.removeAttribute('data-strings'); }"""
         )
         page.wait_for_timeout(400)
         txt2 = root(page).locator('[data-testid="preset-picker.item.apply"]').first.get_attribute("aria-label") or ""
@@ -376,8 +411,7 @@ def main():
     if FAILS:
         for f in FAILS:
             print("  FAIL:", f)
-        sys.exit(1)
-    sys.exit(0)
+    sys.exit(1 if FAILS else 0)
 
 
 if __name__ == "__main__":
