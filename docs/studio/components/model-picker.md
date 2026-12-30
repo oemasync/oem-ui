@@ -168,7 +168,7 @@ can still be selected when ready; its row states the consequence.
 
 ## Keyboard
 
-Roving tabindex across rows; theends do not wrap.
+Roving tabindex across rows; the ends do not wrap.
 
 | Key | Effect |
 | --- | --- |
