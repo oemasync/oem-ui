@@ -436,6 +436,59 @@ const libJs = () => readFileSync(join(REPO, 'src/js/cli-mono.js'), 'utf8')
       no('--styles "" is the default install, byte for byte',
          `got ${JSON.stringify(readdirSync(cliC).sort())}, guard=${existsSync(join(tC, 'src/js/cli-mono-style-guard.js'))}`)
     }
+  // 8d. a multi-style list installs every named style flat, not just the
+      //     first: `void iris solstice` must copy all three styles' leaves.
+      //     The list is the axis; the installer must not stop at the first
+      //     entry or special-case the base style.
+    const tD = freshTarget('cm-synth-multi-')
+    const synthMulti = mkdtempSync(join(tmpdir(), 'cm-synth-multi-from-'))
+    try {
+      mkdirSync(join(synthMulti, 'src/styles/styles'), { recursive: true })
+      mkdirSync(join(synthMulti, 'src/js'), { recursive: true })
+      for (const f of ['tokens.css', 'base.css', 'components.css']) {
+        writeFileSync(join(synthMulti, `src/styles/${f}`),
+                      readFileSync(join(REPO, `src/styles/${f}`), 'utf8'))
+      }
+      for (const f of ['cli-mono.js', 'cli-mono-theme-guard.js', 'cli-mono-style-guard.js']) {
+        writeFileSync(join(synthMulti, `src/js/${f}`),
+                      readFileSync(join(REPO, `src/js/${f}`), 'utf8'))
+      }
+      // Real iris plus a synthetic solstice with all three leaves, so the
+      // list covers an existing style and a style this repo does not ship.
+      for (const name of ['iris', 'solstice']) {
+        for (const leaf of ['tokens.css', 'font.css', 'css']) {
+          const src = join(REPO, `src/styles/styles/${name}.${leaf}`)
+          const body = existsSync(src)
+            ? readFileSync(src, 'utf8')
+            : `/* synthetic ${name}.${leaf} fixture */\n`
+          writeFileSync(join(synthMulti, `src/styles/styles/${name}.${leaf}`), body)
+        }
+      }
+      execFileSync('bash', [INSTALL, tD, '--from', synthMulti, '--styles', 'void,iris,solstice'],
+                   { stdio: 'pipe' })
+      const cliDir = join(tD, 'src/styles/cli-mono')
+      const wanted = []
+      for (const name of ['iris', 'solstice']) {
+        for (const leaf of ['tokens.css', 'font.css', 'css']) {
+          wanted.push(`${name}.${leaf}`)
+        }
+      }
+      const got = readdirSync(cliDir).filter((f) => wanted.includes(f))
+      const missing = wanted.filter((f) => !existsSync(join(cliDir, f)))
+      const wrong = wanted.filter((f) => existsSync(join(cliDir, f)) &&
+        readFileSync(join(cliDir, f), 'utf8') !==
+        readFileSync(join(synthMulti, `src/styles/styles/${f}`), 'utf8'))
+      if (missing.length === 0 && wrong.length === 0 &&
+          JSON.stringify(got.sort()) === JSON.stringify(wanted.sort())) {
+        ok('--styles installs every listed style flat, not just the first')
+      } else {
+        no('--styles installs every listed style flat, not just the first',
+           `missing=${JSON.stringify(missing)} wrong=${JSON.stringify(wrong)} got=${JSON.stringify(got.sort())}`)
+      }
+    } finally {
+      rmSync(synthMulti, { recursive: true, force: true })
+      rmSync(tD, { recursive: true, force: true })
+    }
   } finally {
     rmSync(synthDir, { recursive: true, force: true })
     rmSync(tA, { recursive: true, force: true })

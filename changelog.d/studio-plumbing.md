@@ -30,10 +30,14 @@
   rules to key a selected state off.
 
 - **`scripts/install.sh --styles <list>` and
-  `scripts/make-scoped-entry.mjs` accept any number of styles** and error
-  clearly on an unknown name. The existing single-`iris` behaviour is
-  unchanged, and `tests/install-layout.test.mjs` covers a synthetic
-  third style, an unknown name and a path-like name.
+  `scripts/make-scoped-entry.mjs` accept any number of styles.** The
+  installer refuses an unknown or path-like name and keeps the
+  single-`iris` behaviour. The scoped-entry generator skips a lane whose
+  files have not landed yet, so a page axis can build before a lane's
+  files exist; the installer remains the validator for a name the library
+  does not carry. `tests/install-layout.test.mjs` covers a synthetic
+  third style, an unknown name and a path-like name; the N-style verifier
+  covers the skipped lane and the installer's refusal.
 
 - **A `/studio/` page and `StudioPage` layout** with the kit entry
   points (`src/styles/studio/kit.css`, `src/js/studio/kit.js`) as

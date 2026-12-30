@@ -375,6 +375,11 @@ if [ -n "$STYLES" ]; then
     case "$name" in
       */*|..*) die "--styles takes a style NAME, not a path: $name" ;;
     esac
+    # `void` is the base look, installed by the base layers above; it has
+    # no files to copy. Accepting it keeps a list that starts with the
+    # page's axis (`void,iris,studio`) valid instead of erroring on a name
+    # the operator did read as a style.
+    [ "$name" = "void" ] && continue
     [ -f "$FROM/src/styles/styles/$name.tokens.css" ] \
       || die "no such style: $name (expected $FROM/src/styles/styles/$name.tokens.css)"
     # Each leaf is spelled out rather than looped over a variable: the
@@ -505,6 +510,7 @@ if [ -n "$EMBED" ] || [ -n "$EMBED_RENAME" ]; then
   printf '  <link rel="stylesheet" href="%s/components.css" />\n' "$DIR"
   if [ -n "$STYLES" ]; then
     for name in ${STYLES//,/ }; do
+      [ "$name" = "void" ] && continue
       printf '  <link rel="stylesheet" href="%s/%s.tokens.css" />\n' "$DIR" "$name"
       printf '  <link rel="stylesheet" href="%s/%s.css" />\n' "$DIR" "$name"
     done
@@ -521,6 +527,7 @@ elif [ "$FLAT" -eq 1 ]; then
   printf '  <link rel="stylesheet" href="/cli-mono/components.css" />\n'
   if [ -n "$STYLES" ]; then
     for name in ${STYLES//,/ }; do
+      [ "$name" = "void" ] && continue
       printf '  <link rel="stylesheet" href="/cli-mono/%s.tokens.css" />\n' "$name"
       printf '  <link rel="stylesheet" href="/cli-mono/%s.css" />\n' "$name"
     done
@@ -543,10 +550,11 @@ else
     printf '  <link rel="stylesheet" href="/%s/base.css" />\n' "$rel"
     printf '  <link rel="stylesheet" href="/%s/components.css" />\n' "$rel"
     if [ -n "$STYLES" ]; then
-      for name in ${STYLES//,/ }; do
-        printf '  <link rel="stylesheet" href="/%s/%s.tokens.css" />\n' "$rel" "$name"
-        printf '  <link rel="stylesheet" href="/%s/%s.css" />\n' "$rel" "$name"
-      done
+        for name in ${STYLES//,/ }; do
+          [ "$name" = "void" ] && continue
+          printf '  <link rel="stylesheet" href="/%s/%s.tokens.css" />\n' "$rel" "$name"
+          printf '  <link rel="stylesheet" href="/%s/%s.css" />\n' "$rel" "$name"
+        done
     fi
   done
   for f in ${JS_DESTS[@]+"${JS_DESTS[@]}"}; do

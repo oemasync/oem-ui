@@ -214,7 +214,10 @@ function styleScale(relStyleDir, name) {
 	if (!name) return [];
 	const file = path.join(ROOT, 'src/styles/styles', name + '.tokens.css');
 	if (!existsSync(file)) {
-		throw new Error('no such style: ' + name + ' (expected ' + file + ')');
+		// A build axis may name a lane whose files have not landed yet. Emitting
+		// no palette for that lane keeps the entry buildable; the installer is
+		// the tool that refuses a name the library does not carry at all.
+		return [];
 	}
 	const all = rules(stripComments(readFileSync(file, 'utf8')));
 	/* The DOCUMENT (theme-independent) block, not the scoped one. In

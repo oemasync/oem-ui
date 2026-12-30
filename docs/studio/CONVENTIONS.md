@@ -208,7 +208,21 @@ doc alone. All of it is MUST.
   trapping, light dismiss and form participation right; a hand-rolled
   version gets them subtly wrong where no screenshot shows it.*
 
-## 9. Tests per component (required to integrate)
+### Repo-wide verify
+
+From the repo root:
+
+```bash
+npm run verify
+```
+
+It builds `dist/`, runs `tests/test_studio_plumbing.py` (the N-style and
+kit contract: install `--styles`, the scoped-entry generator's skipped
+lane, the page axis and built pages), then runs the full
+`npm test` suite. Use it when touching `scripts/install.sh`,
+`scripts/make-scoped-entry.mjs`, the page style axis or the kit.
+
+### Tests per component (required to integrate)
 
 - `tests/studio/<name>.test.mjs` — node built-ins only. It MUST check:
   - the CSS has no literals and uses logical properties only;

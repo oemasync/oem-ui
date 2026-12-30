@@ -14,6 +14,7 @@
     "preview": "astro preview --host 0.0.0.0",
     "astro": "astro",
     "test": "node tests/run.mjs && node tests/styles.mjs && node tests/studio.mjs",
+    "verify": "npm run build && python3 tests/test_studio_plumbing.py && npm test",
     "test:browser": "node scripts/run-browser-harnesses.mjs",
     "parity:live": "node scripts/check-parity-live.mjs"
   },
