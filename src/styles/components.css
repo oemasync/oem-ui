@@ -3300,11 +3300,14 @@ button.cm-row--on:hover {
    20.9px from the wrap's inner edge and 20.5px below its top, so the
    square was cut to 42.
 
-   So the cell is --tap tall (rows that far apart cannot overlap their
-   squares either), and the mark is a block whose margins fill the column
-   out to exactly --tap. A margin counts toward the column's min-content
-   width; a cell `width` does not, in a table squeezed into a phone
-   (MEASURED: `width: var(--tap)` rendered a 41.8px column). */
+   The BOX is the --tap square (audit 2026-12-10): a ::before halo that
+   only a hit walk could see left the element's box at 17x17, which is
+   what a WCAG target-size audit reads. The drawn square stays --cm-box,
+   painted by ::before and centred inside the grown box, so the target
+   grows without the mark doing so. The cell is --tap tall too, so two
+   rows' boxes cannot overlap; a cell `width` does not hold the column
+   open in a table squeezed into a phone (MEASURED: `width: var(--tap)`
+   rendered a 41.8px column), the 44px input does. */
 @media (pointer: coarse) {
 	.cm-table__check {
 		height: var(--tap);
@@ -3314,12 +3317,24 @@ button.cm-row--on:hover {
 		display: block;
 		/* --cm-box is base.css's box size; a scoped adoption has no
 		   base.css, so the fallback is the same 1.05rem. */
-		margin-inline: calc((var(--tap) - var(--cm-box, 1.05rem)) / 2);
+		inline-size: var(--tap);
+		block-size: var(--tap);
+		min-inline-size: var(--tap);
+		margin-inline: 0;
+		border: 0;
+		background: transparent;
 	}
 	.cm-table__check input[type='checkbox']::before {
 		content: '';
 		position: absolute;
-		inset: calc((100% - var(--tap)) / 2);
+		inset: calc((var(--tap) - var(--cm-box, 1.05rem)) / 2);
+		border: var(--hairline) solid var(--ink-dim);
+		border-radius: var(--radius-sm);
+		background: var(--bg-2);
+	}
+	.cm-table__check input[type='checkbox']:checked::before {
+		border-color: var(--check-fill);
+		background: var(--check-fill);
 	}
 }
 .cm-table__foot {

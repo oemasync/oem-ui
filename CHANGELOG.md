@@ -21,6 +21,14 @@
   defect was style-only. On a coarse pointer `.cm-menubar__trigger` takes
   `min-inline-size`/`min-block-size: var(--tap)` — the flex bar shifts a short
   word's neighbours instead of overlapping them.
+- **data-table row checkboxes were 17×17 boxes on a coarse pointer.** The
+  `::before` halo made a hit walk read 44px while the input's own box stayed
+  `--cm-box`, the number a WCAG 2.5.8 target-size audit reads (11 instances
+  on the tables page). On a coarse pointer the input is the `--tap` box and
+  the drawn square (`--cm-box`, border and checked fill) moves to `::before`,
+  centred inside it, so the target grows without the mark doing so; the cell
+  stays `--tap` tall so adjacent rows cannot overlap.
+  `tests/verify-a20-tap.py` now asserts the box floor for it.
 - **/testing tabs pointed at panels that did not exist.** The four `pt1`–`pt4`
   tabs carried `aria-controls="pp1"`…`"pp4"` but no element had those ids, so
   the references dangled. The panels now exist (`role="tabpanel"`,

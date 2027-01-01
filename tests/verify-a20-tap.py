@@ -67,9 +67,11 @@ SIDEBAR_TARGETS = [
 # Selectors held to the floor on their own BOX, not only on the hit walk.
 # A transparent ::before extension is invisible to a box measurement (and to
 # WCAG 2.5.8 target-size audits, which read the element's box): the chip's
-# remove, the resize seam and a menubar word must each *be* tap-sized under a
-# coarse pointer, with the paint kept small by negative margins instead.
-BOX_TARGETS = {".cm-chip__x", ".cm-resize__handle", ".cm-menubar__trigger"}
+# remove, the resize seam, a menubar word and a table row checkbox must each
+# *be* tap-sized under a coarse pointer, with the paint kept small instead
+# (negative margins, a centred ::before).
+BOX_TARGETS = {".cm-chip__x", ".cm-resize__handle", ".cm-menubar__trigger",
+               ".cm-table__check input[type='checkbox']"}
 
 STYLES = ["void", "iris"]
 

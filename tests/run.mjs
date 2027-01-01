@@ -23487,15 +23487,30 @@ check('D1 L2: the toast close glyph fits its own box', () => {
 	const seam = read('src/styles/tokens.css');
 	assert(/--resize-seam:\s*9px/.test(seam), '--resize-seam is not declared in tokens.css, so the seam thickness is a literal again');
 });
-	check('tap: a data-table checkbox takes a 44px hit square inside a cell that holds it whole', () => {
+	check('tap: a data-table checkbox is a --tap box on a coarse pointer, with the mark drawn inside it', () => {
+		// The box itself is the square (audit 2026-12-10): the ::before halo
+		// made a hit walk read 44px while the element box stayed 17x17, which
+		// is what a WCAG target-size audit reads. The drawn square stays
+		// --cm-box, painted by ::before and centred in the grown box.
 		const sel = ".cm-table__check input[type='checkbox']";
-		extends44(sel);
 		assert(coarseDecls('.cm-table__check').height === TAPV, '.cm-table__check is not --tap tall, so the next row covers the square');
 		assert(coarseDecls('.cm-table__check')['padding-inline'] === '0', '.cm-table__check keeps its inline padding, so the column is wider than the square it holds');
 		const i = coarseDecls(sel);
 		assert(i.display === 'block', 'the table checkbox is still inline on a coarse pointer, so it rides the baseline and the scroll edge clips its square');
-		assert(i['margin-inline'] === 'calc((var(--tap) - var(--cm-box, 1.05rem)) / 2)',
-			`the table checkbox margin-inline is ${i['margin-inline'] ?? '(nothing)'}: the column must be exactly --tap wide`);
+		for (const prop of ['inline-size', 'block-size', 'min-inline-size']) {
+			assert(i[prop] === TAPV,
+				`the table checkbox declares ${prop}: ${i[prop] ?? '(nothing)'} on a coarse pointer, expected ${TAPV} (the box is the target)`);
+		}
+		assert(i['margin-inline'] === '0', `the table checkbox margin-inline is ${i['margin-inline'] ?? '(nothing)'}: the box itself fills the column`);
+		assert(i.border === '0' && i.background === 'transparent',
+			'the table checkbox still paints its own border/background, so the mark would be the 44px box instead of --cm-box');
+		const b = coarseDecls(sel + '::before');
+		assert(b.content === "''" && b.position === 'absolute', 'the table checkbox has no ::before to draw the --cm-box mark');
+		assert(b.inset === 'calc((var(--tap) - var(--cm-box, 1.05rem)) / 2)',
+			`the table checkbox mark inset is ${b.inset ?? '(nothing)'}: --cm-box has to be centred in the --tap box`);
+		const c = coarseDecls(sel + ':checked::before');
+		assert(c.background === 'var(--check-fill)' && c['border-color'] === 'var(--check-fill)',
+			'the checked mark is not filled by ::before, so a selected row paints no check');
 	});
 	check('tap: a toolbar view button is 44px tall on a coarse pointer', () => floors('.cm-toolbar__view', ['min-height']));
 	check('tap: the notification bell is 44x44 on a coarse pointer', () => floors('.cm-bell', ['min-inline-size', 'min-block-size']));
