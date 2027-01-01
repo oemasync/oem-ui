@@ -269,7 +269,13 @@
   stay open in the phone sheet, and the cards demo's trailing-meta text
   no longer clips at 320px. `tests/verify-no-hardcoded-colors.py` and
   `tests/verify-chart-contrast.py` (each with a mutant) pin token-only
-  painting and the five-grey contrast ramp.
+  painting and the five-grey contrast ramp. The port also brings the four
+  contract checks b26-chart added that were missed (the contained desc
+  and its two content-sized opt-outs, the rail measure clamp, the narrow
+  inline-row title wrap, the msglist avatar/label claims),
+  `tests/verify-hero-clip.py` (listed in `tests/browser-harnesses.txt`:
+  every hero title word inside the card's padding box at 320-404px), and
+  `docs/parity-audit.md` sections 8-16.
 
 ### Accessibility
 - Focus-ring geometry driven by `--focus-width`/`--focus-width-coarse`/`--focus-offset`, including coarse-pointer tap floors.
