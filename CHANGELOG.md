@@ -382,6 +382,19 @@
 - Screen-reader-silent caret (`content: ' _'` / `''`) and SR-silent bracket labels for `.cm-spec` and `.cm-term` titles.
 
 ### Tooling
+- The last round's two verifier runs, uncapped. `verify-forced-colors`
+  passes all 534 cases in 3887 s but needs more than the runner's default
+  900 s cap to do it, so it is run with `OEM_UI_HARNESS_TIMEOUT=5400`. The
+  cal-pair measured origin/master (312bb8d) against this head in Chromium
+  and WebKit at 390 and 1280, both themes: the two cards' boxes, their
+  stacking and the pair's height are identical, and the only difference is
+  the grid centring the fix is for (master's slack 2/487 at 1280, head's
+  245/245; at 390 both are 2/-23). The void dump (`tests/dump-computed.py`)
+  of this head against master's build differs in 992 properties, all in the
+  documented items: B1 `cm-spec__label` (856), B7 `cm-endpoint` (30) and
+  `cm-endpoint__path` (18), B5 `cm-toast__close` (14), H1 `cm-dialog` (28),
+  the `cm-cal__grid` centring (20), and the `cm-section`/`cm-surface`/
+  `cm-shell`/`cm-js` heights that follow (26).
 - `tests/preflight-mutations.py` + `tests/preflight_probe.py`: census the Python mutation harnesses for patterns that no longer match the tree, without running them (the probe blocks writes and subprocesses, so a stale harness cannot corrupt `src/`).
 - `tests/preflight-js-mutations.mjs`: the same census for the JS harnesses, reading each `MUTANTS`/`MUTATIONS` table as data (bracket matching, `String.raw`, module `const` resolution, `consumer:` maps, `files:`/`createsFile:`/`indexOf()` shapes) rather than importing the harness.
 - The JS preflight derives the repo root from the script path, so a harness measures its own checkout rather than another worker's tree; the Python census is cwd-relative and measures the tree it is launched from. They are static censuses and read no `OEM_UI_URL`: they never load a page, so there is no served build to point at.
